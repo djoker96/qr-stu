@@ -15,6 +15,7 @@
     "@qr/billing-core": "workspace:*",
     "@qr/db": "workspace:*",
     "@qr/qr": "workspace:*",
+    "@qr/qr-core": "workspace:*",
     "@qr/workspace": "workspace:*",
     "next": "^16.0.0",
     "react": "^19.0.0",
