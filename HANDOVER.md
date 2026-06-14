@@ -112,7 +112,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 > 2 trục rủi ro cao nhất (Billing + Redirect) đã xong logic+test. Còn lại là module app thường + deploy.
 
 ### Ngay (không cần creds) — CHƯA có spec/plan/tasks, phải `/spec` trước
-1. **8A Auth** — nền cho mọi module. Cần thêm bảng `user_sessions`. Auth.js/Lucia: email+pass, Google, magic link, 2FA. Persona: **security-auditor**.
+1. ~~**8A Auth**~~ **Phase A-C + CP4 XONG** (`packages/auth`, 60 test pass). Còn **Phase D** (Task 12 profile/session-mgmt/login-history, 13 soft-delete+export, 14 routes+auth-guard+UI ở `apps/web` → CP5 `/ship`). Spec/plan/tasks: `specs/auth.*`. CP4 security audit fixes đã commit. Còn nợ (low): ADR 0004, register/reset timing-enumeration (đã giảm nhờ Turnstile/email async), OAuth auto-link note, Turnstile fetch timeout. Production cần: Google OAuth creds, Resend key, Turnstile key.
 2. **8B Workspace/Team RBAC** — bảng `workspaces`/`workspace_members` đã có; cần logic invite/role/permission. Multi-tenant `workspace_id`.
 3. **8D QR core** (tạo/list/edit/dup/bulk) + **8E design** + **8C Dashboard**. Edit destination → gọi `updateQrDestination` (đã có) + route.
 4. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
