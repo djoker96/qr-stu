@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { createStatic, createDynamic, listQr } from "@qr/qr-core";
+import { createStatic, createDynamic, listQr, toPublicQr } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
@@ -23,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       order: (u.searchParams.get("order") as "asc" | "desc") ?? undefined,
       page: u.searchParams.get("page") ? Number(u.searchParams.get("page")) : undefined,
     });
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, items: result.items.map(toPublicQr) });
   } catch (e) {
     const m = qrErrorStatus(e);
     if (m) return NextResponse.json({ error: m.error }, { status: m.status });

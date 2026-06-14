@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { getQr, updateQr, bulkDelete } from "@qr/qr-core";
+import { getQr, updateQr, bulkDelete, toPublicQr } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: P) {
   const { id, qrId } = await params;
   try {
     await requireMembership(user.id, id, "qr:read");
-    return NextResponse.json(await getQr(getDb(), id, qrId));
+    return NextResponse.json(toPublicQr(await getQr(getDb(), id, qrId)));
   } catch (e) {
     const m = qrErrorStatus(e);
     if (m) return NextResponse.json({ error: m.error }, { status: m.status });

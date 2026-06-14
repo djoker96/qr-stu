@@ -9,6 +9,14 @@ import { buildCachePayload, type CacheSync } from "./cache.ts";
 
 type QrRow = typeof schema.qrCodes.$inferSelect;
 
+// Loại field nhạy cảm trước khi trả ra client (passwordHash/salt KHÔNG bao giờ lộ).
+export type PublicQr = Omit<QrRow, "passwordHash" | "passwordSalt"> & { hasPassword: boolean };
+
+export function toPublicQr(qr: QrRow): PublicQr {
+  const { passwordHash, passwordSalt, ...rest } = qr;
+  return { ...rest, hasPassword: passwordHash != null };
+}
+
 export class QuotaExceededError extends Error {
   constructor(public limit: number) {
     super(`vượt giới hạn Dynamic QR của gói (${limit})`);
