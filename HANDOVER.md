@@ -86,6 +86,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | **Workspace/RBAC 8B** (`packages/workspace`) 8/8 + CP4 | ✅ 32 test — RBAC matrix, invite/role/transfer, tenant isolation, audit |
 | **QR core 8D** (`packages/qr-core`) 9/9 + CP4 | ✅ 38 test — static/dynamic CRUD, quota, destination/status KV, bulk |
 | **Design system + Shell + Dashboard 8C** (`apps/web`) | ✅ shadcn lime-green, app shell, `/dashboard` dữ liệu thật (verify e2e) |
+| **Retrofit toàn bộ UI app sang shadcn** | ✅ auth (login/register/verify/reset/invite) + (app) workspaces/members/qr/settings — đồng bộ design system |
 | Phase 0 monorepo scaffold | ✅ web build pass |
 | DB schema (14 bảng) | ✅ migrate thật vào Postgres (thêm `invoices`) |
 | **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration Postgres) |
@@ -128,7 +129,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 - **App shell** `app/(app)/layout.tsx`: `AppSidebar` (workspace switcher + nav + plan/quota) + `AppTopbar`. Mọi trang trong `(app)` tự có shell.
 - **8C Dashboard XONG** `/dashboard` (`app/(app)/dashboard/page.tsx` + `lib/dashboard.ts`): stats + AreaChart 14d + quota + top-QR + attention, **dữ liệu thật** từ active workspace.
 - **Design flow = hybrid:** màn phức tạp (Tạo QR wizard, Analytics, Danh sách QR) → user gửi HTML design từ Claude Design (claude.ai/design) → implement chính xác; màn đơn giản tự code theo design system.
-- **NỢ:** retrofit trang cũ (auth/workspace/qr list+create) sang shadcn components (hiện còn Tailwind thô, vẫn chạy trong shell). Wireframe gốc: bundle Claude Design có `QR SaaS Wireframes.html` (mid-fi toàn bộ màn).
+- **Retrofit XONG:** toàn bộ trang (auth + workspace/members + qr list/create + settings) đã sang shadcn + token lime-green, đồng bộ shell. Wireframe gốc tham khảo: bundle Claude Design `QR SaaS Wireframes.html` (mid-fi toàn bộ màn) — dùng khi thiết kế màn mới.
 
 ### Khi có creds / hạ tầng
 5. Billing Task 7-9 adapter (thay StubAdapter) → CP4 **security-auditor audit** → CP5 `/ship`.

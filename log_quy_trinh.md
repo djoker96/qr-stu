@@ -136,6 +136,20 @@ Spec/plan/tasks: `specs/qr-core.*` · ADR: `docs/adr/0006-qr-core.md`.
 
 ---
 
+## 7. Retrofit trang cũ sang shadcn (2026-06-15) — `apps/web`
+
+| Commit | Nội dung |
+|---|---|
+| `<retrofit>` | Retrofit auth + (app) pages sang shadcn design system |
+
+- **Auth** (login/register/verify/reset/invite): card giữa màn (`Card`/`Input`/`Button`/`Label`), icon brand, login redirect → `/dashboard`.
+- **(app)** trong shell: workspaces list+create (card grid), members panel (`Table` + role `<select>` + invite form), qr list (`Table` + status badge) + create (tab dynamic/static), settings + actions (2FA setup/logout/delete).
+- `bg-gradient-to-br` → `bg-linear-to-br` (Tailwind v4 canonical).
+- **Verify:** build + monorepo typecheck + 205 test; login/register/reset render 200.
+- **Kết quả:** toàn bộ UI app đồng bộ design system lime-green. Hết nợ retrofit.
+
+---
+
 ## Tổng test theo mốc
 
 | Mốc | Tổng test pass |
