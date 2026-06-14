@@ -114,7 +114,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 ### Ngay (không cần creds) — CHƯA có spec/plan/tasks, phải `/spec` trước
 1. ~~**8A Auth — XONG TOÀN BỘ 14 task (Phase A-D + CP4)**~~ `packages/auth` (12 module, 60 test) + `apps/web` (17 route auth, 5 page vi, auth-guard, 4 guard test). ADR `docs/adr/0004-auth.md`. **Repo: 139 test pass, typecheck sạch, web build pass.** Còn lại CP5 `/ship` chặn bởi **creds** (Resend key, Turnstile key, Google OAuth creds, Redis thật cho rate-limit) + impl `ResendEmailSender` (hiện Noop). Nợ low: Turnstile fetch timeout, register/reset timing-enum (đã giảm nhờ Turnstile/email async). **auth-guard** (`apps/web/lib/auth-guard.ts`) dùng cho mọi module sau: `await requireUser()` trong server component / `getCurrentUser()` trong route.
 2. ~~**8B Workspace/Team RBAC — XONG TOÀN BỘ 8 task (Phase A-D + CP4)**~~ `packages/workspace` (permissions/workspace/members/audit, 32 test) + `apps/web` (8 route, guard, 3 page vi). Schema thêm `workspace_invites` + `audit_logs`. ADR `docs/adr/0005-workspace-rbac.md`. Spec/plan/tasks `specs/workspace-rbac.*`. **Guard cho module sau:** `requireMembership(userId, wsId, action)` (IDOR-safe) trong `apps/web/lib/workspace-guard.ts` + `assertMember`/`checkPermission` từ `@qr/workspace`. Nợ: auto-tạo workspace cá nhân khi đăng ký (hook 8A — chưa nối); RLS để khi scale; CP5 `/ship` cần Resend cho invite email (giờ Noop).
-3. **8D QR core** (tạo/list/edit/dup/bulk) + **8E design** + **8C Dashboard**. Edit destination → gọi `updateQrDestination` (đã có) + route.
+3. ~~**8D QR core — XONG TOÀN BỘ 9 task (Phase A-D + CP4)**~~ `packages/qr-core` (content/slug/password/cache/qr/destination/bulk, 38 test) + `apps/web` (7 route, list+create UI). Schema qr_codes +10 cột. ADR `docs/adr/0006-qr-core.md`. Spec/plan/tasks `specs/qr-core.*`. **Còn lại 8E design + 8C Dashboard.** Nợ: KV thật + enforce expire/scan/password ở edge (8F deploy; web hiện NoopCacheSync); scanCount sort (defer 8G); folder/campaign (module riêng). `@qr/qr-core` API: `createStatic/createDynamic/getQr/listQr/updateQr/duplicateQr/updateDestination/setStatus/bulk*`, `toPublicQr` (redact password).
 4. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
 
 ### Khi có creds / hạ tầng
@@ -123,7 +123,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 
 ### Thứ tự dependency MVP (roadmap §03)
 `Auth → Workspace/RBAC → QR core → Redirect edge(✅) → Scan pipeline(✅) → Analytics → Billing(✅) → Admin`
-→ Auth(✅) → Workspace/RBAC(✅) → Đường tới hạn còn lại: **QR core → Dashboard/Analytics UI → Admin**.
+→ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Đường tới hạn còn lại: **Dashboard/Analytics UI → Admin**.
 
 ---
 
