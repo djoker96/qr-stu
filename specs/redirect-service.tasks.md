@@ -33,7 +33,7 @@
 **Files:** `apps/redirect/src/bot.ts`, `tests/bot.test.ts`
 **Scope:** S
 
-> **CP1 (sau 1-2):** hash deterministic + bot fixtures pass.
+> **CP1 (sau 1-2):** ✅ hash deterministic + bot fixtures pass — **10/10 test, typecheck sạch** (2026-06-14).
 
 ---
 
