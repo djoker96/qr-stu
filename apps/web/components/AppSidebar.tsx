@@ -72,7 +72,7 @@ export default function AppSidebar(props: SidebarProps) {
         href="/workspaces"
         className="mb-1.5 flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2"
       >
-        <span className="grid size-[26px] shrink-0 place-items-center rounded-md bg-gradient-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
+        <span className="grid size-[26px] shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
           {(props.wsName || "W").charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">

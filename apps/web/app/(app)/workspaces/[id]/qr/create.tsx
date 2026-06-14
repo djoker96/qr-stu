@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function QrCreate({ workspaceId }: { workspaceId: string }) {
   const [mode, setMode] = useState<"dynamic" | "static">("dynamic");
@@ -32,20 +37,40 @@ export default function QrCreate({ workspaceId }: { workspaceId: string }) {
     }
   }
 
-  return (
-    <form onSubmit={submit} className="space-y-3 rounded border p-4">
-      {msg && <p className="text-sm text-gray-700">{msg}</p>}
-      <div className="flex gap-2 text-sm">
-        <label><input type="radio" checked={mode === "dynamic"} onChange={() => setMode("dynamic")} /> Dynamic</label>
-        <label><input type="radio" checked={mode === "static"} onChange={() => setMode("static")} /> Static (text)</label>
-      </div>
-      <input className="w-full rounded border p-2" placeholder="Tên QR" value={name} onChange={(e) => setName(e.target.value)} required />
-      {mode === "dynamic" ? (
-        <input className="w-full rounded border p-2" type="url" placeholder="https://link-đích.vn" value={destination} onChange={(e) => setDestination(e.target.value)} required />
-      ) : (
-        <input className="w-full rounded border p-2" placeholder="Nội dung text" value={text} onChange={(e) => setText(e.target.value)} required />
+  const Tab = ({ v, label }: { v: "dynamic" | "static"; label: string }) => (
+    <button
+      type="button"
+      onClick={() => setMode(v)}
+      className={cn(
+        "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground transition-colors",
+        mode === v && "bg-card font-semibold text-foreground shadow-sm",
       )}
-      <button className="rounded bg-black px-4 py-2 text-white" type="submit">Tạo QR</button>
-    </form>
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4">
+        {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+        <div className="inline-flex w-fit gap-0.5 rounded-lg bg-secondary p-0.5">
+          <Tab v="dynamic" label="Dynamic" />
+          <Tab v="static" label="Static (text)" />
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Input placeholder="Tên QR" value={name} onChange={(e) => setName(e.target.value)} required className="sm:flex-1" />
+          {mode === "dynamic" ? (
+            <Input type="url" placeholder="https://link-đích.vn" value={destination} onChange={(e) => setDestination(e.target.value)} required className="sm:flex-1" />
+          ) : (
+            <Input placeholder="Nội dung text" value={text} onChange={(e) => setText(e.target.value)} required className="sm:flex-1" />
+          )}
+          <Button type="submit">
+            <Plus />
+            <span>Tạo QR</span>
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

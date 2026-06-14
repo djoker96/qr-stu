@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 
 export default function VerifyPage() {
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
@@ -18,20 +21,31 @@ export default function VerifyPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-sm p-8 text-center">
-      {status === "loading" && <p>Đang xác minh…</p>}
-      {status === "verified" && (
-        <>
-          <h1 className="mb-4 text-2xl font-bold">Email đã xác minh ✓</h1>
-          <a className="text-blue-600" href="/login">Đăng nhập</a>
-        </>
-      )}
-      {status === "error" && (
-        <>
-          <h1 className="mb-4 text-2xl font-bold">Liên kết không hợp lệ</h1>
-          <p className="text-sm text-gray-600">Token sai hoặc đã hết hạn.</p>
-        </>
-      )}
+    <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
+      <Card className="w-full max-w-sm">
+        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          {status === "loading" && (
+            <>
+              <Loader2 className="size-7 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">Đang xác minh…</p>
+            </>
+          )}
+          {status === "verified" && (
+            <>
+              <CheckCircle2 className="size-9 text-success" />
+              <CardTitle className="text-xl">Email đã xác minh</CardTitle>
+              <Link className="text-sm text-primary" href="/login">Đăng nhập</Link>
+            </>
+          )}
+          {status === "error" && (
+            <>
+              <XCircle className="size-9 text-destructive" />
+              <CardTitle className="text-xl">Liên kết không hợp lệ</CardTitle>
+              <p className="text-sm text-muted-foreground">Token sai hoặc đã hết hạn.</p>
+            </>
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }

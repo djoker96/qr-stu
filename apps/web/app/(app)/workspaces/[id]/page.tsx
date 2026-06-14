@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
+import { Badge } from "@/components/ui/badge";
 import MembersPanel from "./members.tsx";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export default async function WorkspaceMembersPage({
   const user = await requireUser();
   const { id } = await params;
   const role = await getMembership(getDb(), id, user.id);
-  if (!role) redirect("/workspaces"); // không phải member → ẩn
+  if (!role) redirect("/workspaces");
 
   const members = await getDb()
     .select({
@@ -29,10 +30,15 @@ export default async function WorkspaceMembersPage({
     .where(eq(schema.workspaceMembers.workspaceId, id));
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-8">
-      <h1 className="text-2xl font-bold">Thành viên</h1>
-      <p className="text-sm text-gray-600">Vai trò của bạn: {role}</p>
+    <div className="flex w-full max-w-[900px] flex-col gap-5 p-6">
+      <div className="flex items-end gap-3">
+        <div>
+          <h1 className="text-[23px] font-semibold tracking-tight">Thành viên</h1>
+          <p className="text-sm text-muted-foreground">Quản lý nhóm & phân quyền.</p>
+        </div>
+        <Badge variant="secondary" className="mb-1 ml-auto">Vai trò: {role}</Badge>
+      </div>
       <MembersPanel workspaceId={id} myRole={role} members={members} />
-    </main>
+    </div>
   );
 }

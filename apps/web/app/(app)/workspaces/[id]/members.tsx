@@ -1,6 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface Member {
   userId: string;
@@ -9,6 +21,8 @@ interface Member {
 }
 
 const ROLES = ["admin", "editor", "analyst", "billing"];
+const selectCls =
+  "h-8 rounded-md border border-input bg-card px-2 text-sm focus:outline-2 focus:outline-ring";
 
 export default function MembersPanel({
   workspaceId,
@@ -54,45 +68,72 @@ export default function MembersPanel({
   }
 
   return (
-    <div className="space-y-4">
-      {msg && <p className="text-sm text-gray-700">{msg}</p>}
-      <ul className="space-y-1 text-sm">
-        {members.map((m) => (
-          <li key={m.userId} className="flex items-center justify-between rounded border p-2">
-            <span>{m.email}</span>
-            <span className="flex items-center gap-2">
-              {canManage ? (
-                <select
-                  defaultValue={m.role}
-                  onChange={(e) => changeRole(m.userId, e.target.value)}
-                  className="rounded border p-1"
-                >
-                  <option value={m.role}>{m.role}</option>
-                  {ROLES.filter((r) => r !== m.role).map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-gray-500">{m.role}</span>
-              )}
-              {canManage && (
-                <button onClick={() => remove(m.userId)} className="text-red-600">Xóa</button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-4">
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+
+      <Card>
+        <CardContent className="px-0 py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-[18px]">Thành viên</TableHead>
+                <TableHead>Vai trò</TableHead>
+                {canManage && <TableHead className="pr-[18px] text-right">Thao tác</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {members.map((m) => (
+                <TableRow key={m.userId}>
+                  <TableCell className="pl-[18px] font-medium">{m.email}</TableCell>
+                  <TableCell>
+                    {canManage ? (
+                      <select
+                        defaultValue={m.role}
+                        onChange={(e) => changeRole(m.userId, e.target.value)}
+                        className={selectCls}
+                      >
+                        <option value={m.role}>{m.role}</option>
+                        {ROLES.filter((r) => r !== m.role).map((r) => (
+                          <option key={r} value={r}>{r}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-muted-foreground">{m.role}</span>
+                    )}
+                  </TableCell>
+                  {canManage && (
+                    <TableCell className="pr-[18px] text-right">
+                      <Button variant="ghost" size="icon-sm" onClick={() => remove(m.userId)} aria-label="Xóa">
+                        <Trash2 className="text-destructive" />
+                      </Button>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       {canManage && (
-        <form onSubmit={invite} className="flex gap-2">
-          <input className="flex-1 rounded border p-2" type="email" placeholder="Email mời" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="rounded border p-1">
-            {ROLES.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-          <button className="rounded bg-black px-4 text-white" type="submit">Mời</button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Mời thành viên</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={invite} className="flex items-end gap-2">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Input type="email" placeholder="Email mời" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              </div>
+              <select value={role} onChange={(e) => setRole(e.target.value)} className={selectCls}>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+              <Button type="submit">Mời</Button>
+            </form>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

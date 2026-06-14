@@ -1,6 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { QrCode, MailCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -14,7 +20,6 @@ export default function RegisterPage() {
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      // captchaToken: dev dùng placeholder; prod cần Turnstile widget token thật.
       body: JSON.stringify({ email, password, captchaToken: "dev" }),
     });
     const data = await res.json();
@@ -23,25 +28,44 @@ export default function RegisterPage() {
     setError("Đăng ký thất bại. Thử lại.");
   }
 
-  if (done) {
-    return (
-      <main className="mx-auto max-w-sm p-8">
-        <h1 className="mb-4 text-2xl font-bold">Kiểm tra email</h1>
-        <p className="text-sm text-gray-600">Đã gửi liên kết xác minh tới email của bạn.</p>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="mb-6 text-2xl font-bold">Tạo tài khoản</h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <form onSubmit={submit} className="space-y-4">
-        <input className="w-full rounded border p-2" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className="w-full rounded border p-2" type="password" placeholder="Mật khẩu (≥8 ký tự)" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <button className="w-full rounded bg-black p-2 text-white" type="submit">Đăng ký</button>
-      </form>
-      <a className="mt-4 block text-sm text-blue-600" href="/login">Đã có tài khoản? Đăng nhập</a>
+    <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
+      <Card className="w-full max-w-sm">
+        {done ? (
+          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+            <span className="grid size-10 place-items-center rounded-lg bg-success/15 text-success">
+              <MailCheck className="size-5" />
+            </span>
+            <CardTitle className="text-xl">Kiểm tra email</CardTitle>
+            <p className="text-sm text-muted-foreground">Đã gửi liên kết xác minh tới email của bạn.</p>
+            <Link className="text-sm text-primary" href="/login">Về đăng nhập</Link>
+          </CardContent>
+        ) : (
+          <>
+            <CardHeader className="items-center text-center">
+              <span className="mb-1 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <QrCode className="size-5" />
+              </span>
+              <CardTitle className="text-xl">Tạo tài khoản</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+              <form onSubmit={submit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="pw">Mật khẩu (≥8 ký tự)</Label>
+                  <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
+                <Button type="submit" className="w-full">Đăng ký</Button>
+              </form>
+              <Link className="mt-4 block text-sm text-primary" href="/login">Đã có tài khoản? Đăng nhập</Link>
+            </CardContent>
+          </>
+        )}
+      </Card>
     </main>
   );
 }

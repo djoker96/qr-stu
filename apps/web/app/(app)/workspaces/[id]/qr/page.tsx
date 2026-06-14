@@ -1,12 +1,32 @@
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { QrCode } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { listQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import QrCreate from "./create.tsx";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const statusBadge = (s: string) =>
+  s === "active"
+    ? "border-success/40 bg-success/10 text-success"
+    : s === "paused" || s === "expired"
+      ? "border-destructive/40 bg-destructive/8 text-destructive"
+      : "bg-secondary text-secondary-foreground border-transparent";
 
 export default async function QrListPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -17,20 +37,58 @@ export default async function QrListPage({ params }: { params: Promise<{ id: str
   const canWrite = role === "owner" || role === "admin" || role === "editor";
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-8">
-      <h1 className="text-2xl font-bold">QR Codes</h1>
+    <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
+      <div>
+        <h1 className="text-[23px] font-semibold tracking-tight">Mã QR</h1>
+        <p className="text-sm text-muted-foreground">Tạo & quản lý QR tĩnh / động.</p>
+      </div>
+
       {canWrite && <QrCreate workspaceId={id} />}
-      <ul className="space-y-1 text-sm">
-        {items.map((q) => (
-          <li key={q.id} className="flex justify-between rounded border p-2">
-            <span>
-              {q.name} <span className="text-gray-400">· {q.type} · {q.status}</span>
-            </span>
-            {q.slug && <code className="text-xs text-gray-500">/{q.slug}</code>}
-          </li>
-        ))}
-        {items.length === 0 && <li className="text-gray-500">Chưa có QR nào.</li>}
-      </ul>
-    </main>
+
+      <Card>
+        <CardContent className="px-0 py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-[18px]">Tên</TableHead>
+                <TableHead>Loại</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead className="pr-[18px] text-right">Short link</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((q) => (
+                <TableRow key={q.id}>
+                  <TableCell className="pl-[18px]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-card">
+                        <QrCode className="size-4" />
+                      </span>
+                      <span className="font-medium">{q.name}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{q.type}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={cn("font-medium", statusBadge(q.status))}>
+                      {q.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="mono pr-[18px] text-right text-muted-foreground">
+                    {q.slug ? `/${q.slug}` : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                    Chưa có QR nào.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { LogOut, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
   const [setup, setSetup] = useState<{ otpauthUrl: string; backupCodes: string[] } | null>(null);
@@ -11,12 +14,10 @@ export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
   }
-
   async function startSetup() {
     const res = await fetch("/api/auth/account/2fa", { method: "POST" });
     setSetup(await res.json());
   }
-
   async function confirm2fa() {
     const res = await fetch("/api/auth/account/2fa", {
       method: "PUT",
@@ -26,12 +27,10 @@ export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled
     setMsg(res.ok ? "Đã bật 2FA." : "Mã không đúng.");
     if (res.ok) setSetup(null);
   }
-
   async function disable2fa() {
     await fetch("/api/auth/account/2fa", { method: "DELETE" });
     setMsg("Đã tắt 2FA.");
   }
-
   async function deleteAccount() {
     const password = prompt("Nhập mật khẩu để xác nhận xóa tài khoản:");
     if (!password) return;
@@ -45,31 +44,39 @@ export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled
   }
 
   return (
-    <div className="mt-3 space-y-3">
-      {msg && <p className="text-sm text-gray-700">{msg}</p>}
+    <div className="mt-3 flex flex-col gap-3">
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       <div className="flex flex-wrap gap-2">
-        <button onClick={logout} className="rounded border px-3 py-1 text-sm">Đăng xuất</button>
+        <Button variant="outline" size="sm" onClick={logout}>
+          <LogOut /> Đăng xuất
+        </Button>
         {twoFactorEnabled ? (
-          <button onClick={disable2fa} className="rounded border px-3 py-1 text-sm">Tắt 2FA</button>
+          <Button variant="outline" size="sm" onClick={disable2fa}>
+            <ShieldOff /> Tắt 2FA
+          </Button>
         ) : (
-          <button onClick={startSetup} className="rounded border px-3 py-1 text-sm">Bật 2FA</button>
+          <Button variant="outline" size="sm" onClick={startSetup}>
+            <ShieldCheck /> Bật 2FA
+          </Button>
         )}
-        <button onClick={deleteAccount} className="rounded border border-red-400 px-3 py-1 text-sm text-red-600">Xóa tài khoản</button>
+        <Button variant="destructive" size="sm" onClick={deleteAccount}>
+          <Trash2 /> Xóa tài khoản
+        </Button>
       </div>
 
       {setup && (
-        <div className="space-y-2 rounded border p-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
           <p>Quét mã trong app xác thực (otpauth URL):</p>
-          <code className="block break-all text-xs">{setup.otpauthUrl}</code>
+          <code className="mono break-all rounded bg-muted px-2 py-1 text-xs">{setup.otpauthUrl}</code>
           <p className="font-semibold">Mã backup (lưu lại — chỉ hiện 1 lần):</p>
-          <ul className="grid grid-cols-2 gap-1 text-xs">
+          <ul className="mono grid grid-cols-2 gap-1 text-xs">
             {setup.backupCodes.map((c) => (
               <li key={c}>{c}</li>
             ))}
           </ul>
           <div className="flex gap-2">
-            <input className="rounded border p-1" placeholder="Mã 6 số" value={code} onChange={(e) => setCode(e.target.value)} />
-            <button onClick={confirm2fa} className="rounded bg-black px-3 py-1 text-white">Xác nhận</button>
+            <Input placeholder="Mã 6 số" value={code} onChange={(e) => setCode(e.target.value)} className="max-w-40" />
+            <Button size="sm" onClick={confirm2fa}>Xác nhận</Button>
           </div>
         </div>
       )}
