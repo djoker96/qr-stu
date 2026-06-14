@@ -1,0 +1,13 @@
+name = "qr-redirect"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# slug -> destination cache
+[[kv_namespaces]]
+binding = "QR_CACHE"
+id = "REPLACE_WITH_KV_ID"
+
+# scan events ingest async
+[[queues.producers]]
+binding = "SCAN_QUEUE"
+queue = "qr-scan-events"

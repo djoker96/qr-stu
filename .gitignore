@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.turbo/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+.DS_Store
+coverage/
+.wrangler/
+drizzle/.snapshot
+
+# third-party skills clone (not part of product)
+agent-skills/
+
+# next auto-generated
+next-env.d.ts
