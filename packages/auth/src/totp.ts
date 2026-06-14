@@ -158,24 +158,28 @@ export async function verifyUserTotp(
   code: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const [row] = await db
-    .select()
-    .from(schema.twoFactorSecrets)
-    .where(eq(schema.twoFactorSecrets.userId, userId))
-    .limit(1);
-  if (!row || !row.confirmedAt) return false;
+  // Lock row trong transaction — backup code consume atomic (chống dùng lại qua race).
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(schema.twoFactorSecrets)
+      .where(eq(schema.twoFactorSecrets.userId, userId))
+      .limit(1)
+      .for("update");
+    if (!row || !row.confirmedAt) return false;
 
-  if (verifyTOTP(row.secret, code, now)) return true;
+    if (verifyTOTP(row.secret, code, now)) return true;
 
-  const remaining = consumeBackupCode(row.backupCodes, code);
-  if (remaining) {
-    await db
-      .update(schema.twoFactorSecrets)
-      .set({ backupCodes: remaining })
-      .where(eq(schema.twoFactorSecrets.userId, userId));
-    return true;
-  }
-  return false;
+    const remaining = consumeBackupCode(row.backupCodes, code);
+    if (remaining) {
+      await tx
+        .update(schema.twoFactorSecrets)
+        .set({ backupCodes: remaining })
+        .where(eq(schema.twoFactorSecrets.userId, userId));
+      return true;
+    }
+    return false;
+  });
 }
 
 export async function disableTotp(db: Db, userId: string): Promise<void> {

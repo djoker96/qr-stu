@@ -113,4 +113,30 @@ d("login (password) + 2FA gate", () => {
     const r = await complete2faLogin(db, userId, "000000", {}, { now });
     expect(r.status).toBe("invalid");
   });
+
+  test("2FA brute-force rate-limited per user", async () => {
+    const now = new Date(1_700_000_000_000);
+    const s = await setupTotp(db, userId, "u@x.vn");
+    await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
+    const store = fakeStore();
+    let last;
+    for (let i = 0; i < 6; i++) {
+      last = await complete2faLogin(db, userId, "000000", {}, { now, store });
+    }
+    expect(last!.status).toBe("rate_limited");
+  });
+
+  test("login IP rate limit blocks flood from one IP", async () => {
+    const store = fakeStore();
+    let last;
+    // 31 lần với email khác nhau cùng 1 IP → vượt LOGIN_IP_MAX_ATTEMPTS (30)
+    for (let i = 0; i < 31; i++) {
+      last = await loginWithPassword(
+        db,
+        { email: `who${i}@x.vn`, password: "bad", ctx: { ipAddress: "1.2.3.4" } },
+        { store },
+      );
+    }
+    expect(last!.status).toBe("rate_limited");
+  });
 });

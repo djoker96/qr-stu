@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword } from "./password.ts";
@@ -60,11 +60,20 @@ export async function resetPassword(
   const status = checkToken(stored, rawToken, now);
   if (status !== "valid") return { status };
 
-  const passwordHash = await hashPassword(newPassword);
-  await db
+  // Consume atomic trước khi đổi pass — chống reuse race.
+  const consumed = await db
     .update(schema.passwordResetTokens)
     .set({ consumedAt: now })
-    .where(eq(schema.passwordResetTokens.id, row!.id));
+    .where(
+      and(
+        eq(schema.passwordResetTokens.id, row!.id),
+        isNull(schema.passwordResetTokens.consumedAt),
+      ),
+    )
+    .returning({ id: schema.passwordResetTokens.id });
+  if (consumed.length === 0) return { status: "consumed" };
+
+  const passwordHash = await hashPassword(newPassword);
   await db
     .update(schema.users)
     .set({ passwordHash })

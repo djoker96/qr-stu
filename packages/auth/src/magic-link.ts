@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { generateToken, hashToken, checkToken, type StoredToken } from "./tokens.ts";
@@ -56,10 +56,16 @@ export async function consumeMagicLink(
   const status = checkToken(stored, rawToken, now);
   if (status !== "valid") return { status };
 
-  await db
+  // Consume atomic — chỉ 1 request thắng race, tránh cấp 2 session.
+  const consumed = await db
     .update(schema.magicLinkTokens)
     .set({ consumedAt: now })
-    .where(eq(schema.magicLinkTokens.id, row!.id));
+    .where(
+      and(eq(schema.magicLinkTokens.id, row!.id), isNull(schema.magicLinkTokens.consumedAt)),
+    )
+    .returning({ id: schema.magicLinkTokens.id });
+  if (consumed.length === 0) return { status: "consumed" };
+
   // magic link chứng minh sở hữu email → verify luôn nếu chưa
   await db
     .update(schema.users)

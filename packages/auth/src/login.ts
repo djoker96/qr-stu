@@ -6,8 +6,11 @@ import { createSession, type CreatedSession, type SessionContext } from "./sessi
 import { verifyUserTotp } from "./totp.ts";
 import { checkRateLimit, rateLimitKey, type RateStore } from "./ratelimit.ts";
 
-export const LOGIN_MAX_ATTEMPTS = 5;
+export const LOGIN_MAX_ATTEMPTS = 5; // per email
+export const LOGIN_IP_MAX_ATTEMPTS = 30; // per IP (NAT-friendly, vẫn chặn flood)
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15'
+export const TWOFA_MAX_ATTEMPTS = 5;
+export const TWOFA_WINDOW_MS = 15 * 60 * 1000;
 
 // Dummy hash để verify-thời-gian-đều khi user không tồn tại (chống enumeration qua timing).
 let DUMMY_HASH: string | null = null;
@@ -66,6 +69,18 @@ export async function loginWithPassword(
     return { status: "rate_limited", retryAfterMs: rl.retryAfterMs };
   }
 
+  // IP-based limit (chống distributed brute-force / dò nhiều email từ 1 IP).
+  const ip = input.ctx?.ipAddress;
+  if (ip) {
+    const rlIp = await checkRateLimit(deps.store, rateLimitKey("login:ip", ip), {
+      max: LOGIN_IP_MAX_ATTEMPTS,
+      windowMs: LOGIN_WINDOW_MS,
+    });
+    if (!rlIp.allowed) {
+      return { status: "rate_limited", retryAfterMs: rlIp.retryAfterMs };
+    }
+  }
+
   const [user] = await db
     .select()
     .from(schema.users)
@@ -100,9 +115,19 @@ export async function complete2faLogin(
   userId: string,
   code: string,
   input: { ctx?: SessionContext } = {},
-  deps: { now?: Date } = {},
+  deps: { now?: Date; store?: RateStore } = {},
 ): Promise<LoginResult> {
   const now = deps.now ?? new Date();
+
+  // Rate-limit số lần thử mã 2FA (chống brute-force 6-digit sau khi pass đúng).
+  if (deps.store) {
+    const rl = await checkRateLimit(deps.store, rateLimitKey("2fa", userId), {
+      max: TWOFA_MAX_ATTEMPTS,
+      windowMs: TWOFA_WINDOW_MS,
+    });
+    if (!rl.allowed) return { status: "rate_limited", retryAfterMs: rl.retryAfterMs };
+  }
+
   const ok = await verifyUserTotp(db, userId, code, now);
   if (!ok) {
     await recordLogin(db, userId, false, "password+2fa", input.ctx);

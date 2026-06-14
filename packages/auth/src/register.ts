@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword } from "./password.ts";
@@ -92,10 +92,19 @@ export async function verifyEmail(
   const status = checkToken(stored, rawToken, now);
   if (status !== "valid") return status === "invalid" ? "invalid" : status;
 
-  await db
+  // Consume atomic: chỉ 1 request thắng race (WHERE consumed_at IS NULL).
+  const consumed = await db
     .update(schema.emailVerificationTokens)
     .set({ consumedAt: now })
-    .where(eq(schema.emailVerificationTokens.id, row!.id));
+    .where(
+      and(
+        eq(schema.emailVerificationTokens.id, row!.id),
+        isNull(schema.emailVerificationTokens.consumedAt),
+      ),
+    )
+    .returning({ id: schema.emailVerificationTokens.id });
+  if (consumed.length === 0) return "consumed"; // thua race
+
   await db
     .update(schema.users)
     .set({ emailVerifiedAt: now })
