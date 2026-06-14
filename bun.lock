@@ -98,6 +98,20 @@
         "typescript": "^5.7.3",
       },
     },
+    "packages/qr-core": {
+      "name": "@qr/qr-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@qr/billing-core": "workspace:*",
+        "@qr/db": "workspace:*",
+        "@qr/qr": "workspace:*",
+      },
+      "devDependencies": {
+        "drizzle-orm": "^0.38.3",
+        "postgres": "^3.4.5",
+        "typescript": "^5.7.3",
+      },
+    },
     "packages/workspace": {
       "name": "@qr/workspace",
       "version": "0.0.0",
@@ -386,6 +400,8 @@
     "@qr/db": ["@qr/db@workspace:packages/db"],
 
     "@qr/qr": ["@qr/qr@workspace:packages/qr"],
+
+    "@qr/qr-core": ["@qr/qr-core@workspace:packages/qr-core"],
 
     "@qr/redirect": ["@qr/redirect@workspace:apps/redirect"],
 

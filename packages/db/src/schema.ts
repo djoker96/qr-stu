@@ -344,8 +344,19 @@ export const qrCodes = pgTable(
     type: qrType("type").notNull(),
     status: qrStatus("status").notNull().default("draft"),
     name: text("name").notNull(),
+    description: text("description"),
+    // contentType: url/text/phone/sms/email/wifi/vcard (MVP)
+    contentType: text("content_type"),
+    content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
     slug: text("slug").unique(), // short link cho dynamic QR
+    tags: jsonb("tags").$type<string[]>().notNull().default([]),
     design: jsonb("design").$type<Record<string, unknown>>().notNull().default({}),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    scanLimit: integer("scan_limit"),
+    passwordHash: text("password_hash"), // sha256(salt+raw) — QR password protection
+    passwordSalt: text("password_salt"),
+    fallbackUrl: text("fallback_url"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
