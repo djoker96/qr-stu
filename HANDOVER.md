@@ -117,6 +117,13 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 3. ~~**8D QR core — XONG TOÀN BỘ 9 task (Phase A-D + CP4)**~~ `packages/qr-core` (content/slug/password/cache/qr/destination/bulk, 38 test) + `apps/web` (7 route, list+create UI). Schema qr_codes +10 cột. ADR `docs/adr/0006-qr-core.md`. Spec/plan/tasks `specs/qr-core.*`. **Còn lại 8E design + 8C Dashboard.** Nợ: KV thật + enforce expire/scan/password ở edge (8F deploy; web hiện NoopCacheSync); scanCount sort (defer 8G); folder/campaign (module riêng). `@qr/qr-core` API: `createStatic/createDynamic/getQr/listQr/updateQr/duplicateQr/updateDestination/setStatus/bulk*`, `toPublicQr` (redact password).
 4. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
 
+### UI / Design system (MỚI)
+- **Design system = shadcn/ui lime-green** (zinc base, oklch token, Geist font) — port từ Claude Design `QR Dashboard (shadcn).html`. Setup: `apps/web/components.json`, `lib/utils.ts` (cn), `components/ui/*` (base-ui primitives — **Button KHÔNG có `asChild`**, link button dùng `buttonVariants()` trên `<Link>`). Token + @theme inline ở `app/globals.css`; dark/light no-flash ở `app/layout.tsx`.
+- **App shell** `app/(app)/layout.tsx`: `AppSidebar` (workspace switcher + nav + plan/quota) + `AppTopbar`. Mọi trang trong `(app)` tự có shell.
+- **8C Dashboard XONG** `/dashboard` (`app/(app)/dashboard/page.tsx` + `lib/dashboard.ts`): stats + AreaChart 14d + quota + top-QR + attention, **dữ liệu thật** từ active workspace.
+- **Design flow = hybrid:** màn phức tạp (Tạo QR wizard, Analytics, Danh sách QR) → user gửi HTML design từ Claude Design (claude.ai/design) → implement chính xác; màn đơn giản tự code theo design system.
+- **NỢ:** retrofit trang cũ (auth/workspace/qr list+create) sang shadcn components (hiện còn Tailwind thô, vẫn chạy trong shell). Wireframe gốc: bundle Claude Design có `QR SaaS Wireframes.html` (mid-fi toàn bộ màn).
+
 ### Khi có creds / hạ tầng
 5. Billing Task 7-9 adapter (thay StubAdapter) → CP4 **security-auditor audit** → CP5 `/ship`.
 6. Redirect deploy CF (KV/Queue/CacheSync REST) → đo p95 → `/ship`.
