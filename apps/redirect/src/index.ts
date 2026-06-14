@@ -1,57 +1,64 @@
-// Edge redirect service — NFR <500ms p95, tách khỏi app chính.
-// Flow: slug -> cache (KV) lookup destination -> 302 -> fire scan event async (queue).
-// Bot filter: redirect vẫn chạy nhưng gắn cờ is_bot, không tính quota/analytics.
+// Edge redirect — hot path KV-only, scan fire-and-forget. NFR <500ms p95 (ADR 0002).
+import { getCachedQr, getDailySalt, type CacheEnv } from "./cache.ts";
+import { isBot } from "./bot.ts";
+import { visitorHash, ymdUtc } from "./visitor.ts";
+import { expiredPage } from "./status-page.ts";
+
+export interface ScanEvent {
+  qrId: string;
+  isBot: boolean;
+  visitorHash: string;
+  country: string | null;
+  ua: string;
+  ts: string;
+}
 
 export interface Env {
-  QR_CACHE: KVNamespace; // slug -> destination JSON
-  SCAN_QUEUE: Queue; // scan events ingest async
-}
-
-interface CachedQr {
-  qrId: string;
-  destination: string;
-  status: "active" | "paused" | "expired" | "archived" | "draft";
-  fallback?: string;
-}
-
-const BOT_UA = /bot|crawler|spider|preview|facebookexternalhit|slurp/i;
-
-function isBot(req: Request): boolean {
-  const ua = req.headers.get("user-agent") ?? "";
-  if (req.method === "HEAD") return true;
-  if (req.headers.get("sec-purpose")?.includes("prefetch")) return true;
-  return BOT_UA.test(ua);
+  QR_CACHE: KVNamespace;
+  SCAN_QUEUE: Queue<ScanEvent>;
+  ORIGIN_BASE_URL: string;
+  INTERNAL_SECRET: string;
 }
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    const slug = url.pathname.slice(1);
+    const slug = new URL(req.url).pathname.slice(1);
     if (!slug) return new Response("Not found", { status: 404 });
 
-    const raw = await env.QR_CACHE.get(slug);
-    if (!raw) return new Response("QR not found", { status: 404 });
+    const cacheEnv = env as unknown as CacheEnv;
+    const qr = await getCachedQr(cacheEnv, slug);
+    if (!qr) return new Response("QR không tồn tại", { status: 404 });
 
-    const qr = JSON.parse(raw) as CachedQr;
-
-    // QR hết hạn / paused -> fallback hoặc trang trạng thái (không redirect link chính)
+    // QR không active -> fallback URL nếu có, else trang brand 410 (KHÔNG link chính, PRD §12.1).
     if (qr.status !== "active") {
       if (qr.fallback) return Response.redirect(qr.fallback, 302);
-      return new Response("QR không còn hoạt động", { status: 410 });
+      return expiredPage();
     }
 
     const bot = isBot(req);
-    // fire-and-forget scan event (không chặn redirect)
+    const ua = req.headers.get("user-agent") ?? "";
+    const ip = req.headers.get("cf-connecting-ip") ?? "0.0.0.0";
+    const country = req.headers.get("cf-ipcountry");
+    const destination = qr.destination;
+    const qrId = qr.qrId;
+
+    // Scan fire-and-forget: hash + enqueue trong waitUntil -> KHÔNG chặn redirect.
     ctx.waitUntil(
-      env.SCAN_QUEUE.send({
-        qrId: qr.qrId,
-        isBot: bot,
-        ua: req.headers.get("user-agent") ?? "",
-        country: req.headers.get("cf-ipcountry") ?? null,
-        ts: new Date().toISOString(),
-      }),
+      (async () => {
+        const salt = await getDailySalt(cacheEnv, ymdUtc(new Date()));
+        const vh = await visitorHash(ip, ua, salt);
+        const event: ScanEvent = {
+          qrId,
+          isBot: bot,
+          visitorHash: vh,
+          country,
+          ua,
+          ts: new Date().toISOString(),
+        };
+        await env.SCAN_QUEUE.send(event);
+      })(),
     );
 
-    return Response.redirect(qr.destination, 302);
+    return Response.redirect(destination, 302);
   },
 };

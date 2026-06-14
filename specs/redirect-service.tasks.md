@@ -73,10 +73,10 @@
 - [ ] bot → vẫn 302 nhưng event.is_bot=true.
 - [ ] **cache hit → 0 DB/origin call** (assert).
 - [ ] scan enqueue không chặn response.
-**Verify:** Miniflare integration (KV seed + mock queue). **web-performance-auditor đo p95 <500ms**.
+**Verify:** ✅ test fake env (KV/queue/ctx/fetcher) — hit→302+**0 origin call**, miss→warm 302, 404, paused→fallback, expired→brand 410, bot HEAD→302+is_bot. **6/6 pass**. Scan hash+enqueue trong `waitUntil` (redirect không chờ). p95 thật = đo khi deploy CF (web-performance-auditor, CP3).
 **Dependencies:** Task 1, 2, 3
-**Files:** `apps/redirect/src/index.ts`, `tests/handler.test.ts`
-**Scope:** M
+**Files:** `apps/redirect/src/index.ts`, `src/status-page.ts` (Task 8 placeholder), `tests/handler.test.ts`
+**Scope:** M — ✅ **done**
 
 ### Task 6: scan queue consumer
 **Description:** `scan-consumer.ts`: queue batch → insert `qr_scan_events` (qrId, visitor_hash, is_bot, country, device/os/browser). Bot không tính quota (chỉ lưu cờ).
