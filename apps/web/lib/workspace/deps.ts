@@ -16,6 +16,7 @@ export function workspaceErrorStatus(e: unknown): { status: number; error: strin
     case "MembershipError":
     case "NotMemberError":
     case "PrivilegeError":
+    case "ForbiddenError":
       return { status: 403, error: e.name };
     case "SeatLimitError":
     case "LastOwnerError":

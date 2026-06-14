@@ -54,6 +54,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const body = (await req.json().catch(() => ({}))) as { userId?: string };
   if (!body.userId) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   try {
+    await requireMembership(user.id, id, "member:remove");
     await removeMember(getDb(), id, user.id, body.userId);
     return NextResponse.json({ ok: true });
   } catch (e) {

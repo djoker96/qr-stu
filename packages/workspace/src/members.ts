@@ -179,17 +179,19 @@ export class PrivilegeError extends Error {
   }
 }
 
-async function ownerCount(db: Db, workspaceId: string): Promise<number> {
-  const [r] = await db
-    .select({ c: count() })
+// Lock các hàng owner trong transaction (FOR UPDATE) → serialize thao tác đụng owner-count.
+async function lockOwners(tx: Db, workspaceId: string): Promise<number> {
+  const rows = await tx
+    .select({ id: schema.workspaceMembers.id })
     .from(schema.workspaceMembers)
     .where(
       and(
         eq(schema.workspaceMembers.workspaceId, workspaceId),
         eq(schema.workspaceMembers.role, "owner"),
       ),
-    );
-  return r?.c ?? 0;
+    )
+    .for("update");
+  return rows.length;
 }
 
 const ELEVATED: MemberRole[] = ["owner", "admin"];
@@ -210,27 +212,30 @@ export async function changeRole(
   if ((ELEVATED.includes(newRole) || ELEVATED.includes(targetRole)) && actorRole !== "owner") {
     throw new PrivilegeError();
   }
-  // không hạ owner cuối
-  if (targetRole === "owner" && newRole !== "owner" && (await ownerCount(db, workspaceId)) <= 1) {
-    throw new LastOwnerError(workspaceId);
-  }
 
-  await db
-    .update(schema.workspaceMembers)
-    .set({ role: newRole })
-    .where(
-      and(
-        eq(schema.workspaceMembers.workspaceId, workspaceId),
-        eq(schema.workspaceMembers.userId, targetUserId),
-      ),
-    );
-  await recordAudit(db, {
-    workspaceId,
-    actorUserId: actorId,
-    action: "member:role",
-    targetType: "user",
-    targetId: targetUserId,
-    metadata: { from: targetRole, to: newRole },
+  await db.transaction(async (tx) => {
+    // lock các hàng owner → last-owner check atomic
+    const owners = await lockOwners(tx as unknown as Db, workspaceId);
+    if (targetRole === "owner" && newRole !== "owner" && owners <= 1) {
+      throw new LastOwnerError(workspaceId);
+    }
+    await tx
+      .update(schema.workspaceMembers)
+      .set({ role: newRole })
+      .where(
+        and(
+          eq(schema.workspaceMembers.workspaceId, workspaceId),
+          eq(schema.workspaceMembers.userId, targetUserId),
+        ),
+      );
+    await recordAudit(tx as unknown as Db, {
+      workspaceId,
+      actorUserId: actorId,
+      action: "member:role",
+      targetType: "user",
+      targetId: targetUserId,
+      metadata: { from: targetRole, to: newRole },
+    });
   });
 }
 
@@ -243,23 +248,25 @@ export async function removeMember(
   const actorRole = await assertMember(db, workspaceId, actorId);
   requirePermission(actorRole, "member:remove");
   const targetRole = await assertMember(db, workspaceId, targetUserId);
-  if (targetRole === "owner" && (await ownerCount(db, workspaceId)) <= 1) {
-    throw new LastOwnerError(workspaceId);
-  }
-  await db
-    .delete(schema.workspaceMembers)
-    .where(
-      and(
-        eq(schema.workspaceMembers.workspaceId, workspaceId),
-        eq(schema.workspaceMembers.userId, targetUserId),
-      ),
-    );
-  await recordAudit(db, {
-    workspaceId,
-    actorUserId: actorId,
-    action: "member:remove",
-    targetType: "user",
-    targetId: targetUserId,
+
+  await db.transaction(async (tx) => {
+    const owners = await lockOwners(tx as unknown as Db, workspaceId);
+    if (targetRole === "owner" && owners <= 1) throw new LastOwnerError(workspaceId);
+    await tx
+      .delete(schema.workspaceMembers)
+      .where(
+        and(
+          eq(schema.workspaceMembers.workspaceId, workspaceId),
+          eq(schema.workspaceMembers.userId, targetUserId),
+        ),
+      );
+    await recordAudit(tx as unknown as Db, {
+      workspaceId,
+      actorUserId: actorId,
+      action: "member:remove",
+      targetType: "user",
+      targetId: targetUserId,
+    });
   });
 }
 
