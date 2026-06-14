@@ -189,6 +189,47 @@ export const workspaceMembers = pgTable(
   (t) => [uniqueIndex("ws_member_uq").on(t.workspaceId, t.userId)],
 );
 
+// Lời mời thành viên — token hash sha256, one-time, TTL. email có thể chưa có account.
+export const workspaceInvites = pgTable(
+  "workspace_invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: memberRole("role").notNull().default("editor"),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedBy: uuid("invited_by")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ws_invite_ws_idx").on(t.workspaceId)],
+);
+
+// Audit log — ghi mutation role/membership/billing/qr. metadata KHÔNG chứa secret.
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    actorUserId: uuid("actor_user_id")
+      .notNull()
+      .references(() => users.id),
+    action: text("action").notNull(), // vd 'member:invite', 'member:role', 'workspace:rename'
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_ws_time_idx").on(t.workspaceId, t.createdAt)],
+);
+
 // ---------- Billing ----------
 export const plans = pgTable("plans", {
   id: uuid("id").defaultRandom().primaryKey(),
