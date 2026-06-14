@@ -112,7 +112,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 > 2 trục rủi ro cao nhất (Billing + Redirect) đã xong logic+test. Còn lại là module app thường + deploy.
 
 ### Ngay (không cần creds) — CHƯA có spec/plan/tasks, phải `/spec` trước
-1. ~~**8A Auth**~~ **Phase A-C + CP4 XONG** (`packages/auth`, 60 test pass). Còn **Phase D** (Task 12 profile/session-mgmt/login-history, 13 soft-delete+export, 14 routes+auth-guard+UI ở `apps/web` → CP5 `/ship`). Spec/plan/tasks: `specs/auth.*`. CP4 security audit fixes đã commit. Còn nợ (low): ADR 0004, register/reset timing-enumeration (đã giảm nhờ Turnstile/email async), OAuth auto-link note, Turnstile fetch timeout. Production cần: Google OAuth creds, Resend key, Turnstile key.
+1. ~~**8A Auth — XONG TOÀN BỘ 14 task (Phase A-D + CP4)**~~ `packages/auth` (12 module, 60 test) + `apps/web` (17 route auth, 5 page vi, auth-guard, 4 guard test). ADR `docs/adr/0004-auth.md`. **Repo: 139 test pass, typecheck sạch, web build pass.** Còn lại CP5 `/ship` chặn bởi **creds** (Resend key, Turnstile key, Google OAuth creds, Redis thật cho rate-limit) + impl `ResendEmailSender` (hiện Noop). Nợ low: Turnstile fetch timeout, register/reset timing-enum (đã giảm nhờ Turnstile/email async). **auth-guard** (`apps/web/lib/auth-guard.ts`) dùng cho mọi module sau: `await requireUser()` trong server component / `getCurrentUser()` trong route.
 2. **8B Workspace/Team RBAC** — bảng `workspaces`/`workspace_members` đã có; cần logic invite/role/permission. Multi-tenant `workspace_id`.
 3. **8D QR core** (tạo/list/edit/dup/bulk) + **8E design** + **8C Dashboard**. Edit destination → gọi `updateQrDestination` (đã có) + route.
 4. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
@@ -123,7 +123,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 
 ### Thứ tự dependency MVP (roadmap §03)
 `Auth → Workspace/RBAC → QR core → Redirect edge(✅) → Scan pipeline(✅) → Analytics → Billing(✅) → Admin`
-→ Đường tới hạn còn lại: **Auth → Workspace → QR core → Dashboard/Analytics UI → Admin**.
+→ Auth(✅) → Đường tới hạn còn lại: **Workspace/RBAC → QR core → Dashboard/Analytics UI → Admin**.
 
 ---
 
