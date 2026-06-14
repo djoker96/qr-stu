@@ -24,7 +24,7 @@ export function generateToken(length = 32): TokenPair {
   const bytes = randomBytes(length);
   let raw = "";
   for (let i = 0; i < length; i++) {
-    raw += ALPHABET[bytes[i] % ALPHABET.length];
+    raw += ALPHABET[bytes[i]! % ALPHABET.length];
   }
   return { raw, hash: hashToken(raw) };
 }
