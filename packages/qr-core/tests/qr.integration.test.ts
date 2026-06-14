@@ -1,0 +1,170 @@
+import { test, expect, describe, beforeEach, afterAll } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { eq, and } from "drizzle-orm";
+import postgres from "postgres";
+import { schema } from "@qr/db";
+import {
+  createStatic,
+  createDynamic,
+  getQr,
+  listQr,
+  updateQr,
+  duplicateQr,
+  QuotaExceededError,
+  QrNotFoundError,
+} from "../src/qr.ts";
+import { updateDestination, setStatus } from "../src/destination.ts";
+import type { CacheSync, CachedQrPayload } from "../src/cache.ts";
+
+const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const sql = postgres(url, { max: 1 });
+const db = drizzle(sql, { schema });
+async function reachable() {
+  try {
+    await sql`select 1`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+const HAS_DB = await reachable();
+const d = HAS_DB ? describe : describe.skip;
+
+class SpyCache implements CacheSync {
+  puts: { slug: string; qr: CachedQrPayload }[] = [];
+  invalidations: string[] = [];
+  async put(slug: string, qr: CachedQrPayload) {
+    this.puts.push({ slug, qr });
+  }
+  async invalidate(slug: string) {
+    this.invalidations.push(slug);
+  }
+}
+
+let wsA: string;
+let wsB: string;
+let owner: string;
+
+beforeEach(async () => {
+  if (!HAS_DB) return;
+  await sql`TRUNCATE qr_scan_events, qr_destinations, qr_codes, subscriptions, workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
+  const [u] = await db.insert(schema.users).values({ email: "o@x.vn" }).returning();
+  owner = u!.id;
+  const [a] = await db.insert(schema.workspaces).values({ name: "A", ownerId: owner }).returning();
+  const [b] = await db.insert(schema.workspaces).values({ name: "B", ownerId: owner }).returning();
+  wsA = a!.id;
+  wsB = b!.id;
+  // wsA = free (limit 3 dynamic), wsB = pro
+  await db.insert(schema.subscriptions).values({ workspaceId: wsA, planTier: "free", status: "active" });
+  await db.insert(schema.subscriptions).values({ workspaceId: wsB, planTier: "pro", status: "active" });
+});
+afterAll(async () => {
+  await sql.end();
+});
+
+d("qr core create/get/list/update/duplicate (Task 6)", () => {
+  test("createStatic encode + draft, no slug", async () => {
+    const qr = await createStatic(db, { workspaceId: wsA, name: "WiFi nhà", contentType: "wifi", content: { ssid: "Net", auth: "WPA", password: "p" } });
+    expect(qr.type).toBe("static");
+    expect(qr.status).toBe("draft");
+    expect(qr.slug).toBeNull();
+  });
+
+  test("createStatic nội dung sai → throw", async () => {
+    expect(createStatic(db, { workspaceId: wsA, name: "x", contentType: "url", content: { url: "bad" } })).rejects.toThrow();
+  });
+
+  test("createDynamic → slug + destination + KV put + active", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Promo", destination: "https://x.vn/p" });
+    expect(qr.type).toBe("dynamic");
+    expect(qr.status).toBe("active");
+    expect(qr.slug).toBeTruthy();
+    expect(cache.puts.length).toBe(1);
+    expect(cache.puts[0]!.qr.destination).toBe("https://x.vn/p");
+    const [dest] = await db.select().from(schema.qrDestinations).where(eq(schema.qrDestinations.qrId, qr.id));
+    expect(dest!.isCurrent).toBe(true);
+  });
+
+  test("quota gate: free limit 3 dynamic → cái thứ 4 bị chặn", async () => {
+    const cache = new SpyCache();
+    for (let i = 0; i < 3; i++) {
+      await createDynamic(db, cache, { workspaceId: wsA, name: `D${i}`, destination: "https://x.vn" });
+    }
+    expect(createDynamic(db, cache, { workspaceId: wsA, name: "D4", destination: "https://x.vn" })).rejects.toThrow(QuotaExceededError);
+  });
+
+  test("password dynamic → lưu hash, không plaintext", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "P", destination: "https://x.vn", password: "secret" });
+    expect(qr.passwordHash).toBeTruthy();
+    expect(qr.passwordHash).not.toContain("secret");
+    expect(qr.passwordSalt).toBeTruthy();
+  });
+
+  test("listQr filter type + search + paginate", async () => {
+    const cache = new SpyCache();
+    await createStatic(db, { workspaceId: wsA, name: "Alpha static", contentType: "text", content: { text: "x" } });
+    await createDynamic(db, cache, { workspaceId: wsA, name: "Beta dynamic", destination: "https://x.vn" });
+    const dyn = await listQr(db, wsA, { type: "dynamic" });
+    expect(dyn.total).toBe(1);
+    const search = await listQr(db, wsA, { search: "Alpha" });
+    expect(search.total).toBe(1);
+  });
+
+  test("cross-workspace: getQr wsB không thấy QR của wsA", async () => {
+    const qr = await createStatic(db, { workspaceId: wsA, name: "x", contentType: "text", content: { text: "x" } });
+    expect(getQr(db, wsB, qr.id)).rejects.toThrow(QrNotFoundError);
+  });
+
+  test("updateQr đổi tên/tags; gỡ password bằng null", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "P", destination: "https://x.vn", password: "s" });
+    await updateQr(db, wsA, qr.id, { name: "Đổi tên", tags: ["sale"], password: null });
+    const updated = await getQr(db, wsA, qr.id);
+    expect(updated.name).toBe("Đổi tên");
+    expect(updated.tags).toEqual(["sale"]);
+    expect(updated.passwordHash).toBeNull();
+  });
+
+  test("duplicate dynamic → QR mới slug khác, KV put", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Orig", destination: "https://x.vn/o" });
+    const dup = await duplicateQr(db, cache, wsA, qr.id);
+    expect(dup.id).not.toBe(qr.id);
+    expect(dup.slug).not.toBe(qr.slug);
+    expect(dup.name).toContain("copy");
+  });
+});
+
+d("destination + setStatus (Task 7)", () => {
+  test("updateDestination giữ history + KV put link mới", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "P", destination: "https://old.vn" });
+    await updateDestination(db, cache, wsA, qr.id, "https://new.vn");
+    const dests = await db.select().from(schema.qrDestinations).where(eq(schema.qrDestinations.qrId, qr.id));
+    expect(dests.length).toBe(2);
+    expect(dests.filter((x) => x.isCurrent).length).toBe(1);
+    expect(cache.puts.at(-1)!.qr.destination).toBe("https://new.vn");
+  });
+
+  test("setStatus pause/archive → cập nhật status + KV", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "P", destination: "https://x.vn" });
+    await setStatus(db, cache, wsA, qr.id, "paused");
+    expect((await getQr(db, wsA, qr.id)).status).toBe("paused");
+    await setStatus(db, cache, wsA, qr.id, "archived");
+    const archived = await getQr(db, wsA, qr.id);
+    expect(archived.status).toBe("archived");
+    expect(archived.archivedAt).not.toBeNull();
+    expect(cache.puts.at(-1)!.qr.status).toBe("archived");
+  });
+
+  test("archive giải phóng quota (free lại tạo được)", async () => {
+    const cache = new SpyCache();
+    const qrs = [];
+    for (let i = 0; i < 3; i++) qrs.push(await createDynamic(db, cache, { workspaceId: wsA, name: `D${i}`, destination: "https://x.vn" }));
+    await setStatus(db, cache, wsA, qrs[0]!.id, "archived");
+    await expect(createDynamic(db, cache, { workspaceId: wsA, name: "D4", destination: "https://x.vn" })).resolves.toBeDefined();
+  });
+});

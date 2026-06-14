@@ -1,0 +1,270 @@
+import { eq, and, ne, count, ilike, gte, lte, asc, desc, sql } from "drizzle-orm";
+import type { Db } from "@qr/db";
+import { schema } from "@qr/db";
+import { getLimits, canCreateDynamicQr, type Tier } from "@qr/billing-core";
+import { encodeContent, type ContentFields } from "./content.ts";
+import { ensureUniqueSlug } from "./slug.ts";
+import { hashQrPassword } from "./password.ts";
+import { buildCachePayload, type CacheSync } from "./cache.ts";
+
+type QrRow = typeof schema.qrCodes.$inferSelect;
+
+export class QuotaExceededError extends Error {
+  constructor(public limit: number) {
+    super(`vượt giới hạn Dynamic QR của gói (${limit})`);
+    this.name = "QuotaExceededError";
+  }
+}
+export class QrNotFoundError extends Error {
+  constructor(public qrId: string) {
+    super(`QR không tồn tại trong workspace: ${qrId}`);
+    this.name = "QrNotFoundError";
+  }
+}
+
+async function workspaceTier(db: Db, workspaceId: string): Promise<Tier> {
+  const [sub] = await db
+    .select({ tier: schema.subscriptions.planTier })
+    .from(schema.subscriptions)
+    .where(eq(schema.subscriptions.workspaceId, workspaceId))
+    .limit(1);
+  return (sub?.tier as Tier) ?? "free";
+}
+
+// Đếm Dynamic QR đang "sống" (không archived) — dùng cho quota (Free=3, ...).
+async function liveDynamicCount(db: Db, workspaceId: string): Promise<number> {
+  const [r] = await db
+    .select({ c: count() })
+    .from(schema.qrCodes)
+    .where(
+      and(
+        eq(schema.qrCodes.workspaceId, workspaceId),
+        eq(schema.qrCodes.type, "dynamic"),
+        ne(schema.qrCodes.status, "archived"),
+      ),
+    );
+  return r?.c ?? 0;
+}
+
+export interface CreateStaticInput {
+  workspaceId: string;
+  name: string;
+  contentType: string;
+  content: ContentFields;
+  description?: string;
+  tags?: string[];
+  design?: Record<string, unknown>;
+}
+
+// Static QR: encode nội dung cố định, status=draft, không slug.
+export async function createStatic(db: Db, input: CreateStaticInput): Promise<QrRow> {
+  encodeContent(input.contentType, input.content); // validate (throw nếu sai)
+  const [qr] = await db
+    .insert(schema.qrCodes)
+    .values({
+      workspaceId: input.workspaceId,
+      type: "static",
+      status: "draft",
+      name: input.name,
+      description: input.description ?? null,
+      contentType: input.contentType,
+      content: input.content,
+      tags: input.tags ?? [],
+      design: input.design ?? {},
+    })
+    .returning();
+  return qr!;
+}
+
+export interface CreateDynamicInput {
+  workspaceId: string;
+  name: string;
+  destination: string;
+  description?: string;
+  tags?: string[];
+  design?: Record<string, unknown>;
+  expiresAt?: Date;
+  scanLimit?: number;
+  password?: string;
+  fallbackUrl?: string;
+}
+
+// Dynamic QR: quota gate → slug unique → insert qr + destination current → KV put (transaction).
+export async function createDynamic(
+  db: Db,
+  cache: CacheSync,
+  input: CreateDynamicInput,
+): Promise<QrRow> {
+  const limits = getLimits(await workspaceTier(db, input.workspaceId));
+
+  return db.transaction(async (tx) => {
+    const dynamicQrCount = await liveDynamicCount(tx as unknown as Db, input.workspaceId);
+    if (!canCreateDynamicQr({ dynamicQrCount, scanCount: 0 }, limits)) {
+      throw new QuotaExceededError(limits.dynamicQrLimit);
+    }
+    const slug = await ensureUniqueSlug(tx as unknown as Db);
+    const pw = input.password ? hashQrPassword(input.password) : null;
+
+    const [qr] = await tx
+      .insert(schema.qrCodes)
+      .values({
+        workspaceId: input.workspaceId,
+        type: "dynamic",
+        status: "active",
+        name: input.name,
+        description: input.description ?? null,
+        contentType: "url",
+        content: { url: input.destination },
+        slug,
+        tags: input.tags ?? [],
+        design: input.design ?? {},
+        expiresAt: input.expiresAt ?? null,
+        scanLimit: input.scanLimit ?? null,
+        passwordHash: pw?.hash ?? null,
+        passwordSalt: pw?.salt ?? null,
+        fallbackUrl: input.fallbackUrl ?? null,
+      })
+      .returning();
+    await tx
+      .insert(schema.qrDestinations)
+      .values({ qrId: qr!.id, url: input.destination, isCurrent: true });
+
+    await cache.put(slug, buildCachePayload(qr!, input.destination));
+    return qr!;
+  });
+}
+
+export async function getQr(db: Db, workspaceId: string, qrId: string): Promise<QrRow> {
+  const [qr] = await db
+    .select()
+    .from(schema.qrCodes)
+    .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)))
+    .limit(1);
+  if (!qr) throw new QrNotFoundError(qrId);
+  return qr;
+}
+
+export interface ListOptions {
+  search?: string;
+  type?: "static" | "dynamic";
+  status?: QrRow["status"];
+  tag?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+  sort?: "createdAt" | "name" | "expiresAt";
+  order?: "asc" | "desc";
+  page?: number;
+  pageSize?: number;
+}
+
+// List scope workspace + search/filter/sort/paginate. (scanCount sort = analytics 8G, defer.)
+export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}) {
+  const conds = [eq(schema.qrCodes.workspaceId, workspaceId)];
+  if (opts.search) conds.push(ilike(schema.qrCodes.name, `%${opts.search}%`));
+  if (opts.type) conds.push(eq(schema.qrCodes.type, opts.type));
+  if (opts.status) conds.push(eq(schema.qrCodes.status, opts.status));
+  if (opts.tag) conds.push(sql`${schema.qrCodes.tags} ? ${opts.tag}`); // jsonb contains key
+  if (opts.dateFrom) conds.push(gte(schema.qrCodes.createdAt, opts.dateFrom));
+  if (opts.dateTo) conds.push(lte(schema.qrCodes.createdAt, opts.dateTo));
+  const where = and(...conds);
+
+  const sortCol =
+    opts.sort === "name"
+      ? schema.qrCodes.name
+      : opts.sort === "expiresAt"
+        ? schema.qrCodes.expiresAt
+        : schema.qrCodes.createdAt;
+  const orderBy = opts.order === "asc" ? asc(sortCol) : desc(sortCol);
+
+  const page = Math.max(1, opts.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 20));
+
+  const [items, [total]] = await Promise.all([
+    db.select().from(schema.qrCodes).where(where).orderBy(orderBy).limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ c: count() }).from(schema.qrCodes).where(where),
+  ]);
+  return { items, total: total?.c ?? 0, page, pageSize };
+}
+
+export interface UpdateQrInput {
+  name?: string;
+  description?: string | null;
+  design?: Record<string, unknown>;
+  tags?: string[];
+  expiresAt?: Date | null;
+  scanLimit?: number | null;
+  fallbackUrl?: string | null;
+  password?: string | null; // null = gỡ password
+}
+
+// Update field hồ sơ/rule (KHÔNG đổi destination/status — dùng hàm riêng ở destination.ts).
+export async function updateQr(
+  db: Db,
+  workspaceId: string,
+  qrId: string,
+  patch: UpdateQrInput,
+): Promise<void> {
+  await getQr(db, workspaceId, qrId); // scope + tồn tại
+  const set: Record<string, unknown> = { updatedAt: new Date() };
+  if (patch.name !== undefined) set.name = patch.name;
+  if (patch.description !== undefined) set.description = patch.description;
+  if (patch.design !== undefined) set.design = patch.design;
+  if (patch.tags !== undefined) set.tags = patch.tags;
+  if (patch.expiresAt !== undefined) set.expiresAt = patch.expiresAt;
+  if (patch.scanLimit !== undefined) set.scanLimit = patch.scanLimit;
+  if (patch.fallbackUrl !== undefined) set.fallbackUrl = patch.fallbackUrl;
+  if (patch.password !== undefined) {
+    if (patch.password === null) {
+      set.passwordHash = null;
+      set.passwordSalt = null;
+    } else {
+      const pw = hashQrPassword(patch.password);
+      set.passwordHash = pw.hash;
+      set.passwordSalt = pw.salt;
+    }
+  }
+  await db
+    .update(schema.qrCodes)
+    .set(set)
+    .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)));
+}
+
+// Clone cấu hình → QR mới draft (slug mới nếu dynamic). KHÔNG copy password/destination history.
+export async function duplicateQr(
+  db: Db,
+  cache: CacheSync,
+  workspaceId: string,
+  qrId: string,
+): Promise<QrRow> {
+  const src = await getQr(db, workspaceId, qrId);
+  if (src.type === "static") {
+    const [qr] = await db
+      .insert(schema.qrCodes)
+      .values({
+        workspaceId,
+        type: "static",
+        status: "draft",
+        name: `${src.name} (copy)`,
+        description: src.description,
+        contentType: src.contentType,
+        content: src.content,
+        tags: src.tags,
+        design: src.design,
+      })
+      .returning();
+    return qr!;
+  }
+  // dynamic → reuse createDynamic (slug mới, status active, KV put)
+  const destination = (src.content as { url?: string }).url ?? "";
+  return createDynamic(db, cache, {
+    workspaceId,
+    name: `${src.name} (copy)`,
+    destination,
+    description: src.description ?? undefined,
+    tags: src.tags,
+    design: src.design,
+    expiresAt: src.expiresAt ?? undefined,
+    scanLimit: src.scanLimit ?? undefined,
+    fallbackUrl: src.fallbackUrl ?? undefined,
+  });
+}
