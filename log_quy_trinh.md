@@ -1,0 +1,167 @@
+# Log Quy Trình — xQRcode (QR Code SaaS)
+
+> Nhật ký toàn bộ công việc đã làm, theo thứ tự thời gian. Dùng để bàn giao: bất cứ ai đọc file này biết **đã làm đến đâu, làm thế nào, vì sao**.
+>
+> **Quy ước:** mỗi khi hoàn thành 1 task/module, **append 1 entry mới** vào cuối mục tương ứng (hoặc thêm dòng vào bảng commit). Template ở cuối file. Cập nhật song song `HANDOVER.md` (trạng thái hiện tại) và file này (lịch sử).
+
+---
+
+## 0. Quy trình áp dụng (spec-driven, TDD)
+
+Mỗi module đi qua 4 phase **gated**:
+```
+SPECIFY (spec) → PLAN (plan) → TASKS (tasks) → IMPLEMENT (build + TDD)
+```
+- Output docs: `specs/<module>.{spec,plan,tasks}.md` + `docs/adr/000X-<module>.md`.
+- **Checkpoint (CP):** CP1 migrate sạch · CP2 core coverage · CP3 integration · **CP4 security-auditor audit** · CP5 `/ship`.
+- **TDD bắt buộc:** test RED trước → impl → GREEN. Integration ưu tiên Postgres thật (test tự `describe.skip` nếu DB không reachable).
+- Module rủi ro tiền/bảo mật → security audit tại CP4 (OWASP).
+- Stack: Bun workspaces monorepo · Next 16 (`apps/web`) · CF Workers (`apps/redirect`) · Postgres+Drizzle (`packages/db`) · Redis. Chi tiết: `docs/` + `HANDOVER.md`.
+
+---
+
+## 1. Nền tảng — Scaffold + Billing core (2026-06-14)
+
+| Commit | Nội dung |
+|---|---|
+| `9f13e15` | Scaffold monorepo Bun workspaces + billing core (schema, ingest) |
+| `a8a8969` | Billing: invoice + route checkout/webhook; đổi tên dự án → xQRcode |
+
+- DB schema khởi tạo (Drizzle), Postgres qua docker-compose (`xqrcode-postgres`/`xqrcode-redis`).
+- Billing core: plans + proration, state machine (grace 3d), quota, PaymentSession TTL 10', webhook idempotency `(gateway,event_id)`, invoice, API routes. Tiền = integer minor unit (đồng VND).
+- StubAdapter cho VNPAY/MoMo/ZaloPay (chờ creds thật — KHÔNG tự chế chữ ký).
+
+---
+
+## 2. Redirect service 8F (2026-06-14) — edge <500ms
+
+| Commit | Task |
+|---|---|
+| `7ac5ccb` | HANDOVER + spec |
+| `e5d6fe8` | plan + tasks (8 task, Miniflare TDD) |
+| `c04e665` | Task 1-2: visitor hash (no raw IP) + bot filter |
+| `decae23` | Task 3-4: KV cache + origin warm API |
+| `9a260ee` | Task 5: hot path fetch handler (302, 0 DB call khi hit) |
+| `1e3a3f8` | Task 6: scan queue consumer → `qr_scan_events` |
+| `9dc8b87` | Task 7-8: cache invalidation hook + brand status page |
+| `c22e6ae` | HANDOVER update — 67 test |
+
+- Edge → queue → consumer → DB. `visitor_hash`=hash(IP+UA+daily salt), KHÔNG lưu IP thô.
+- Bot/over-quota: vẫn redirect, không tính quota.
+- **Nợ deploy (8F):** tạo KV namespace + Queue thật, impl `CacheSync` gọi CF KV REST, đo p95 <500ms.
+
+---
+
+## 3. Auth & Account 8A (2026-06-14) — `packages/auth` + `apps/web`
+
+Spec/plan/tasks: `specs/auth.*` · ADR: `docs/adr/0004-auth.md` · Persona: security-auditor.
+
+| Commit | Task | CP |
+|---|---|---|
+| `fb686a4` | spec + plan + tasks | — |
+| `6d73e29` | Task 1: mở rộng `users` + 7 bảng auth, migrate | CP1 |
+| `f8e6f6f` | Task 2-5: password (argon2id), tokens (sha256+TTL+one-time), session (sliding 30d), ratelimit | CP2 |
+| `95dcc26` | Task 6,7,10: register+verify, login+2FA gate, TOTP (RFC6238) + backup codes | — |
+| `833f02d` | Task 8,9,11: reset (revoke-all), magic link, OAuth Google | — |
+| `46c619e` | **CP4 fix:** atomic token consume, backup-code txn lock, 2FA + IP rate-limit | CP4 |
+| `ddf4b2f` | Task 12,13: profile + session mgmt + soft delete/export | — |
+| `529107e` | Task 14: routes + `auth-guard` + UI (17 route, 5 page) | — |
+| `61ea812` | ADR 0004 + HANDOVER — 14/14 task |
+
+- **Quyết định:** Custom Lucia-style; argon2id; token hash sha256; session DB-only sliding 30d cookie httpOnly+secure+SameSite; 2FA TOTP+backup; magic link + password coexist; chống user-enumeration.
+- **CP4 audit:** fix thật (atomic one-time consume, 2FA brute-force limit, IP rate-limit); từ chối 2 false-positive (token `<=` expiry đúng; argon2 catch cố ý).
+- **Test:** 60 (packages/auth) + guard. **Blocker prod:** Resend key, Turnstile key, Google OAuth creds, Redis thật (giờ MemoryRateStore + Noop email).
+
+---
+
+## 4. Workspace & Team RBAC 8B (2026-06-14) — `packages/workspace`
+
+Spec/plan/tasks: `specs/workspace-rbac.*` · ADR: `docs/adr/0005-workspace-rbac.md` · Persona: security-auditor.
+
+| Commit | Task | CP |
+|---|---|---|
+| `5564669` | spec (7/7 chốt) | — |
+| `ce187b3` | plan + tasks (8 task) | — |
+| `a8a3877` | Task 1: `workspace_invites` + `audit_logs`, migrate | CP1 |
+| `2c79297` | Task 2-4: permissions matrix + workspace core + audit | CP2 |
+| `6ce72f9` | Task 5-6: invite/accept (seat-limit, one-time) + role/remove/transfer (last-owner) | CP3 |
+| `237c23c` | Task 7-8: workspace-guard (IDOR-safe) + routes + UI | — |
+| `5ef5442` | **CP4 fix:** ForbiddenError→403, requireMembership tường minh, last-owner atomic (txn+FOR UPDATE) | CP4 |
+| `a1d3ee4` | ADR 0005 + HANDOVER — 8/8 task |
+
+- **Quyết định:** static permission matrix (5 role) · tenant isolation = cột `workspace_id` + app guard · 1 owner + transfer · invite token sha256 one-time · seat-limit = members+pending ≤ `plans.teamSeats` · auto-tạo workspace cá nhân (nợ hook 8A).
+- **CP4 audit:** tenant isolation/IDOR clean; fix info-leak + last-owner race.
+- **Test:** 32 (packages/workspace) + 3 guard. Guard tái dùng: `requireMembership(userId, wsId, action)`.
+
+---
+
+## 5. QR Management Core 8D (2026-06-14) — `packages/qr-core`
+
+Spec/plan/tasks: `specs/qr-core.*` · ADR: `docs/adr/0006-qr-core.md`.
+
+| Commit | Task | CP |
+|---|---|---|
+| `4a5e7f8` | spec (7/7 chốt — sha256 password, archive-dynamic delete) | — |
+| `ae0570d` | plan (C1-C9) | — |
+| `f290c09` | tasks (9 task) | — |
+| `341ca0a` | Task 1: mở rộng `qr_codes` (+10 cột), migrate | CP1 |
+| `7a0deb6` | Task 2-5: content encode (7 loại) + slug + password sha256 + cache payload | CP2 |
+| `b01df7e` | Task 6-8: CRUD + quota gate + destination/status (KV) + bulk | CP3 |
+| `a28f009` | Task 9: routes + UI (7 route) | — |
+| `ff2557a` | **CP4 fix:** redact passwordHash/salt khỏi API (toPublicQr) | CP4 |
+| `186d52f` | ADR 0006 + HANDOVER — 9/9 task |
+
+- **Quyết định (user chốt):** password QR = **sha256+salt** (edge nhanh); delete = **archive cho dynamic / hard-delete draft+static**. Content MVP 7 loại; folder/campaign defer.
+- Dynamic QR: quota gate (`canCreateDynamicQr`) + slug + KV put trong transaction. Đổi destination giữ history + đẩy KV.
+- **CP4 audit:** tenant isolation/IDOR clean, quota transactional; fix info-leak password hash.
+- **Test:** 38 (packages/qr-core). **Nợ:** KV thật + enforce expire/scan/password ở edge (8F deploy); scanCount sort (8G).
+
+---
+
+## 6. Design System + App Shell + Dashboard 8C (2026-06-15) — `apps/web`
+
+| Commit | Nội dung |
+|---|---|
+| `354fa92` | Design system (shadcn lime-green) + app shell + Dashboard |
+| `9e95ab1` | HANDOVER update |
+
+- Nguồn design: bundle Claude Design (claude.ai/design) — `QR Dashboard (shadcn).html` + chat intent (đọc trong bundle tar).
+- **shadcn/ui** init (base-ui primitives): button/card/badge/table/avatar/input/label/separator/dropdown-menu + `cn` + `components.json`. **Lưu ý:** Button không có `asChild` → link-button dùng `buttonVariants()` trên `<Link>`.
+- **Token lime-green** (zinc base, oklch) light/dark + `@theme inline` + Geist/Geist Mono + no-flash dark mode (`app/layout.tsx`).
+- **App shell** `app/(app)/layout.tsx`: `AppSidebar` (workspace switcher + nav + plan/quota) + `AppTopbar`. Mọi trang `(app)` tự có shell.
+- **Dashboard** `/dashboard` (`lib/dashboard.ts`): 4 stat + AreaChart 14d + quota + top-QR + attention — **dữ liệu thật** từ active workspace.
+- **Verify:** build + monorepo typecheck + 205 test; seed user+ws qua API → GET `/dashboard` render đủ section (end-to-end thật).
+- **Quyết định (user chốt):** shadcn thật (không port-CSS) · design flow **hybrid** (màn phức tạp user gửi design, màn đơn giản tự code).
+- **NỢ:** retrofit trang cũ (auth/workspace/qr list+create) sang shadcn components (hiện Tailwind thô, vẫn chạy trong shell).
+
+---
+
+## Tổng test theo mốc
+
+| Mốc | Tổng test pass |
+|---|---|
+| Redirect 8F xong | 67 |
+| Auth 8A xong | ~127 |
+| Workspace 8B xong | 167 |
+| QR core 8D xong | 205 |
+| Design system + Dashboard | 205 (UI verify end-to-end) |
+
+Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`.
+
+---
+
+## Template entry (dùng cho lần sau)
+
+```
+## N. <Tên module / việc> (YYYY-MM-DD)
+
+| Commit | Task | CP |
+|---|---|---|
+| `<hash>` | <mô tả> | <CPx> |
+
+- Quyết định: ...
+- CP4 audit (nếu có): ...
+- Test: <số> · Nợ: ...
+```
+
+> Sau mỗi task: (1) commit, (2) thêm dòng commit vào bảng module ở trên hoặc tạo mục mới, (3) cập nhật `HANDOVER.md` mục "đã xong" + "việc tiếp theo".

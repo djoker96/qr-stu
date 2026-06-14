@@ -78,8 +78,14 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 ---
 
 ## 5. Đã xong (code + test chạy thật)
+> Lịch sử chi tiết từng task/commit: **`log_quy_trinh.md`** (cập nhật sau mỗi task). Tổng test toàn repo hiện tại: **205 pass**, monorepo typecheck sạch, web build pass.
+
 | Hạng mục | Trạng thái |
 |---|---|
+| **Auth 8A** (`packages/auth`) 14/14 task + CP4 | ✅ 60 test — argon2id, session, 2FA, OAuth, reset, magic link, soft-delete |
+| **Workspace/RBAC 8B** (`packages/workspace`) 8/8 + CP4 | ✅ 32 test — RBAC matrix, invite/role/transfer, tenant isolation, audit |
+| **QR core 8D** (`packages/qr-core`) 9/9 + CP4 | ✅ 38 test — static/dynamic CRUD, quota, destination/status KV, bulk |
+| **Design system + Shell + Dashboard 8C** (`apps/web`) | ✅ shadcn lime-green, app shell, `/dashboard` dữ liệu thật (verify e2e) |
 | Phase 0 monorepo scaffold | ✅ web build pass |
 | DB schema (14 bảng) | ✅ migrate thật vào Postgres (thêm `invoices`) |
 | **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration Postgres) |
