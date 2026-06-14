@@ -12,8 +12,14 @@
     "apps/redirect": {
       "name": "@qr/redirect",
       "version": "0.0.0",
+      "dependencies": {
+        "@qr/billing-core": "workspace:*",
+        "@qr/db": "workspace:*",
+      },
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20250101.0",
+        "drizzle-orm": "^0.38.3",
+        "postgres": "^3.4.5",
         "typescript": "^5.7.3",
         "wrangler": "^3.99.0",
       },

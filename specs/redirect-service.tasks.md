@@ -83,10 +83,10 @@
 **Acceptance:**
 - [ ] Event → 1 row qr_scan_events đúng field.
 - [ ] is_bot=true: lưu nhưng usage_counters.scan KHÔNG tăng.
-**Verify:** e2e real Postgres (gửi event giả → query bảng).
+**Verify:** ✅ e2e real Postgres — non-bot→lưu event+quota+1 (parse UA device/os), bot→lưu nhưng quota giữ nguyên, vượt quota free(1000)→capped, QR không tồn tại→bỏ qua. **4/4 pass**.
 **Dependencies:** Task 5
 **Files:** `apps/redirect/src/scan-consumer.ts`, `tests/consumer.integration.test.ts`
-**Scope:** M
+**Scope:** M — ✅ **done** (dùng `@qr/billing-core` shouldCountScan/getLimits)
 
 > **CP3 (sau 5):** Miniflare hot path pass + 0-DB-call assert → web-performance-auditor p95.
 > **CP4 (sau 6):** scan tới Postgres + bot không tính quota.
