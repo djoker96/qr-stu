@@ -154,6 +154,27 @@ export const usageCounters = pgTable(
   (t) => [uniqueIndex("usage_ws_period_uq").on(t.workspaceId, t.period)],
 );
 
+export interface InvoiceTaxInfo {
+  companyName?: string;
+  taxCode?: string; // MST
+  address?: string;
+  email?: string;
+}
+
+export const invoices = pgTable("invoices", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  paymentId: uuid("payment_id")
+    .notNull()
+    .references(() => payments.id),
+  number: text("number").notNull().unique(),
+  amount: integer("amount").notNull(), // integer minor unit
+  taxInfo: jsonb("tax_info").$type<InvoiceTaxInfo>().notNull().default({}),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ---------- QR core ----------
 export const qrCodes = pgTable(
   "qr_codes",

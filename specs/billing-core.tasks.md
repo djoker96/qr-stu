@@ -168,19 +168,20 @@
 | 3 plans + proration | ✅ done | `prorationCredit`/`upgradeAmountDue` + test |
 | 4 state machine | ✅ done | reject nhảy bậc, grace 3d |
 | 5 quota enforce | ✅ done | canCreateDynamicQr / shouldCountScan |
-| 6 PaymentSession TTL | ✅ done (pure) | TTL 10' + isExpired (clock inject); phần persist DB defer |
+| 6 PaymentSession TTL | ✅ done | TTL 10' + isExpired (clock inject) + `prepareCheckout` persist DB (integration test) |
 | 7 adapter VNPAY | ⛔ blocked | cần spec chữ ký + sandbox creds VNPAY |
 | 8 adapter MoMo | ⛔ blocked | cần creds MoMo |
 | 9 adapter ZaloPay | ⛔ blocked | cần creds ZaloPay |
 | 10 webhook ingest | ✅ **done** | idempotency insert-first + reconciliation Q4; **integration test real Postgres 5/5 pass** (duplicate→1 side-effect, amount mismatch→refund, fail→ignore) |
-| 11 invoice | ⏸ chờ 10 | |
-| 12 routes | ⏸ chờ 6,10,11 | |
+| 11 invoice | ✅ **done** | `createInvoice` + `invoiceNumber` (INV-YYYYMM-xxxxxx) + tax info §8N.6; integration test |
+| 12 routes | ✅ **done** | `POST /api/checkout` (tạo session + render QR), `POST /api/webhooks/[gateway]` (verify→ingest, idempotent 200, sig sai→400). Adapter registry + stub (501 cho chưa-impl). Web build pass. |
 
-**Test:** 31/31 pass (26 unit + 5 integration real Postgres), typecheck sạch (db, billing-core, qr, redirect, web build). Postgres+Redis qua `docker-compose.yml`.
+**Test:** 34/34 pass (29 unit + 5 integration real Postgres), typecheck sạch (db, billing-core, qr, redirect), **web build pass** (routes `/api/checkout`, `/api/webhooks/[gateway]`). Postgres+Redis qua `docker-compose.yml`.
 
 ## Blocker còn lại
-1. **Sandbox creds + docs chữ ký** VNPAY/MoMo/ZaloPay → Task 7-9 adapter (KHÔNG tự bịa scheme HMAC — rủi ro bảo mật).
-2. Task 11 (invoice), 12 (routes) build được tiếp — chưa làm.
+1. **Sandbox creds + docs chữ ký** VNPAY/MoMo/ZaloPay → Task 7-9 adapter (KHÔNG tự bịa scheme HMAC). Route webhook trả 501 `adapter_not_implemented` cho tới khi có adapter thật.
 
 ## Next
-`/build` Task 7-9 khi có creds; Task 11-12 bất cứ lúc nào. Module tiền bạc → security-auditor review tại CP4. `/ship` tại CP5.
+- Task 7-9 adapter khi có creds (thay StubAdapter trong `payment/adapters/registry.ts`).
+- CP4 **security-auditor audit** webhook ingest (OWASP + payment + signature).
+- CP5 `/ship` GO/NO-GO trước production.
