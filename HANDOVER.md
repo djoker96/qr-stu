@@ -81,37 +81,49 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | Hạng mục | Trạng thái |
 |---|---|
 | Phase 0 monorepo scaffold | ✅ web build pass |
-| DB schema (13 bảng) | ✅ migrate thật vào Postgres |
+| DB schema (14 bảng) | ✅ migrate thật vào Postgres (thêm `invoices`) |
 | **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration Postgres) |
 | — plans + proration, state machine (grace 3d), quota | ✅ |
 | — PaymentSession TTL 10', checkout service | ✅ |
 | — **webhook ingest: idempotency `(gateway,event_id)` + reconciliation Q4** | ✅ integration-tested |
 | — invoice (INV-YYYYMM-xxxxxx + tax §8N.6) | ✅ |
 | — API routes `/api/checkout`, `/api/webhooks/[gateway]` | ✅ web build pass |
+| **Redirect service (8F)** Task 1-8 TOÀN BỘ | ✅ **28/28 redirect + 5/5 web test** |
+| — visitor hash (no raw IP) + bot filter | ✅ |
+| — KV cache (hit/miss/warm/invalidate) + daily salt | ✅ |
+| — origin warm API `/api/internal/qr/[slug]` | ✅ real Postgres |
+| — hot path handler: 302, **0 DB call khi hit**, fallback/brand 410 | ✅ |
+| — scan consumer → `qr_scan_events` + quota (bot/over-quota không tính) | ✅ real Postgres |
+| — invalidation hook (updateQrDestination) + brand status page | ✅ |
+| **Scan pipeline (8G phần)** edge → queue → consumer → DB | ✅ logic + test |
 | docker-compose Postgres+Redis | ✅ |
 | Pricing page (public site phần) | ✅ |
-| Specs: billing-core (spec+plan+tasks), redirect (spec) | ✅ planning |
+| Specs: billing-core + redirect (spec+plan+tasks đầy đủ cả 2) | ✅ |
 
 ---
 
 ## 6. Blocker (cần input bên ngoài)
 1. **Billing Task 7-9** adapter VNPAY/MoMo/ZaloPay → cần **sandbox creds + docs chữ ký** từng cổng. Hiện dùng `StubAdapter` (`packages/billing-core/src/payment/adapters/registry.ts`) → route webhook trả **501 `adapter_not_implemented`**. Thay stub bằng impl HMAC thật khi có creds. **KHÔNG tự chế scheme chữ ký.**
+2. **Redirect deploy (CF)** — logic+test xong, còn: tạo KV namespace + Queue thật (`wrangler.toml` REPLACE_WITH_KV_ID); impl `CacheSync` gọi CF KV REST API (hiện interface + fake test); deploy worker + consumer; **web-performance-auditor đo p95 <500ms thật** (CP3); `/ship` (CP5).
 
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
-### Ngay (không cần creds)
-1. **Redirect service** Phase 2 Plan + Phase 3 Tasks → build (`specs/redirect-service.spec.md` đã chốt 5/5 open question). Build được + test bằng Miniflare, không cần creds.
-2. **8A Auth** — nền cho mọi module (bảng `users`/`user_sessions` cần bổ sung session table). Auth.js/Lucia: email+pass, Google, magic link, 2FA. Persona: **security-auditor**.
-3. **8B Workspace/Team RBAC** — bảng `workspaces`/`workspace_members` đã có; cần logic invite/role/permission. Multi-tenant theo `workspace_id`.
-4. **8D QR core** + **8C Dashboard** + **8E design**.
-5. **8G Analytics** scan pipeline (gắn với Redirect queue consumer).
+> 2 trục rủi ro cao nhất (Billing + Redirect) đã xong logic+test. Còn lại là module app thường + deploy.
 
-### Khi có creds
-6. Billing Task 7-9 adapter → CP4 **security-auditor audit** webhook → CP5 **`/ship`**.
+### Ngay (không cần creds) — CHƯA có spec/plan/tasks, phải `/spec` trước
+1. **8A Auth** — nền cho mọi module. Cần thêm bảng `user_sessions`. Auth.js/Lucia: email+pass, Google, magic link, 2FA. Persona: **security-auditor**.
+2. **8B Workspace/Team RBAC** — bảng `workspaces`/`workspace_members` đã có; cần logic invite/role/permission. Multi-tenant `workspace_id`.
+3. **8D QR core** (tạo/list/edit/dup/bulk) + **8E design** + **8C Dashboard**. Edit destination → gọi `updateQrDestination` (đã có) + route.
+4. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
+
+### Khi có creds / hạ tầng
+5. Billing Task 7-9 adapter (thay StubAdapter) → CP4 **security-auditor audit** → CP5 `/ship`.
+6. Redirect deploy CF (KV/Queue/CacheSync REST) → đo p95 → `/ship`.
 
 ### Thứ tự dependency MVP (roadmap §03)
-`Auth → Workspace/RBAC → QR core → Redirect edge → Scan pipeline → Analytics → Billing(✅) → Admin`
+`Auth → Workspace/RBAC → QR core → Redirect edge(✅) → Scan pipeline(✅) → Analytics → Billing(✅) → Admin`
+→ Đường tới hạn còn lại: **Auth → Workspace → QR core → Dashboard/Analytics UI → Admin**.
 
 ---
 
@@ -127,11 +139,10 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 ---
 
 ## 9. Git
-- Repo init tại project root. `agent-skills/`, `node_modules`, `next-env.d.ts` gitignored.
-- Commits gần nhất:
-  - `scaffold QR SaaS monorepo + billing core (schema, ingest)`
-  - `feat(billing): invoice + checkout/webhook API routes; rename project xQRcode`
+- Repo **local-only** (không remote) tại project root. `agent-skills/`, `node_modules`, `next-env.d.ts` gitignored.
+- Lịch sử (mới → cũ): redirect Task 7-8 → Task 6 → Task 5 → Task 3-4 → Task 1-2 → redirect plan+tasks → HANDOVER+redirect spec → billing routes+rename → scaffold.
 - Convention: TDD, commit khi feature + test xanh.
+- Bàn giao = copy folder kèm `.git`.
 
 ---
 
@@ -141,3 +152,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 - Tiền **luôn integer** (đồng) — không float.
 - Container tên `xqrcode-postgres`/`xqrcode-redis` (đã rename từ qr-*).
 - `apps/redirect/wrangler.toml` cần KV id thật khi deploy CF.
+- **Redirect consumer** (`scan-consumer.ts`) dùng postgres-js → deploy dạng Node worker, hoặc CF Queue consumer + Hyperdrive (Worker không chạy TCP postgres trực tiếp).
+- **CF KV/Queue test:** logic test bằng FakeKv/fake queue (Miniflare không bắt buộc); integration KV thật = deploy concern.
+- `CacheSync` (`apps/web/lib/qr-destination.ts`) hiện là interface — cần impl gọi CF KV REST API khi nối edge thật.
+- Tổng test toàn repo: **billing 34 + redirect 28 + web 5 = 67 pass**. Chạy cần Postgres (docker compose up).
