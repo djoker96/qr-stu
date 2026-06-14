@@ -1,0 +1,53 @@
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@qr/db";
+import { validateSession } from "@qr/auth";
+import { readSessionCookie } from "./auth/cookie.ts";
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  name: string | null;
+  emailVerifiedAt: Date | null;
+  twoFactorEnabled: boolean;
+  sessionId: string;
+}
+
+// Core thuần (testable, không phụ thuộc next/headers): token → user.
+export async function resolveUserFromToken(
+  db: ReturnType<typeof getDb>,
+  token: string | null,
+): Promise<CurrentUser | null> {
+  if (!token) return null;
+  const session = await validateSession(db, token);
+  if (!session) return null;
+
+  const [user] = await db
+    .select({
+      id: schema.users.id,
+      email: schema.users.email,
+      name: schema.users.name,
+      emailVerifiedAt: schema.users.emailVerifiedAt,
+      twoFactorEnabled: schema.users.twoFactorEnabled,
+      status: schema.users.status,
+    })
+    .from(schema.users)
+    .where(eq(schema.users.id, session.userId))
+    .limit(1);
+
+  if (!user || user.status !== "active") return null;
+  const { status: _status, ...rest } = user;
+  return { ...rest, sessionId: session.sessionId };
+}
+
+// Đọc session cookie → validate → trả user (hoặc null). Dùng trong server component / route.
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  return resolveUserFromToken(getDb(), await readSessionCookie());
+}
+
+// Bắt buộc đăng nhập — chưa login thì redirect /login.
+export async function requireUser(redirectTo = "/login"): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(redirectTo);
+  return user;
+}

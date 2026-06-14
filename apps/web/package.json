@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@qr/auth": "workspace:*",
     "@qr/billing-core": "workspace:*",
     "@qr/db": "workspace:*",
     "@qr/qr": "workspace:*",
