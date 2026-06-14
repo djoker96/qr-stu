@@ -1,13 +1,25 @@
 // Trang brand cho QR hết hạn/paused không có fallback (docs/04_decisions Q4 redirect).
-// Task 8 sẽ làm đẹp; bản tối thiểu trả HTML 410.
-export function expiredPage(): Response {
+type Reason = "expired" | "paused" | "archived" | "draft";
+
+const COPY: Record<Reason, { title: string; msg: string }> = {
+  expired: { title: "QR Code đã hết hạn", msg: "Mã QR này đã hết hiệu lực. Liên hệ người tạo để được cập nhật." },
+  paused: { title: "QR Code tạm dừng", msg: "Mã QR này đang tạm dừng. Vui lòng thử lại sau." },
+  archived: { title: "QR Code đã lưu trữ", msg: "Mã QR này không còn được sử dụng." },
+  draft: { title: "QR Code chưa kích hoạt", msg: "Mã QR này chưa sẵn sàng." },
+};
+
+export function expiredPage(reason: Reason = "expired"): Response {
+  const c = COPY[reason];
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QR hết hiệu lực</title></head>
-<body style="font-family:system-ui;text-align:center;padding:48px">
-<h1>QR Code không còn hiệu lực</h1>
-<p>Mã QR này đã hết hạn hoặc tạm dừng. Liên hệ người tạo để biết thêm.</p>
-</body></html>`;
+<title>${c.title}</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;display:flex;min-height:100vh;
+align-items:center;justify-content:center;margin:0;background:#f8fafc;color:#0f172a}
+.card{max-width:420px;text-align:center;padding:40px 28px;background:#fff;border-radius:16px;
+box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{color:#64748b;margin:0}
+.logo{font-weight:700;color:#2563eb;margin-bottom:20px}</style></head>
+<body><div class="card"><div class="logo">xQRcode</div>
+<h1>${c.title}</h1><p>${c.msg}</p></div></body></html>`;
   return new Response(html, {
     status: 410,
     headers: { "content-type": "text/html; charset=utf-8" },

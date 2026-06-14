@@ -99,23 +99,27 @@
 **Description:** Khi dynamic QR đổi destination (apps/web edit) → ghi đè KV (`putQr`) + `invalidate` cũ. Lần quét sau trỏ link mới.
 **Acceptance:**
 - [ ] Edit destination → KV cập nhật → lookup trả link mới.
-**Verify:** integration: edit → getCachedQr trả mới.
+**Verify:** ✅ integration real Postgres — đổi destination → current mới (history giữ, 1 current) + `cache.put(slug, {destination mới})`; QR không có → QrNotFoundError. **2/2 pass**.
 **Dependencies:** Task 3
-**Files:** `apps/web/app/.../qr edit handler`, test
-**Scope:** S
+**Files:** `apps/web/lib/qr-destination.ts`, `apps/web/tests/qr-destination.integration.test.ts`
+**Scope:** S — ✅ **done** (CacheSync interface; route edit thuộc 8D, impl CF KV REST sau)
 
 ### Task 8: trang brand "QR hết hạn"
 **Description:** Response HTML brand cho paused/expired (thay 410 plain).
 **Acceptance:**
 - [ ] QR expired không có fallback → trang brand (status 410, có nội dung).
-**Verify:** Miniflare test response body.
+**Verify:** ✅ test response body — expired/paused/archived/draft copy riêng, 410 HTML, có brand "xQRcode". **3/3 pass**.
 **Dependencies:** Task 5
-**Files:** `apps/redirect/src/status-page.ts` (hoặc asset), test
-**Scope:** S
+**Files:** `apps/redirect/src/status-page.ts`, `tests/status-page.test.ts`
+**Scope:** S — ✅ **done**
 
 > **CP5 (sau 7):** edit → link mới end-to-end → `/ship` trước deploy CF Worker.
 
 ---
+
+## Trạng thái build (2026-06-14)
+**Task 1-8 ✅ TẤT CẢ DONE.** Test: redirect 28/28 (visitor/bot/cache/handler/consumer/status-page) + web 5/5 (origin API + qr-destination), typecheck sạch, web build pass.
+Còn lại = deploy concern: CF KV/Queue thật, CacheSync impl gọi CF KV REST, web-performance-auditor đo p95 thật (CP3), `/ship` (CP5). Advanced rules (geo/device/A·B) = Phase 3.
 
 ## Tổng kết thứ tự
 ```

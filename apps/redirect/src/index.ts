@@ -32,7 +32,7 @@ export default {
     // QR không active -> fallback URL nếu có, else trang brand 410 (KHÔNG link chính, PRD §12.1).
     if (qr.status !== "active") {
       if (qr.fallback) return Response.redirect(qr.fallback, 302);
-      return expiredPage();
+      return expiredPage(qr.status); // qr.status đã narrow != "active"
     }
 
     const bot = isBot(req);
