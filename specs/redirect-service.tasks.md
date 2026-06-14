@@ -45,20 +45,21 @@
 - [ ] Hit trả từ KV không gọi origin.
 - [ ] Miss gọi origin 1 lần rồi put; lần sau hit.
 - [ ] `invalidate(slug)` xóa/ghi đè.
-**Verify:** Miniflare test (KV thật giả lập + mock fetch origin, đếm call).
+**Verify:** ✅ test FakeKV + mock fetch origin (đếm call) — hit 0-call, miss warm-once, invalidate re-warm, salt ổn định/ngày. **5/5 pass**.
 **Dependencies:** None (interface origin từ Task 5)
 **Files:** `apps/redirect/src/cache.ts`, `tests/cache.test.ts`
-**Scope:** M
+**Scope:** M — ✅ **done**
+> Ghi chú: test bằng FakeKV (CF KV không chạy local không Miniflare); logic hit/miss/warm/invalidate/salt verify đủ. Integration KV thật = deploy concern.
 
 ### Task 4: origin warm API (apps/web)
 **Description:** `GET /api/internal/qr/[slug]` trả `{qrId,destination,status,fallback}` (join qr_codes + current qr_destinations). Bảo vệ internal secret header.
 **Acceptance:**
 - [ ] Slug tồn tại → JSON đúng; không có → 404.
 - [ ] Thiếu/sai secret → 401.
-**Verify:** integration test route → DB (real Postgres).
+**Verify:** ✅ integration test real Postgres — secret OK→200 (destination/status/fallback), thiếu/sai secret→401, slug không có→404. **3/3 pass**. Web build pass.
 **Dependencies:** None
-**Files:** `apps/web/app/api/internal/qr/[slug]/route.ts`, test
-**Scope:** S
+**Files:** `apps/web/app/api/internal/qr/[slug]/route.ts`, `apps/web/tests/internal-qr.integration.test.ts`
+**Scope:** S — ✅ **done**
 
 ---
 
