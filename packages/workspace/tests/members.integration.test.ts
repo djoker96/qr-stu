@@ -1,0 +1,163 @@
+import { test, expect, describe, beforeEach, afterAll } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { and, eq } from "drizzle-orm";
+import postgres from "postgres";
+import { schema } from "@qr/db";
+import { createWorkspace, getMembership } from "../src/workspace.ts";
+import {
+  inviteMember,
+  acceptInvite,
+  revokeInvite,
+  changeRole,
+  removeMember,
+  transferOwner,
+  SeatLimitError,
+  LastOwnerError,
+  PrivilegeError,
+  INVITE_TTL_MS,
+  type InviteEmailSender,
+} from "../src/members.ts";
+
+const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const sql = postgres(url, { max: 1 });
+const db = drizzle(sql, { schema });
+async function reachable() {
+  try {
+    await sql`select 1`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+const HAS_DB = await reachable();
+const d = HAS_DB ? describe : describe.skip;
+
+class SpyInviteEmail implements InviteEmailSender {
+  sent: { to: string; raw: string }[] = [];
+  async sendInvite(to: string, raw: string) {
+    this.sent.push({ to, raw });
+  }
+}
+
+let owner: string;
+let bob: string;
+let bobEmail: string;
+let wsId: string;
+
+async function setSeats(tier: "free" | "pro", seats: number) {
+  await db
+    .insert(schema.plans)
+    .values({ tier, dynamicQrLimit: 999, scanQuotaMonthly: 999999, teamSeats: seats })
+    .onConflictDoUpdate({ target: schema.plans.tier, set: { teamSeats: seats } });
+}
+
+beforeEach(async () => {
+  if (!HAS_DB) return;
+  await sql`TRUNCATE audit_logs, workspace_invites, subscriptions, plans, workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
+  const [u1] = await db.insert(schema.users).values({ email: "owner@x.vn" }).returning();
+  bobEmail = "bob@x.vn";
+  const [u2] = await db.insert(schema.users).values({ email: bobEmail }).returning();
+  owner = u1!.id;
+  bob = u2!.id;
+  const ws = await createWorkspace(db, "Acme", owner);
+  wsId = ws.id;
+  await setSeats("free", 5); // ghế rộng cho test cơ bản
+});
+afterAll(async () => {
+  await sql.end();
+});
+
+d("invite + accept (Task 5)", () => {
+  test("invite → accept → membership với role chỉ định", async () => {
+    const email = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, "Bob@X.vn", "editor", { email });
+    expect(email.sent.length).toBe(1);
+    const r = await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail);
+    expect(r.status).toBe("ok");
+    expect(await getMembership(db, wsId, bob)).toBe("editor");
+  });
+
+  test("token reuse → consumed; sai email → email_mismatch", async () => {
+    const email = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, bobEmail, "editor", { email });
+    const raw = email.sent[0]!.raw;
+    expect((await acceptInvite(db, raw, bob, "other@x.vn")).status).toBe("email_mismatch");
+    expect((await acceptInvite(db, raw, bob, bobEmail)).status).toBe("ok");
+    expect((await acceptInvite(db, raw, bob, bobEmail)).status).toBe("consumed");
+  });
+
+  test("invite hết hạn → expired", async () => {
+    const email = new SpyInviteEmail();
+    const past = new Date(Date.now() - INVITE_TTL_MS - 1000);
+    await inviteMember(db, wsId, owner, bobEmail, "editor", { email, now: past });
+    expect((await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail)).status).toBe("expired");
+  });
+
+  test("seat-limit chặn invite khi đầy", async () => {
+    await setSeats("free", 1); // chỉ owner đã chiếm 1 ghế
+    const email = new SpyInviteEmail();
+    expect(inviteMember(db, wsId, owner, bobEmail, "editor", { email })).rejects.toThrow(SeatLimitError);
+  });
+
+  test("revokeInvite giải phóng ghế pending", async () => {
+    await setSeats("free", 2);
+    const email = new SpyInviteEmail();
+    const { inviteId } = await inviteMember(db, wsId, owner, bobEmail, "editor", { email });
+    // ghế: owner(1) + pending(1) = 2 = limit → invite thứ 2 chặn
+    expect(inviteMember(db, wsId, owner, "c@x.vn", "editor", { email })).rejects.toThrow(SeatLimitError);
+    await revokeInvite(db, inviteId);
+    await expect(inviteMember(db, wsId, owner, "c@x.vn", "editor", { email })).resolves.toBeDefined();
+  });
+});
+
+d("role / remove / transfer (Task 6)", () => {
+  async function addBobAs(role: "admin" | "editor" | "analyst") {
+    const email = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, bobEmail, role, { email });
+    await acceptInvite(db, email.sent.at(-1)!.raw, bob, bobEmail);
+  }
+
+  test("owner đổi role editor → analyst", async () => {
+    await addBobAs("editor");
+    await changeRole(db, wsId, owner, bob, "analyst");
+    expect(await getMembership(db, wsId, bob)).toBe("analyst");
+  });
+
+  test("editor không có quyền member:role", async () => {
+    await addBobAs("editor");
+    expect(changeRole(db, wsId, bob, owner, "admin")).rejects.toThrow();
+  });
+
+  test("admin không thể gán role elevated (chỉ owner)", async () => {
+    await addBobAs("admin");
+    const [u3] = await db.insert(schema.users).values({ email: "carol@x.vn" }).returning();
+    const em = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, "carol@x.vn", "editor", { email: em });
+    await acceptInvite(db, em.sent.at(-1)!.raw, u3!.id, "carol@x.vn");
+    // bob(admin) cố nâng carol → admin: PrivilegeError
+    expect(changeRole(db, wsId, bob, u3!.id, "admin")).rejects.toThrow(PrivilegeError);
+  });
+
+  test("không hạ owner cuối", async () => {
+    expect(changeRole(db, wsId, owner, owner, "admin")).rejects.toThrow(LastOwnerError);
+  });
+
+  test("không xóa owner cuối", async () => {
+    expect(removeMember(db, wsId, owner, owner)).rejects.toThrow(LastOwnerError);
+  });
+
+  test("removeMember xóa thành viên thường", async () => {
+    await addBobAs("editor");
+    await removeMember(db, wsId, owner, bob);
+    expect(await getMembership(db, wsId, bob)).toBeNull();
+  });
+
+  test("transferOwner: owner cũ→admin, mới→owner", async () => {
+    await addBobAs("admin");
+    await transferOwner(db, wsId, owner, bob);
+    expect(await getMembership(db, wsId, bob)).toBe("owner");
+    expect(await getMembership(db, wsId, owner)).toBe("admin");
+    const [ws] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, wsId));
+    expect(ws!.ownerId).toBe(bob);
+  });
+});
