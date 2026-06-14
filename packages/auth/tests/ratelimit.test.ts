@@ -1,0 +1,74 @@
+import { describe, expect, test } from "bun:test";
+import {
+  checkRateLimit,
+  rateLimitKey,
+  type RateStore,
+} from "../src/ratelimit.ts";
+
+// Fake Redis: bộ đếm + TTL với clock inject.
+class FakeRedis implements RateStore {
+  private store = new Map<string, { count: number; expiresAt: number }>();
+  constructor(private nowFn: () => number) {}
+
+  private gc(key: string) {
+    const e = this.store.get(key);
+    if (e && e.expiresAt <= this.nowFn()) this.store.delete(key);
+  }
+  async incr(key: string): Promise<number> {
+    this.gc(key);
+    const e = this.store.get(key);
+    if (!e) {
+      this.store.set(key, { count: 1, expiresAt: Infinity });
+      return 1;
+    }
+    e.count += 1;
+    return e.count;
+  }
+  async pexpire(key: string, ms: number): Promise<unknown> {
+    const e = this.store.get(key);
+    if (e) e.expiresAt = this.nowFn() + ms;
+    return 1;
+  }
+  async pttl(key: string): Promise<number> {
+    this.gc(key);
+    const e = this.store.get(key);
+    if (!e) return -2;
+    return e.expiresAt === Infinity ? -1 : e.expiresAt - this.nowFn();
+  }
+}
+
+describe("ratelimit (fixed window)", () => {
+  test("allows up to max, blocks beyond", async () => {
+    let now = 0;
+    const r = new FakeRedis(() => now);
+    const key = rateLimitKey("login", "a@x.vn");
+    const opts = { max: 3, windowMs: 60_000 };
+    expect((await checkRateLimit(r, key, opts)).allowed).toBe(true); // 1
+    expect((await checkRateLimit(r, key, opts)).allowed).toBe(true); // 2
+    expect((await checkRateLimit(r, key, opts)).allowed).toBe(true); // 3
+    const blocked = await checkRateLimit(r, key, opts); // 4
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.remaining).toBe(0);
+    expect(blocked.retryAfterMs).toBeGreaterThan(0);
+  });
+
+  test("resets after TTL window", async () => {
+    let now = 0;
+    const r = new FakeRedis(() => now);
+    const key = rateLimitKey("login", "b@x.vn");
+    const opts = { max: 2, windowMs: 60_000 };
+    await checkRateLimit(r, key, opts);
+    await checkRateLimit(r, key, opts);
+    expect((await checkRateLimit(r, key, opts)).allowed).toBe(false);
+    now += 60_001; // qua cửa sổ
+    expect((await checkRateLimit(r, key, opts)).allowed).toBe(true);
+  });
+
+  test("separate keys counted independently", async () => {
+    let now = 0;
+    const r = new FakeRedis(() => now);
+    const opts = { max: 1, windowMs: 1000 };
+    expect((await checkRateLimit(r, rateLimitKey("login", "x"), opts)).allowed).toBe(true);
+    expect((await checkRateLimit(r, rateLimitKey("login", "y"), opts)).allowed).toBe(true);
+  });
+});
