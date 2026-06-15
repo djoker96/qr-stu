@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ interface Ws {
 }
 
 export default function WorkspaceList({ initial }: { initial: Ws[] }) {
+  const router = useRouter();
   const [list, setList] = useState(initial);
   const [name, setName] = useState("");
 
@@ -27,8 +29,7 @@ export default function WorkspaceList({ initial }: { initial: Ws[] }) {
     });
     const ws = await res.json();
     if (ws.id) {
-      setList([...list, { id: ws.id, name: ws.name, role: "owner" }]);
-      setName("");
+      router.push(`/workspaces/${ws.id}/qr`);
     }
   }
 
