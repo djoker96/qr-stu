@@ -1,6 +1,6 @@
 // apps/web/app/api/workspaces/[id]/invites/route.ts
 import { NextResponse } from "next/server";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gte, isNull } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard";
@@ -28,7 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       and(
         eq(schema.workspaceInvites.workspaceId, id),
         isNull(schema.workspaceInvites.consumedAt),
-        gt(schema.workspaceInvites.expiresAt, now),
+        gte(schema.workspaceInvites.expiresAt, now),
       ),
     )
     .orderBy(schema.workspaceInvites.createdAt);
