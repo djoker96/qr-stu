@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -98,29 +98,63 @@ const FORMATS = [
   { id: "webp", ext: "WebP", desc: "Web tối ưu" },
 ];
 
-/* ─── QR glyph (7×7 preview grid) ─── */
-const QR_BASE = [1,1,1,0,1,0,1, 1,0,1,1,0,1,1, 1,1,0,0,1,0,1, 0,0,1,0,1,1,0, 1,0,1,1,0,1,1, 1,1,0,0,1,0,0, 1,0,1,0,1,1,1];
+/* ─── Real QR preview using qrcode library ─── */
+function QrPreview({
+  data,
+  fg,
+  bg,
+  logo,
+  cta,
+}: {
+  data: string;
+  fg: string;
+  bg: string;
+  logo: boolean;
+  cta: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
 
-function QrGlyph({ fg, bg, pattern }: { fg: string; bg: string; pattern: PatternIdx }) {
-  const radius = PATTERNS[pattern]!.radius;
+  useEffect(() => {
+    let cancelled = false;
+    const content = data.trim() || "https://example.com";
+    import("qrcode").then((QRCode) => {
+      if (cancelled || !canvasRef.current) return;
+      QRCode.toCanvas(canvasRef.current, content, {
+        width: 220,
+        margin: 2,
+        errorCorrectionLevel: "H",
+        color: { dark: fg, light: bg },
+      }).then(() => {
+        if (!cancelled) setReady(true);
+      });
+    });
+    return () => { cancelled = true; };
+  }, [data, fg, bg]);
+
   return (
     <div
-      className="grid aspect-square w-full max-w-[200px] place-items-center rounded-[var(--radius)] border p-3"
+      className="relative mb-3.5 flex aspect-square items-center justify-center overflow-hidden rounded-(--radius) border"
       style={{ background: bg }}
     >
-      <div className="grid gap-[2px]" style={{ gridTemplateColumns: "repeat(7,15px)" }}>
-        {QR_BASE.map((cell, i) => (
-          <span
-            key={i}
-            style={{
-              width: 15,
-              height: 15,
-              borderRadius: radius,
-              background: cell ? fg : "transparent",
-            }}
-          />
-        ))}
-      </div>
+      <canvas
+        ref={canvasRef}
+        className="h-full w-full object-contain"
+        style={{ opacity: ready ? 1 : 0.3, transition: "opacity 0.2s" }}
+      />
+      {logo && (
+        <span className="pointer-events-none absolute grid h-10.5 w-10.5 place-items-center rounded-xl bg-card shadow-sm">
+          <Coffee className="h-5.5 w-5.5" style={{ color: fg }} />
+        </span>
+      )}
+      {cta && (
+        <span
+          className="pointer-events-none absolute bottom-2.5 left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
+          style={{ color: fg }}
+        >
+          QUÉT MÃ
+        </span>
+      )}
     </div>
   );
 }
@@ -577,41 +611,13 @@ function PreviewPanel({
         </div>
 
         {/* QR preview */}
-        <div
-          className="relative mb-[14px] flex aspect-square items-center justify-center rounded-[var(--radius)] border"
-          style={{ background: state.bg }}
-        >
-          <div className="grid gap-[2px]" style={{ gridTemplateColumns: "repeat(7,15px)" }}>
-            {QR_BASE.map((cell, i) => (
-              <span
-                key={i}
-                style={{
-                  width: 15,
-                  height: 15,
-                  borderRadius: PATTERNS[state.pattern]!.radius,
-                  background: cell ? state.fg : "transparent",
-                }}
-              />
-            ))}
-          </div>
-
-          {state.logo && (
-            <span
-              className="absolute grid h-[42px] w-[42px] place-items-center rounded-[8px] bg-card shadow-sm"
-            >
-              <Coffee className="h-[22px] w-[22px]" style={{ color: state.fg }} />
-            </span>
-          )}
-
-          {state.cta && (
-            <span
-              className="absolute bottom-[14px] left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
-              style={{ color: state.fg }}
-            >
-              QUÉT MÃ
-            </span>
-          )}
-        </div>
+        <QrPreview
+          data={state.url || state.name || "https://example.com"}
+          fg={state.fg}
+          bg={state.bg}
+          logo={state.logo}
+          cta={state.cta}
+        />
 
         <div className="mb-[14px] flex items-center gap-[7px] text-[12px] text-muted-foreground">
           <ShieldCheck className="h-[14px] w-[14px] text-green-600" />
