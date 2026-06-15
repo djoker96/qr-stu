@@ -1,0 +1,645 @@
+"use client";
+
+import { useState, useCallback, useTransition, useRef, useEffect } from "react";
+import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
+import {
+  Search, List, LayoutGrid, Plus, Shapes, CircleDot, Folder,
+  Tag, Calendar, ArrowDownNarrowWide, Check, Link2, Eye,
+  MoreHorizontal, Trash2, Pause, Download, FolderInput,
+  ChevronLeft, ChevronRight, QrCode, X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import type { PublicQr } from "@qr/qr-core";
+
+/* ─── helpers ─── */
+const STATUS_CLS: Record<string, string> = {
+  active:   "border-success/40 bg-success/10 text-success",
+  paused:   "border-warning/40 bg-warning/10 text-warning",
+  expired:  "border-destructive/40 bg-destructive/8 text-destructive",
+  draft:    "border-border bg-secondary text-secondary-foreground",
+  archived: "border-border bg-secondary text-muted-foreground",
+};
+const STATUS_LABEL: Record<string, string> = {
+  active: "Đang chạy", paused: "Tạm dừng", expired: "Hết hạn",
+  draft: "Nháp", archived: "Lưu trữ",
+};
+const STATUS_OPTIONS = ["", "active", "paused", "expired", "draft"] as const;
+const STATUS_FILTER_LABEL: Record<string, string> = {
+  "": "Tất cả", active: "Đang chạy", paused: "Tạm dừng",
+  expired: "Hết hạn", draft: "Nháp",
+};
+
+function fmtDate(d: Date | string | null | undefined) {
+  if (!d) return "—";
+  const dt = typeof d === "string" ? new Date(d) : d;
+  return `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}/${dt.getUTCFullYear()}`;
+}
+
+/* ─── QR mini thumbnail (icon, not real canvas — 34px is unreadable) ─── */
+function QrThumb() {
+  return (
+    <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-border bg-card">
+      <QrCode className="h-[16px] w-[16px] text-muted-foreground" />
+    </span>
+  );
+}
+
+/* ─── Checkbox ─── */
+function Ckbox({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onChange(); }}
+      className={cn(
+        "inline-grid h-[17px] w-[17px] shrink-0 place-items-center rounded-[5px] border-[1.5px] transition-colors",
+        checked ? "border-primary bg-primary" : "border-border bg-card",
+      )}
+    >
+      <Check className={cn("h-3 w-3 text-primary-foreground", !checked && "opacity-0")} />
+    </button>
+  );
+}
+
+/* ─── Pagination ─── */
+function Pagination({
+  page, total, pageSize, onPage,
+}: { page: number; total: number; pageSize: number; onPage: (p: number) => void }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (totalPages <= 1) return null;
+
+  const pages: (number | "…")[] = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pages.push(i);
+  } else {
+    pages.push(1);
+    if (page > 3) pages.push("…");
+    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+    if (page < totalPages - 2) pages.push("…");
+    pages.push(totalPages);
+  }
+
+  return (
+    <div className="flex items-center justify-between border-t px-4 py-3">
+      <span className="text-[12.5px] text-muted-foreground">
+        Hiển thị {Math.min((page - 1) * pageSize + 1, total)}–{Math.min(page * pageSize, total)} / {total}
+      </span>
+      <div className="flex gap-[5px]">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+          className="grid h-[30px] min-w-[30px] place-items-center rounded-[7px] border border-border bg-card px-2 font-mono text-[12.5px] disabled:pointer-events-none disabled:opacity-40"
+        >
+          <ChevronLeft className="h-[15px] w-[15px]" />
+        </button>
+        {pages.map((p, i) =>
+          p === "…" ? (
+            <span key={`e${i}`} className="grid h-[30px] min-w-[30px] place-items-center text-[12.5px] text-muted-foreground">…</span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPage(p as number)}
+              className={cn(
+                "grid h-[30px] min-w-[30px] place-items-center rounded-[7px] border font-mono text-[12.5px]",
+                p === page
+                  ? "border-primary bg-primary font-semibold text-primary-foreground"
+                  : "border-border bg-card hover:bg-accent",
+              )}
+            >
+              {p}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onPage(page + 1)}
+          className="grid h-[30px] min-w-[30px] place-items-center rounded-[7px] border border-border bg-card px-2 font-mono text-[12.5px] disabled:pointer-events-none disabled:opacity-40"
+        >
+          <ChevronRight className="h-[15px] w-[15px]" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Filter button ─── */
+function FilterBtn({
+  icon: Icon, label, active, count, onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  active?: boolean;
+  count?: number;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-[34px] items-center gap-[7px] rounded-[var(--radius)] border px-[11px] text-[12.5px] font-medium transition-colors",
+        active
+          ? "border-border bg-card text-foreground"
+          : "border-dashed border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
+      )}
+    >
+      <Icon className="h-[14px] w-[14px]" />
+      {label}
+      {count !== undefined && count > 0 && (
+        <span className="rounded-[5px] bg-secondary px-[6px] font-mono text-[11px]">{count}</span>
+      )}
+    </button>
+  );
+}
+
+/* ─── Status filter dropdown ─── */
+function StatusDropdown({
+  value, onChange, onClose,
+}: { value: string; onChange: (v: string) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[160px] rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      {STATUS_OPTIONS.map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => { onChange(s); onClose(); }}
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+            value === s && "font-semibold text-foreground",
+          )}
+        >
+          {value === s && <Check className="h-3.5 w-3.5 text-primary" />}
+          {value !== s && <span className="w-3.5" />}
+          {STATUS_FILTER_LABEL[s]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ─── Sort dropdown ─── */
+const SORT_OPTIONS = [
+  { sort: "createdAt", order: "desc", label: "Mới nhất" },
+  { sort: "createdAt", order: "asc",  label: "Cũ nhất" },
+  { sort: "name",      order: "asc",  label: "Tên A→Z" },
+  { sort: "name",      order: "desc", label: "Tên Z→A" },
+  { sort: "expiresAt", order: "asc",  label: "Hết hạn sớm nhất" },
+] as const;
+
+function SortDropdown({
+  sort, order, onChange, onClose,
+}: {
+  sort: string; order: string;
+  onChange: (sort: string, order: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute right-0 z-50 mt-1 min-w-[180px] rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      {SORT_OPTIONS.map((o) => {
+        const active = o.sort === sort && o.order === order;
+        return (
+          <button
+            key={o.label}
+            type="button"
+            onClick={() => { onChange(o.sort, o.order); onClose(); }}
+            className={cn(
+              "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+              active && "font-semibold text-foreground",
+            )}
+          >
+            {active ? <Check className="h-3.5 w-3.5 text-primary" /> : <span className="w-3.5" />}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── Bulk bar ─── */
+function BulkBar({
+  count, onClear, onBulkDelete, onBulkPause,
+}: {
+  count: number;
+  onClear: () => void;
+  onBulkDelete: () => void;
+  onBulkPause: () => void;
+}) {
+  if (count === 0) return null;
+  return (
+    <div className="flex items-center gap-[10px] rounded-[var(--radius)] border border-primary/35 bg-primary/10 px-[14px] py-[9px] text-[13px]">
+      <span className="font-semibold text-primary/80 dark:text-primary">
+        {count} đã chọn
+      </span>
+      <span className="h-[18px] w-px bg-primary/30" />
+      <button type="button" onClick={onBulkPause} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+        <Pause className="h-[14px] w-[14px]" /><span>Tạm dừng</span>
+      </button>
+      <button type="button" className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+        <Tag className="h-[14px] w-[14px]" /><span>Gắn tag</span>
+      </button>
+      <button type="button" className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+        <Download className="h-[14px] w-[14px]" /><span>Xuất</span>
+      </button>
+      <span className="flex-1" />
+      <button type="button" onClick={onBulkDelete} className="inline-flex items-center gap-1.5 text-destructive hover:text-destructive/80">
+        <Trash2 className="h-[14px] w-[14px]" /><span>Xoá</span>
+      </button>
+      <button type="button" onClick={onClear} className="ml-1 text-muted-foreground hover:text-foreground">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/* ─── Grid card ─── */
+function QrGridCard({ qr, workspaceId }: { qr: PublicQr; workspaceId: string }) {
+  return (
+    <Link href={`/workspaces/${workspaceId}/qr/${qr.id}`} className="block">
+      <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card transition-all hover:border-ring hover:shadow-[0_4px_14px_oklch(0_0_0/.08)]">
+        <div className="relative grid place-items-center bg-secondary p-5">
+          <span className="absolute left-[10px] top-[10px]">
+            <Badge variant="outline" className={cn("text-[10.5px] font-medium", STATUS_CLS[qr.status])}>
+              {STATUS_LABEL[qr.status] ?? qr.status}
+            </Badge>
+          </span>
+          <span className="absolute right-[10px] top-[10px]">
+            <Badge variant="secondary" className="text-[10.5px]">{qr.type}</Badge>
+          </span>
+          <span className="grid h-[72px] w-[72px] place-items-center rounded-[8px] border border-border bg-card">
+            <QrCode className="h-[32px] w-[32px] text-muted-foreground/60" />
+          </span>
+        </div>
+        <div className="p-[13px] pb-[14px]">
+          <div className="truncate text-[13.5px] font-semibold">{qr.name}</div>
+          <div className="mt-[3px] flex items-center gap-1 font-mono text-[11.5px] text-muted-foreground">
+            <Link2 className="h-[11px] w-[11px]" />
+            {qr.slug ? `qrs.io/${qr.slug}` : "—"}
+          </div>
+          <div className="mt-[11px] flex items-center justify-between">
+            <span className="text-[12px] text-muted-foreground">
+              Lượt quét · <b className="font-mono text-[13px] text-foreground">—</b>
+            </span>
+            <Eye className="h-[15px] w-[15px] text-muted-foreground" />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ─── Main client component ─── */
+export default function QrListClient({
+  workspaceId,
+  items,
+  total,
+  page,
+  pageSize,
+  canWrite,
+  currentSearch,
+  currentStatus,
+  currentSort,
+  currentOrder,
+}: {
+  workspaceId: string;
+  items: PublicQr[];
+  total: number;
+  page: number;
+  pageSize: number;
+  canWrite: boolean;
+  currentSearch: string;
+  currentStatus: string;
+  currentSort: string;
+  currentOrder: string;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isPending, startTransition] = useTransition();
+
+  const [view, setView] = useState<"table" | "grid">("table");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [searchVal, setSearchVal] = useState(currentSearch);
+  const [showStatusDrop, setShowStatusDrop] = useState(false);
+  const [showSortDrop, setShowSortDrop] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function pushParams(overrides: Record<string, string>) {
+    const p = new URLSearchParams();
+    const merged = {
+      search: currentSearch,
+      status: currentStatus,
+      sort: currentSort,
+      order: currentOrder,
+      page: String(page),
+      ...overrides,
+    };
+    for (const [k, v] of Object.entries(merged)) {
+      if (v && v !== "1" || k === "page") {
+        if (v) p.set(k, v);
+      }
+    }
+    startTransition(() => router.push(`${pathname}?${p.toString()}`));
+  }
+
+  function handleSearch(val: string) {
+    setSearchVal(val);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      pushParams({ search: val, page: "1" });
+    }, 350);
+  }
+
+  function handleStatus(s: string) {
+    pushParams({ status: s, page: "1" });
+  }
+
+  function handleSort(sort: string, order: string) {
+    pushParams({ sort, order, page: "1" });
+  }
+
+  function handlePage(p: number) {
+    pushParams({ page: String(p) });
+  }
+
+  function toggleRow(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    if (selected.size === items.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(items.map((q) => q.id)));
+    }
+  }
+
+  async function bulkDelete() {
+    if (!confirm(`Xoá ${selected.size} mã QR?`)) return;
+    await fetch(`/api/workspaces/${workspaceId}/qr/bulk`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids: [...selected] }),
+    });
+    setSelected(new Set());
+    startTransition(() => router.refresh());
+  }
+
+  async function bulkPause() {
+    for (const id of selected) {
+      await fetch(`/api/workspaces/${workspaceId}/qr/${id}/status`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "paused" }),
+      });
+    }
+    setSelected(new Set());
+    startTransition(() => router.refresh());
+  }
+
+  const sortLabel = SORT_OPTIONS.find(
+    (o) => o.sort === currentSort && o.order === currentOrder,
+  )?.label ?? "Mới nhất";
+
+  return (
+    <div className={cn("flex flex-col gap-3", isPending && "opacity-70 pointer-events-none")}>
+      {/* toolbar */}
+      <div className="flex flex-wrap items-center gap-[10px]">
+        {/* search */}
+        <div className="flex h-[34px] max-w-[280px] min-w-[180px] flex-1 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-[11px]">
+          <Search className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
+          <input
+            value={searchVal}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Tìm theo tên, link, ID…"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {searchVal && (
+            <button type="button" onClick={() => handleSearch("")}>
+              <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+            </button>
+          )}
+        </div>
+
+        {/* filter chips */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <FilterBtn
+              icon={CircleDot}
+              label="Trạng thái"
+              active={!!currentStatus}
+              count={currentStatus ? 1 : 0}
+              onClick={() => { setShowStatusDrop((v) => !v); setShowSortDrop(false); }}
+            />
+            {showStatusDrop && (
+              <StatusDropdown
+                value={currentStatus}
+                onChange={handleStatus}
+                onClose={() => setShowStatusDrop(false)}
+              />
+            )}
+          </div>
+          <FilterBtn icon={Shapes} label="Loại" />
+          <FilterBtn icon={Folder} label="Thư mục" />
+          <FilterBtn icon={Tag} label="Tags" />
+          <FilterBtn icon={Calendar} label="Khoảng ngày" />
+        </div>
+
+        <div className="flex-1" />
+
+        {/* sort */}
+        <div className="relative">
+          <FilterBtn
+            icon={ArrowDownNarrowWide}
+            label={sortLabel}
+            onClick={() => { setShowSortDrop((v) => !v); setShowStatusDrop(false); }}
+          />
+          {showSortDrop && (
+            <SortDropdown
+              sort={currentSort}
+              order={currentOrder}
+              onChange={handleSort}
+              onClose={() => setShowSortDrop(false)}
+            />
+          )}
+        </div>
+
+        {/* view toggle */}
+        <div className="flex rounded-[var(--radius)] border border-border bg-secondary p-0.5">
+          {(["table", "grid"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors",
+                view === v && "bg-card font-semibold text-foreground shadow-sm",
+              )}
+            >
+              {v === "table" ? <List className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}
+              {v === "table" ? "Bảng" : "Lưới"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* bulk bar */}
+      <BulkBar
+        count={selected.size}
+        onClear={() => setSelected(new Set())}
+        onBulkDelete={bulkDelete}
+        onBulkPause={bulkPause}
+      />
+
+      {/* TABLE VIEW */}
+      {view === "table" && (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[42px] pl-4">
+                    {canWrite && (
+                      <Ckbox
+                        checked={selected.size === items.length && items.length > 0}
+                        onChange={toggleAll}
+                      />
+                    )}
+                  </TableHead>
+                  <TableHead>QR</TableHead>
+                  <TableHead>Loại</TableHead>
+                  <TableHead>Short link</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Lượt quét</TableHead>
+                  <TableHead>Hết hạn</TableHead>
+                  <TableHead className="w-[80px]" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((q) => {
+                  const on = selected.has(q.id);
+                  return (
+                    <TableRow key={q.id} className={cn(on && "bg-primary/8")}>
+                      <TableCell className="pl-4">
+                        {canWrite && <Ckbox checked={on} onChange={() => toggleRow(q.id)} />}
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          href={`/workspaces/${workspaceId}/qr/${q.id}`}
+                          className="flex items-center gap-[11px] hover:underline"
+                        >
+                          <QrThumb />
+                          <div>
+                            <div className="whitespace-nowrap font-medium">{q.name}</div>
+                            <div className="font-mono text-[11px] text-muted-foreground">
+                              #{q.id.slice(0, 8).toUpperCase()}
+                            </div>
+                          </div>
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-[11.5px]">{q.type}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        {q.slug ? (
+                          <span className="inline-flex items-center gap-[5px] font-mono text-[12px] text-muted-foreground">
+                            <Link2 className="h-3 w-3" />
+                            qrs.io/{q.slug}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("font-medium text-[11.5px]", STATUS_CLS[q.status])}>
+                          {STATUS_LABEL[q.status] ?? q.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <b className="font-mono font-semibold">—</b>
+                      </TableCell>
+                      <TableCell className="font-mono text-[12px] text-muted-foreground">
+                        {fmtDate(q.expiresAt)}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right">
+                        <div className="flex items-center justify-end gap-2 text-muted-foreground">
+                          <Link href={`/workspaces/${workspaceId}/qr/${q.id}`}>
+                            <Eye className="h-[15px] w-[15px] hover:text-foreground" />
+                          </Link>
+                          <MoreHorizontal className="h-[15px] w-[15px] cursor-pointer hover:text-foreground" />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                      {currentSearch || currentStatus
+                        ? "Không có kết quả phù hợp."
+                        : "Chưa có mã QR nào. Tạo mã đầu tiên!"}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <Pagination page={page} total={total} pageSize={pageSize} onPage={handlePage} />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* GRID VIEW */}
+      {view === "grid" && (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+            {items.map((q) => (
+              <QrGridCard key={q.id} qr={q} workspaceId={workspaceId} />
+            ))}
+            {items.length === 0 && (
+              <p className="col-span-full py-10 text-center text-muted-foreground">
+                Không có kết quả phù hợp.
+              </p>
+            )}
+          </div>
+          <Pagination page={page} total={total} pageSize={pageSize} onPage={handlePage} />
+        </div>
+      )}
+    </div>
+  );
+}
