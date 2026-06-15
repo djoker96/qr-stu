@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { QrCode } from "lucide-react";
+import Link from "next/link";
+import { Plus, QrCode } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { listQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -16,7 +17,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import QrCreate from "./create.tsx";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,12 +38,21 @@ export default async function QrListPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
-      <div>
-        <h1 className="text-[23px] font-semibold tracking-tight">Mã QR</h1>
-        <p className="text-sm text-muted-foreground">Tạo & quản lý QR tĩnh / động.</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-[23px] font-semibold tracking-tight">Mã QR</h1>
+          <p className="text-sm text-muted-foreground">Tạo & quản lý QR tĩnh / động.</p>
+        </div>
+        {canWrite && (
+          <Link
+            href={`/workspaces/${id}/qr/new`}
+            className={cn(buttonVariants({ size: "sm" }))}
+          >
+            <Plus className="h-4 w-4" />
+            Tạo QR mới
+          </Link>
+        )}
       </div>
-
-      {canWrite && <QrCreate workspaceId={id} />}
 
       <Card>
         <CardContent className="px-0 py-0">

@@ -1,0 +1,799 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Coffee,
+  Link2,
+  Type,
+  Phone,
+  Mail,
+  Wifi,
+  Contact,
+  Smartphone,
+  File,
+  Calendar,
+  Share2,
+  ClipboardList,
+  LayoutTemplate,
+  Eye,
+  ShieldCheck,
+  Upload,
+  LayoutGrid,
+  Save,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+
+/* ─── types ─── */
+type Step = 1 | 2 | 3;
+type PatternIdx = 0 | 1 | 2 | 3;
+
+interface WizardState {
+  step: Step;
+  type: string;
+  name: string;
+  url: string;
+  folder: string;
+  tags: string;
+  expiry: boolean;
+  password: boolean;
+  limit: boolean;
+  fg: string;
+  bg: string;
+  pattern: PatternIdx;
+  logo: boolean;
+  cta: boolean;
+  gradient: boolean;
+  fmt: string;
+  size: string;
+}
+
+/* ─── constants ─── */
+const STEPS = [
+  { label: "Nội dung", sub: "Bước 01" },
+  { label: "Thiết kế", sub: "Bước 02" },
+  { label: "Xuất file", sub: "Bước 03" },
+];
+
+const QR_TYPES = [
+  { id: "url", icon: Link2, label: "Liên kết" },
+  { id: "text", icon: Type, label: "Văn bản" },
+  { id: "phone", icon: Phone, label: "Điện thoại" },
+  { id: "email", icon: Mail, label: "Email" },
+  { id: "wifi", icon: Wifi, label: "WiFi" },
+  { id: "vcard", icon: Contact, label: "vCard" },
+  { id: "app", icon: Smartphone, label: "Tải app" },
+  { id: "file", icon: File, label: "Tệp tin" },
+  { id: "event", icon: Calendar, label: "Sự kiện" },
+  { id: "social", icon: Share2, label: "Mạng XH" },
+  { id: "form", icon: ClipboardList, label: "Biểu mẫu" },
+  { id: "landing", icon: LayoutTemplate, label: "Landing" },
+];
+
+const FG_COLORS = ["#1a1a1a", "#3a5a40", "#1d4ed8", "#7c2d12", "#581c87", "#be123c"];
+const BG_COLORS = ["#ffffff", "#f4f4f5", "#ecfccb", "#fef9c3"];
+
+const PATTERNS: { label: string; radius: string }[] = [
+  { label: "Vuông", radius: "0px" },
+  { label: "Bo tròn", radius: "2px" },
+  { label: "Chấm", radius: "50%" },
+  { label: "Classy", radius: "1px" },
+];
+
+const FORMATS = [
+  { id: "png", ext: "PNG", desc: "Ảnh raster" },
+  { id: "svg", ext: "SVG", desc: "Vector co giãn" },
+  { id: "pdf", ext: "PDF", desc: "In ấn" },
+  { id: "jpg", ext: "JPG", desc: "Ảnh nén" },
+  { id: "eps", ext: "EPS", desc: "In chuyên nghiệp" },
+  { id: "webp", ext: "WebP", desc: "Web tối ưu" },
+];
+
+/* ─── QR glyph (7×7 preview grid) ─── */
+const QR_BASE = [1,1,1,0,1,0,1, 1,0,1,1,0,1,1, 1,1,0,0,1,0,1, 0,0,1,0,1,1,0, 1,0,1,1,0,1,1, 1,1,0,0,1,0,0, 1,0,1,0,1,1,1];
+
+function QrGlyph({ fg, bg, pattern }: { fg: string; bg: string; pattern: PatternIdx }) {
+  const radius = PATTERNS[pattern]!.radius;
+  return (
+    <div
+      className="grid aspect-square w-full max-w-[200px] place-items-center rounded-[var(--radius)] border p-3"
+      style={{ background: bg }}
+    >
+      <div className="grid gap-[2px]" style={{ gridTemplateColumns: "repeat(7,15px)" }}>
+        {QR_BASE.map((cell, i) => (
+          <span
+            key={i}
+            style={{
+              width: 15,
+              height: 15,
+              borderRadius: radius,
+              background: cell ? fg : "transparent",
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Toggle switch ─── */
+function Switch({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className={cn(
+        "relative h-[22px] w-[38px] flex-none cursor-pointer rounded-full border transition-colors",
+        checked
+          ? "border-primary bg-primary"
+          : "border-border bg-secondary",
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-[1.5px] h-[16px] w-[16px] rounded-full bg-card shadow-sm transition-all",
+          checked ? "right-[2px]" : "left-[2px]",
+        )}
+      />
+    </button>
+  );
+}
+
+/* ─── Option row ─── */
+function OptRow({ title, sub, checked, onChange }: { title: string; sub: string; checked: boolean; onChange: () => void }) {
+  return (
+    <div className="flex items-center justify-between border-b py-[11px] last:border-b-0">
+      <div>
+        <p className="text-[13px] font-medium">{title}</p>
+        <p className="mt-0.5 text-[11.5px] text-muted-foreground">{sub}</p>
+      </div>
+      <Switch checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
+/* ─── Stepper ─── */
+function Stepper({ step, onGo }: { step: Step; onGo: (s: Step) => void }) {
+  return (
+    <div className="flex flex-wrap items-center">
+      {STEPS.map((s, i) => {
+        const n = (i + 1) as Step;
+        const done = n < step;
+        const active = n === step;
+        return (
+          <div key={n} className="flex items-center">
+            <button
+              type="button"
+              className="flex cursor-pointer items-center gap-[10px]"
+              onClick={() => done && onGo(n)}
+            >
+              <div
+                className={cn(
+                  "grid h-[30px] w-[30px] flex-none place-items-center rounded-full border-[1.5px] font-mono text-[13px] font-semibold transition-colors",
+                  active && "border-primary bg-primary text-primary-foreground",
+                  done && "border-primary bg-primary/15 text-primary",
+                  !active && !done && "border-border bg-card text-muted-foreground",
+                )}
+              >
+                {done ? <Check className="h-[15px] w-[15px]" /> : `0${n}`}
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className="text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">{s.sub}</span>
+                <span className={cn("mt-1 whitespace-nowrap text-[13.5px] font-semibold text-muted-foreground", (active || done) && "text-foreground")}>
+                  {s.label}
+                </span>
+              </div>
+            </button>
+            {i < STEPS.length - 1 && (
+              <div className={cn("mx-[14px] h-[1.5px] min-w-[30px] flex-1 bg-border", done && "bg-primary")} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── Step 1: Content ─── */
+function StepContent({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">1</span>
+            Chọn loại QR
+            <span className="ml-auto text-[12px] font-normal text-muted-foreground">12 loại</span>
+          </div>
+          <div className="grid grid-cols-4 gap-[10px]">
+            {QR_TYPES.map((t) => {
+              const Icon = t.icon;
+              const on = t.id === state.type;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => set({ type: t.id })}
+                  className={cn(
+                    "relative flex flex-col items-center gap-2 rounded-[var(--radius)] border bg-card px-2 py-[14px] text-[11.5px] font-medium transition-all",
+                    on
+                      ? "border-primary bg-primary/10 shadow-[0_0_0_1px_var(--color-primary)]"
+                      : "border-border hover:border-ring hover:bg-accent",
+                  )}
+                >
+                  {on && (
+                    <span className="absolute right-[7px] top-[7px] hidden h-[15px] w-[15px] place-items-center rounded-full bg-primary grid">
+                      <Check className="h-[10px] w-[10px] text-primary-foreground" />
+                    </span>
+                  )}
+                  <Icon className={cn("h-5 w-5", on ? "text-primary" : "text-muted-foreground")} />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">2</span>
+            Nội dung &amp; chuyển hướng
+            <Badge className="ml-auto border-primary/40 bg-primary/14 text-[11.5px] text-primary dark:text-primary">
+              Dynamic
+            </Badge>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[13px]">Tên QR (nội bộ)</Label>
+              <Input
+                value={state.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="Menu quán Q3"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[13px]">Link đích</Label>
+              <div className="relative">
+                <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="https://maycoffee.vn/menu"
+                  className="pl-9"
+                />
+              </div>
+              <p className="text-[11.5px] text-muted-foreground">Có thể đổi link bất cứ lúc nào mà không tạo lại mã.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Thư mục</Label>
+                <div className="flex h-9 items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px]">
+                  <span>{state.folder || "Nhà hàng"}</span>
+                  <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Tags</Label>
+                <Input
+                  value={state.tags}
+                  onChange={(e) => set({ tags: e.target.value })}
+                  placeholder="menu, q3"
+                />
+              </div>
+            </div>
+
+            <div className="mt-1 border-t pt-1">
+              <OptRow
+                title="Hết hạn"
+                sub="Vô hiệu hoá sau ngày đã chọn"
+                checked={state.expiry}
+                onChange={() => set({ expiry: !state.expiry })}
+              />
+              <OptRow
+                title="Bảo vệ mật khẩu"
+                sub="Yêu cầu nhập mật khẩu trước khi mở"
+                checked={state.password}
+                onChange={() => set({ password: !state.password })}
+              />
+              <OptRow
+                title="Giới hạn lượt quét"
+                sub="Dừng sau số lượt quét nhất định"
+                checked={state.limit}
+                onChange={() => set({ limit: !state.limit })}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Step 2: Design ─── */
+function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">1</span>
+            Màu sắc
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-2">
+              <Label className="text-[13px]">Màu nền trước</Label>
+              <div className="flex flex-wrap gap-2">
+                {FG_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => set({ fg: c })}
+                    className={cn(
+                      "h-[30px] w-[30px] cursor-pointer rounded-[8px] border-2 shadow-[inset_0_0_0_1px_var(--color-border)] transition-all",
+                      state.fg === c ? "border-ring" : "border-transparent",
+                    )}
+                    style={{ background: c }}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label className="text-[13px]">Màu nền</Label>
+              <div className="flex flex-wrap gap-2">
+                {BG_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => set({ bg: c })}
+                    className={cn(
+                      "h-[30px] w-[30px] cursor-pointer rounded-[8px] border-2 shadow-[inset_0_0_0_1px_var(--color-border)] transition-all",
+                      state.bg === c ? "border-ring" : "border-transparent",
+                    )}
+                    style={{ background: c }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="mt-4">
+            <OptRow
+              title="Chuyển sắc (gradient)"
+              sub="Phối 2 màu cho mã"
+              checked={state.gradient}
+              onChange={() => set({ gradient: !state.gradient })}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">2</span>
+            Hoa văn &amp; mắt QR
+          </div>
+          <div className="flex gap-2">
+            {PATTERNS.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => set({ pattern: i as PatternIdx })}
+                className={cn(
+                  "grid h-[46px] w-[46px] cursor-pointer place-items-center rounded-[8px] border bg-card transition-all",
+                  state.pattern === i
+                    ? "border-primary shadow-[0_0_0_1px_var(--color-primary)]"
+                    : "border-border",
+                )}
+              >
+                <div className="grid gap-[1.5px]" style={{ gridTemplateColumns: "repeat(5,4px)" }}>
+                  {[1,1,1,0,1, 1,0,1,1,0, 1,1,0,0,1, 0,1,0,1,1, 1,0,1,0,1].map((cell, j) => (
+                    <span
+                      key={j}
+                      style={{
+                        width: 4,
+                        height: 4,
+                        borderRadius: p.radius,
+                        background: cell ? "var(--foreground)" : "transparent",
+                      }}
+                    />
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">3</span>
+            Logo &amp; khung
+          </div>
+          <OptRow
+            title="Chèn logo giữa mã"
+            sub="PNG/SVG nền trong suốt"
+            checked={state.logo}
+            onChange={() => set({ logo: !state.logo })}
+          />
+          <OptRow
+            title='Khung + nhãn CTA'
+            sub='Thêm chữ "SCAN ME" quanh mã'
+            checked={state.cta}
+            onChange={() => set({ cta: !state.cta })}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground">
+              <Upload className="h-[14px] w-[14px]" />
+              Tải logo
+            </button>
+            <button type="button" className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground">
+              <LayoutGrid className="h-[14px] w-[14px]" />
+              Mẫu theo ngành
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Step 3: Export ─── */
+function StepExport({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  const selectedType = QR_TYPES.find((t) => t.id === state.type);
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">1</span>
+            Định dạng xuất
+          </div>
+          <div className="grid grid-cols-3 gap-[10px]">
+            {FORMATS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => set({ fmt: f.id })}
+                className={cn(
+                  "cursor-pointer rounded-[var(--radius)] border bg-card px-[10px] py-[14px] text-center transition-all",
+                  state.fmt === f.id
+                    ? "border-primary bg-primary/9 shadow-[0_0_0_1px_var(--color-primary)]"
+                    : "border-border hover:border-ring hover:bg-accent",
+                )}
+              >
+                <div className="font-mono text-[15px] font-semibold">{f.ext}</div>
+                <div className="mt-[3px] text-[10.5px] text-muted-foreground">{f.desc}</div>
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">2</span>
+            Kích thước &amp; chất lượng
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[13px]">Kích thước (px)</Label>
+              <div className="flex rounded-[var(--radius)] border border-border bg-secondary p-0.5">
+                {["512", "1024", "2048"].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => set({ size: s })}
+                    className={cn(
+                      "flex-1 rounded-[calc(var(--radius)-2px)] py-1 text-[12.5px] font-medium text-muted-foreground transition-colors",
+                      state.size === s && "bg-card font-semibold text-foreground shadow-sm",
+                    )}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[13px]">Lề trắng (margin)</Label>
+              <div className="flex h-9 items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px]">
+                <span>Tiêu chuẩn (4 ô)</span>
+                <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3">
+            <OptRow
+              title="Nền trong suốt"
+              sub="Chỉ áp dụng cho PNG / SVG"
+              checked={false}
+              onChange={() => {}}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">3</span>
+            Tóm tắt
+          </div>
+          <div className="flex flex-col">
+            {[
+              ["Loại", `Dynamic · ${selectedType?.label ?? "URL"}`],
+              ["Tên", state.name || "—"],
+              ["Link đích", state.url.replace("https://", "") || "—"],
+              ["Định dạng", `${state.fmt.toUpperCase()} · ${state.size}px`],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 border-b py-[10px] text-[13px] last:border-b-0">
+                <span className="text-muted-foreground">{k}</span>
+                <span className="text-right font-medium">{v}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Live Preview panel ─── */
+function PreviewPanel({
+  state,
+  onPrev,
+  onNext,
+  loading,
+}: {
+  state: WizardState;
+  onPrev: () => void;
+  onNext: () => void;
+  loading: boolean;
+}) {
+  const selectedType = QR_TYPES.find((t) => t.id === state.type);
+  const isLast = state.step === 3;
+
+  return (
+    <Card className="sticky top-[84px]">
+      <CardContent className="p-[18px]">
+        <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+          <Eye className="h-4 w-4 text-muted-foreground" />
+          Xem trước
+        </div>
+
+        {/* QR preview */}
+        <div
+          className="relative mb-[14px] flex aspect-square items-center justify-center rounded-[var(--radius)] border"
+          style={{ background: state.bg }}
+        >
+          <div className="grid gap-[2px]" style={{ gridTemplateColumns: "repeat(7,15px)" }}>
+            {QR_BASE.map((cell, i) => (
+              <span
+                key={i}
+                style={{
+                  width: 15,
+                  height: 15,
+                  borderRadius: PATTERNS[state.pattern]!.radius,
+                  background: cell ? state.fg : "transparent",
+                }}
+              />
+            ))}
+          </div>
+
+          {state.logo && (
+            <span
+              className="absolute grid h-[42px] w-[42px] place-items-center rounded-[8px] bg-card shadow-sm"
+            >
+              <Coffee className="h-[22px] w-[22px]" style={{ color: state.fg }} />
+            </span>
+          )}
+
+          {state.cta && (
+            <span
+              className="absolute bottom-[14px] left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
+              style={{ color: state.fg }}
+            >
+              QUÉT MÃ
+            </span>
+          )}
+        </div>
+
+        <div className="mb-[14px] flex items-center gap-[7px] text-[12px] text-muted-foreground">
+          <ShieldCheck className="h-[14px] w-[14px] text-green-600" />
+          Mức sửa lỗi H · tương phản tốt
+        </div>
+
+        {/* summary */}
+        <div className="flex flex-col">
+          {[
+            ["Loại", selectedType?.label ?? "URL"],
+            ["Tên", state.name || "—"],
+            [`Bước`, `${state.step} / 3`],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 border-b py-[10px] text-[13px] last:border-b-0">
+              <span className="text-muted-foreground">{k}</span>
+              <span className="text-right font-medium">{v}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* nav */}
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onPrev}
+            disabled={state.step === 1}
+            className="flex-1 justify-center"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Quay lại
+          </Button>
+          <Button
+            size="sm"
+            onClick={onNext}
+            disabled={loading}
+            className="flex-[1.4] justify-center"
+          >
+            {isLast ? (
+              <>
+                {loading ? "Đang tạo…" : "Tạo QR"}
+                <Check className="h-4 w-4" />
+              </>
+            ) : (
+              <>
+                Tiếp tục
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ─── Main wizard ─── */
+export default function QrWizard({ workspaceId }: { workspaceId: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const [state, setState] = useState<WizardState>({
+    step: 1,
+    type: "url",
+    name: "",
+    url: "",
+    folder: "",
+    tags: "",
+    expiry: false,
+    password: false,
+    limit: false,
+    fg: "#1a1a1a",
+    bg: "#ffffff",
+    pattern: 0,
+    logo: true,
+    cta: true,
+    gradient: false,
+    fmt: "png",
+    size: "1024",
+  });
+
+  function set(partial: Partial<WizardState>) {
+    setState((prev) => ({ ...prev, ...partial }));
+  }
+
+  function goTo(step: Step) {
+    setState((prev) => ({ ...prev, step }));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleNext() {
+    if (state.step < 3) {
+      goTo((state.step + 1) as Step);
+      return;
+    }
+    // Step 3 → create QR
+    setLoading(true);
+    setError("");
+    try {
+      const body = {
+        mode: "dynamic",
+        name: state.name || "Mã QR mới",
+        destination: state.url || "https://example.com",
+      };
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        router.push(`/workspaces/${workspaceId}/qr`);
+      } else if (data.error === "QuotaExceededError") {
+        setError("Vượt giới hạn Dynamic QR của gói — nâng cấp để tạo thêm.");
+      } else {
+        setError(`Lỗi: ${data.error ?? "Không xác định"}`);
+      }
+    } catch {
+      setError("Không thể kết nối máy chủ.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handlePrev() {
+    if (state.step > 1) goTo((state.step - 1) as Step);
+  }
+
+  return (
+    <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
+      {/* page header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[12px] text-muted-foreground">
+            <Link href={`/workspaces/${workspaceId}/qr`} className="hover:underline">
+              Mã QR
+            </Link>
+            {" / "}
+            <span>Tạo mới</span>
+          </div>
+          <h1 className="text-[23px] font-semibold tracking-tight">Tạo mã QR</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm">
+            <Save className="h-4 w-4" />
+            Lưu nháp
+          </Button>
+          <Link href={`/workspaces/${workspaceId}/qr`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Huỷ
+          </Link>
+        </div>
+      </div>
+
+      {/* stepper */}
+      <Card>
+        <CardContent className="p-[18px]">
+          <Stepper step={state.step} onGo={goTo} />
+        </CardContent>
+      </Card>
+
+      {error && (
+        <div className="rounded-[var(--radius)] border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
+          {error}
+        </div>
+      )}
+
+      {/* wizard grid: content + preview */}
+      <div className="grid items-start gap-5" style={{ gridTemplateColumns: "1fr 360px" }}>
+        <div>
+          {state.step === 1 && <StepContent state={state} set={set} />}
+          {state.step === 2 && <StepDesign state={state} set={set} />}
+          {state.step === 3 && <StepExport state={state} set={set} />}
+        </div>
+
+        <PreviewPanel
+          state={state}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          loading={loading}
+        />
+      </div>
+    </div>
+  );
+}
