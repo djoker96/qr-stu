@@ -236,3 +236,23 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 - Pagination với page links
 
 **Commit:** `9f0c7ec`
+
+## 2026-06-15 — 8G: Analytics Page
+
+**Task:** Trang Phân tích workspace-level từ HTML design `QR Analytics (shadcn).html`.
+
+**Files created:**
+- `apps/web/lib/analytics.ts` — server query: stats 4 metric, daily/weekly/monthly series, byDevice/byOs/byCountry/byHour, recent 20 scans, QR filter
+- `apps/web/app/(app)/workspaces/[id]/analytics/page.tsx` — server wrapper, đọc `?qr=id1,id2`
+- `apps/web/app/(app)/workspaces/[id]/analytics/analytics-view.tsx` — full client UI
+
+**Features:**
+- 4 stat card (total, unique, last30 vs prev30 trend, today)
+- QR filter chip row — toggle per QR, update URL `?qr=`
+- Area chart (day/week/month granularity), SVG thuần
+- Realtime feed (20 lượt quét gần nhất)
+- Donut device chart, OS bar rows, giờ trong ngày bar chart
+- Geo table (quốc gia/thành phố) + map placeholder với heat dots
+- Sidebar link "Phân tích" → `/workspaces/[id]/analytics`
+
+**Commit:** `a7dba90`
