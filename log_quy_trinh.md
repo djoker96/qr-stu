@@ -256,3 +256,28 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 - Sidebar link "Phân tích" → `/workspaces/[id]/analytics`
 
 **Commit:** `a7dba90`
+
+## 8P/8Q Admin Panel — 2026-06-15
+
+**Scope:** Full admin panel (system stats + user management + workspace list + billing override)
+
+**Files created:**
+- `packages/db/src/schema.ts` — added `isAdmin: boolean` column to users table
+- `packages/db/drizzle/0005_real_eternity.sql` — migration
+- `apps/web/lib/admin-guard.ts` — `resolveAdminFromToken`, `requireAdmin`, `requireAdminOrThrow`
+- `apps/web/lib/admin-data.ts` — Drizzle queries: getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans, listAdminUsers, listAdminWorkspaces, listAdminSubscriptions
+- `apps/web/app/api/admin/users/[id]/route.ts` — PATCH suspend/activate/toggleAdmin
+- `apps/web/app/api/admin/workspaces/[id]/billing/route.ts` — PATCH override planTier
+- `apps/web/app/(app)/admin/page.tsx` — stats dashboard (4 stat cards + tier bar chart + top workspaces)
+- `apps/web/app/(app)/admin/users/page.tsx` + `users-client.tsx` — user list with search/filter/suspend/toggleAdmin
+- `apps/web/app/(app)/admin/workspaces/page.tsx` + `workspaces-client.tsx` — workspace list with search
+- `apps/web/app/(app)/admin/billing/page.tsx` + `billing-client.tsx` — subscription list with tier/status filter + inline override
+
+**Files modified:**
+- `apps/web/components/AppSidebar.tsx` — added `isAdmin` prop + conditional "Admin Panel" nav item
+- `apps/web/app/(app)/layout.tsx` — fetch `isAdmin` from DB, pass to sidebar
+
+**Tests:** 16 integration tests (6 guard + 10 API), all pass.
+**Build:** next build pass, no errors.
+
+**Commits:** d3f3c4e, 422bb61, 01a4e35, 3fcfd70, 3c23142

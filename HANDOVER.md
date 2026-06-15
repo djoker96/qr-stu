@@ -91,6 +91,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | **QR List nâng cao** (`apps/web`) | ✅ `/workspaces/[id]/qr` — search (debounce), filter status, sort, table/grid toggle, bulk bar, pagination |
 | **QR Detail UI** (`apps/web`) | ✅ `/workspaces/[id]/qr/[qrId]` — stats 4 card, mini chart, scan table, destination edit, danger zone |
 | **Auto-create personal workspace** | ✅ verify email → tự tạo workspace cá nhân nếu chưa có |
+| **Analytics 8G** (`apps/web`) | ✅ `/workspaces/[id]/analytics` — 4 stat, area chart day/week/month, device/OS/hour, geo+map, realtime feed, QR filter chips |
 | Phase 0 monorepo scaffold | ✅ web build pass |
 | DB schema (14 bảng) | ✅ migrate thật vào Postgres (thêm `invoices`) |
 | **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration Postgres) |
@@ -130,7 +131,8 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 4b. ~~**QR Detail UI — XONG**~~ `/workspaces/[id]/qr/[qrId]` — stats 4 card + mini chart + scan table + destination inline edit + archive/delete. `detail.tsx` + `lib/qr-detail.ts`.
 4c. ~~**QR List nâng cao — XONG**~~ `/workspaces/[id]/qr` — search debounce + status/sort filter + table/grid toggle + bulk bar + pagination. `list-client.tsx` + `page.tsx` đọc URL params.
 4d. ~~**Auto-create workspace — XONG**~~ `verify-email` route tự tạo workspace cá nhân khi user mới verify.
-5. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
+5. ~~**8G Analytics UI — XONG**~~ `/workspaces/[id]/analytics` — `lib/analytics.ts` + `analytics-view.tsx`. 4 stat card + area chart (day/week/month) + donut device + OS bar + hour chart + geo table + map placeholder + realtime feed + QR filter chips. Sidebar link đã nối.
+6. ~~**Admin panel 8P/8Q — XONG**~~ `/admin` (stats), `/admin/users` (search/suspend/toggleAdmin), `/admin/workspaces` (search), `/admin/billing` (filter + tier override). Guard: `isAdmin` boolean trên users table, `requireAdmin()` luôn đọc DB. 16 tests pass. Sidebar "Admin Panel" hiện khi `isAdmin=true`.
 
 ### UI / Design system (MỚI)
 - **Design system = shadcn/ui lime-green** (zinc base, oklch token, Geist font) — port từ Claude Design `QR Dashboard (shadcn).html`. Setup: `apps/web/components.json`, `lib/utils.ts` (cn), `components/ui/*` (base-ui primitives — **Button KHÔNG có `asChild`**, link button dùng `buttonVariants()` trên `<Link>`). Token + @theme inline ở `app/globals.css`; dark/light no-flash ở `app/layout.tsx`.
@@ -146,7 +148,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 
 ### Thứ tự dependency MVP (roadmap §03)
 `Auth → Workspace/RBAC → QR core → Redirect edge(✅) → Scan pipeline(✅) → Analytics → Billing(✅) → Admin`
-→ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Đường tới hạn còn lại: **Dashboard/Analytics UI → Admin**.
+→ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Analytics(✅) → Admin(✅) → **MVP UI hoàn chỉnh. Còn lại: Billing adapter + Redirect deploy.**
 
 ---
 
