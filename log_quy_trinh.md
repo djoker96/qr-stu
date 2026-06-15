@@ -150,6 +150,26 @@ Spec/plan/tasks: `specs/qr-core.*` · ADR: `docs/adr/0006-qr-core.md`.
 
 ---
 
+## 8. QR Wizard UI 8E (2026-06-15) — `apps/web`
+
+| Commit | Nội dung |
+|---|---|
+| `e42721c` | feat(web): QR creation wizard 3-step (8E) — APP·03 |
+
+- Nguồn design: Claude Design bundle `QR Wizard (shadcn).html` (APP·03).
+- **3 bước** hoàn chỉnh:
+  - Step 1 (Nội dung): 12-type tile grid + name/URL/folder/tags + expiry/password/limit toggle.
+  - Step 2 (Thiết kế): FG/BG color swatches (6+4 màu) + gradient toggle + 4 pattern QR + logo/CTA toggle + upload logo / mẫu ngành.
+  - Step 3 (Xuất file): 6 định dạng (PNG/SVG/PDF/JPG/EPS/WebP) + kích thước 512/1024/2048px + tóm tắt.
+- **Sticky live preview**: 7×7 QR glyph cập nhật realtime theo FG/BG/pattern/logo/CTA.
+- **Stepper** click back cho bước đã qua (done step).
+- Bước 3 → `POST /api/workspaces/:id/qr` (dynamic mode) → redirect danh sách.
+- QR list page: thay inline `QrCreate` bằng nút "Tạo QR mới" link tới `/qr/new`.
+- **Verify:** build pass, typecheck pass, `/workspaces/[id]/qr/new` trong route manifest.
+- **Nợ:** step 2 logo upload thật + template picker; step 3 download thật (sau khi có `packages/qr` render).
+
+---
+
 ## Tổng test theo mốc
 
 | Mốc | Tổng test pass |
