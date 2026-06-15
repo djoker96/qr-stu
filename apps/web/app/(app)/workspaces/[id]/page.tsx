@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getMembership } from "@qr/workspace";
+import { getMembership, type MemberRole } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
-import { Badge } from "@/components/ui/badge";
 import MembersPanel from "./members.tsx";
 
 export const runtime = "nodejs";
@@ -16,29 +15,105 @@ export default async function WorkspaceMembersPage({
 }) {
   const user = await requireUser();
   const { id } = await params;
-  const role = await getMembership(getDb(), id, user.id);
+  const db = getDb();
+
+  const role = await getMembership(db, id, user.id);
   if (!role) redirect("/workspaces");
 
-  const members = await getDb()
-    .select({
-      userId: schema.workspaceMembers.userId,
-      role: schema.workspaceMembers.role,
-      email: schema.users.email,
-    })
-    .from(schema.workspaceMembers)
-    .innerJoin(schema.users, eq(schema.workspaceMembers.userId, schema.users.id))
-    .where(eq(schema.workspaceMembers.workspaceId, id));
+  const now = new Date();
+
+  const [members, pendingInvites, sub, auditRows] = await Promise.all([
+    db
+      .select({
+        userId: schema.workspaceMembers.userId,
+        role: schema.workspaceMembers.role,
+        email: schema.users.email,
+        name: schema.users.name,
+        joinedAt: schema.workspaceMembers.createdAt,
+      })
+      .from(schema.workspaceMembers)
+      .innerJoin(schema.users, eq(schema.workspaceMembers.userId, schema.users.id))
+      .where(eq(schema.workspaceMembers.workspaceId, id))
+      .orderBy(schema.workspaceMembers.createdAt),
+
+    db
+      .select({
+        id: schema.workspaceInvites.id,
+        email: schema.workspaceInvites.email,
+        role: schema.workspaceInvites.role,
+        expiresAt: schema.workspaceInvites.expiresAt,
+        createdAt: schema.workspaceInvites.createdAt,
+      })
+      .from(schema.workspaceInvites)
+      .where(
+        and(
+          eq(schema.workspaceInvites.workspaceId, id),
+          isNull(schema.workspaceInvites.consumedAt),
+          gt(schema.workspaceInvites.expiresAt, now),
+        ),
+      )
+      .orderBy(schema.workspaceInvites.createdAt),
+
+    db
+      .select({ tier: schema.subscriptions.planTier })
+      .from(schema.subscriptions)
+      .where(eq(schema.subscriptions.workspaceId, id))
+      .limit(1),
+
+    db
+      .select({
+        id: schema.auditLogs.id,
+        actorUserId: schema.auditLogs.actorUserId,
+        action: schema.auditLogs.action,
+        targetId: schema.auditLogs.targetId,
+        metadata: schema.auditLogs.metadata,
+        createdAt: schema.auditLogs.createdAt,
+      })
+      .from(schema.auditLogs)
+      .where(eq(schema.auditLogs.workspaceId, id))
+      .orderBy(schema.auditLogs.createdAt)
+      .limit(20),
+  ]);
+
+  const tier = sub[0]?.tier ?? "free";
+  const [plan] = await db
+    .select({ seats: schema.plans.teamSeats })
+    .from(schema.plans)
+    .where(eq(schema.plans.tier, tier))
+    .limit(1);
+  const seatLimit = plan?.seats ?? 1;
+
+  const actorIds = [...new Set(auditRows.map((r) => r.actorUserId))];
+  const actorEmails =
+    actorIds.length === 0
+      ? []
+      : await db
+          .select({ id: schema.users.id, email: schema.users.email })
+          .from(schema.users)
+          .where(inArray(schema.users.id, actorIds));
+  const actorMap = new Map(actorEmails.map((a) => [a.id, a.email]));
+
+  const auditLog = auditRows.map((r) => ({
+    id: r.id,
+    actorEmail: actorMap.get(r.actorUserId) ?? r.actorUserId,
+    action: r.action,
+    targetId: r.targetId,
+    metadata: r.metadata as Record<string, unknown>,
+    createdAt: r.createdAt,
+  }));
 
   return (
     <div className="flex w-full max-w-[900px] flex-col gap-5 p-6">
-      <div className="flex items-end gap-3">
-        <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Thành viên</h1>
-          <p className="text-sm text-muted-foreground">Quản lý nhóm & phân quyền.</p>
-        </div>
-        <Badge variant="secondary" className="mb-1 ml-auto">Vai trò: {role}</Badge>
-      </div>
-      <MembersPanel workspaceId={id} myRole={role} members={members} />
+      <MembersPanel
+        workspaceId={id}
+        myRole={role as MemberRole}
+        myUserId={user.id}
+        members={members.map((m) => ({ ...m, role: m.role as MemberRole }))}
+        pendingInvites={pendingInvites.map((i) => ({ ...i, role: i.role as MemberRole }))}
+        seatUsed={members.length + pendingInvites.length}
+        seatLimit={seatLimit}
+        auditLog={auditLog}
+      />
     </div>
   );
 }

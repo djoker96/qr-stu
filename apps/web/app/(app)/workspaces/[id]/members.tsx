@@ -14,10 +14,31 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-interface Member {
+export type MemberRole = string;
+
+export interface Member {
   userId: string;
-  role: string;
+  role: MemberRole;
   email: string;
+  name?: string | null;
+  joinedAt?: Date;
+}
+
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: MemberRole;
+  expiresAt: Date;
+  createdAt: Date;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorEmail: string;
+  action: string;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: Date;
 }
 
 const ROLES = ["admin", "editor", "analyst", "billing"];
@@ -27,11 +48,21 @@ const selectCls =
 export default function MembersPanel({
   workspaceId,
   myRole,
+  myUserId: _myUserId,
   members,
+  pendingInvites: _pendingInvites,
+  seatUsed: _seatUsed,
+  seatLimit: _seatLimit,
+  auditLog: _auditLog,
 }: {
   workspaceId: string;
-  myRole: string;
+  myRole: MemberRole;
+  myUserId?: string;
   members: Member[];
+  pendingInvites?: PendingInvite[];
+  seatUsed?: number;
+  seatLimit?: number;
+  auditLog?: AuditEntry[];
 }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("editor");
