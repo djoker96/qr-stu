@@ -170,6 +170,23 @@ Spec/plan/tasks: `specs/qr-core.*` · ADR: `docs/adr/0006-qr-core.md`.
 
 ---
 
+## 9. QR Detail page (APP·04) (2026-06-15) — `apps/web`
+
+| Commit | Nội dung |
+|---|---|
+| `4be85fc` | feat(web): QR detail page (APP·04) |
+
+- Nguồn design: `QR Detail (shadcn).html` (user gửi trực tiếp).
+- `lib/qr-detail.ts`: query stats (total/unique/today/7d/prev7d), 14-day daily chart, 20 recent scans, current destination từ `qrDestinations`.
+- `/workspaces/[id]/qr/[qrId]` layout 2 cột (300px + 1fr):
+  - **Trái:** real QR canvas (`qrcode.toCanvas`), download PNG/SVG, short link copy, danger zone (archive/delete), metadata kv-grid (loại/trạng thái/ngày/hết hạn/tags/slug), destination edit inline (PUT `/destination`).
+  - **Phải:** 4 stat card (trend badge 7d vs prev7d), tab bar (Tổng quan / Lịch sử quét), SVG area chart 14 ngày, scan table (time/country/device/browser).
+- QR list rows → link detail page.
+- **Verify:** build pass, typecheck pass.
+- **Nợ:** tab Redirect rules (A/B, geo), edit QR route `/qr/:id/edit`, status toggle button.
+
+---
+
 ## Tổng test theo mốc
 
 | Mốc | Tổng test pass |
