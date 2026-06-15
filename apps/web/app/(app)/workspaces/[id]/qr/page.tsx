@@ -69,12 +69,12 @@ export default async function QrListPage({ params }: { params: Promise<{ id: str
               {items.map((q) => (
                 <TableRow key={q.id}>
                   <TableCell className="pl-[18px]">
-                    <div className="flex items-center gap-2.5">
+                    <Link href={`/workspaces/${id}/qr/${q.id}`} className="flex items-center gap-2.5 hover:underline">
                       <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-card">
                         <QrCode className="size-4" />
                       </span>
                       <span className="font-medium">{q.name}</span>
-                    </div>
+                    </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{q.type}</TableCell>
                   <TableCell>
