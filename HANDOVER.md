@@ -88,6 +88,9 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | **Design system + Shell + Dashboard 8C** (`apps/web`) | ✅ shadcn lime-green, app shell, `/dashboard` dữ liệu thật (verify e2e) |
 | **Retrofit toàn bộ UI app sang shadcn** | ✅ auth (login/register/verify/reset/invite) + (app) workspaces/members/qr/settings — đồng bộ design system |
 | **QR Wizard 8E** (`apps/web`) | ✅ 3-step wizard `/workspaces/[id]/qr/new` — type+content+design+export, live preview, build pass |
+| **QR List nâng cao** (`apps/web`) | ✅ `/workspaces/[id]/qr` — search (debounce), filter status, sort, table/grid toggle, bulk bar, pagination |
+| **QR Detail UI** (`apps/web`) | ✅ `/workspaces/[id]/qr/[qrId]` — stats 4 card, mini chart, scan table, destination edit, danger zone |
+| **Auto-create personal workspace** | ✅ verify email → tự tạo workspace cá nhân nếu chưa có |
 | Phase 0 monorepo scaffold | ✅ web build pass |
 | DB schema (14 bảng) | ✅ migrate thật vào Postgres (thêm `invoices`) |
 | **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration Postgres) |
@@ -124,6 +127,9 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 2. ~~**8B Workspace/Team RBAC — XONG TOÀN BỘ 8 task (Phase A-D + CP4)**~~ `packages/workspace` (permissions/workspace/members/audit, 32 test) + `apps/web` (8 route, guard, 3 page vi). Schema thêm `workspace_invites` + `audit_logs`. ADR `docs/adr/0005-workspace-rbac.md`. Spec/plan/tasks `specs/workspace-rbac.*`. **Guard cho module sau:** `requireMembership(userId, wsId, action)` (IDOR-safe) trong `apps/web/lib/workspace-guard.ts` + `assertMember`/`checkPermission` từ `@qr/workspace`. Nợ: auto-tạo workspace cá nhân khi đăng ký (hook 8A — chưa nối); RLS để khi scale; CP5 `/ship` cần Resend cho invite email (giờ Noop).
 3. ~~**8D QR core — XONG TOÀN BỘ 9 task (Phase A-D + CP4)**~~ `packages/qr-core` (content/slug/password/cache/qr/destination/bulk, 38 test) + `apps/web` (7 route, list+create UI). Schema qr_codes +10 cột. ADR `docs/adr/0006-qr-core.md`. Spec/plan/tasks `specs/qr-core.*`. Nợ: KV thật + enforce expire/scan/password ở edge (8F deploy; web hiện NoopCacheSync); scanCount sort (defer 8G); folder/campaign (module riêng). `@qr/qr-core` API: `createStatic/createDynamic/getQr/listQr/updateQr/duplicateQr/updateDestination/setStatus/bulk*`, `toPublicQr` (redact password).
 4. ~~**8E QR Wizard UI — XONG**~~ `/workspaces/[id]/qr/new` — 3-step wizard (type+content / design / export+summary), live QR preview panel. `apps/web/app/(app)/workspaces/[id]/qr/new/wizard.tsx`. Nợ: logo upload thật, download thật khi có `packages/qr` render.
+4b. ~~**QR Detail UI — XONG**~~ `/workspaces/[id]/qr/[qrId]` — stats 4 card + mini chart + scan table + destination inline edit + archive/delete. `detail.tsx` + `lib/qr-detail.ts`.
+4c. ~~**QR List nâng cao — XONG**~~ `/workspaces/[id]/qr` — search debounce + status/sort filter + table/grid toggle + bulk bar + pagination. `list-client.tsx` + `page.tsx` đọc URL params.
+4d. ~~**Auto-create workspace — XONG**~~ `verify-email` route tự tạo workspace cá nhân khi user mới verify.
 5. **8G Analytics** UI/report (scan pipeline backend ✅ — đọc `qr_scan_events`).
 
 ### UI / Design system (MỚI)

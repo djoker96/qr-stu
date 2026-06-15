@@ -216,3 +216,23 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 ```
 
 > Sau mỗi task: (1) commit, (2) thêm dòng commit vào bảng module ở trên hoặc tạo mục mới, (3) cập nhật `HANDOVER.md` mục "đã xong" + "việc tiếp theo".
+
+## 2026-06-15 — 8E: QR List nâng cao
+
+**Task:** Nâng cấp trang danh sách QR với search, filter, sort, view toggle, bulk actions, pagination.
+
+**Files changed:**
+- `apps/web/app/(app)/workspaces/[id]/qr/page.tsx` — server wrapper đọc search params, gọi `listQr`, pass props
+- `apps/web/app/(app)/workspaces/[id]/qr/list-client.tsx` — client component mới (~350 LOC)
+
+**Features:**
+- Search input debounced 350ms → URL update
+- Status filter dropdown (active/paused/expired/draft)
+- Sort dropdown (createdAt desc/asc, name, expiresAt)
+- View toggle: Table ↔ Grid
+- Bulk bar (hiện khi chọn ≥1): tạm dừng, gắn tag, xuất, xoá
+- Table: checkbox, QR thumb, loại badge, short link, status badge, lượt quét, hết hạn, actions
+- Grid: auto-fill 220px cards
+- Pagination với page links
+
+**Commit:** `9f0c7ec`
