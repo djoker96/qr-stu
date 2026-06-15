@@ -182,7 +182,7 @@ export default function MembersPanel({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     setInviting(false);
     if (res.ok) {
       flash("Đã gửi lời mời.", true);
@@ -193,7 +193,7 @@ export default function MembersPanel({
         SeatLimitError: `Đã đầy slot (${seatLimit} seats). Nâng cấp gói để mời thêm.`,
         invalid_input: "Email hoặc vai trò không hợp lệ.",
       };
-      flash(errMap[data.error ?? ""] ?? `Lỗi: ${data.error}`, false);
+      flash(errMap[data.error ?? ""] ?? (data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi."), false);
     }
   }
 
@@ -203,7 +203,7 @@ export default function MembersPanel({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ role: newRole }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     if (res.ok) {
       flash("Đã đổi vai trò.", true);
       refresh();
@@ -211,7 +211,7 @@ export default function MembersPanel({
       flash(
         data.error === "PrivilegeError"
           ? "Chỉ Owner mới đổi được vai trò Owner/Admin."
-          : `Lỗi: ${data.error}`,
+          : data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.",
         false,
       );
     }
@@ -224,7 +224,7 @@ export default function MembersPanel({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ userId }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     if (res.ok) {
       flash("Đã xóa thành viên.", true);
       refresh();
@@ -232,7 +232,7 @@ export default function MembersPanel({
       flash(
         data.error === "LastOwnerError"
           ? "Không thể xóa Owner cuối cùng."
-          : `Lỗi: ${data.error}`,
+          : data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.",
         false,
       );
     }
@@ -247,7 +247,8 @@ export default function MembersPanel({
       flash("Đã thu hồi lời mời.", true);
       refresh();
     } else {
-      flash("Không thể thu hồi.", false);
+      const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
+      flash(data.error === "not_found" ? "Lời mời không còn tồn tại." : "Không thể thu hồi.", false);
     }
   }
 
@@ -267,13 +268,13 @@ export default function MembersPanel({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ targetUserId: transferTarget }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     setTransferring(false);
     if (res.ok) {
       flash("Đã chuyển quyền sở hữu.", true);
       refresh();
     } else {
-      flash(`Lỗi: ${data.error}`, false);
+      flash(data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.", false);
     }
   }
 
