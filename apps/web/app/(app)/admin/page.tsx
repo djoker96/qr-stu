@@ -1,0 +1,126 @@
+import { Users, LayoutGrid, QrCode, ScanLine, TrendingUp } from "lucide-react";
+import { getDb } from "@qr/db";
+import { requireAdmin } from "@/lib/admin-guard.ts";
+import { getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans } from "@/lib/admin-data.ts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function fmt(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return n.toLocaleString();
+}
+
+function TierBarChart({ data }: { data: { tier: string; count: number }[] }) {
+  const max = Math.max(...data.map((d) => d.count), 1);
+  const COLORS: Record<string, string> = {
+    free: "oklch(0.75 0.18 145)",
+    pro: "oklch(0.65 0.22 145)",
+    business: "oklch(0.55 0.24 145)",
+    enterprise: "oklch(0.45 0.22 145)",
+  };
+  const BAR_W = 48, GAP = 20, H = 100;
+  const width = data.length * (BAR_W + GAP) || 200;
+  return (
+    <svg viewBox={`0 0 ${width} ${H + 24}`} className="w-full max-w-xs" aria-label="Subscriptions by tier">
+      {data.map((d, i) => {
+        const barH = Math.max(4, Math.round((d.count / max) * H));
+        const x = i * (BAR_W + GAP);
+        return (
+          <g key={d.tier}>
+            <rect x={x} y={H - barH} width={BAR_W} height={barH} rx={4} fill={COLORS[d.tier] ?? "oklch(0.65 0.22 145)"} />
+            <text x={x + BAR_W / 2} y={H + 14} textAnchor="middle" fontSize={10} className="fill-muted-foreground">{d.tier}</text>
+            <text x={x + BAR_W / 2} y={H - barH - 4} textAnchor="middle" fontSize={10} className="fill-foreground font-mono">{d.count}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function StatCard({ label, value, sub, icon: Icon }: {
+  label: string; value: string; sub: string; icon: typeof QrCode;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-2 p-[18px]">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
+          <span className="grid size-8 place-items-center rounded-lg bg-secondary text-muted-foreground">
+            <Icon className="size-4" />
+          </span>
+        </div>
+        <div className="mono text-[28px] font-semibold leading-none tracking-tight">{value}</div>
+        <div className="text-xs text-muted-foreground">{sub}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default async function AdminPage() {
+  await requireAdmin();
+  const db = getDb();
+  const [stats, tierData, topWs] = await Promise.all([
+    getSystemStats(db),
+    getSubscriptionsByTier(db),
+    getTopWorkspacesByScans(db),
+  ]);
+
+  return (
+    <div className="flex w-full max-w-[1400px] flex-col gap-5 p-6">
+      <div>
+        <div className="mb-0.5 text-[13px] text-muted-foreground">System</div>
+        <h1 className="text-[23px] font-semibold tracking-tight">Admin Dashboard</h1>
+      </div>
+      <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">
+        <StatCard label="Total Users" value={fmt(stats.totalUsers)} sub={`+${fmt(stats.newUsers30d)} last 30d`} icon={Users} />
+        <StatCard label="Workspaces" value={fmt(stats.totalWorkspaces)} sub="all time" icon={LayoutGrid} />
+        <StatCard label="QR Codes" value={fmt(stats.totalQrCodes)} sub="all time" icon={QrCode} />
+        <StatCard label="Scans" value={fmt(stats.totalScans)} sub={`+${fmt(stats.newScans30d)} last 30d`} icon={ScanLine} />
+      </div>
+      <div className="grid grid-cols-[1fr_1.8fr] gap-4 max-[1080px]:grid-cols-1">
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Active Subscriptions by Tier</CardTitle></CardHeader>
+          <CardContent className="px-[18px] pb-[18px]">
+            <TierBarChart data={tierData.map((r) => ({ tier: r.tier, count: r.count }))} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Top 5 Workspaces by Scans</CardTitle></CardHeader>
+          <CardContent className="p-0 pb-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-[18px]">Workspace</TableHead>
+                  <TableHead className="pr-[18px] text-right">Scans</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {topWs.map((ws, i) => (
+                  <TableRow key={ws.workspaceId}>
+                    <TableCell className="pl-[18px]">
+                      <div className="flex items-center gap-2">
+                        <span className="mono text-[11px] text-muted-foreground">#{i + 1}</span>
+                        <TrendingUp className="size-3.5 text-primary" />
+                        <span className="font-medium">{ws.workspaceName}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="mono pr-[18px] text-right font-semibold">{fmt(ws.scanCount)}</TableCell>
+                  </TableRow>
+                ))}
+                {topWs.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={2} className="py-6 text-center text-muted-foreground">No data yet</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

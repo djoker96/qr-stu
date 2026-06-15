@@ -38,6 +38,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   const limits = getLimits(planTier);
 
+  const [userRecord] = await db
+    .select({ isAdmin: schema.users.isAdmin })
+    .from(schema.users)
+    .where(eq(schema.users.id, user.id))
+    .limit(1);
+  const isAdmin = userRecord?.isAdmin ?? false;
+
   return (
     <div className="grid min-h-screen grid-cols-[256px_1fr] max-md:grid-cols-1">
       <AppSidebar
@@ -47,6 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         planTier={planTier}
         qrUsed={qrUsed}
         qrLimit={limits.dynamicQrLimit}
+        isAdmin={isAdmin}
       />
       <div className="flex min-w-0 flex-col">
         <AppTopbar

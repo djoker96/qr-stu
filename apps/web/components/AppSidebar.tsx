@@ -13,6 +13,7 @@ import {
   Settings,
   ChevronsUpDown,
   Sparkles,
+  ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export interface SidebarProps {
   planTier: string;
   qrUsed: number;
   qrLimit: number; // -1 = unlimited
+  isAdmin: boolean;
 }
 
 export default function AppSidebar(props: SidebarProps) {
@@ -95,6 +97,15 @@ export default function AppSidebar(props: SidebarProps) {
           <NavLink key={it.label} href={it.href} label={it.label} Icon={it.icon} />
         ))}
       </nav>
+
+      {props.isAdmin && (
+        <>
+          <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">System</div>
+          <nav className="flex flex-col gap-0.5">
+            <NavLink href="/admin" label="Admin Panel" Icon={ShieldAlert} />
+          </nav>
+        </>
+      )}
 
       <div className="mt-auto rounded-lg border bg-card p-3.5">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
