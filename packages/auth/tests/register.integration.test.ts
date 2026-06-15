@@ -97,15 +97,17 @@ d("register + email verify", () => {
     const email = new SpyEmail();
     await registerUser(db, { email: "v@x.vn", password: "longenough", captchaToken: "t" }, { captcha, email });
     const raw = email.verifications[0]!.raw;
-    expect(await verifyEmail(db, raw)).toBe("verified");
+    const r1 = await verifyEmail(db, raw);
+    expect(r1.status).toBe("verified");
+    if (r1.status === "verified") expect(r1.userId).toBeTruthy();
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "v@x.vn"));
     expect(u!.emailVerifiedAt).not.toBeNull();
     // reuse → consumed
-    expect(await verifyEmail(db, raw)).toBe("consumed");
+    expect((await verifyEmail(db, raw)).status).toBe("consumed");
   });
 
   test("bad token → invalid", async () => {
-    expect(await verifyEmail(db, "nope")).toBe("invalid");
+    expect((await verifyEmail(db, "nope")).status).toBe("invalid");
   });
 
   test("expired token → expired", async () => {
@@ -116,6 +118,6 @@ d("register + email verify", () => {
       { email: "e@x.vn", password: "longenough", captchaToken: "t" },
       { captcha, email, now: past },
     );
-    expect(await verifyEmail(db, email.verifications[0]!.raw)).toBe("expired");
+    expect((await verifyEmail(db, email.verifications[0]!.raw)).status).toBe("expired");
   });
 });

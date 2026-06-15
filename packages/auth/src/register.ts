@@ -71,7 +71,9 @@ export async function registerUser(
   return { ok: true };
 }
 
-export type VerifyEmailResult = "verified" | "invalid" | "expired" | "consumed";
+export type VerifyEmailResult =
+  | { status: "verified"; userId: string }
+  | { status: "invalid" | "expired" | "consumed" };
 
 // Verify token → set emailVerifiedAt + consume (one-time).
 export async function verifyEmail(
@@ -90,7 +92,7 @@ export async function verifyEmail(
     ? { tokenHash: row.tokenHash, expiresAt: row.expiresAt, consumedAt: row.consumedAt }
     : null;
   const status = checkToken(stored, rawToken, now);
-  if (status !== "valid") return status === "invalid" ? "invalid" : status;
+  if (status !== "valid") return { status: status === "invalid" ? "invalid" : status };
 
   // Consume atomic: chỉ 1 request thắng race (WHERE consumed_at IS NULL).
   const consumed = await db
@@ -103,12 +105,12 @@ export async function verifyEmail(
       ),
     )
     .returning({ id: schema.emailVerificationTokens.id });
-  if (consumed.length === 0) return "consumed"; // thua race
+  if (consumed.length === 0) return { status: "consumed" }; // thua race
 
   await db
     .update(schema.users)
     .set({ emailVerifiedAt: now })
     .where(eq(schema.users.id, row!.userId));
 
-  return "verified";
+  return { status: "verified", userId: row!.userId };
 }
