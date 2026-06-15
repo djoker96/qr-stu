@@ -52,6 +52,7 @@ export const users = pgTable("users", {
   status: userStatus("status").notNull().default("active"),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  isAdmin: boolean("is_admin").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
