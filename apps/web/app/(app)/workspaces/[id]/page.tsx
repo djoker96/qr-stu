@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership, type MemberRole } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
@@ -49,7 +49,7 @@ export default async function WorkspaceMembersPage({
         and(
           eq(schema.workspaceInvites.workspaceId, id),
           isNull(schema.workspaceInvites.consumedAt),
-          gt(schema.workspaceInvites.expiresAt, now),
+          gte(schema.workspaceInvites.expiresAt, now),
         ),
       )
       .orderBy(schema.workspaceInvites.createdAt),
