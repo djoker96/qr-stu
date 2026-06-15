@@ -34,7 +34,7 @@ export default function AppSidebar(props: SidebarProps) {
     { href: ws ? `/workspaces/${ws}/qr` : "/workspaces", label: "Mã QR", icon: QrCode },
     { href: "#", label: "Chiến dịch", icon: Flag },
     { href: "#", label: "Tạo hàng loạt", icon: Layers },
-    { href: "#", label: "Phân tích", icon: BarChart3 },
+    { href: ws ? `/workspaces/${ws}/analytics` : "#", label: "Phân tích", icon: BarChart3 },
   ];
   const account = [
     { href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", icon: Users },

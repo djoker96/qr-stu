@@ -1,0 +1,234 @@
+import { and, count, countDistinct, eq, gte, lt, sql, desc, inArray } from "drizzle-orm";
+import { getDb, schema } from "@qr/db";
+import { listQr, toPublicQr, type PublicQr } from "@qr/qr-core";
+
+export interface AnalyticsData {
+  qrs: Pick<PublicQr, "id" | "name" | "slug" | "type">[];
+  stats: {
+    totalScans: number;
+    uniqueScans: number;
+    last30: number;
+    prev30: number;
+    today: number;
+    avgPerDay: number;
+  };
+  daily: { label: string; total: number; unique: number }[];
+  weekly: { label: string; total: number; unique: number }[];
+  monthly: { label: string; total: number; unique: number }[];
+  byDevice: { name: string; value: number }[];
+  byOs: { name: string; value: number }[];
+  byCountry: { name: string; value: number }[];
+  byCity: { name: string; value: number }[];
+  byHour: { hour: number; value: number }[];
+  recent: {
+    id: string;
+    scannedAt: Date;
+    country: string | null;
+    device: string | null;
+    browser: string | null;
+  }[];
+}
+
+function startOfDay(d: Date) {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+export async function getWorkspaceAnalytics(
+  workspaceId: string,
+  qrFilter?: string[],
+  now = new Date(),
+): Promise<AnalyticsData> {
+  const db = getDb();
+
+  // load QRs for workspace (up to 100 for chip row)
+  const { items } = await listQr(db, workspaceId, { pageSize: 100 });
+  const qrs = items.map(toPublicQr).map((q) => ({
+    id: q.id, name: q.name, slug: q.slug, type: q.type,
+  }));
+
+  const qrIds = qrFilter && qrFilter.length > 0
+    ? qrFilter
+    : qrs.map((q) => q.id);
+
+  if (qrIds.length === 0) {
+    return {
+      qrs, stats: { totalScans: 0, uniqueScans: 0, last30: 0, prev30: 0, today: 0, avgPerDay: 0 },
+      daily: [], weekly: [], monthly: [],
+      byDevice: [], byOs: [], byCountry: [], byCity: [], byHour: [],
+      recent: [],
+    };
+  }
+
+  const today = startOfDay(now);
+  const d30 = new Date(today.getTime() - 30 * 86400_000);
+  const d60 = new Date(today.getTime() - 60 * 86400_000);
+  const d90 = new Date(today.getTime() - 90 * 86400_000);
+
+  function base(from?: Date, to?: Date) {
+    const conds = [
+      inArray(schema.qrScanEvents.qrId, qrIds),
+      eq(schema.qrScanEvents.isBot, false),
+    ];
+    if (from) conds.push(gte(schema.qrScanEvents.scannedAt, from));
+    if (to) conds.push(lt(schema.qrScanEvents.scannedAt, to));
+    return and(...conds);
+  }
+
+  const [totalRow] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base());
+  const [uniqueRow] = await db.select({ c: countDistinct(schema.qrScanEvents.visitorHash) }).from(schema.qrScanEvents).where(base());
+  const [last30Row] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(d30));
+  const [prev30Row] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(d60, d30));
+  const [todayRow] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(today));
+
+  // 30-day daily
+  const dailyRows = await db
+    .select({
+      day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
+      total: count(),
+      unique: countDistinct(schema.qrScanEvents.visitorHash),
+    })
+    .from(schema.qrScanEvents)
+    .where(base(d30))
+    .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`);
+
+  const dailyMap = new Map(dailyRows.map((r) => [r.day, r]));
+  const daily: { label: string; total: number; unique: number }[] = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(d30.getTime() + i * 86400_000);
+    const key = d.toISOString().slice(0, 10);
+    const row = dailyMap.get(key);
+    daily.push({
+      label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`,
+      total: row?.total ?? 0,
+      unique: row?.unique ?? 0,
+    });
+  }
+
+  // 12-week weekly
+  const d12w = new Date(today.getTime() - 12 * 7 * 86400_000);
+  const weeklyRows = await db
+    .select({
+      week: sql<string>`to_char(date_trunc('week', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
+      total: count(),
+      unique: countDistinct(schema.qrScanEvents.visitorHash),
+    })
+    .from(schema.qrScanEvents)
+    .where(base(d12w))
+    .groupBy(sql`date_trunc('week', ${schema.qrScanEvents.scannedAt})`);
+
+  const weeklyMap = new Map(weeklyRows.map((r) => [r.week, r]));
+  const weekly: { label: string; total: number; unique: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(d12w.getTime() + i * 7 * 86400_000);
+    const mon = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    const key = d.toISOString().slice(0, 10);
+    const row = weeklyMap.get(key);
+    weekly.push({ label: `${day}/${mon}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
+  }
+
+  // 12-month monthly
+  const monthly: { label: string; total: number; unique: number }[] = [];
+  const monthlyRows = await db
+    .select({
+      mon: sql<string>`to_char(date_trunc('month', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM')`,
+      total: count(),
+      unique: countDistinct(schema.qrScanEvents.visitorHash),
+    })
+    .from(schema.qrScanEvents)
+    .where(base(d90))
+    .groupBy(sql`date_trunc('month', ${schema.qrScanEvents.scannedAt})`);
+
+  const monthlyMap = new Map(monthlyRows.map((r) => [r.mon, r]));
+  for (let i = 0; i < 12; i++) {
+    const offset = (now.getUTCMonth() - 11 + i + 12) % 12;
+    const yr = now.getUTCFullYear() + Math.floor((now.getUTCMonth() - 11 + i) / 12);
+    const key = `${yr}-${String(offset + 1).padStart(2, "0")}`;
+    const row = monthlyMap.get(key);
+    monthly.push({ label: `T${offset + 1}/${yr}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
+  }
+
+  // device breakdown
+  const deviceRows = await db
+    .select({ name: schema.qrScanEvents.device, c: count() })
+    .from(schema.qrScanEvents)
+    .where(base(d30))
+    .groupBy(schema.qrScanEvents.device)
+    .orderBy(desc(count()))
+    .limit(6);
+
+  const byDevice = deviceRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
+
+  // os breakdown
+  const osRows = await db
+    .select({ name: schema.qrScanEvents.os, c: count() })
+    .from(schema.qrScanEvents)
+    .where(base(d30))
+    .groupBy(schema.qrScanEvents.os)
+    .orderBy(desc(count()))
+    .limit(8);
+
+  const byOs = osRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
+
+  // country breakdown
+  const countryRows = await db
+    .select({ name: schema.qrScanEvents.country, c: count() })
+    .from(schema.qrScanEvents)
+    .where(base(d30))
+    .groupBy(schema.qrScanEvents.country)
+    .orderBy(desc(count()))
+    .limit(10);
+
+  const byCountry = countryRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
+
+  // city — not stored, return empty for now
+  const byCity: { name: string; value: number }[] = [];
+
+  // by-hour (0–23)
+  const hourRows = await db
+    .select({
+      hour: sql<number>`extract(hour from ${schema.qrScanEvents.scannedAt})::int`,
+      c: count(),
+    })
+    .from(schema.qrScanEvents)
+    .where(base(d30))
+    .groupBy(sql`extract(hour from ${schema.qrScanEvents.scannedAt})`);
+
+  const hourMap = new Map(hourRows.map((r) => [r.hour, r.c]));
+  const byHour = Array.from({ length: 24 }, (_, h) => ({ hour: h, value: hourMap.get(h) ?? 0 }));
+
+  // recent 20
+  const recentRows = await db
+    .select({
+      id: schema.qrScanEvents.id,
+      scannedAt: schema.qrScanEvents.scannedAt,
+      country: schema.qrScanEvents.country,
+      device: schema.qrScanEvents.device,
+      browser: schema.qrScanEvents.browser,
+    })
+    .from(schema.qrScanEvents)
+    .where(base())
+    .orderBy(desc(schema.qrScanEvents.scannedAt))
+    .limit(20);
+
+  return {
+    qrs,
+    stats: {
+      totalScans: totalRow?.c ?? 0,
+      uniqueScans: uniqueRow?.c ?? 0,
+      last30: last30Row?.c ?? 0,
+      prev30: prev30Row?.c ?? 0,
+      today: todayRow?.c ?? 0,
+      avgPerDay: Math.round((last30Row?.c ?? 0) / 30),
+    },
+    daily,
+    weekly,
+    monthly,
+    byDevice,
+    byOs,
+    byCountry,
+    byCity,
+    byHour,
+    recent: recentRows,
+  };
+}
