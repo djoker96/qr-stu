@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-06-14. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-06-17. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -100,6 +100,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | — **webhook ingest: idempotency `(gateway,event_id)` + reconciliation Q4** | ✅ integration-tested |
 | — invoice (INV-YYYYMM-xxxxxx + tax §8N.6) | ✅ |
 | — API routes `/api/checkout`, `/api/webhooks/[gateway]` | ✅ web build pass |
+| **Billing UI** (`apps/web`) | ✅ BillingPanel with scroll-to-plans on "Đổi gói" button, smooth scroll to "Các gói khả dụng" |
 | **Redirect service (8F)** Task 1-8 TOÀN BỘ | ✅ **28/28 redirect + 5/5 web test** |
 | — visitor hash (no raw IP) + bot filter | ✅ |
 | — KV cache (hit/miss/warm/invalidate) + daily salt | ✅ |

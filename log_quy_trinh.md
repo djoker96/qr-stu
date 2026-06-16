@@ -281,3 +281,19 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 **Build:** next build pass, no errors.
 
 **Commits:** d3f3c4e, 422bb61, 01a4e35, 3fcfd70, 3c23142
+
+## 2026-06-17 — Billing UI Enhancement
+
+**Task:** Add scroll-to-plans functionality on "Đổi gói" button click in billing panel.
+
+**Files modified:**
+- `apps/web/app/(app)/workspaces/[id]/billing/billing-panel.tsx` — added `useRef`, scroll handler, ref attachment
+
+**Features:**
+- "Đổi gói" button now scrolls smoothly to "Các gói khả dụng" section
+- `scrollIntoView` with smooth behavior (behavior: "smooth", block: "start")
+- UX improvement: users don't need to manually scroll to compare plans
+
+**Commit:** `7bea896`
+- Test: TypeScript compile + dev server build pass, no console errors
+- Nợ: none
