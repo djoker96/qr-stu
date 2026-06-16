@@ -1,0 +1,751 @@
+"use client";
+
+import { useState, useRef } from "react";
+import {
+  Briefcase,
+  Sparkles,
+  Repeat,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  CalendarClock,
+  Check,
+  Download,
+  Plus,
+  MoreHorizontal,
+  CreditCard,
+  Wallet,
+  X,
+  AlertTriangle,
+  Zap,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { Tier } from "@qr/billing-core";
+
+/* ─── types ─── */
+interface UsageData {
+  qrTotal: number;
+  qrLimit: number;
+  dynamicQr: number;
+  dynamicQrLimit: number;
+  scans: number;
+  scansLimit: number;
+  seats: number;
+  seatsLimit: number;
+}
+
+interface InvoiceRow {
+  number: string;
+  amount: string;
+  issuedAt: Date | string;
+  gateway: string;
+  planName: string;
+  paid: boolean;
+}
+
+interface PlanPrice {
+  monthly: string;
+  yearly: string;
+  monthlyEquivYearly: string;
+}
+
+interface Props {
+  workspaceId: string;
+  tier: Tier;
+  planName: string;
+  billingCycle: "monthly" | "yearly";
+  currentPrice: string;
+  renewsAt: Date | string | null;
+  cancelAtPeriodEnd: boolean;
+  subStatus: string;
+  usage: UsageData;
+  planPrices: Record<Tier, PlanPrice>;
+  invoices: InvoiceRow[];
+}
+
+/* ─── helpers ─── */
+function fmtDate(d: Date | string | null): string {
+  if (!d) return "—";
+  const dt = typeof d === "string" ? new Date(d) : d;
+  return dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function pct(used: number, limit: number): number {
+  if (limit <= 0) return 0;
+  return Math.min(100, Math.round((used / limit) * 100));
+}
+
+function fmtNum(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1_000) return (n / 1_000).toFixed(0) + "K";
+  return n.toString();
+}
+
+/* ─── plan definitions ─── */
+const PLAN_TIERS: Tier[] = ["free", "pro", "business", "enterprise"];
+const PLAN_DISPLAY: Record<
+  Tier,
+  { name: string; feats: string[]; tag: "current" | "popular" | null }
+> = {
+  free: {
+    name: "Free",
+    feats: ["3 QR tĩnh", "Xuất PNG", "1 thành viên", "Có watermark"],
+    tag: null,
+  },
+  pro: {
+    name: "Pro",
+    feats: ["Dynamic QR", "Analytics cơ bản", "SVG / PDF", "1 thành viên"],
+    tag: null,
+  },
+  business: {
+    name: "Business",
+    feats: ["Team & phân quyền", "Bulk & chiến dịch", "API & báo cáo", "10 thành viên"],
+    tag: null,
+  },
+  enterprise: {
+    name: "Enterprise",
+    feats: ["White-label", "Tên miền riêng", "SLA & hỗ trợ 24/7", "Không giới hạn"],
+    tag: "popular",
+  },
+};
+
+const GATEWAY_LABEL: Record<string, string> = {
+  vnpay: "VNPay",
+  momo: "MoMo",
+  bank: "Chuyển khoản",
+};
+
+const TIER_ICONS: Record<Tier, React.ReactNode> = {
+  free: <Zap className="size-5 text-muted-foreground" />,
+  pro: <Sparkles className="size-5" style={{ color: "var(--primary)" }} />,
+  business: <Briefcase className="size-5" style={{ color: "var(--primary)" }} />,
+  enterprise: <Zap className="size-5" style={{ color: "var(--warning)" }} />,
+};
+
+/* ─── usage bar component ─── */
+function UsageBar({
+  label,
+  used,
+  limit,
+}: {
+  label: string;
+  used: number;
+  limit: number;
+}) {
+  const p = pct(used, limit);
+  const isWarn = p >= 80 && p < 95;
+  const isDanger = p >= 95;
+  const barColor = isDanger
+    ? "var(--destructive)"
+    : isWarn
+      ? "var(--warning)"
+      : "var(--primary)";
+  const valColor = isDanger
+    ? "var(--destructive)"
+    : isWarn
+      ? "var(--warning)"
+      : undefined;
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <span className="text-[12.5px] font-medium text-muted-foreground whitespace-nowrap">
+          {label}
+        </span>
+        <span
+          className="font-mono text-[12.5px] font-semibold whitespace-nowrap"
+          style={valColor ? { color: valColor } : undefined}
+        >
+          {limit < 0 ? "∞" : `${fmtNum(used)} / ${fmtNum(limit)}`}
+        </span>
+      </div>
+      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--secondary)" }}>
+        <div
+          className="h-full rounded-full transition-all duration-300"
+          style={{ width: limit < 0 ? "100%" : `${p}%`, background: barColor }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─── plan card component ─── */
+function PlanCard({
+  tier,
+  currentTier,
+  cycle,
+  prices,
+}: {
+  tier: Tier;
+  currentTier: Tier;
+  cycle: "monthly" | "yearly";
+  prices: PlanPrice;
+}) {
+  const info = PLAN_DISPLAY[tier];
+  const isCurrent = tier === currentTier;
+  const isEnterprise = tier === "enterprise";
+  const isFree = tier === "free";
+  const isDowngrade = !isCurrent && !isEnterprise &&
+    PLAN_TIERS.indexOf(tier) < PLAN_TIERS.indexOf(currentTier);
+
+  const displayPrice =
+    isEnterprise
+      ? "Liên hệ"
+      : isFree
+        ? "0đ"
+        : cycle === "yearly"
+          ? prices.monthlyEquivYearly
+          : prices.monthly;
+
+  return (
+    <div
+      className="relative flex flex-col gap-1 rounded-[var(--radius)] border p-[18px] transition-[border-color,box-shadow] duration-150"
+      style={
+        isCurrent
+          ? {
+              borderColor: "var(--primary)",
+              boxShadow: "0 0 0 1px var(--primary)",
+              background: "var(--card)",
+            }
+          : { borderColor: "var(--border)", background: "var(--card)" }
+      }
+    >
+      {isCurrent && (
+        <span
+          className="absolute -top-[10px] left-4 rounded-full px-2.5 py-[2px] text-[10.5px] font-bold tracking-wide"
+          style={{
+            background: "var(--foreground)",
+            color: "var(--background)",
+          }}
+        >
+          Hiện tại
+        </span>
+      )}
+      {info.tag === "popular" && !isCurrent && (
+        <span
+          className="absolute -top-[10px] left-4 rounded-full px-2.5 py-[2px] text-[10.5px] font-bold tracking-wide"
+          style={{
+            background: "var(--primary)",
+            color: "var(--primary-foreground)",
+          }}
+        >
+          Đề xuất
+        </span>
+      )}
+      <div className="text-[15px] font-bold">{info.name}</div>
+      <div className="font-mono text-[20px] font-semibold my-1">
+        {displayPrice}
+        {!isEnterprise && !isFree && (
+          <small className="text-[11px] font-medium text-muted-foreground">
+            {" "}/ tháng
+          </small>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5 my-3">
+        {info.feats.map((f) => (
+          <div key={f} className="flex items-start gap-1.5 text-[12px] text-muted-foreground leading-[1.35]">
+            <Check
+              className="size-3 flex-none mt-[1px]"
+              style={{ color: "var(--primary)" }}
+            />
+            <span>{f}</span>
+          </div>
+        ))}
+      </div>
+      {isCurrent ? (
+        <Button variant="outline" size="sm" className="w-full justify-center" disabled>
+          Gói hiện tại
+        </Button>
+      ) : isEnterprise ? (
+        <Button size="sm" className="w-full justify-center">
+          Liên hệ Sales
+        </Button>
+      ) : isDowngrade ? (
+        <Button variant="outline" size="sm" className="w-full justify-center">
+          Hạ gói
+        </Button>
+      ) : (
+        <Button size="sm" className="w-full justify-center">
+          Chọn gói
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* ─── main component ─── */
+export default function BillingPanel({
+  workspaceId: _workspaceId,
+  tier,
+  planName,
+  billingCycle,
+  currentPrice,
+  renewsAt,
+  cancelAtPeriodEnd,
+  subStatus,
+  usage,
+  planPrices,
+  invoices,
+}: Props) {
+  const [cycle, setCycle] = useState<"monthly" | "yearly">(billingCycle);
+  const [toast, setToast] = useState<string | null>(null);
+  const plansRef = useRef<HTMLDivElement>(null);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
+  }
+
+  function scrollToPlans() {
+    plansRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const renewalDateStr = renewsAt ? fmtDate(renewsAt) : null;
+  const isActive = subStatus === "active";
+  const isFree = tier === "free";
+
+  return (
+    <div className="flex flex-col gap-5">
+
+      {/* ── page header ── */}
+      <div className="flex items-end justify-between flex-wrap gap-3">
+        <div>
+          <div className="mb-1 text-[13px] text-muted-foreground">Tài khoản · Thanh toán</div>
+          <h1 className="text-[23px] font-semibold tracking-tight leading-none">
+            Thanh toán &amp; Gói
+          </h1>
+        </div>
+        {!isFree && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={scrollToPlans}>
+              <ArrowDownCircle className="size-4" />
+              Đổi gói
+            </Button>
+            <Button size="sm" onClick={() => showToast("Mở trang quản lý gói…")}>
+              Quản lý gói
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* ── renewal alert ── */}
+      {renewalDateStr && !cancelAtPeriodEnd && (
+        <div
+          className="flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
+          style={{
+            background: "color-mix(in oklch, var(--warning) 11%, transparent)",
+            borderColor: "color-mix(in oklch, var(--warning) 35%, transparent)",
+          }}
+        >
+          <div
+            className="grid size-8 shrink-0 place-items-center rounded-lg"
+            style={{
+              background: "color-mix(in oklch, var(--warning) 18%, transparent)",
+              color: "var(--warning)",
+            }}
+          >
+            <CalendarClock className="size-4" />
+          </div>
+          <div className="flex-1">
+            <div className="font-semibold">Gia hạn tiếp theo: {renewalDateStr}</div>
+            <div className="text-[12px] text-muted-foreground">
+              Gói {planName} sẽ tự động gia hạn vào ngày trên.
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 text-muted-foreground"
+            onClick={() => showToast("Đã tắt tự động gia hạn.")}
+          >
+            Tắt tự động gia hạn
+          </Button>
+        </div>
+      )}
+
+      {cancelAtPeriodEnd && renewalDateStr && (
+        <div
+          className="flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
+          style={{
+            background: "color-mix(in oklch, var(--destructive) 8%, transparent)",
+            borderColor: "color-mix(in oklch, var(--destructive) 30%, transparent)",
+          }}
+        >
+          <AlertTriangle className="size-4 shrink-0" style={{ color: "var(--destructive)" }} />
+          <span>
+            Gói sẽ hết hạn vào <strong>{renewalDateStr}</strong> — không tự động gia hạn.
+          </span>
+          <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={() => showToast("Đã bật lại tự động gia hạn.")}>
+            Bật lại
+          </Button>
+        </div>
+      )}
+
+      {/* ── plan hero + usage ── */}
+      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+
+        {/* current plan hero */}
+        <div
+          className="flex flex-col rounded-[calc(var(--radius)+2px)] p-[22px]"
+          style={{
+            background:
+              "linear-gradient(135deg, color-mix(in oklch, var(--primary) 14%, var(--card)), var(--card) 60%)",
+            border: "1px solid color-mix(in oklch, var(--primary) 30%, var(--border))",
+          }}
+        >
+          <div className="mb-3.5 flex items-center justify-between">
+            <Badge
+              variant="outline"
+              className="gap-1.5 text-[11.5px]"
+              style={{
+                color: "oklch(0.45 0.13 132)",
+                borderColor: "color-mix(in oklch, var(--primary) 40%, transparent)",
+                background: "color-mix(in oklch, var(--primary) 14%, transparent)",
+              }}
+            >
+              <Sparkles className="size-3" />
+              Gói hiện tại
+            </Badge>
+            <Badge
+              variant="outline"
+              className="gap-1.5 text-[11.5px]"
+              style={
+                isActive
+                  ? {
+                      color: "var(--success)",
+                      borderColor: "color-mix(in oklch, var(--success) 35%, transparent)",
+                      background: "color-mix(in oklch, var(--success) 10%, transparent)",
+                    }
+                  : {
+                      color: "var(--warning)",
+                      borderColor: "color-mix(in oklch, var(--warning) 35%, transparent)",
+                      background: "color-mix(in oklch, var(--warning) 10%, transparent)",
+                    }
+              }
+            >
+              <span
+                className="inline-block size-1.5 rounded-full"
+                style={{ background: "currentColor" }}
+              />
+              {isActive ? "Đang hoạt động" : subStatus === "grace" ? "Ân hạn" : "Hết hạn"}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2.5 text-[26px] font-bold tracking-tight leading-none">
+            {TIER_ICONS[tier]}
+            {planName}
+          </div>
+
+          <div className="mt-3.5 font-mono text-[30px] font-semibold tracking-tight leading-none">
+            {isFree ? (
+              "0đ"
+            ) : (
+              currentPrice
+            )}
+          </div>
+
+          {renewalDateStr && (
+            <div className="mt-1 mb-4 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+              <Repeat className="size-3.5" />
+              Gia hạn {renewalDateStr}
+            </div>
+          )}
+
+          {!renewalDateStr && <div className="mb-4" />}
+
+          <div className="flex flex-wrap gap-2">
+            {!isFree && tier !== "enterprise" && (
+              <Button size="sm" onClick={() => showToast("Mở trang nâng cấp…")}>
+                <ArrowUpCircle className="size-4" />
+                Nâng lên Enterprise
+              </Button>
+            )}
+            {tier === "enterprise" && (
+              <Button size="sm" onClick={() => showToast("Liên hệ team Sales…")}>
+                Liên hệ Sales
+              </Button>
+            )}
+            {isFree ? (
+              <Button size="sm" onClick={() => showToast("Mở trang nâng cấp…")}>
+                <ArrowUpCircle className="size-4" />
+                Nâng cấp ngay
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => showToast("Mở trang hạ gói…")}>
+                <ArrowDownCircle className="size-4" />
+                Hạ gói
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* usage card */}
+        <Card>
+          <CardHeader className="flex-row items-center gap-2 pb-0">
+            <CardTitle className="text-[14px] font-semibold whitespace-nowrap">
+              Mức sử dụng kỳ này
+            </CardTitle>
+            <span className="ml-auto font-mono text-[12px] text-muted-foreground whitespace-nowrap">
+              {new Date().toLocaleDateString("vi-VN", { month: "long", year: "numeric" })}
+            </span>
+          </CardHeader>
+          <CardContent className="mt-4 grid gap-3.5">
+            <UsageBar label="Mã QR" used={usage.qrTotal} limit={usage.qrLimit} />
+            <UsageBar label="Dynamic QR" used={usage.dynamicQr} limit={usage.dynamicQrLimit} />
+            <UsageBar label="Lượt quét / tháng" used={usage.scans} limit={usage.scansLimit} />
+            <UsageBar label="Thành viên" used={usage.seats} limit={usage.seatsLimit} />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── payment methods ── */}
+      <Card>
+        <CardHeader className="flex-row items-center pb-0">
+          <CardTitle className="text-[14px] font-semibold">Phương thức thanh toán</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => showToast("Mở form thêm thẻ mới…")}
+          >
+            <Plus className="size-4" />
+            Thêm thẻ
+          </Button>
+        </CardHeader>
+        <CardContent className="mt-4 flex flex-col gap-2.5">
+          {[
+            { brand: "VISA", num: "•••• •••• •••• 4242", exp: "08/27", isDefault: true },
+            { brand: "MC", num: "•••• •••• •••• 5588", exp: "11/26", isDefault: false },
+            { brand: "MoMo", num: "09•• ••• 318", exp: null, isDefault: false },
+          ].map((pm) => (
+            <div
+              key={pm.num}
+              className="flex items-center gap-3.5 rounded-[var(--radius)] border px-4 py-3.5 transition-[border-color]"
+              style={
+                pm.isDefault
+                  ? {
+                      borderColor:
+                        "color-mix(in oklch, var(--primary) 40%, transparent)",
+                      background:
+                        "color-mix(in oklch, var(--primary) 6%, var(--card))",
+                    }
+                  : { borderColor: "var(--border)", background: "var(--card)" }
+              }
+            >
+              <div
+                className="grid size-[46px] shrink-0 place-items-center rounded-md border font-mono text-[11px] font-bold tracking-wide"
+                style={{
+                  borderColor: "var(--border)",
+                  background: "#fff",
+                  color: pm.brand === "VISA" ? "#1a1f71" : pm.brand === "MC" ? "#eb001b" : "#a50064",
+                  height: "32px",
+                  width: "46px",
+                  fontSize: "11px",
+                }}
+              >
+                {pm.brand}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-mono text-[13.5px] font-semibold">{pm.num}</div>
+                <div className="text-[11.5px] text-muted-foreground">
+                  {pm.exp ? `Hết hạn ${pm.exp}` : "Ví điện tử"}
+                </div>
+              </div>
+              {pm.isDefault ? (
+                <Badge
+                  variant="outline"
+                  className="text-[11px]"
+                  style={{
+                    color: "oklch(0.45 0.13 132)",
+                    borderColor: "color-mix(in oklch, var(--primary) 40%, transparent)",
+                    background: "color-mix(in oklch, var(--primary) 14%, transparent)",
+                  }}
+                >
+                  Mặc định
+                </Badge>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-[12px] text-muted-foreground"
+                  onClick={() => showToast(`Đã đặt ${pm.brand} ${pm.num.slice(-4)} làm mặc định.`)}
+                >
+                  Đặt mặc định
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="size-8 p-0 text-muted-foreground"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* ── plan comparison ── */}
+      <Card ref={plansRef}>
+        <CardHeader className="flex-row items-center pb-0 flex-wrap gap-3">
+          <CardTitle className="text-[14px] font-semibold">Các gói khả dụng</CardTitle>
+          {/* billing cycle toggle */}
+          <div
+            className="ml-auto flex items-center gap-0.5 rounded-lg p-[3px]"
+            style={{ background: "var(--secondary)" }}
+          >
+            {(["monthly", "yearly"] as const).map((c) => (
+              <button
+                key={c}
+                onClick={() => setCycle(c)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap cursor-pointer border-none",
+                  cycle === c
+                    ? "bg-card text-foreground font-semibold shadow-sm"
+                    : "bg-transparent text-muted-foreground",
+                )}
+              >
+                {c === "monthly" ? "Hàng tháng" : "Hàng năm"}
+                {c === "yearly" && (
+                  <span
+                    className="text-[10px] font-bold rounded-full px-1.5 py-[1px]"
+                    style={{
+                      background: "color-mix(in oklch, var(--success) 16%, transparent)",
+                      color: "var(--success)",
+                    }}
+                  >
+                    -17%
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </CardHeader>
+        <CardContent className="mt-4 grid gap-3.5 grid-cols-2 xl:grid-cols-4">
+          {PLAN_TIERS.map((t) => (
+            <PlanCard
+              key={t}
+              tier={t}
+              currentTier={tier}
+              cycle={cycle}
+              prices={planPrices[t]}
+            />
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* ── invoice history ── */}
+      <Card className="overflow-hidden p-0">
+        <div className="flex items-center gap-2 border-b px-[18px] py-4">
+          <span className="text-[14px] font-semibold">Lịch sử thanh toán</span>
+          <Button variant="outline" size="sm" className="ml-auto">
+            <Download className="size-4" />
+            Tải tất cả
+          </Button>
+        </div>
+        {invoices.length === 0 ? (
+          <div className="py-12 text-center text-[13px] text-muted-foreground">
+            Chưa có hoá đơn nào.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-[18px]">Hoá đơn</TableHead>
+                  <TableHead>Ngày</TableHead>
+                  <TableHead>Gói</TableHead>
+                  <TableHead className="text-right">Số tiền</TableHead>
+                  <TableHead>Phương thức</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((inv) => (
+                  <TableRow key={inv.number}>
+                    <TableCell className="pl-[18px] font-mono text-[12.5px] font-medium">
+                      {inv.number}
+                    </TableCell>
+                    <TableCell className="font-mono text-[12.5px] text-muted-foreground">
+                      {fmtDate(inv.issuedAt)}
+                    </TableCell>
+                    <TableCell>{inv.planName}</TableCell>
+                    <TableCell className="text-right font-mono font-semibold">
+                      {inv.amount}
+                    </TableCell>
+                    <TableCell className="text-[12.5px] text-muted-foreground">
+                      {GATEWAY_LABEL[inv.gateway] ?? inv.gateway}
+                    </TableCell>
+                    <TableCell>
+                      {inv.paid ? (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 text-[11.5px]"
+                          style={{
+                            color: "var(--success)",
+                            borderColor: "color-mix(in oklch, var(--success) 35%, transparent)",
+                            background: "color-mix(in oklch, var(--success) 10%, transparent)",
+                          }}
+                        >
+                          <span className="inline-block size-1.5 rounded-full bg-current" />
+                          Đã trả
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 text-[11.5px]"
+                          style={{
+                            color: "var(--warning)",
+                            borderColor: "color-mix(in oklch, var(--warning) 38%, transparent)",
+                            background: "color-mix(in oklch, var(--warning) 12%, transparent)",
+                          }}
+                        >
+                          <span className="inline-block size-1.5 rounded-full bg-current" />
+                          Chờ xử lý
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="pr-[18px] text-right">
+                      <button className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                        <Download className="size-3.5" />
+                        PDF
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Card>
+
+      {/* ── toast ── */}
+      {toast && (
+        <div
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-[var(--radius)] px-[18px] py-3 text-[13.5px] font-medium shadow-2xl"
+          style={{
+            background: "var(--foreground)",
+            color: "var(--background)",
+          }}
+        >
+          <Check
+            className="size-[17px]"
+            style={{ color: "var(--primary)" }}
+          />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
