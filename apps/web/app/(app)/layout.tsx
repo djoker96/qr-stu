@@ -1,4 +1,4 @@
-import { and, eq, ne, count } from "drizzle-orm";
+import { and, eq, ne, count, inArray } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { listForUser } from "@qr/workspace";
 import { getLimits, type Tier } from "@qr/billing-core";
@@ -13,53 +13,57 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const db = getDb();
   const workspaces = await listForUser(db, user.id);
-  const active = workspaces[0] ?? null;
 
-  let planTier: Tier = "free";
-  let qrUsed = 0;
-  if (active) {
-    const [sub] = await db
-      .select({ tier: schema.subscriptions.planTier })
-      .from(schema.subscriptions)
-      .where(eq(schema.subscriptions.workspaceId, active.id))
-      .limit(1);
-    planTier = (sub?.tier as Tier) ?? "free";
-    const [c] = await db
-      .select({ c: count() })
-      .from(schema.qrCodes)
-      .where(
-        and(
-          eq(schema.qrCodes.workspaceId, active.id),
-          eq(schema.qrCodes.type, "dynamic"),
-          ne(schema.qrCodes.status, "archived"),
-        ),
-      );
-    qrUsed = c?.c ?? 0;
-  }
-  const limits = getLimits(planTier);
+  // Prefetch plan info for all workspaces in 2 batch queries (not N)
+  const wsIds = workspaces.map((w) => w.id);
+  const [subs, qrCounts, userRecord] = await Promise.all([
+    wsIds.length
+      ? db
+          .select({ workspaceId: schema.subscriptions.workspaceId, tier: schema.subscriptions.planTier })
+          .from(schema.subscriptions)
+          .where(inArray(schema.subscriptions.workspaceId, wsIds))
+      : Promise.resolve([]),
+    wsIds.length
+      ? db
+          .select({ workspaceId: schema.qrCodes.workspaceId, c: count() })
+          .from(schema.qrCodes)
+          .where(
+            and(
+              inArray(schema.qrCodes.workspaceId, wsIds),
+              eq(schema.qrCodes.type, "dynamic"),
+              ne(schema.qrCodes.status, "archived"),
+            ),
+          )
+          .groupBy(schema.qrCodes.workspaceId)
+      : Promise.resolve([]),
+    db.select({ isAdmin: schema.users.isAdmin }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1),
+  ]);
 
-  const [userRecord] = await db
-    .select({ isAdmin: schema.users.isAdmin })
-    .from(schema.users)
-    .where(eq(schema.users.id, user.id))
-    .limit(1);
-  const isAdmin = userRecord?.isAdmin ?? false;
+  const subByWs = Object.fromEntries(subs.map((s) => [s.workspaceId, s.tier as Tier]));
+  const qrByWs = Object.fromEntries(qrCounts.map((r) => [r.workspaceId, r.c]));
+
+  const planByWs = Object.fromEntries(
+    workspaces.map((w) => {
+      const tier: Tier = subByWs[w.id] ?? "free";
+      const qrUsed = qrByWs[w.id] ?? 0;
+      const qrLimit = getLimits(tier).dynamicQrLimit;
+      return [w.id, { tier, qrUsed, qrLimit }];
+    }),
+  );
+
+  const isAdmin = userRecord[0]?.isAdmin ?? false;
 
   return (
     <div className="grid min-h-screen grid-cols-[256px_1fr] max-md:grid-cols-1">
       <AppSidebar
-        activeWsId={active?.id ?? null}
-        wsName={active?.name ?? "Chưa có workspace"}
-        role={active?.role ?? ""}
-        planTier={planTier}
-        qrUsed={qrUsed}
-        qrLimit={limits.dynamicQrLimit}
+        workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, role: w.role }))}
+        planByWs={planByWs}
         isAdmin={isAdmin}
       />
       <div className="flex min-w-0 flex-col">
         <AppTopbar
           userInitial={(user.name ?? user.email).charAt(0).toUpperCase()}
-          createHref={active ? `/workspaces/${active.id}/qr` : "/workspaces"}
+          createHref={workspaces[0] ? `/workspaces/${workspaces[0].id}/qr` : "/workspaces"}
         />
         {children}
       </div>

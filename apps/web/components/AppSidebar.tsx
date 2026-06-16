@@ -19,18 +19,25 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
 export interface SidebarProps {
-  activeWsId: string | null;
-  wsName: string;
-  role: string;
-  planTier: string;
-  qrUsed: number;
-  qrLimit: number; // -1 = unlimited
+  workspaces: { id: string; name: string; role: string }[];
+  planByWs: Record<string, { tier: string; qrUsed: number; qrLimit: number }>;
   isAdmin: boolean;
 }
 
 export default function AppSidebar(props: SidebarProps) {
   const path = usePathname();
-  const ws = props.activeWsId;
+  const wsIdFromPath = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
+  const activeWs =
+    (wsIdFromPath ? props.workspaces.find((w) => w.id === wsIdFromPath) : null) ??
+    props.workspaces[0] ??
+    null;
+  const ws = activeWs?.id ?? null;
+  const wsName = activeWs?.name ?? "Chưa có workspace";
+  const role = activeWs?.role ?? "";
+  const plan = (ws ? props.planByWs[ws] : null) ?? { tier: "free", qrUsed: 0, qrLimit: 0 };
+  const planTier = plan.tier;
+  const qrUsed = plan.qrUsed;
+  const qrLimit = plan.qrLimit;
   const items = [
     { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
     { href: ws ? `/workspaces/${ws}/qr` : "/workspaces", label: "Mã QR", icon: QrCode },
@@ -40,13 +47,13 @@ export default function AppSidebar(props: SidebarProps) {
   ];
   const account = [
     { href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", icon: Users },
-    { href: "#", label: "Thanh toán", icon: CreditCard },
+    { href: ws ? `/workspaces/${ws}/billing` : "#", label: "Thanh toán", icon: CreditCard },
     { href: "/settings", label: "Cài đặt", icon: Settings },
   ];
 
   const isActive = (href: string) => href !== "#" && (path === href || path.startsWith(href + "/"));
-  const pct = props.qrLimit < 0 ? 0 : Math.min(100, Math.round((props.qrUsed / Math.max(1, props.qrLimit)) * 100));
-  const planName = props.planTier.charAt(0).toUpperCase() + props.planTier.slice(1);
+  const pct = qrLimit < 0 ? 0 : Math.min(100, Math.round((qrUsed / Math.max(1, qrLimit)) * 100));
+  const planName = planTier.charAt(0).toUpperCase() + planTier.slice(1);
 
   const NavLink = ({ href, label, Icon }: { href: string; label: string; Icon: typeof QrCode }) => (
     <Link
@@ -65,7 +72,7 @@ export default function AppSidebar(props: SidebarProps) {
     <aside className="sticky top-0 flex h-screen flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-3 max-md:hidden">
       <Link href="/dashboard" className="flex items-center gap-2.5 px-2 pb-3.5 pt-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <QrCode className="size-[18px]" />
+          <QrCode className="size-4.5" />
         </span>
         <b className="text-[15px] font-semibold tracking-tight">QRStudio</b>
       </Link>
@@ -74,12 +81,12 @@ export default function AppSidebar(props: SidebarProps) {
         href="/workspaces"
         className="mb-1.5 flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2"
       >
-        <span className="grid size-[26px] shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
-          {(props.wsName || "W").charAt(0).toUpperCase()}
+        <span className="grid size-6.5 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
+          {(wsName || "W").charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium leading-tight">{props.wsName || "Workspace"}</div>
-          <div className="text-[11px] text-muted-foreground">Workspace · {props.role || "—"}</div>
+          <div className="truncate text-[13px] font-medium leading-tight">{wsName || "Workspace"}</div>
+          <div className="text-[11px] text-muted-foreground">Workspace · {role || "—"}</div>
         </div>
         <ChevronsUpDown className="size-3.5 text-muted-foreground" />
       </Link>
@@ -115,12 +122,15 @@ export default function AppSidebar(props: SidebarProps) {
         <div className="my-1 text-[17px] font-semibold tracking-tight">{planName}</div>
         <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
           <span>Dynamic QR</span>
-          <span className="mono">{props.qrUsed} / {props.qrLimit < 0 ? "∞" : props.qrLimit}</span>
+          <span className="mono">{qrUsed} / {qrLimit < 0 ? "∞" : qrLimit}</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
           <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
         </div>
-        <Link href="#" className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}>
+        <Link
+          href={ws ? `/workspaces/${ws}/billing` : "#"}
+          className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
+        >
           Nâng cấp
         </Link>
       </div>
