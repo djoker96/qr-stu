@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!(await getMembership(getDb(), id, user.id))) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
-  const rows = await listAudit(getDb(), id, 30);
+  const rows = await listAudit(getDb(), id, 20);
   if (rows.length === 0) return NextResponse.json({ log: [] });
 
   const actorIds = [...new Set(rows.map((r) => r.actorUserId))];
