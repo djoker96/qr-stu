@@ -48,7 +48,7 @@ export default function AppSidebar(props: SidebarProps) {
   const account = [
     { href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", icon: Users },
     { href: ws ? `/workspaces/${ws}/billing` : "#", label: "Thanh toán", icon: CreditCard },
-    { href: "/settings", label: "Cài đặt", icon: Settings },
+    { href: ws ? `/workspaces/${ws}/settings` : "/settings", label: "Cài đặt", icon: Settings },
   ];
 
   const isActive = (href: string) => href !== "#" && (path === href || path.startsWith(href + "/"));

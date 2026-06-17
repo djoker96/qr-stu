@@ -8,8 +8,6 @@ import {
   Activity,
   TrendingUp,
   TrendingDown,
-  Calendar,
-  Download,
   ArrowRight,
   AlertTriangle,
   Zap,
@@ -21,6 +19,7 @@ import { type Tier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDashboardData } from "@/lib/dashboard.ts";
 import AreaChart from "@/components/AreaChart.tsx";
+import DashboardHeader from "@/components/DashboardHeader.tsx";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +89,13 @@ function StatCard({
   );
 }
 
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Chào buổi sáng";
+  if (hour < 18) return "Chào buổi chiều";
+  return "Chào buổi tối";
+}
+
 export default async function DashboardPage() {
   const user = await requireUser();
   const db = getDb();
@@ -104,6 +110,8 @@ export default async function DashboardPage() {
     .limit(1);
   const tier = (sub?.tier as Tier) ?? "free";
   const d = await getDashboardData(active.id, tier);
+  const greeting: string = getGreeting();
+  const userName = user.name || user.email.split("@")[0] || "User";
 
   const scanTrend = pct(d.scans30, d.scansPrev30);
   const todayTrend = pct(d.scansToday, d.scansYesterday);
@@ -126,22 +134,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex w-full max-w-[1400px] flex-col gap-5 p-6">
-      <div className="flex flex-wrap items-end gap-3.5">
-        <div>
-          <div className="mb-0.5 text-[13px] text-muted-foreground">Workspace · {active.name}</div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Chào lại, {user.name ?? user.email.split("@")[0]} 👋</h1>
-        </div>
-        <div className="ml-auto flex gap-2.5">
-          <Button variant="outline">
-            <Calendar />
-            <span>30 ngày qua</span>
-          </Button>
-          <Button variant="outline">
-            <Download />
-            <span>Báo cáo</span>
-          </Button>
-        </div>
-      </div>
+      <DashboardHeader greeting={greeting} userName={userName} workspaceId={active.id} />
 
       {/* stats */}
       <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">
@@ -201,7 +194,7 @@ export default async function DashboardPage() {
                 <div className="h-full rounded-full bg-primary" style={{ width: `${scanPct}%` }} />
               </div>
             </div>
-            <Link href="#" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            <Link href={`/workspaces/${active.id}/billing`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               <Sparkles />
               <span>Nâng cấp gói</span>
             </Link>
