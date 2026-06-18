@@ -31,7 +31,7 @@ export async function POST(
   if (format === "excel") {
     const buf = rowsToXlsx(rows);
     const filename = `report-${period}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    return new Response(buf, {
+    return new Response(new Uint8Array(buf), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "content-disposition": `attachment; filename="${filename}"`,

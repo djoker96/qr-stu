@@ -24,7 +24,7 @@ mock.module("@qr/db", () => ({
 const mockGetExportRows = mock(() => Promise.resolve([] as any[]));
 const mockRowsToCsv = mock(() => "QR Name,Scanned At,...\n");
 const mockRowsToXlsx = mock(() => Buffer.from("fake-xlsx"));
-const mockPeriodToDates = mock(() => ({ from: undefined, to: undefined }));
+const mockPeriodToDates = mock((): { from?: Date; to?: Date } => ({}));
 
 mock.module("@/lib/report-export", () => ({
   getExportRows: mockGetExportRows,
