@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import * as XLSX from "xlsx";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 
@@ -63,6 +64,25 @@ function escapeCell(val: string): string {
     return `"${val.replace(/"/g, '""')}"`;
   }
   return val;
+}
+
+export function rowsToXlsx(rows: ExportRow[]): Buffer {
+  const data = [
+    ["QR Name", "Scanned At", "Country", "Device", "OS", "Browser", "Is Bot"],
+    ...rows.map((r) => [
+      r.qrName,
+      r.scannedAt.toISOString().slice(0, 19).replace("T", " "),
+      r.country ?? "",
+      r.device ?? "",
+      r.os ?? "",
+      r.browser ?? "",
+      r.isBot,
+    ]),
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Scans");
+  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 
 export function rowsToCsv(rows: ExportRow[]): string {

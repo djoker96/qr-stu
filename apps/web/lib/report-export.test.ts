@@ -1,5 +1,7 @@
 import { describe, it, expect } from "bun:test";
-import { rowsToCsv, periodToDates } from "./report-export";
+import { rowsToCsv, periodToDates, rowsToXlsx } from "./report-export";
+import type { ExportRow } from "./report-export";
+import * as XLSX from "xlsx";
 
 describe("rowsToCsv", () => {
   it("xuất header CSV đúng format", () => {
@@ -40,6 +42,37 @@ describe("rowsToCsv", () => {
     ];
     const csv = rowsToCsv(rows);
     expect(csv).toContain('"My, QR"');
+  });
+});
+
+describe("rowsToXlsx", () => {
+  it("trả Buffer không rỗng", () => {
+    const rows: ExportRow[] = [{
+      qrName: "Test QR",
+      scannedAt: new Date("2026-06-01T10:00:00Z"),
+      country: "VN",
+      device: "Mobile",
+      os: "Android",
+      browser: "Chrome",
+      isBot: false,
+    }];
+    const buf = rowsToXlsx(rows);
+    expect(Buffer.isBuffer(buf)).toBe(true);
+    expect(buf.length).toBeGreaterThan(100);
+  });
+
+  it("workbook có sheet tên Scans", () => {
+    const buf = rowsToXlsx([]);
+    const wb = XLSX.read(buf, { type: "buffer" });
+    expect(wb.SheetNames).toContain("Scans");
+  });
+
+  it("sheet có đủ 7 cột header", () => {
+    const buf = rowsToXlsx([]);
+    const wb = XLSX.read(buf, { type: "buffer" });
+    const ws = wb.Sheets["Scans"]!;
+    const data = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 });
+    expect(data[0]).toHaveLength(7);
   });
 });
 

@@ -23,11 +23,13 @@ mock.module("@qr/db", () => ({
 
 const mockGetExportRows = mock(() => Promise.resolve([] as any[]));
 const mockRowsToCsv = mock(() => "QR Name,Scanned At,...\n");
+const mockRowsToXlsx = mock(() => Buffer.from("fake-xlsx"));
 const mockPeriodToDates = mock(() => ({ from: undefined, to: undefined }));
 
 mock.module("@/lib/report-export", () => ({
   getExportRows: mockGetExportRows,
   rowsToCsv: mockRowsToCsv,
+  rowsToXlsx: mockRowsToXlsx,
   periodToDates: mockPeriodToDates,
 }));
 
@@ -45,6 +47,7 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
     mockGetMembership.mockReset();
     mockGetExportRows.mockReset();
     mockRowsToCsv.mockReset();
+    mockRowsToXlsx.mockReset();
     mockPeriodToDates.mockReset();
   });
 
@@ -100,11 +103,12 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
     expect(res.headers.get("content-disposition")).toContain(".csv");
   });
 
-  it("501 khi format=excel (chưa implement)", async () => {
+  it("200 xlsx khi format=excel", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
     mockGetMembership.mockResolvedValue("member" as any);
     mockPeriodToDates.mockReturnValue({});
     mockGetExportRows.mockResolvedValue([]);
+    mockRowsToXlsx.mockReturnValue(Buffer.from("fake-xlsx"));
 
     const res = await POST(
       new Request("http://x", {
@@ -115,6 +119,8 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
       { params: Promise.resolve({ id: "ws1" }) },
     );
 
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("spreadsheetml");
+    expect(res.headers.get("content-disposition")).toContain(".xlsx");
   });
 });

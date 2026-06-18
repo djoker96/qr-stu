@@ -1,7 +1,7 @@
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
-import { getExportRows, rowsToCsv, periodToDates } from "@/lib/report-export";
+import { getExportRows, rowsToCsv, rowsToXlsx, periodToDates } from "@/lib/report-export";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,8 +29,14 @@ export async function POST(
   const rows = await getExportRows(db, workspaceId, from, to, qrIds);
 
   if (format === "excel") {
-    // Excel sẽ implement ở Task 2
-    return new Response("Excel chưa hỗ trợ", { status: 501 });
+    const buf = rowsToXlsx(rows);
+    const filename = `report-${period}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    return new Response(buf, {
+      headers: {
+        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "content-disposition": `attachment; filename="${filename}"`,
+      },
+    });
   }
 
   const csv = rowsToCsv(rows);
