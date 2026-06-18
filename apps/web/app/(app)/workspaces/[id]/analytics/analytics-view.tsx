@@ -439,6 +439,35 @@ export default function AnalyticsView({
 
   const [gran, setGran] = useState<Gran>("day");
   const [geoTab, setGeoTab] = useState<"country" | "city">("country");
+  const [exporting, setExporting] = useState(false);
+
+  async function exportReport(format: "csv" | "excel") {
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/reports/export`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          format,
+          period: "all",
+          qrIds: activeQrIds.length ? activeQrIds : undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const ext = format === "excel" ? "xlsx" : "csv";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `analytics-export.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Không thể xuất báo cáo. Vui lòng thử lại.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function toggleQr(id: string) {
     const next = activeQrIds.includes(id)
@@ -473,10 +502,23 @@ export default function AnalyticsView({
           </button>
           <button
             type="button"
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent"
+            disabled={exporting}
+            onClick={() => exportReport("csv")}
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
+            title="Xuất CSV"
           >
             <Download className="h-3.5 w-3.5" />
-            Xuất báo cáo
+            {exporting ? "Đang xuất..." : "CSV"}
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => exportReport("excel")}
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
+            title="Xuất Excel"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Excel
           </button>
         </div>
       </div>
