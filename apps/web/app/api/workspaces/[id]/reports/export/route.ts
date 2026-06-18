@@ -1,59 +1,45 @@
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { requireUser } from "@/lib/auth-guard.ts";
+import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { getExportRows, rowsToCsv, periodToDates } from "@/lib/report-export";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  try {
-    const user = await requireUser();
-    const { id: workspaceId } = await params;
-    const db = getDb();
+  const user = await getCurrentUser();
+  if (!user) return new Response("Unauthorized", { status: 401 });
 
-    const role = await getMembership(db, workspaceId, user.id);
-    if (!role) return new Response("Unauthorized", { status: 403 });
+  const { id: workspaceId } = await params;
+  const db = getDb();
 
-    const { format, period } = (await request.json()) as { format: "pdf" | "excel"; period: string };
+  const role = await getMembership(db, workspaceId, user.id);
+  if (!role) return new Response("Forbidden", { status: 403 });
 
-    // Get workspace data for report
-    const [ws] = await db
-      .select({ name: schema.workspaces.name })
-      .from(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspaceId));
+  const { format, period, qrIds } = (await request.json()) as {
+    format: "csv" | "excel";
+    period: string;
+    qrIds?: string[];
+  };
 
-    // Construct report data (simplified version)
-    const reportData = {
-      workspace: ws?.name ?? "Unknown",
-      period,
-      generatedAt: new Date().toISOString(),
-      data: {
-        placeholder: "Report content",
-      },
-    };
+  const { from, to } = periodToDates(period);
+  const rows = await getExportRows(db, workspaceId, from, to, qrIds);
 
-    if (format === "pdf") {
-      // Return CSV as PDF simulation (actual PDF generation would need a library)
-      const csvContent = `Workspace,${ws?.name}\nPeriod,${period}\nGenerated,${new Date().toISOString()}\n`;
-      return new Response(Buffer.from(csvContent), {
-        headers: {
-          "content-type": "text/csv",
-          "content-disposition": `attachment; filename="report-${period}.csv"`,
-        },
-      });
-    } else {
-      // Return Excel (XLSX as CSV for now)
-      const csvContent = `Workspace,${ws?.name}\nPeriod,${period}\nGenerated,${new Date().toISOString()}\n`;
-      return new Response(Buffer.from(csvContent), {
-        headers: {
-          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "content-disposition": `attachment; filename="report-${period}.xlsx"`,
-        },
-      });
-    }
-  } catch (err) {
-    console.error("Export error:", err);
-    return new Response("Export failed", { status: 500 });
+  if (format === "excel") {
+    // Excel sẽ implement ở Task 2
+    return new Response("Excel chưa hỗ trợ", { status: 501 });
   }
+
+  const csv = rowsToCsv(rows);
+  const filename = `report-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  return new Response(csv, {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${filename}"`,
+    },
+  });
 }
