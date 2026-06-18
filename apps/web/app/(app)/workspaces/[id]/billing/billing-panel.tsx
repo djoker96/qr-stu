@@ -45,6 +45,7 @@ interface UsageData {
 }
 
 interface InvoiceRow {
+  id: string;
   number: string;
   amount: string;
   issuedAt: Date | string;
