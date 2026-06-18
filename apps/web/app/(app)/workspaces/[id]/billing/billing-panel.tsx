@@ -286,7 +286,7 @@ function PlanCard({
 
 /* ─── main component ─── */
 export default function BillingPanel({
-  workspaceId: _workspaceId,
+  workspaceId,
   tier,
   planName,
   billingCycle,
@@ -301,6 +301,26 @@ export default function BillingPanel({
   const [cycle, setCycle] = useState<"monthly" | "yearly">(billingCycle);
   const [toast, setToast] = useState<string | null>(null);
   const plansRef = useRef<HTMLDivElement>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  async function downloadPdf(invoiceId: string, number: string) {
+    setDownloadingId(invoiceId);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/invoices/${invoiceId}/pdf`);
+      if (!res.ok) throw new Error("failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${number}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Không thể tải hoá đơn. Vui lòng thử lại.");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -649,7 +669,17 @@ export default function BillingPanel({
       <Card className="overflow-hidden p-0">
         <div className="flex items-center gap-2 border-b px-[18px] py-4">
           <span className="text-[14px] font-semibold">Lịch sử thanh toán</span>
-          <Button variant="outline" size="sm" className="ml-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            disabled={downloadingId !== null}
+            onClick={async () => {
+              for (const inv of invoices) {
+                await downloadPdf(inv.id, inv.number);
+              }
+            }}
+          >
             <Download className="size-4" />
             Tải tất cả
           </Button>
@@ -718,9 +748,13 @@ export default function BillingPanel({
                       )}
                     </TableCell>
                     <TableCell className="pr-[18px] text-right">
-                      <button className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                      <button
+                        onClick={() => downloadPdf(inv.id, inv.number)}
+                        disabled={downloadingId === inv.id}
+                        className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors disabled:opacity-50"
+                      >
                         <Download className="size-3.5" />
-                        PDF
+                        {downloadingId === inv.id ? "Đang tải..." : "PDF"}
                       </button>
                     </TableCell>
                   </TableRow>
