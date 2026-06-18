@@ -440,9 +440,11 @@ export default function AnalyticsView({
   const [gran, setGran] = useState<Gran>("day");
   const [geoTab, setGeoTab] = useState<"country" | "city">("country");
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   async function exportReport(format: "csv" | "excel") {
     setExporting(true);
+    setExportError(null);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/reports/export`, {
         method: "POST",
@@ -463,7 +465,7 @@ export default function AnalyticsView({
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      alert("Không thể xuất báo cáo. Vui lòng thử lại.");
+      setExportError("Không thể xuất báo cáo. Vui lòng thử lại.");
     } finally {
       setExporting(false);
     }
@@ -491,7 +493,10 @@ export default function AnalyticsView({
           <h1 className="text-[23px] font-semibold tracking-tight">Phân tích</h1>
           <p className="text-sm text-muted-foreground">Thống kê lượt quét QR theo workspace.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {exportError && (
+            <span className="text-[12.5px] text-destructive">{exportError}</span>
+          )}
           <button
             type="button"
             onClick={() => startTransition(() => router.refresh())}

@@ -28,9 +28,11 @@ export async function POST(
   const { from, to } = periodToDates(period);
   const rows = await getExportRows(db, workspaceId, from, to, qrIds);
 
+  const safePeriod = String(period).replace(/[^a-zA-Z0-9_-]/g, "");
+
   if (format === "excel") {
     const buf = rowsToXlsx(rows);
-    const filename = `report-${period}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const filename = `report-${safePeriod}-${new Date().toISOString().slice(0, 10)}.xlsx`;
     return new Response(new Uint8Array(buf), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -40,7 +42,7 @@ export async function POST(
   }
 
   const csv = rowsToCsv(rows);
-  const filename = `report-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = `report-${safePeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
 
   return new Response(csv, {
     headers: {
