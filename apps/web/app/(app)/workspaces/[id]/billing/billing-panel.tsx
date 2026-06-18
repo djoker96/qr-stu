@@ -316,7 +316,7 @@ export default function BillingPanel({
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      alert("Không thể tải hoá đơn. Vui lòng thử lại.");
+      showToast("Không thể tải hoá đơn. Vui lòng thử lại.");
     } finally {
       setDownloadingId(null);
     }

@@ -55,10 +55,11 @@ export async function GET(
   const { Readable } = await import("stream");
   const webStream = Readable.toWeb(nodeStream as unknown as import("stream").Readable) as unknown as ReadableStream;
 
+  const safeFilename = pdfData.number.replace(/[^a-zA-Z0-9\-_]/g, "_");
   return new Response(webStream as BodyInit, {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="${pdfData.number}.pdf"`,
+      "content-disposition": `attachment; filename="${safeFilename}.pdf"`,
     },
   });
 }

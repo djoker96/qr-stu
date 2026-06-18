@@ -5,11 +5,9 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 // bun:test uses mock.module() for hoisted module-level mocking.
 // ---------------------------------------------------------------------------
 
-const mockRequireUser = mock(() => Promise.resolve(null as any));
 const mockGetCurrentUser = mock(() => Promise.resolve(null as any));
 
 mock.module("@/lib/auth-guard.ts", () => ({
-  requireUser: mockRequireUser,
   getCurrentUser: mockGetCurrentUser,
 }));
 
