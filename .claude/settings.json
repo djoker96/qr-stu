@@ -1,0 +1,67 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 7545f50c4bf776ed25061e34299721f83893f20e HEAD --repo /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode)",
+      "Bash(/Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/docs/superpowers/plans/2026-06-18-invoice-pdf.md 2)",
+      "Bash(/Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package b1386cb2bce026ff4709a59cfb74c459af61d1e1 *)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief docs/superpowers/plans/2026-06-18-invoice-pdf.md 3)",
+      "Bash(mkdir -p \"/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/app/api/workspaces/[id]/invoices/[invoiceId]/pdf\")",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode add \"apps/web/app/api/workspaces/[id]/invoices/[invoiceId]/pdf/\")",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode commit -m ' *)",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode rev-parse --short HEAD)",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode log --oneline 990f405..HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 990f405 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief docs/superpowers/plans/2026-06-18-invoice-pdf.md 4)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 6b7b343 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 7545f50 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package ac265b0 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief docs/superpowers/plans/2026-06-18-report-export.md 1)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 95212e0 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief docs/superpowers/plans/2026-06-18-report-export.md 2)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 0d8800f HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/task-brief docs/superpowers/plans/2026-06-18-report-export.md 3)",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode add apps/web/app/api/workspaces/\\\\[id\\\\]/reports/export/route.ts apps/web/app/api/workspaces/\\\\[id\\\\]/reports/export/route.test.ts)",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode commit -m \"fix\\(report\\): fix TypeScript errors — Buffer→Uint8Array, mock type annotation\")",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 2e23717 HEAD)",
+      "Bash(git -C /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode rev-parse --git-path sdd/progress.md)",
+      "Bash(echo \"Report-Task 3: complete \\(commits 2e23717..2184b03, review clean\\)\" >> /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/.git/sdd/progress.md && bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 95212e0 HEAD)",
+      "Bash(bash /Users/djoker/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.0/skills/subagent-driven-development/scripts/review-package 2184b03 HEAD)",
+      "Bash(echo \"Fix round \\(Report\\): complete \\(commit d498d1d — sanitize period, alert→error state\\)\" >> /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/.git/sdd/progress.md && cat /Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/.git/sdd/progress.md)",
+      "Bash(pkill -f \"bun run dev\")",
+      "Bash(lsof -iTCP -sTCP:LISTEN -P)",
+      "Bash(awk '{print $9, $1, $2}')",
+      "Bash(sort -t: -k2 -n)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:4000)"
+    ],
+    "additionalDirectories": [
+      "/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/app/api/workspaces/[id]/invoices/[invoiceId]",
+      "/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/.git/sdd"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat >/dev/null || true; git rev-parse --git-dir >/dev/null 2>&1 && code-review-graph update --skip-flows --repo \"/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode\" || true",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat >/dev/null || true; git rev-parse --git-dir >/dev/null 2>&1 && code-review-graph status --repo \"/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode\" || echo 'Not a git repo, skipping'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

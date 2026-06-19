@@ -51,15 +51,25 @@ export async function GET(
   const element = React.createElement(InvoiceDocument, { data: pdfData }) as unknown as ReactElement<DocumentProps, string | JSXElementConstructor<unknown>>;
   const nodeStream = await renderToStream(element);
 
-  // Convert Node.js ReadableStream → Web ReadableStream
-  const { Readable } = await import("stream");
-  const webStream = Readable.toWeb(nodeStream as unknown as import("stream").Readable) as unknown as ReadableStream;
+  // Buffer entire PDF before sending — streaming via Readable.toWeb can produce
+  // incomplete output because pdfkit emits data before the Web ReadableStream
+  // consumer is attached.
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolve, reject) => {
+    nodeStream.on("data", (chunk: unknown) =>
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)),
+    );
+    nodeStream.on("end", resolve);
+    nodeStream.on("error", reject);
+  });
+  const pdfBuffer = Buffer.concat(chunks);
 
   const safeFilename = pdfData.number.replace(/[^a-zA-Z0-9\-_]/g, "_");
-  return new Response(webStream as BodyInit, {
+  return new Response(pdfBuffer, {
     headers: {
       "content-type": "application/pdf",
       "content-disposition": `attachment; filename="${safeFilename}.pdf"`,
+      "content-length": String(pdfBuffer.byteLength),
     },
   });
 }

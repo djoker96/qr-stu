@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-06-17. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-06-19. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -78,7 +78,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 ---
 
 ## 5. Đã xong (code + test chạy thật)
-> Lịch sử chi tiết từng task/commit: **`log_quy_trinh.md`** (cập nhật sau mỗi task). Tổng test toàn repo hiện tại: **205 pass**, monorepo typecheck sạch, web build pass.
+> Lịch sử chi tiết từng task/commit: **`log_quy_trinh.md`** (cập nhật sau mỗi task). Tổng test toàn repo hiện tại: **221 pass** (billing 34 + redirect 28 + web 5 + admin 16 + auth 60 + workspace 32 + qr-core 38 + các unit khác), monorepo typecheck sạch, web build pass.
 
 | Hạng mục | Trạng thái |
 |---|---|
@@ -100,7 +100,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | — **webhook ingest: idempotency `(gateway,event_id)` + reconciliation Q4** | ✅ integration-tested |
 | — invoice (INV-YYYYMM-xxxxxx + tax §8N.6) | ✅ |
 | — API routes `/api/checkout`, `/api/webhooks/[gateway]` | ✅ web build pass |
-| **Billing UI** (`apps/web`) | ✅ BillingPanel with scroll-to-plans on "Đổi gói" button, smooth scroll to "Các gói khả dụng" |
+| **Billing UI** (`apps/web`) | ✅ BillingPanel + scroll-to-plans + **PDF invoice download** (per-invoice + download all) — `@react-pdf/renderer`, route `GET /api/workspaces/[id]/invoices/[invoiceId]/pdf`, content-disposition sanitized |
 | **Redirect service (8F)** Task 1-8 TOÀN BỘ | ✅ **28/28 redirect + 5/5 web test** |
 | — visitor hash (no raw IP) + bot filter | ✅ |
 | — KV cache (hit/miss/warm/invalidate) + daily salt | ✅ |
@@ -112,6 +112,9 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | docker-compose Postgres+Redis | ✅ |
 | Pricing page (public site phần) | ✅ |
 | Specs: billing-core + redirect (spec+plan+tasks đầy đủ cả 2) | ✅ |
+| **Dashboard enhancements** (`apps/web`) | ✅ time-based greeting, period selector (7d/30d/90d), report export button — `7545f50` |
+| **Report export** (`apps/web`) | ✅ CSV + Excel (SheetJS) từ scan data thật — `GET /api/workspaces/[id]/reports/export?format=csv\|xlsx`, content-disposition sanitized, toast thay alert — `d498d1d` |
+| **Admin panel 8P/8Q** (`apps/web`) | ✅ 16 test — `/admin` stats, `/admin/users` suspend/toggleAdmin, `/admin/workspaces`, `/admin/billing` tier override; guard `requireAdmin()` luôn đọc DB |
 
 ---
 

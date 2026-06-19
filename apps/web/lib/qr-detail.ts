@@ -12,7 +12,6 @@ export interface QrDetailData {
     last7: number;
     prev7: number;
   };
-  daily14: { label: string; value: number }[];
   daily30: { label: string; value: number }[];
   breakdown: {
     mobilePct: number;
@@ -44,7 +43,6 @@ export async function getQrDetail(
 
   const today = startOfDay(now);
   const d7 = new Date(today.getTime() - 7 * 86400_000);
-  const d14 = new Date(today.getTime() - 13 * 86400_000);
   const d14Ago = new Date(today.getTime() - 14 * 86400_000);
   const d30 = new Date(today.getTime() - 29 * 86400_000);
 
@@ -94,33 +92,6 @@ export async function getQrDetail(
       ),
     )
     .limit(1);
-
-  // 14-day daily chart
-  const rows = await db
-    .select({
-      day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
-      c: count(),
-    })
-    .from(schema.qrScanEvents)
-    .where(
-      and(
-        eq(schema.qrScanEvents.qrId, qrId),
-        eq(schema.qrScanEvents.isBot, false),
-        gte(schema.qrScanEvents.scannedAt, d14),
-      ),
-    )
-    .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`);
-
-  const byDay = new Map(rows.map((r) => [r.day, r.c]));
-  const daily14: { label: string; value: number }[] = [];
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(d14.getTime() + i * 86400_000);
-    const key = d.toISOString().slice(0, 10);
-    daily14.push({
-      label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`,
-      value: byDay.get(key) ?? 0,
-    });
-  }
 
   // 30-day daily chart
   const rows30 = await db
@@ -190,7 +161,6 @@ export async function getQrDetail(
       last7: last7Row?.c ?? 0,
       prev7: prev7Row?.c ?? 0,
     },
-    daily14,
     daily30,
     breakdown: {
       mobilePct: pctOf(mobileRow?.c ?? 0),

@@ -36,6 +36,8 @@ export const oauthProvider = pgEnum("oauth_provider", ["google"]);
 export const gatewayName = pgEnum("gateway_name", ["vnpay", "momo", "zalopay"]);
 export const paySessionStatus = pgEnum("pay_session_status", ["pending", "paid", "expired"]);
 export const payStatus = pgEnum("pay_status", ["pending", "success", "failed", "refunded"]);
+export const couponDiscountType = pgEnum("coupon_discount_type", ["fixed", "percent"]);
+export const campaignStatus = pgEnum("campaign_status", ["draft", "active", "ended"]);
 
 // ---------- Identity ----------
 export const users = pgTable("users", {
@@ -269,9 +271,44 @@ export const paymentSessions = pgTable("payment_sessions", {
   status: paySessionStatus("status").notNull().default("pending"),
   payContent: text("pay_content").notNull(), // nội dung CK
   qrPayload: text("qr_payload"), // payload mã QR thanh toán
+  couponId: uuid("coupon_id"),
+  discountAmount: integer("discount_amount").notNull().default(0),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), // now + 10'
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const coupons = pgTable("coupons", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  code: text("code").notNull().unique(),
+  discountType: couponDiscountType("discount_type").notNull(),
+  discountValue: integer("discount_value").notNull(), // VND for "fixed"; 0-100 for "percent"
+  maxUses: integer("max_uses"), // null = unlimited
+  usedCount: integer("used_count").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const couponUses = pgTable(
+  "coupon_uses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => coupons.id),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
+    paymentId: uuid("payment_id")
+      .notNull()
+      .references(() => payments.id),
+    discountAmount: integer("discount_amount").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("coupon_uses_payment_uq").on(t.paymentId),
+    index("coupon_uses_coupon_idx").on(t.couponId),
+  ],
+);
 
 export const payments = pgTable("payments", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -334,6 +371,24 @@ export const invoices = pgTable("invoices", {
   issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ---------- Campaigns (8H) ----------
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    status: campaignStatus("status").notNull().default("draft"),
+    startDate: timestamp("start_date", { withTimezone: true }),
+    endDate: timestamp("end_date", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("campaign_ws_idx").on(t.workspaceId)],
+);
+
 // ---------- QR core ----------
 export const qrCodes = pgTable(
   "qr_codes",
@@ -357,6 +412,7 @@ export const qrCodes = pgTable(
     passwordHash: text("password_hash"), // sha256(salt+raw) — QR password protection
     passwordSalt: text("password_salt"),
     fallbackUrl: text("fallback_url"),
+    campaignId: uuid("campaign_id").references(() => campaigns.id),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

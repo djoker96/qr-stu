@@ -43,6 +43,13 @@
       "when": 1781513793099,
       "tag": "0005_real_eternity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1781857200358,
+      "tag": "0006_illegal_johnny_blaze",
+      "breakpoints": true
     }
   ]
 }

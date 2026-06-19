@@ -297,3 +297,32 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 **Commit:** `7bea896`
 - Test: TypeScript compile + dev server build pass, no console errors
 - Nợ: none
+
+## 2026-06-18 — Dashboard enhancements + Report export + Billing PDF
+
+### Dashboard enhancements (7545f50)
+- Time-based greeting (sáng/chiều/tối)
+- Period selector 7d/30d/90d cho stats
+- Report export button trên dashboard
+
+### Billing PDF invoice (990f405 → ac265b0 → 95212e0)
+- `InvoiceDocument` component dùng `@react-pdf/renderer`
+- Route `GET /api/workspaces/[id]/invoices/[invoiceId]/pdf` stream PDF server-side
+- Wire download button per-invoice + "Download All" trong BillingPanel
+- Fix: content-disposition filename sanitize (loại `.`), toast thay `alert()`
+- Fix TypeScript: `Buffer→Uint8Array`, mock type annotation
+
+### Report export CSV + Excel (0d8800f → 2e23717 → d498d1d)
+- Route `GET /api/workspaces/[id]/reports/export?format=csv|xlsx&period=...`
+- CSV từ scan data thật (Drizzle query `qr_scan_events`)
+- Excel với SheetJS (`xlsx` package)
+- Wire CSV + Excel button trên analytics page
+- Fix: content-disposition sanitize period string, toast thay `alert()`
+
+**Files modified:**
+- `apps/web/app/(app)/workspaces/[id]/qr/[qrId]/detail.tsx`
+- `apps/web/app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts`
+- `apps/web/app/api/workspaces/[id]/reports/export/route.ts`
+- `apps/web/lib/qr-detail.ts`
+- `apps/web/lib/report-export.ts`
+- `apps/web/package.json` (thêm `@react-pdf/renderer`, `xlsx`)

@@ -4,6 +4,7 @@ export * from "./payment/gateway.ts";
 export * from "./payment/session.ts";
 export * from "./quota/enforce.ts";
 export * from "./payment/checkout.ts";
+export * from "./coupon/validate.ts";
 export * from "./webhook/ingest.ts";
 export * from "./invoice/generate.ts";
 export * from "./payment/adapters/registry.ts";

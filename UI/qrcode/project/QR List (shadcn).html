@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi" class="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRStudio — Mã QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app-ui.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="content">
+      <!-- page header -->
+      <div class="pagehead">
+        <div>
+          <div class="crumb" data-i18n="crumb">Workspace · Cà phê Mây</div>
+          <h1 data-i18n="title">Mã QR</h1>
+        </div>
+        <div class="actions">
+          <div class="tabs" id="viewToggle">
+            <button data-view="table" class="active"><i data-lucide="list"></i><span data-i18n="v_table">Bảng</span></button>
+            <button data-view="grid"><i data-lucide="layout-grid"></i><span data-i18n="v_grid">Lưới</span></button>
+          </div>
+          <a class="btn btn-primary" href="QR Wizard (shadcn).html"><i data-lucide="plus"></i><span data-i18n="create">Tạo QR</span></a>
+        </div>
+      </div>
+
+      <!-- toolbar: search + filters -->
+      <div class="toolbar">
+        <div class="search-inline"><i data-lucide="search"></i><input id="searchInput" data-i18n-ph="search_ph" placeholder="Tìm theo tên, link, ID…"></div>
+        <div class="filterbar">
+          <button class="fbtn"><i data-lucide="shapes"></i><span data-i18n="f_type">Loại</span></button>
+          <button class="fbtn set"><i data-lucide="circle-dot"></i><span data-i18n="f_status">Trạng thái</span><span class="cnt">1</span></button>
+          <button class="fbtn"><i data-lucide="folder"></i><span data-i18n="f_folder">Thư mục</span></button>
+          <button class="fbtn"><i data-lucide="tag"></i><span data-i18n="f_tags">Tags</span></button>
+          <button class="fbtn"><i data-lucide="flag"></i><span data-i18n="f_camp">Chiến dịch</span></button>
+          <button class="fbtn"><i data-lucide="calendar"></i><span data-i18n="f_date">Khoảng ngày</span></button>
+        </div>
+        <div class="grow"></div>
+        <button class="fbtn" id="sortBtn"><i data-lucide="arrow-down-narrow-wide"></i><span data-i18n="sort">Lượt quét ↓</span></button>
+      </div>
+
+      <!-- bulk action bar -->
+      <div class="bulkbar" id="bulkbar" style="display:none">
+        <span class="sel"><b id="selCount">0</b> <span data-i18n="selected">đã chọn</span></span>
+        <span class="sep"></span>
+        <button class="btn btn-ghost btn-sm"><i data-lucide="tag"></i><span data-i18n="b_tag">Gắn tag</span></button>
+        <button class="btn btn-ghost btn-sm"><i data-lucide="folder-input"></i><span data-i18n="b_move">Đổi thư mục</span></button>
+        <button class="btn btn-ghost btn-sm"><i data-lucide="pause"></i><span data-i18n="b_pause">Tạm dừng</span></button>
+        <button class="btn btn-ghost btn-sm"><i data-lucide="download"></i><span data-i18n="b_export">Xuất</span></button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost btn-sm" style="color:var(--destructive)"><i data-lucide="trash-2"></i><span data-i18n="b_del">Xoá</span></button>
+      </div>
+
+      <!-- TABLE VIEW -->
+      <div class="card" id="tableView" style="padding:0">
+        <table>
+          <thead><tr>
+            <th style="width:42px"><span class="ckbox" id="ckAll"><i data-lucide="check"></i></span></th>
+            <th>QR</th>
+            <th data-i18n="th_type">Loại</th>
+            <th data-i18n="th_link">Short link</th>
+            <th data-i18n="th_status">Trạng thái</th>
+            <th style="text-align:right" data-i18n="th_scans">Lượt quét</th>
+            <th data-i18n="th_exp">Hết hạn</th>
+            <th style="width:80px"></th>
+          </tr></thead>
+          <tbody id="qrbody"></tbody>
+        </table>
+        <div class="pager">
+          <span style="font-size:12.5px;color:var(--muted-foreground)" id="pagerInfo">Hiển thị 1–8 / 128</span>
+          <div class="pgbtns" id="pgbtns"></div>
+        </div>
+      </div>
+
+      <!-- GRID VIEW -->
+      <div id="gridView" style="display:none">
+        <div class="qrgrid" id="qrgrid"></div>
+        <div class="pager" style="border-top:none;padding-left:0;padding-right:0">
+          <span style="font-size:12.5px;color:var(--muted-foreground)" id="pagerInfo2">Hiển thị 1–8 / 128</span>
+          <div class="pgbtns" id="pgbtns2"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="app-shell.js"></script>
+<script src="qrlist.js"></script>
+</body>
+</html>

@@ -10,11 +10,12 @@ interface Body {
   planTier?: Tier;
   billingCycle?: BillingCycle;
   gateway?: string;
+  couponCode?: string;
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as Body;
-  const { workspaceId, planTier, billingCycle, gateway } = body;
+  const { workspaceId, planTier, billingCycle, gateway, couponCode } = body;
 
   if (!workspaceId || !planTier || !billingCycle || !gateway || !isGatewayName(gateway)) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
@@ -23,14 +24,17 @@ export async function POST(req: Request) {
   try {
     const result = await prepareCheckout(
       getDb(),
-      { workspaceId, planTier, billingCycle, gateway },
+      { workspaceId, planTier, billingCycle, gateway, couponCode },
       new Date(),
     );
     const qrImage = await renderPngDataUrl(result.qrPayload);
     return NextResponse.json({
       sessionId: result.sessionId,
       gateway: result.gateway,
+      originalAmount: result.originalAmount,
+      discountAmount: result.discountAmount,
       amount: result.amount,
+      couponCode: result.couponCode,
       payContent: result.payContent,
       qrImage,
       expiresAt: result.expiresAt.toISOString(),

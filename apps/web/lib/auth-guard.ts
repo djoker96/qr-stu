@@ -10,6 +10,7 @@ export interface CurrentUser {
   name: string | null;
   emailVerifiedAt: Date | null;
   twoFactorEnabled: boolean;
+  isAdmin: boolean;
   sessionId: string;
 }
 
@@ -29,6 +30,7 @@ export async function resolveUserFromToken(
       name: schema.users.name,
       emailVerifiedAt: schema.users.emailVerifiedAt,
       twoFactorEnabled: schema.users.twoFactorEnabled,
+      isAdmin: schema.users.isAdmin,
       status: schema.users.status,
     })
     .from(schema.users)

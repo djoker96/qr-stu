@@ -17,6 +17,7 @@ import {
   X,
   AlertTriangle,
   Zap,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,26 @@ interface PlanPrice {
   monthly: string;
   yearly: string;
   monthlyEquivYearly: string;
+}
+
+interface CheckoutState {
+  tier: Tier;
+  amount: number;
+  creditApplied: number;
+  gateway: string | null;
+  checkoutResult: CheckoutResult | null;
+  loading: boolean;
+}
+
+interface CheckoutResult {
+  sessionId: string;
+  gateway: string;
+  originalAmount: number;
+  discountAmount: number;
+  amount: number;
+  payContent: string;
+  qrImage: string;
+  expiresAt: string;
 }
 
 interface Props {
@@ -186,11 +207,13 @@ function PlanCard({
   currentTier,
   cycle,
   prices,
+  onSelect,
 }: {
   tier: Tier;
   currentTier: Tier;
   cycle: "monthly" | "yearly";
   prices: PlanPrice;
+  onSelect?: (tier: Tier) => void;
 }) {
   const info = PLAN_DISPLAY[tier];
   const isCurrent = tier === currentTier;
@@ -271,13 +294,14 @@ function PlanCard({
         <Button size="sm" className="w-full justify-center">
           Liên hệ Sales
         </Button>
-      ) : isDowngrade ? (
-        <Button variant="outline" size="sm" className="w-full justify-center">
-          Hạ gói
-        </Button>
       ) : (
-        <Button size="sm" className="w-full justify-center">
-          Chọn gói
+        <Button
+          size="sm"
+          variant={isDowngrade ? "outline" : "default"}
+          className="w-full justify-center"
+          onClick={() => onSelect?.(tier)}
+        >
+          {isDowngrade ? "Hạ xuống" : "Nâng lên"}
         </Button>
       )}
     </div>
@@ -285,6 +309,12 @@ function PlanCard({
 }
 
 /* ─── main component ─── */
+const GATEWAY_OPTIONS = [
+  { id: "vnpay", label: "VNPay", icon: <CreditCard className="size-4" /> },
+  { id: "momo", label: "MoMo", icon: <Wallet className="size-4" /> },
+  { id: "bank", label: "Chuyển khoản", icon: <CreditCard className="size-4" /> },
+];
+
 export default function BillingPanel({
   workspaceId,
   tier,
@@ -302,6 +332,11 @@ export default function BillingPanel({
   const [toast, setToast] = useState<string | null>(null);
   const plansRef = useRef<HTMLDivElement>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponPreview, setCouponPreview] = useState<{ valid: boolean; discountAmount?: number; finalAmount?: number; error?: string } | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [checkout, setCheckout] = useState<CheckoutState | null>(null);
 
   async function downloadPdf(invoiceId: string, number: string) {
     setDownloadingId(invoiceId);
@@ -329,6 +364,73 @@ export default function BillingPanel({
 
   function scrollToPlans() {
     plansRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function changePlan(newTier: Tier) {
+    if (changing) return;
+    setChanging(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/billing/change-plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planTier: newTier, billingCycle: cycle }),
+      });
+      const data = (await res.json()) as
+        | { type: string; amount?: number; creditApplied?: number; sessionId?: string }
+        | { error: string };
+      if (!res.ok) {
+        showToast("error" in data ? data.error : "Không thể đổi gói.");
+        return;
+      }
+      if ("type" in data && data.type === "payment_required") {
+        setCheckout({
+          tier: newTier,
+          amount: data.amount ?? 0,
+          creditApplied: data.creditApplied ?? 0,
+          gateway: null,
+          checkoutResult: null,
+          loading: false,
+        });
+        return;
+      }
+      if ("type" in data && data.type === "scheduled") {
+        showToast(`Đã đổi sang gói ${PLAN_DISPLAY[newTier].name}. Credit ${(data.creditApplied ?? 0).toLocaleString("vi-VN")}đ áp dụng kỳ sau.`);
+        return;
+      }
+      showToast("Đã đổi gói.");
+    } catch {
+      showToast("Lỗi mạng. Vui lòng thử lại.");
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  async function proceedCheckout() {
+    if (!checkout || !checkout.gateway || checkout.loading) return;
+    setCheckout((prev) => prev ? { ...prev, loading: true } : prev);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          planTier: checkout.tier,
+          billingCycle: cycle,
+          gateway: checkout.gateway,
+          couponCode: couponPreview?.valid ? couponCode : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error ?? "Không thể tạo phiên thanh toán.");
+        setCheckout((prev) => prev ? { ...prev, loading: false } : prev);
+        return;
+      }
+      setCheckout((prev) => prev ? { ...prev, checkoutResult: data as CheckoutResult, loading: false } : prev);
+    } catch {
+      showToast("Lỗi mạng. Vui lòng thử lại.");
+      setCheckout((prev) => prev ? { ...prev, loading: false } : prev);
+    }
   }
 
   const renewalDateStr = renewsAt ? fmtDate(renewsAt) : null;
@@ -486,7 +588,7 @@ export default function BillingPanel({
 
           <div className="flex flex-wrap gap-2">
             {!isFree && tier !== "enterprise" && (
-              <Button size="sm" onClick={() => showToast("Mở trang nâng cấp…")}>
+              <Button size="sm" onClick={() => changePlan("enterprise")}>
                 <ArrowUpCircle className="size-4" />
                 Nâng lên Enterprise
               </Button>
@@ -497,12 +599,12 @@ export default function BillingPanel({
               </Button>
             )}
             {isFree ? (
-              <Button size="sm" onClick={() => showToast("Mở trang nâng cấp…")}>
+              <Button size="sm" onClick={() => changePlan("pro")}>
                 <ArrowUpCircle className="size-4" />
                 Nâng cấp ngay
               </Button>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => showToast("Mở trang hạ gói…")}>
+              <Button variant="outline" size="sm" onClick={() => changePlan("free")}>
                 <ArrowDownCircle className="size-4" />
                 Hạ gói
               </Button>
@@ -660,8 +762,91 @@ export default function BillingPanel({
               currentTier={tier}
               cycle={cycle}
               prices={planPrices[t]}
+              onSelect={changePlan}
             />
           ))}
+        </CardContent>
+      </Card>
+
+      {/* ── coupon section ── */}
+      <Card>
+        <CardHeader className="flex-row items-center pb-0">
+          <CardTitle className="text-[14px] font-semibold">Mã giảm giá</CardTitle>
+        </CardHeader>
+        <CardContent className="mt-4">
+          <div className="flex flex-col gap-3 max-w-md">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="Nhập mã coupon..."
+                className="flex-1 rounded-md border px-3 py-2 text-[13px] uppercase"
+                style={{ borderColor: "var(--border)", background: "var(--card)" }}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!couponCode.trim() || couponLoading}
+                onClick={async () => {
+                  setCouponLoading(true);
+                  setCouponPreview(null);
+                  try {
+                    const params = new URLSearchParams({
+                      code: couponCode.trim(),
+                      planTier: tier,
+                      billingCycle: cycle,
+                    });
+                    const res = await fetch(`/api/coupons/validate?${params}`);
+                    const data = await res.json();
+                    if (data.valid) {
+                      setCouponPreview({ valid: true, discountAmount: data.discountAmount, finalAmount: data.finalAmount });
+                    } else {
+                      setCouponPreview({ valid: false, error: data.error });
+                    }
+                  } catch {
+                    setCouponPreview({ valid: false, error: "network_error" });
+                  } finally {
+                    setCouponLoading(false);
+                  }
+                }}
+              >
+                {couponLoading ? "Đang kiểm tra..." : "Áp dụng"}
+              </Button>
+            </div>
+            {couponPreview && (
+              <div
+                className="rounded-md border px-4 py-2.5 text-[13px]"
+                style={{
+                  borderColor: couponPreview.valid
+                    ? "color-mix(in oklch, var(--success) 35%, transparent)"
+                    : "color-mix(in oklch, var(--destructive) 35%, transparent)",
+                  background: couponPreview.valid
+                    ? "color-mix(in oklch, var(--success) 8%, var(--card))"
+                    : "color-mix(in oklch, var(--destructive) 8%, var(--card))",
+                  color: couponPreview.valid ? "var(--success)" : "var(--destructive)",
+                }}
+              >
+                {couponPreview.valid ? (
+                  <div className="flex items-center gap-2">
+                    <Check className="size-4" />
+                    <span>Giảm {couponPreview.discountAmount?.toLocaleString("vi-VN")}đ — Còn {couponPreview.finalAmount?.toLocaleString("vi-VN")}đ</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="size-4" />
+                    <span>
+                      {couponPreview.error === "not_found" && "Mã không tồn tại"}
+                      {couponPreview.error === "expired" && "Mã đã hết hạn"}
+                      {couponPreview.error === "exhausted" && "Mã đã hết lượt sử dụng"}
+                      {couponPreview.error === "network_error" && "Lỗi mạng"}
+                      {!["not_found", "expired", "exhausted", "network_error"].includes(couponPreview.error!) && "Mã không hợp lệ"}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -764,6 +949,123 @@ export default function BillingPanel({
           </div>
         )}
       </Card>
+
+      {/* ── checkout modal ── */}
+      {checkout && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ background: "rgba(0,0,0,0.45)" }}
+          onClick={(e) => { if (e.target === e.currentTarget) setCheckout(null); }}
+        >
+          <div
+            className="relative w-full max-w-md rounded-[calc(var(--radius)+4px)] border p-6 shadow-2xl"
+            style={{ background: "var(--card)", borderColor: "var(--border)" }}
+          >
+            <button
+              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setCheckout(null)}
+            >
+              <X className="size-4" />
+            </button>
+
+            {!checkout.checkoutResult ? (
+              <>
+                <div className="mb-5">
+                  <div className="text-[15px] font-bold mb-1">Nâng lên gói {PLAN_DISPLAY[checkout.tier].name}</div>
+                  <div className="text-[13px] text-muted-foreground">
+                    Số tiền cần thanh toán:{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {checkout.amount.toLocaleString("vi-VN")}đ
+                    </span>
+                    {checkout.creditApplied > 0 && (
+                      <span className="ml-2 text-[12px]" style={{ color: "var(--success)" }}>
+                        (đã trừ {checkout.creditApplied.toLocaleString("vi-VN")}đ credit)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mb-5">
+                  <div className="text-[12.5px] font-semibold text-muted-foreground mb-2">Chọn phương thức thanh toán</div>
+                  <div className="flex flex-col gap-2">
+                    {GATEWAY_OPTIONS.map((gw) => (
+                      <button
+                        key={gw.id}
+                        onClick={() => setCheckout((prev) => prev ? { ...prev, gateway: gw.id } : prev)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px] font-medium transition-[border-color,background] cursor-pointer",
+                          checkout.gateway === gw.id
+                            ? "border-[var(--primary)] bg-[color-mix(in_oklch,var(--primary)_8%,var(--card))]"
+                            : "border-[var(--border)] bg-[var(--card)]"
+                        )}
+                      >
+                        <span style={{ color: checkout.gateway === gw.id ? "var(--primary)" : undefined }}>
+                          {gw.icon}
+                        </span>
+                        {gw.label}
+                        {checkout.gateway === gw.id && (
+                          <Check className="size-3.5 ml-auto" style={{ color: "var(--primary)" }} />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Button
+                  className="w-full"
+                  disabled={!checkout.gateway || checkout.loading}
+                  onClick={proceedCheckout}
+                >
+                  {checkout.loading ? (
+                    <><Loader2 className="size-4 animate-spin" /> Đang xử lý...</>
+                  ) : (
+                    "Tiến hành thanh toán"
+                  )}
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="mb-4">
+                  <div className="text-[15px] font-bold mb-1">Hoàn tất thanh toán</div>
+                  <div className="text-[13px] text-muted-foreground">
+                    Gói: <strong>{PLAN_DISPLAY[checkout.tier].name}</strong> ·{" "}
+                    <span className="font-mono">{checkout.checkoutResult.amount.toLocaleString("vi-VN")}đ</span>
+                  </div>
+                </div>
+
+                {checkout.checkoutResult.qrImage && (
+                  <div className="flex justify-center mb-4">
+                    <img
+                      src={checkout.checkoutResult.qrImage}
+                      alt="QR thanh toán"
+                      className="size-48 rounded-[var(--radius)] border"
+                      style={{ borderColor: "var(--border)" }}
+                    />
+                  </div>
+                )}
+
+                {checkout.checkoutResult.payContent && (
+                  <div
+                    className="mb-4 rounded-[var(--radius)] border px-4 py-3 font-mono text-[12.5px] break-all"
+                    style={{ borderColor: "var(--border)", background: "var(--secondary)" }}
+                  >
+                    {checkout.checkoutResult.payContent}
+                  </div>
+                )}
+
+                <div className="text-center text-[12px] text-muted-foreground mb-4">
+                  Phiên hết hạn:{" "}
+                  {new Date(checkout.checkoutResult.expiresAt).toLocaleTimeString("vi-VN")}
+                </div>
+
+                <Button variant="outline" className="w-full" onClick={() => setCheckout(null)}>
+                  Đóng
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── toast ── */}
       {toast && (

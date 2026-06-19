@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi" class="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRStudio — Tạo QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app-ui.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="content">
+      <!-- page header -->
+      <div class="pagehead">
+        <div>
+          <div class="crumb"><a href="QR List (shadcn).html" style="color:var(--muted-foreground);text-decoration:none" data-i18n="crumb">Mã QR</a> / <span data-i18n="crumb2">Tạo mới</span></div>
+          <h1 data-i18n="title">Tạo mã QR</h1>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ghost"><i data-lucide="save"></i><span data-i18n="draft">Lưu nháp</span></button>
+          <a class="btn btn-outline" href="QR List (shadcn).html"><span data-i18n="cancel">Huỷ</span></a>
+        </div>
+      </div>
+
+      <!-- stepper -->
+      <div class="card cardp">
+        <div class="stepper" id="stepper"></div>
+      </div>
+
+      <!-- step body -->
+      <div class="wizgrid">
+        <div id="stepBody"></div>
+
+        <!-- live preview -->
+        <div class="card cardp preview-card">
+          <div class="sectitle"><i data-lucide="eye" style="width:16px;height:16px;color:var(--muted-foreground)"></i><span data-i18n="pv_title">Xem trước</span></div>
+          <div class="preview-qr" id="pvqr">
+            <div id="pvglyph"></div>
+            <div class="logo" id="pvlogo" style="display:none"></div>
+            <div class="cta" id="pvcta" style="display:none">SCAN ME</div>
+          </div>
+          <div style="font-size:12px;color:var(--muted-foreground);display:flex;align-items:center;gap:7px;margin-bottom:14px">
+            <i data-lucide="shield-check" style="width:14px;height:14px;color:var(--success)"></i>
+            <span data-i18n="pv_ec">Mức sửa lỗi H · tương phản tốt</span>
+          </div>
+          <div class="summ" id="pvsumm"></div>
+          <div style="display:flex;gap:8px;margin-top:16px">
+            <button class="btn btn-outline btn-sm" id="prevBtn" style="flex:1;justify-content:center" disabled><i data-lucide="arrow-left"></i><span data-i18n="prev">Quay lại</span></button>
+            <button class="btn btn-primary btn-sm" id="nextBtn" style="flex:1.4;justify-content:center"><span data-i18n="next">Tiếp tục</span><i data-lucide="arrow-right"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app-shell.js"></script>
+<script src="wizard.js"></script>
+</body>
+</html>

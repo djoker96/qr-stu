@@ -1,0 +1,982 @@
+"use client";
+
+import { useState, useRef } from "react";
+import {
+  Building2,
+  ShieldCheck,
+  Bell,
+  Zap,
+  AlertTriangle,
+  Monitor,
+  Smartphone,
+  LogOut,
+  Copy,
+  Plus,
+  Eye,
+  EyeOff,
+  Check,
+  Trash2,
+  ChevronRight,
+  Upload,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+/* ─── types ─── */
+
+interface Session {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+interface Props {
+  workspaceId: string;
+  workspaceName: string;
+  workspaceLogoUrl: string | null;
+  isOwner: boolean;
+  myRole: string;
+  user: {
+    id: string;
+    email: string;
+    name: string | null;
+    emailVerifiedAt: string | null;
+  };
+  sessions: Session[];
+}
+
+type Tab = "workspace" | "security" | "notifications" | "integrations" | "danger";
+
+/* ─── helpers ─── */
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function guessDevice(ua: string | null): { icon: typeof Monitor; label: string } {
+  if (!ua) return { icon: Monitor, label: "Thiết bị không xác định" };
+  const u = ua.toLowerCase();
+  if (u.includes("iphone") || u.includes("android") || u.includes("mobile"))
+    return { icon: Smartphone, label: ua.slice(0, 60) };
+  return { icon: Monitor, label: ua.slice(0, 60) };
+}
+
+function maskKey(key: string) {
+  return key.slice(0, 8) + "•".repeat(24) + key.slice(-4);
+}
+
+/* ─── toggle switch ─── */
+
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      style={{ background: on ? "var(--primary)" : "var(--secondary)" }}
+    >
+      <span
+        className="pointer-events-none block h-4 w-4 rounded-full shadow-md transition-transform duration-200"
+        style={{
+          background: on ? "var(--primary-foreground)" : "var(--muted-foreground)",
+          transform: on ? "translateX(16px)" : "translateX(0px)",
+        }}
+      />
+    </button>
+  );
+}
+
+/* ─── native select styled ─── */
+
+function NativeSelect({
+  value,
+  onChange,
+  children,
+  disabled,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
+      className="h-8 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+    >
+      {children}
+    </select>
+  );
+}
+
+/* ─── toast ─── */
+
+function useToast() {
+  const [msg, setMsg] = useState<string | null>(null);
+  function show(m: string) {
+    setMsg(m);
+    setTimeout(() => setMsg(null), 2800);
+  }
+  const el = msg ? (
+    <div
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-[var(--radius)] px-[18px] py-3 text-[13.5px] font-medium shadow-2xl"
+      style={{ background: "var(--foreground)", color: "var(--background)" }}
+    >
+      <Check className="size-4" style={{ color: "var(--primary)" }} />
+      {msg}
+    </div>
+  ) : null;
+  return { show, el };
+}
+
+/* ─── section header ─── */
+
+function SectionHeader({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="mb-4">
+      <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
+      {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
+/* ─── workspace section ─── */
+
+function WorkspaceSection({
+  workspaceId,
+  initialName,
+  initialLogoUrl,
+  onToast,
+}: {
+  workspaceId: string;
+  initialName: string;
+  initialLogoUrl: string | null;
+  onToast: (m: string) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [logoUrl, setLogoUrl] = useState(initialLogoUrl ?? "");
+  const [description, setDescription] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
+  const [language, setLanguage] = useState("vi");
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { onToast("Ảnh quá lớn — tối đa 2MB."); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => setLogoUrl((ev.target?.result as string) ?? "");
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const body: Record<string, unknown> = {};
+      if (name.trim()) body.name = name.trim();
+      if (logoUrl !== (initialLogoUrl ?? "")) body.logoUrl = logoUrl || null;
+      if (Object.keys(body).length === 0) { onToast("Không có thay đổi."); setSaving(false); return; }
+      const res = await fetch(`/api/workspaces/${workspaceId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) onToast("Đã lưu cài đặt workspace.");
+      else onToast("Lưu thất bại — vui lòng thử lại.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Cài đặt Workspace"
+        description="Tên, logo và thông tin chung của workspace."
+      />
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Thông tin cơ bản
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            {/* logo preview */}
+            <div className="relative shrink-0">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt="Logo workspace"
+                  className="size-[60px] rounded-xl object-cover border"
+                />
+              ) : (
+                <div
+                  className="grid size-[60px] place-items-center rounded-xl text-xl font-bold"
+                  style={{
+                    background: "linear-gradient(135deg, var(--primary), oklch(0.86 0.22 130))",
+                    color: "var(--primary-foreground)",
+                  }}
+                >
+                  {name.charAt(0).toUpperCase() || "W"}
+                </div>
+              )}
+              {logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setLogoUrl("")}
+                  className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm hover:text-destructive transition-colors"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-[13px] font-medium">Logo workspace</p>
+              <p className="text-[12px] text-muted-foreground">PNG, JPG hoặc SVG · tối đa 2MB</p>
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+              <Button variant="outline" size="sm" className="w-fit" onClick={() => fileRef.current?.click()}>
+                <Upload className="size-3.5" />
+                {logoUrl ? "Đổi ảnh" : "Tải ảnh lên"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Tên Workspace <span className="text-destructive">*</span></Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Tên workspace"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">ID Workspace</Label>
+            <div className="flex items-center gap-2">
+              <Input value={workspaceId} readOnly className="font-mono text-[12px] text-muted-foreground" />
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => { navigator.clipboard.writeText(workspaceId); onToast("Đã sao chép ID."); }}
+              >
+                <Copy className="size-3.5" />
+              </Button>
+            </div>
+            <p className="text-[11.5px] text-muted-foreground">ID không thể thay đổi.</p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Mô tả</Label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Mô tả ngắn về workspace..."
+              rows={3}
+              className="min-h-[76px] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Khu vực & Ngôn ngữ
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Múi giờ</Label>
+            <NativeSelect value={timezone} onChange={setTimezone}>
+              <option value="Asia/Ho_Chi_Minh">UTC+7 — Hà Nội / TP.HCM</option>
+              <option value="Asia/Bangkok">UTC+7 — Bangkok</option>
+              <option value="Asia/Singapore">UTC+8 — Singapore</option>
+              <option value="Asia/Tokyo">UTC+9 — Tokyo</option>
+              <option value="UTC">UTC+0 — UTC</option>
+            </NativeSelect>
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Ngôn ngữ</Label>
+            <NativeSelect value={language} onChange={setLanguage}>
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </NativeSelect>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={() => { setName(initialName); setLogoUrl(initialLogoUrl ?? ""); if (fileRef.current) fileRef.current.value = ""; }}>
+          Huỷ
+        </Button>
+        <Button onClick={save} disabled={saving || !name.trim()}>
+          {saving ? "Đang lưu…" : "Lưu thay đổi"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── security section ─── */
+
+function SecuritySection({
+  sessions: initSessions,
+  onToast,
+}: {
+  sessions: Session[];
+  onToast: (m: string) => void;
+}) {
+  const [sessions, setSessions] = useState(initSessions);
+
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+
+  async function changePassword() {
+    if (pwNew !== pwConfirm) { onToast("Mật khẩu mới không khớp."); return; }
+    if (pwNew.length < 8) { onToast("Mật khẩu tối thiểu 8 ký tự."); return; }
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/auth/account/password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword: pwCurrent, newPassword: pwNew }),
+      });
+      if (res.ok) {
+        onToast("Đã đổi mật khẩu thành công.");
+        setPwCurrent(""); setPwNew(""); setPwConfirm("");
+      } else {
+        const d = await res.json().catch(() => ({})) as { error?: string };
+        onToast(d.error === "wrong_password" ? "Mật khẩu hiện tại không đúng." : "Đổi mật khẩu thất bại.");
+      }
+    } finally { setPwSaving(false); }
+  }
+
+  async function revokeSession(sessionId: string) {
+    const res = await fetch("/api/auth/account/sessions", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+    if (res.ok) {
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      onToast("Đã thu hồi phiên đăng nhập.");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Tài khoản & Bảo mật"
+        description="Mật khẩu và quản lý phiên đăng nhập."
+      />
+
+      {/* change password */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Đổi mật khẩu
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3.5">
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Mật khẩu hiện tại</Label>
+            <div className="relative">
+              <Input
+                type={showPw ? "text" : "password"}
+                value={pwCurrent}
+                onChange={(e) => setPwCurrent(e.target.value)}
+                placeholder="Nhập mật khẩu hiện tại"
+                className="pr-9"
+              />
+              <button
+                type="button"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                onClick={() => setShowPw(!showPw)}
+              >
+                {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Mật khẩu mới</Label>
+            <Input
+              type={showPw ? "text" : "password"}
+              value={pwNew}
+              onChange={(e) => setPwNew(e.target.value)}
+              placeholder="Tối thiểu 8 ký tự"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label className="text-[13px]">Xác nhận mật khẩu mới</Label>
+            <Input
+              type={showPw ? "text" : "password"}
+              value={pwConfirm}
+              onChange={(e) => setPwConfirm(e.target.value)}
+              placeholder="Nhập lại mật khẩu mới"
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button
+              onClick={changePassword}
+              disabled={pwSaving || !pwCurrent || !pwNew || !pwConfirm}
+              size="sm"
+            >
+              {pwSaving ? "Đang lưu…" : "Đổi mật khẩu"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* sessions */}
+      <Card>
+        <CardHeader className="flex-row items-center pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Phiên đăng nhập ({sessions.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {sessions.map((s) => {
+            const { icon: DevIcon, label } = guessDevice(s.userAgent);
+            return (
+              <div
+                key={s.id}
+                className="flex items-start gap-3 rounded-lg border px-3.5 py-3"
+                style={
+                  s.current
+                    ? {
+                        borderColor: "color-mix(in oklch, var(--primary) 40%, transparent)",
+                        background: "color-mix(in oklch, var(--primary) 5%, var(--card))",
+                      }
+                    : undefined
+                }
+              >
+                <DevIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="truncate text-[13px] font-medium">{label}</span>
+                    {s.current && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10.5px]"
+                        style={{
+                          color: "var(--success)",
+                          borderColor: "color-mix(in oklch, var(--success) 35%, transparent)",
+                          background: "color-mix(in oklch, var(--success) 10%, transparent)",
+                        }}
+                      >
+                        Phiên hiện tại
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-muted-foreground">
+                    <span className="font-mono">{s.ipAddress ?? "IP ẩn"}</span>
+                    <span>·</span>
+                    <span>{fmtDate(s.createdAt)}</span>
+                  </div>
+                </div>
+                {!s.current && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="shrink-0 text-[12px] text-muted-foreground hover:text-destructive"
+                    onClick={() => revokeSession(s.id)}
+                  >
+                    <LogOut className="size-3.5" />
+                    Thu hồi
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+          {sessions.length === 0 && (
+            <p className="py-4 text-center text-[13px] text-muted-foreground">Không có phiên nào.</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── notifications section ─── */
+
+interface NotifToggle {
+  id: string;
+  label: string;
+  description: string;
+  defaultOn: boolean;
+}
+
+const NOTIF_ITEMS: NotifToggle[] = [
+  { id: "news", label: "Tin tức & cập nhật", description: "Tính năng mới và thông báo từ QRStudio.", defaultOn: true },
+  { id: "alerts", label: "Cảnh báo quan trọng", description: "Sự cố bảo mật, hết hạn và lỗi hệ thống.", defaultOn: true },
+  { id: "billing", label: "Thanh toán & gói", description: "Hoá đơn, gia hạn và thay đổi gói.", defaultOn: true },
+  { id: "marketing", label: "Email marketing", description: "Khuyến mãi, mẹo dùng và nội dung từ chúng tôi.", defaultOn: false },
+];
+
+function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(
+    Object.fromEntries(NOTIF_ITEMS.map((n) => [n.id, n.defaultOn])),
+  );
+
+  function toggle(id: string, val: boolean) {
+    setPrefs((p) => ({ ...p, [id]: val }));
+  }
+
+  function save() {
+    onToast("Đã lưu tuỳ chọn thông báo.");
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Thông báo"
+        description="Chọn loại email bạn muốn nhận từ QRStudio."
+      />
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Thông báo qua Email
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col divide-y">
+          {NOTIF_ITEMS.map((item, i) => (
+            <div key={item.id} className={cn("flex items-center justify-between gap-4 py-3.5", i === 0 && "pt-0")}>
+              <div>
+                <p className="text-[13.5px] font-medium">{item.label}</p>
+                <p className="text-[12px] text-muted-foreground">{item.description}</p>
+              </div>
+              <Toggle on={prefs[item.id]!} onChange={(v) => toggle(item.id, v)} />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end">
+        <Button onClick={save}>Lưu tuỳ chọn</Button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── integrations section ─── */
+
+interface Integration {
+  id: string;
+  name: string;
+  description: string;
+  connected: boolean;
+  icon: string;
+}
+
+const INTEGRATIONS: Integration[] = [
+  { id: "gsheets", name: "Google Sheets", description: "Xuất dữ liệu quét sang Sheets tự động.", connected: false, icon: "GS" },
+  { id: "zapier", name: "Zapier", description: "Kết nối với 5000+ ứng dụng qua Zapier.", connected: false, icon: "ZP" },
+  { id: "slack", name: "Slack", description: "Nhận thông báo quét trực tiếp trên Slack.", connected: false, icon: "SL" },
+  { id: "discord", name: "Discord", description: "Gửi webhook sự kiện vào kênh Discord.", connected: false, icon: "DC" },
+];
+
+const FAKE_KEYS = [
+  { name: "Production", key: "qr_live_K7mNp2xRvQdY8sBtJwAc3fHuE6oLiGz1", created: "2026-01-15", lastUsed: "2026-06-17" },
+  { name: "Development", key: "qr_test_Xv4nZ9cRmBpK2wYdFjTs8eQgU5aOhWl7", created: "2026-03-01", lastUsed: "2026-06-10" },
+];
+
+function IntegrationsSection({ onToast }: { onToast: (m: string) => void }) {
+  const [connected, setConnected] = useState<Record<string, boolean>>(
+    Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.connected])),
+  );
+  const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Tích hợp & API"
+        description="Kết nối với công cụ bên ngoài và quản lý API key."
+      />
+
+      {/* integrations grid */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Tích hợp
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          {INTEGRATIONS.map((intg) => {
+            const isOn = connected[intg.id]!;
+            return (
+              <div
+                key={intg.id}
+                className="flex items-center gap-3.5 rounded-lg border p-4 transition-[border-color]"
+                style={
+                  isOn
+                    ? {
+                        borderColor: "color-mix(in oklch, var(--primary) 40%, transparent)",
+                        background: "color-mix(in oklch, var(--primary) 5%, var(--card))",
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  className="grid size-10 shrink-0 place-items-center rounded-lg font-mono text-[11px] font-bold"
+                  style={{
+                    background: "var(--secondary)",
+                    color: "var(--secondary-foreground)",
+                  }}
+                >
+                  {intg.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-medium">{intg.name}</p>
+                  <p className="text-[11.5px] text-muted-foreground leading-snug">{intg.description}</p>
+                </div>
+                <Button
+                  variant={isOn ? "outline" : "default"}
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    setConnected((p) => ({ ...p, [intg.id]: !isOn }));
+                    onToast(isOn ? `Đã ngắt kết nối ${intg.name}.` : `Đã kết nối ${intg.name}.`);
+                  }}
+                >
+                  {isOn ? "Ngắt kết nối" : "Kết nối"}
+                </Button>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      {/* API keys */}
+      <Card className="overflow-hidden p-0">
+        <div className="flex items-center gap-2 border-b px-[18px] py-4">
+          <span className="text-[14px] font-semibold">API Keys</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => onToast("Tính năng tạo API key sẽ sớm ra mắt.")}
+          >
+            <Plus className="size-3.5" />
+            Tạo key mới
+          </Button>
+        </div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-[18px]">Tên</TableHead>
+                <TableHead>API Key</TableHead>
+                <TableHead>Tạo lúc</TableHead>
+                <TableHead>Dùng gần nhất</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {FAKE_KEYS.map((k) => {
+                const shown = revealedKeys[k.name];
+                return (
+                  <TableRow key={k.name}>
+                    <TableCell className="pl-[18px] font-medium text-[13px]">{k.name}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <code className="font-mono text-[12px]">
+                          {shown ? k.key : maskKey(k.key)}
+                        </code>
+                        <button
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={() => setRevealedKeys((p) => ({ ...p, [k.name]: !shown }))}
+                        >
+                          {shown ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                        </button>
+                        <button
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={() => { navigator.clipboard.writeText(k.key); onToast("Đã sao chép key."); }}
+                        >
+                          <Copy className="size-3.5" />
+                        </button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-[12.5px] text-muted-foreground">{k.created}</TableCell>
+                    <TableCell className="font-mono text-[12.5px] text-muted-foreground">{k.lastUsed}</TableCell>
+                    <TableCell className="pr-[18px] text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground hover:text-destructive text-[12px]"
+                        onClick={() => onToast("Thu hồi key sẽ sớm ra mắt.")}
+                      >
+                        Thu hồi
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── danger section ─── */
+
+function DangerSection({
+  workspaceId,
+  workspaceName,
+  isOwner,
+  onToast,
+}: {
+  workspaceId: string;
+  workspaceName: string;
+  isOwner: boolean;
+  onToast: (m: string) => void;
+}) {
+  const [confirm, setConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteWorkspace() {
+    if (confirm !== workspaceName) { onToast("Tên workspace không khớp."); return; }
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}`, { method: "DELETE" });
+      if (res.ok) window.location.href = "/workspaces";
+      else onToast("Xoá thất bại — vui lòng thử lại.");
+    } finally { setDeleting(false); }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Vùng nguy hiểm"
+        description="Các thao tác không thể hoàn tác. Thực hiện cẩn thận."
+      />
+
+      {/* leave workspace */}
+      {!isOwner && (
+        <div
+          className="flex items-start gap-4 rounded-[var(--radius)] border p-5"
+          style={{
+            borderColor: "color-mix(in oklch, var(--warning) 40%, transparent)",
+            background: "color-mix(in oklch, var(--warning) 6%, var(--card))",
+          }}
+        >
+          <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--warning)" }} />
+          <div className="flex-1">
+            <p className="text-[14px] font-semibold">Rời khỏi Workspace</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Bạn sẽ mất quyền truy cập vào tất cả dữ liệu của workspace này.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            style={{ borderColor: "color-mix(in oklch, var(--warning) 50%, transparent)", color: "var(--warning)" }}
+            onClick={() => onToast("Tính năng rời workspace sẽ sớm ra mắt.")}
+          >
+            Rời workspace
+          </Button>
+        </div>
+      )}
+
+      {/* delete workspace */}
+      {isOwner && (
+        <div
+          className="flex flex-col gap-4 rounded-[var(--radius)] border p-5"
+          style={{
+            borderColor: "color-mix(in oklch, var(--destructive) 40%, transparent)",
+            background: "color-mix(in oklch, var(--destructive) 5%, var(--card))",
+          }}
+        >
+          <div className="flex items-start gap-4">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--destructive)" }} />
+            <div>
+              <p className="text-[14px] font-semibold">Xoá Workspace</p>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                Tất cả mã QR, phân tích, thành viên và dữ liệu sẽ bị xoá vĩnh viễn. Thao tác này không thể hoàn tác.
+              </p>
+            </div>
+          </div>
+          <Separator />
+          <div className="flex flex-col gap-2">
+            <Label className="text-[13px]">
+              Nhập tên workspace để xác nhận:{" "}
+              <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-[12px] text-destructive">
+                {workspaceName}
+              </code>
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                placeholder={workspaceName}
+                className="max-w-72"
+              />
+              <Button
+                variant="destructive"
+                disabled={deleting || confirm !== workspaceName}
+                onClick={deleteWorkspace}
+              >
+                <Trash2 className="size-4" />
+                {deleting ? "Đang xoá…" : "Xoá workspace"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── tab nav config ─── */
+
+const TABS: { id: Tab; label: string; icon: typeof Building2 }[] = [
+  { id: "workspace", label: "Workspace", icon: Building2 },
+  { id: "security", label: "Tài khoản & Bảo mật", icon: ShieldCheck },
+  { id: "notifications", label: "Thông báo", icon: Bell },
+  { id: "integrations", label: "Tích hợp & API", icon: Zap },
+  { id: "danger", label: "Vùng nguy hiểm", icon: AlertTriangle },
+];
+
+/* ─── main panel ─── */
+
+export default function SettingsPanel({
+  workspaceId,
+  workspaceName,
+  workspaceLogoUrl,
+  isOwner,
+  myRole: _myRole,
+  user,
+  sessions,
+}: Props) {
+  const [tab, setTab] = useState<Tab>("workspace");
+  const toast = useToast();
+
+  return (
+    <div className="flex gap-6 min-h-0">
+
+      {/* ── left sidebar nav ── */}
+      <nav className="flex w-[200px] shrink-0 flex-col gap-0.5 max-md:hidden">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          const isDanger = t.id === "danger";
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] font-medium transition-colors text-left",
+                active
+                  ? isDanger
+                    ? "bg-destructive/10 text-destructive font-semibold"
+                    : "bg-accent font-semibold text-accent-foreground"
+                  : isDanger
+                    ? "text-destructive/70 hover:bg-destructive/8 hover:text-destructive"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              )}
+            >
+              <Icon
+                className={cn("size-4 shrink-0", active && !isDanger && "text-primary")}
+                style={isDanger ? { color: "inherit" } : undefined}
+              />
+              <span className="whitespace-nowrap">{t.label}</span>
+              {active && <ChevronRight className="ml-auto size-3.5 opacity-50" />}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ── mobile tab row ── */}
+      <div className="md:hidden mb-4 flex gap-1 overflow-x-auto pb-1">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap",
+                active ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              <Icon className="size-3.5" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── content ── */}
+      <div className="min-w-0 flex-1">
+        {tab === "workspace" && (
+          <WorkspaceSection
+            workspaceId={workspaceId}
+            initialName={workspaceName}
+            initialLogoUrl={workspaceLogoUrl}
+            onToast={toast.show}
+          />
+        )}
+        {tab === "security" && (
+          <SecuritySection
+            sessions={sessions}
+            onToast={toast.show}
+          />
+        )}
+        {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
+        {tab === "integrations" && <IntegrationsSection onToast={toast.show} />}
+        {tab === "danger" && (
+          <DangerSection
+            workspaceId={workspaceId}
+            workspaceName={workspaceName}
+            isOwner={isOwner}
+            onToast={toast.show}
+          />
+        )}
+      </div>
+
+      {toast.el}
+    </div>
+  );
+}

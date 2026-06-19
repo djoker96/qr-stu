@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi" class="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRStudio — Phân tích</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app-ui.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+/* ===== analytics-specific ===== */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.grid-2{display:grid;grid-template-columns:1.65fr 1fr;gap:16px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.grid-2b{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;}
+.stat{padding:18px;display:flex;flex-direction:column;gap:8px;}
+.stat .top{display:flex;align-items:center;justify-content:space-between;}
+.stat .lbl{font-size:13px;color:var(--muted-foreground);font-weight:500;white-space:nowrap;}
+.stat .ic{width:32px;height:32px;border-radius:8px;background:var(--secondary);display:grid;place-items:center;color:var(--muted-foreground);}
+.stat .ic svg{width:16px;height:16px;}
+.stat .big{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1;font-family:'Geist Mono',monospace;}
+.stat .foot{font-size:12px;color:var(--muted-foreground);display:flex;align-items:center;gap:5px;}
+.trend{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:12px;border-radius:6px;padding:1px 6px;}
+.trend.up{color:var(--success);background:color-mix(in oklch,var(--success) 14%,transparent);}
+.trend.dn{color:var(--destructive);background:color-mix(in oklch,var(--destructive) 12%,transparent);}
+.trend svg{width:12px;height:12px;}
+
+/* realtime badge */
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--success);animation:pulse 1.8s infinite;flex:none;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in oklch,var(--success) 50%,transparent);}70%{box-shadow:0 0 0 6px transparent;}100%{box-shadow:0 0 0 0 transparent;}}
+
+/* bar inline */
+.inbar{height:5px;border-radius:99px;background:var(--secondary);overflow:hidden;flex:1;min-width:40px;}
+.inbar i{display:block;height:100%;background:var(--primary);border-radius:99px;}
+
+/* country flag placeholder */
+.flag{width:20px;height:14px;border-radius:3px;border:1px solid var(--border);background:var(--secondary);display:inline-block;vertical-align:middle;margin-right:6px;}
+
+/* map placeholder */
+.mapbox{min-height:220px;border-radius:var(--radius);background:var(--secondary);display:grid;place-items:center;position:relative;overflow:hidden;}
+.mapbox svg{width:100%;height:100%;position:absolute;inset:0;}
+
+/* donut */
+.donut-wrap{display:flex;align-items:center;gap:22px;}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:9px;}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex:none;}
+
+/* QR filter chip row */
+.chiprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:500;border:1px solid var(--border);background:var(--card);color:var(--muted-foreground);cursor:pointer;white-space:nowrap;}
+.chip svg{width:13px;height:13px;}
+.chip:hover{border-color:var(--ring);color:var(--foreground);}
+.chip.active{background:var(--secondary);border-color:var(--foreground);color:var(--foreground);font-weight:600;}
+
+/* realtime feed rows */
+.rtrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+.rtrow:last-child{border-bottom:none;}
+.rtrow .loc{font-weight:600;min-width:80px;}
+.rtrow .dev{color:var(--muted-foreground);flex:1;}
+.rtrow .age{font-family:'Geist Mono',monospace;font-size:11px;color:var(--muted-foreground);white-space:nowrap;}
+
+/* hour chart */
+.hourchart{display:flex;align-items:flex-end;gap:3px;height:110px;padding:0 2px;}
+.hourchart .bar{flex:1;border-radius:3px 3px 0 0;background:var(--primary);opacity:.8;min-height:3px;transition:opacity .15s;}
+.hourchart .bar:hover{opacity:1;}
+.hourlabels{display:flex;gap:3px;padding:5px 2px 0;}
+.hourlabels span{flex:1;font-size:9.5px;text-align:center;color:var(--muted-foreground);font-family:'Geist Mono',monospace;}
+
+/* table rows compact */
+.ctbl th{padding:9px 14px;}
+.ctbl td{padding:10px 14px;}
+
+@media(max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr);}.grid-2,.grid-2b{grid-template-columns:1fr;}.grid-3{grid-template-columns:1fr 1fr;}}
+@media(max-width:760px){.sidebar{display:none;}.layout{grid-template-columns:1fr;}.grid-3{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="content">
+
+      <!-- page header -->
+      <div class="pagehead">
+        <div>
+          <div class="crumb" data-i18n="crumb">Workspace · Cà phê Mây</div>
+          <h1 data-i18n="title">Phân tích</h1>
+        </div>
+        <div class="actions">
+          <div id="qrChipRow" class="chiprow"></div>
+          <button class="btn btn-outline"><i data-lucide="download"></i><span data-i18n="export">Xuất báo cáo</span></button>
+        </div>
+      </div>
+
+      <!-- date range + period toggle -->
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="chiprow" id="periodChips"></div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn btn-outline btn-sm"><i data-lucide="calendar"></i><span data-i18n="range">01/05 — 14/06/2026</span></button>
+          <button class="btn btn-outline btn-sm"><i data-lucide="refresh-cw"></i></button>
+        </div>
+      </div>
+
+      <!-- stat cards -->
+      <div class="grid4" id="statCards"></div>
+
+      <!-- main chart + realtime -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="t" data-i18n="c_title">Lượt quét theo thời gian</div><div class="d" data-i18n="c_sub">Tổng · độc nhất · quét lại</div></div>
+            <div class="more">
+              <div class="tabs" id="granTabs">
+                <button data-gran="day" class="active" data-i18n="t_day">Ngày</button>
+                <button data-gran="week" data-i18n="t_week">Tuần</button>
+                <button data-gran="month" data-i18n="t_month">Tháng</button>
+              </div>
+            </div>
+          </div>
+          <div style="padding:14px 18px 18px">
+            <div style="display:flex;gap:14px;margin-bottom:12px" id="seriesLegend"></div>
+            <svg id="mainChart" viewBox="0 0 760 230" preserveAspectRatio="none" style="width:100%;height:230px"></svg>
+            <div class="chart-x" id="chartX"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="cardhead">
+            <div class="t" style="display:flex;align-items:center;gap:8px"><span class="live-dot"></span><span data-i18n="rt_title">Realtime</span></div>
+            <span class="badge2 ok" style="margin-left:auto;font-size:11px">live</span>
+          </div>
+          <div style="padding:8px 18px 6px;font-size:12px;color:var(--muted-foreground)" data-i18n="rt_sub">Lượt quét trong 30 phút qua</div>
+          <div style="padding:0 18px 14px" id="rtFeed"></div>
+        </div>
+      </div>
+
+      <!-- device + os + time-of-day -->
+      <div class="grid-3">
+        <div class="card cardp">
+          <div class="sectitle" style="margin-bottom:14px"><i data-lucide="smartphone" style="width:16px;height:16px;color:var(--muted-foreground)"></i><span data-i18n="dev_title">Thiết bị</span></div>
+          <div class="donut-wrap" id="donutWrap"></div>
+        </div>
+        <div class="card cardp">
+          <div class="sectitle" style="margin-bottom:14px"><i data-lucide="monitor" style="width:16px;height:16px;color:var(--muted-foreground)"></i><span data-i18n="os_title">Hệ điều hành</span></div>
+          <div id="osRows"></div>
+        </div>
+        <div class="card cardp">
+          <div class="sectitle" style="margin-bottom:10px"><i data-lucide="clock" style="width:16px;height:16px;color:var(--muted-foreground)"></i><span data-i18n="hour_title">Theo giờ trong ngày</span></div>
+          <div class="hourchart" id="hourChart"></div>
+          <div class="hourlabels" id="hourLabels"></div>
+        </div>
+      </div>
+
+      <!-- geo -->
+      <div class="grid-2b">
+        <div class="card" style="padding:0">
+          <div class="cardhead"><div class="t" data-i18n="geo_title">Quốc gia / Thành phố</div>
+            <div class="tabs more" id="geoTabs"><button class="active" data-geo="country" data-i18n="geo_country">Quốc gia</button><button data-geo="city" data-i18n="geo_city">Thành phố</button></div>
+          </div>
+          <table class="ctbl" style="margin-top:8px">
+            <thead><tr>
+              <th data-i18n="geo_th1">Vị trí</th>
+              <th style="text-align:right" data-i18n="geo_th2">Lượt quét</th>
+              <th data-i18n="geo_th3">Tỉ lệ</th>
+            </tr></thead>
+            <tbody id="geoBody"></tbody>
+          </table>
+        </div>
+        <div class="card cardp">
+          <div class="sectitle" style="margin-bottom:12px"><i data-lucide="globe" style="width:16px;height:16px;color:var(--muted-foreground)"></i><span data-i18n="map_title">Bản đồ lượt quét</span></div>
+          <div class="mapbox" id="mapBox">
+            <svg viewBox="0 0 420 220" fill="none" xmlns="http://www.w3.org/2000/svg" style="opacity:.18">
+              <!-- simplified continent blobs -->
+              <ellipse cx="105" cy="100" rx="52" ry="40" fill="currentColor"/>
+              <ellipse cx="110" cy="150" rx="28" ry="36" fill="currentColor"/>
+              <ellipse cx="230" cy="88" rx="64" ry="34" fill="currentColor"/>
+              <ellipse cx="240" cy="130" rx="24" ry="20" fill="currentColor"/>
+              <ellipse cx="320" cy="95" rx="38" ry="28" fill="currentColor"/>
+              <ellipse cx="330" cy="148" rx="18" ry="28" fill="currentColor"/>
+              <ellipse cx="370" cy="80" rx="22" ry="14" fill="currentColor"/>
+            </svg>
+            <!-- heat dots -->
+            <div id="heatDots" style="position:absolute;inset:0"></div>
+            <div style="position:absolute;bottom:12px;left:12px;font-size:11px;color:var(--muted-foreground);display:flex;align-items:center;gap:6px">
+              <span style="width:48px;height:7px;border-radius:99px;background:linear-gradient(to right,color-mix(in oklch,var(--primary) 20%,transparent),var(--primary));display:inline-block"></span>
+              <span data-i18n="map_low">Ít</span>&nbsp;→&nbsp;<span data-i18n="map_high">Nhiều</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div>
+</div>
+
+<script src="app-shell.js"></script>
+<script src="analytics.js"></script>
+</body>
+</html>

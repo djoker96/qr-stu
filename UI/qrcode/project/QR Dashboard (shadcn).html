@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="vi" class="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRStudio — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+/* ===== shadcn/ui tokens — lime-green (zinc base) ===== */
+:root{
+  --radius:0.65rem;
+  --background:oklch(1 0 0);
+  --foreground:oklch(0.141 0.005 285.823);
+  --card:oklch(1 0 0);
+  --card-foreground:oklch(0.141 0.005 285.823);
+  --popover:oklch(1 0 0);
+  --primary:oklch(0.768 0.211 130.85);
+  --primary-foreground:oklch(0.274 0.072 132.109);
+  --secondary:oklch(0.967 0.001 286.375);
+  --secondary-foreground:oklch(0.21 0.006 285.885);
+  --muted:oklch(0.967 0.001 286.375);
+  --muted-foreground:oklch(0.552 0.016 285.938);
+  --accent:oklch(0.967 0.001 286.375);
+  --accent-foreground:oklch(0.21 0.006 285.885);
+  --destructive:oklch(0.577 0.245 27.325);
+  --success:oklch(0.6 0.17 142);
+  --warning:oklch(0.7 0.16 70);
+  --border:oklch(0.92 0.004 286.32);
+  --input:oklch(0.92 0.004 286.32);
+  --ring:oklch(0.768 0.211 130.85);
+  --chart-1:oklch(0.768 0.211 130.85);
+  --sidebar:oklch(0.985 0 0);
+  --sidebar-border:oklch(0.92 0.004 286.32);
+}
+.dark{
+  --background:oklch(0.141 0.005 285.823);
+  --foreground:oklch(0.985 0 0);
+  --card:oklch(0.18 0.006 285.885);
+  --card-foreground:oklch(0.985 0 0);
+  --popover:oklch(0.18 0.006 285.885);
+  --primary:oklch(0.768 0.211 130.85);
+  --primary-foreground:oklch(0.21 0.072 132.109);
+  --secondary:oklch(0.252 0.006 285.885);
+  --secondary-foreground:oklch(0.985 0 0);
+  --muted:oklch(0.252 0.006 285.885);
+  --muted-foreground:oklch(0.705 0.015 286.067);
+  --accent:oklch(0.252 0.006 285.885);
+  --accent-foreground:oklch(0.985 0 0);
+  --destructive:oklch(0.704 0.191 22.216);
+  --success:oklch(0.7 0.16 145);
+  --warning:oklch(0.78 0.15 72);
+  --border:oklch(1 0 0 / 9%);
+  --input:oklch(1 0 0 / 12%);
+  --ring:oklch(0.768 0.211 130.85);
+  --sidebar:oklch(0.16 0.006 285.885);
+  --sidebar-border:oklch(1 0 0 / 9%);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  font-family:'Geist',system-ui,sans-serif;
+  background:var(--background);
+  color:var(--foreground);
+  -webkit-font-smoothing:antialiased;
+  font-size:14px;
+}
+.mono{font-family:'Geist Mono',monospace;font-feature-settings:"tnum";}
+svg{display:block;}
+
+/* layout */
+.layout{display:grid;grid-template-columns:256px 1fr;min-height:100vh;}
+
+/* ===== sidebar ===== */
+.sidebar{
+  background:var(--sidebar);
+  border-right:1px solid var(--sidebar-border);
+  display:flex;flex-direction:column;
+  padding:14px 12px;gap:6px;
+  position:sticky;top:0;height:100vh;
+}
+.brand{display:flex;align-items:center;gap:9px;padding:8px 8px 14px;}
+.brand .logo{width:32px;height:32px;border-radius:8px;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;}
+.brand b{font-size:15px;font-weight:600;letter-spacing:-.01em;}
+.brand .sub{font-size:11px;color:var(--muted-foreground);}
+
+.wsswitch{display:flex;align-items:center;gap:9px;padding:8px 9px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);cursor:pointer;margin-bottom:6px;}
+.wsswitch .ava{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--primary),oklch(0.7 0.16 110));color:var(--primary-foreground);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none;}
+.wsswitch .nm{font-size:13px;font-weight:500;line-height:1.15;}
+.wsswitch .role{font-size:11px;color:var(--muted-foreground);}
+
+.navsec{font-size:11px;font-weight:500;color:var(--muted-foreground);padding:12px 9px 4px;letter-spacing:.02em;}
+.navitem{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:calc(var(--radius) - 2px);color:var(--muted-foreground);cursor:pointer;font-size:13.5px;font-weight:500;text-decoration:none;transition:background .12s,color .12s;}
+.navitem:hover{background:var(--accent);color:var(--accent-foreground);}
+.navitem svg{width:16px;height:16px;flex:none;}
+.navitem span{white-space:nowrap;}
+.navitem .badge{flex:none;}
+.navitem.active{background:var(--accent);color:var(--accent-foreground);font-weight:600;}
+.navitem.active svg{color:var(--primary);}
+.navitem .badge{margin-left:auto;font-size:10.5px;background:var(--secondary);color:var(--secondary-foreground);border-radius:6px;padding:1px 7px;font-weight:600;}
+
+.plancard{margin-top:auto;border:1px solid var(--border);border-radius:var(--radius);padding:13px;background:var(--card);}
+.plancard .h{font-size:11px;color:var(--muted-foreground);font-weight:500;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.plancard .nm{font-size:17px;font-weight:600;margin:4px 0 9px;letter-spacing:-.01em;}
+.bar{height:6px;border-radius:99px;background:var(--secondary);overflow:hidden;}
+.bar>i{display:block;height:100%;background:var(--primary);border-radius:99px;}
+
+/* ===== topbar ===== */
+.main{display:flex;flex-direction:column;min-width:0;}
+.topbar{
+  height:60px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:14px;padding:0 24px;
+  position:sticky;top:0;background:color-mix(in oklch,var(--background) 80%,transparent);
+  backdrop-filter:blur(8px);z-index:20;
+}
+.search{flex:1;max-width:380px;height:36px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--muted-foreground);font-size:13px;white-space:nowrap;overflow:hidden;}
+.search span{overflow:hidden;text-overflow:ellipsis;}
+.search kbd{margin-left:auto;font-family:'Geist Mono',monospace;font-size:10.5px;border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--muted-foreground);}
+.tbright{margin-left:auto;display:flex;align-items:center;gap:10px;}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:var(--radius);font-size:13.5px;font-weight:500;border:1px solid transparent;cursor:pointer;font-family:inherit;white-space:nowrap;transition:opacity .12s,background .12s,border-color .12s;}
+.btn svg{width:16px;height:16px;}
+.btn-primary{background:var(--primary);color:var(--primary-foreground);font-weight:600;box-shadow:0 1px 2px oklch(0 0 0 / .06);}
+.btn-primary:hover{opacity:.9;}
+.btn-outline{background:var(--card);border-color:var(--border);color:var(--foreground);}
+.btn-outline:hover{background:var(--accent);}
+.btn-ghost{background:transparent;color:var(--foreground);}
+.btn-ghost:hover{background:var(--accent);}
+.btn-icon{width:36px;height:36px;padding:0;justify-content:center;}
+.btn-sm{height:30px;padding:0 11px;font-size:12.5px;}
+
+.iconbtn{width:36px;height:36px;border-radius:var(--radius);border:1px solid var(--border);background:var(--card);display:grid;place-items:center;color:var(--muted-foreground);cursor:pointer;position:relative;}
+.iconbtn:hover{background:var(--accent);color:var(--foreground);}
+.iconbtn svg{width:17px;height:17px;}
+.iconbtn .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--destructive);border:1.5px solid var(--card);}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--secondary);color:var(--secondary-foreground);display:grid;place-items:center;font-weight:600;font-size:13px;cursor:pointer;border:1px solid var(--border);}
+
+/* ===== content ===== */
+.content{padding:24px;display:flex;flex-direction:column;gap:20px;max-width:1400px;width:100%;}
+.pagehead{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;}
+.pagehead h1{font-size:23px;font-weight:600;margin:0;letter-spacing:-.02em;}
+.pagehead .crumb{font-size:13px;color:var(--muted-foreground);margin-bottom:3px;}
+.pagehead .actions{margin-left:auto;display:flex;gap:9px;}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px oklch(0 0 0 / .04);}
+.cardp{padding:18px;}
+.cardhead{display:flex;align-items:center;gap:10px;padding:16px 18px 0;}
+.cardhead .t{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;}
+.cardhead .d{font-size:12.5px;color:var(--muted-foreground);}
+.cardhead .more{margin-left:auto;color:var(--muted-foreground);display:flex;gap:4px;}
+
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.grid-main{display:grid;grid-template-columns:1.8fr 1fr;gap:16px;}
+.grid-low{display:grid;grid-template-columns:1.8fr 1fr;gap:16px;}
+
+/* stat */
+.stat{padding:18px;display:flex;flex-direction:column;gap:8px;}
+.stat .top{display:flex;align-items:center;justify-content:space-between;}
+.stat .lbl{font-size:13px;color:var(--muted-foreground);font-weight:500;white-space:nowrap;}
+.stat .ic{width:32px;height:32px;border-radius:8px;background:var(--secondary);display:grid;place-items:center;color:var(--muted-foreground);}
+.stat .ic svg{width:16px;height:16px;}
+.stat .big{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1;font-family:'Geist Mono',monospace;}
+.stat .foot{font-size:12px;color:var(--muted-foreground);display:flex;align-items:center;gap:5px;}
+.trend{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:12px;border-radius:6px;padding:1px 6px;}
+.trend.up{color:var(--success);background:color-mix(in oklch,var(--success) 14%,transparent);}
+.trend.down{color:var(--destructive);background:color-mix(in oklch,var(--destructive) 12%,transparent);}
+.trend svg{width:12px;height:12px;}
+
+/* chart */
+.chartwrap{padding:8px 18px 18px;}
+.tabs{display:inline-flex;background:var(--secondary);border-radius:8px;padding:3px;gap:2px;}
+.tabs button{border:none;background:transparent;font-family:inherit;font-size:12.5px;font-weight:500;color:var(--muted-foreground);padding:5px 11px;border-radius:6px;cursor:pointer;}
+.tabs button.active{background:var(--card);color:var(--foreground);font-weight:600;box-shadow:0 1px 2px oklch(0 0 0 / .08);}
+.areachart{width:100%;height:230px;}
+.chart-x{display:flex;justify-content:space-between;padding:6px 4px 0;font-size:11px;color:var(--muted-foreground);}
+
+/* quota */
+.quota{display:flex;flex-direction:column;gap:15px;padding:18px;}
+.quota .row .lab{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:6px;white-space:nowrap;}
+.quota .row .lab .v{color:var(--muted-foreground);}
+
+/* table */
+table{width:100%;border-collapse:collapse;}
+thead th{text-align:left;font-size:11.5px;font-weight:500;color:var(--muted-foreground);padding:10px 16px;border-bottom:1px solid var(--border);}
+tbody td{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--accent);}
+.qrcell{display:flex;align-items:center;gap:11px;}
+.qrthumb{width:34px;height:34px;border-radius:7px;border:1px solid var(--border);background:var(--card);display:grid;place-items:center;flex:none;}
+.qrcell .nm{font-weight:500;white-space:nowrap;line-height:1.3;}
+.qrcell .id{font-size:11px;color:var(--muted-foreground);line-height:1.3;}
+.badge2{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;border-radius:6px;padding:2px 8px;border:1px solid var(--border);background:var(--card);color:var(--foreground);white-space:nowrap;}
+.badge2.dot::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+.badge2.ok{color:var(--success);border-color:color-mix(in oklch,var(--success) 35%,transparent);background:color-mix(in oklch,var(--success) 10%,transparent);}
+.badge2.danger{color:var(--destructive);border-color:color-mix(in oklch,var(--destructive) 35%,transparent);background:color-mix(in oklch,var(--destructive) 8%,transparent);}
+.badge2.secondary{background:var(--secondary);border-color:transparent;color:var(--secondary-foreground);}
+
+/* attention */
+.alertlist{display:flex;flex-direction:column;}
+.alertrow{display:flex;gap:11px;align-items:flex-start;padding:13px 18px;border-bottom:1px solid var(--border);}
+.alertrow:last-child{border-bottom:none;}
+.alertrow .ai{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;}
+.cardhead a.more span{white-space:nowrap;}
+.alertrow .ai svg{width:15px;height:15px;}
+.ai.warn{background:color-mix(in oklch,var(--warning) 15%,transparent);color:var(--warning);}
+.ai.danger{background:color-mix(in oklch,var(--destructive) 12%,transparent);color:var(--destructive);}
+.ai.primary{background:color-mix(in oklch,var(--primary) 18%,transparent);color:oklch(0.45 0.13 132);}
+.dark .ai.primary{color:var(--primary);}
+.alertrow .txt{font-size:13px;line-height:1.35;}
+.alertrow .tt{font-size:11.5px;color:var(--muted-foreground);margin-top:2px;}
+
+.realtime-dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 0 color-mix(in oklch,var(--success) 60%,transparent);animation:pulse 1.8s infinite;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in oklch,var(--success) 50%,transparent);}70%{box-shadow:0 0 0 6px transparent;}100%{box-shadow:0 0 0 0 transparent;}}
+
+.qrglyph{display:grid;gap:1.5px;}
+.qrglyph i{background:var(--foreground);border-radius:.5px;}
+.qrglyph i.off{background:transparent;}
+
+@media(max-width:1080px){.grid4{grid-template-columns:repeat(2,1fr);}.grid-main,.grid-low{grid-template-columns:1fr;}}
+@media(max-width:760px){.sidebar{display:none;}.layout{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo"><i data-lucide="qr-code"></i></span>
+      <div><b>QRStudio</b></div>
+    </div>
+    <div class="wsswitch">
+      <span class="ava">M</span>
+      <div style="flex:1;min-width:0">
+        <div class="nm" data-i18n="ws">Cà phê Mây</div>
+        <div class="role" data-i18n="wssub">Workspace · Business</div>
+      </div>
+      <i data-lucide="chevrons-up-down" style="width:15px;height:15px;color:var(--muted-foreground)"></i>
+    </div>
+
+    <div class="navsec" data-i18n="sec_work">Làm việc</div>
+    <nav style="display:flex;flex-direction:column;gap:2px">
+      <a class="navitem active" href="QR Dashboard (shadcn).html"><i data-lucide="layout-grid"></i><span data-i18n="n_dash">Tổng quan</span></a>
+      <a class="navitem" href="QR List (shadcn).html"><i data-lucide="qr-code"></i><span data-i18n="n_qr">Mã QR</span><span class="badge">128</span></a>
+      <a class="navitem"><i data-lucide="flag"></i><span data-i18n="n_camp">Chiến dịch</span></a>
+      <a class="navitem"><i data-lucide="layers"></i><span data-i18n="n_bulk">Tạo hàng loạt</span></a>
+      <a class="navitem"><i data-lucide="bar-chart-3"></i><span data-i18n="n_ana">Phân tích</span></a>
+    </nav>
+    <div class="navsec" data-i18n="sec_acc">Tài khoản</div>
+    <nav style="display:flex;flex-direction:column;gap:2px">
+      <a class="navitem"><i data-lucide="users"></i><span data-i18n="n_team">Nhóm</span></a>
+      <a class="navitem"><i data-lucide="credit-card"></i><span data-i18n="n_bill">Thanh toán</span></a>
+      <a class="navitem"><i data-lucide="settings"></i><span data-i18n="n_set">Cài đặt</span></a>
+    </nav>
+
+    <div class="plancard">
+      <div class="h"><i data-lucide="sparkles" style="width:13px;height:13px"></i><span data-i18n="plan_h">Gói hiện tại</span></div>
+      <div class="nm">Business</div>
+      <div style="font-size:12px;color:var(--muted-foreground);display:flex;justify-content:space-between;margin-bottom:6px"><span data-i18n="plan_q">Dynamic QR</span><span class="mono">64 / 100</span></div>
+      <div class="bar"><i style="width:64%"></i></div>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:center;margin-top:12px" data-i18n="upgrade">Nâng cấp</button>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <div class="main">
+    <header class="topbar">
+      <div class="search"><i data-lucide="search" style="width:15px;height:15px"></i><span data-i18n="search">Tìm QR, chiến dịch, link…</span><kbd>⌘K</kbd></div>
+      <div class="tbright">
+        <a class="btn btn-primary" href="QR Wizard (shadcn).html"><i data-lucide="plus"></i><span data-i18n="create">Tạo QR</span></a>
+        <button class="iconbtn" id="langBtn" title="VI / EN" style="width:auto;padding:0 11px;font-size:12px;font-weight:600;font-family:'Geist Mono',monospace">VI</button>
+        <button class="iconbtn" id="themeBtn" title="Theme"><i data-lucide="moon"></i></button>
+        <button class="iconbtn"><i data-lucide="bell"></i><span class="dot"></span></button>
+        <div class="avatar">A</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- page header -->
+      <div class="pagehead">
+        <div>
+          <div class="crumb" data-i18n="crumb">Workspace · Cà phê Mây</div>
+          <h1 data-i18n="title">Chào lại, An 👋</h1>
+        </div>
+        <div class="actions">
+          <button class="btn btn-outline"><i data-lucide="calendar"></i><span data-i18n="range">30 ngày qua</span></button>
+          <button class="btn btn-outline"><i data-lucide="download"></i><span data-i18n="reports">Báo cáo</span></button>
+        </div>
+      </div>
+
+      <!-- stats -->
+      <div class="grid4">
+        <div class="card stat">
+          <div class="top"><span class="lbl" data-i18n="s_total">Tổng QR</span><span class="ic"><i data-lucide="qr-code"></i></span></div>
+          <div class="big">128</div>
+          <div class="foot"><span class="trend up"><i data-lucide="trending-up"></i>+12</span><span data-i18n="s_month">tháng này</span></div>
+        </div>
+        <div class="card stat">
+          <div class="top"><span class="lbl" data-i18n="s_scan">Tổng lượt quét</span><span class="ic"><i data-lucide="scan-line"></i></span></div>
+          <div class="big">46.2K</div>
+          <div class="foot"><span class="trend up"><i data-lucide="trending-up"></i>+18%</span><span data-i18n="s_vs">so với kỳ trước</span></div>
+        </div>
+        <div class="card stat">
+          <div class="top"><span class="lbl" data-i18n="s_today">Quét hôm nay</span><span class="ic"><i data-lucide="clock"></i></span></div>
+          <div class="big">1,204</div>
+          <div class="foot"><span class="trend up"><i data-lucide="trending-up"></i>+6%</span><span data-i18n="s_yest">so với hôm qua</span></div>
+        </div>
+        <div class="card stat">
+          <div class="top"><span class="lbl" data-i18n="s_active">QR đang chạy</span><span class="ic"><i data-lucide="activity"></i></span></div>
+          <div class="big">112</div>
+          <div class="foot"><span class="trend down"><i data-lucide="trending-down"></i>8</span><span data-i18n="s_paused">tạm dừng</span></div>
+        </div>
+      </div>
+
+      <!-- chart + quota -->
+      <div class="grid-main">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="t" data-i18n="c_scans">Lượt quét theo thời gian</div><div class="d" data-i18n="c_scans_d">Tổng lượt quét trên tất cả QR</div></div>
+            <div class="more"><div class="tabs"><button data-i18n="t_7d">7 ngày</button><button class="active" data-i18n="t_30d">30 ngày</button><button data-i18n="t_90d">Quý</button></div></div>
+          </div>
+          <div class="chartwrap">
+            <svg class="areachart" id="area" viewBox="0 0 760 230" preserveAspectRatio="none"></svg>
+            <div class="chart-x" id="chartx"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div class="t" data-i18n="q_title">Hạn mức (quota)</div></div>
+          <div class="quota" id="quota"></div>
+        </div>
+      </div>
+
+      <!-- top qr + attention -->
+      <div class="grid-low">
+        <div class="card">
+          <div class="cardhead"><div><div class="t" data-i18n="top_t">Top QR theo lượt quét</div></div><a class="more" href="#" style="font-size:12.5px;color:var(--primary);font-weight:600;text-decoration:none"><span data-i18n="viewall">Xem tất cả</span> <i data-lucide="arrow-right" style="width:14px;height:14px"></i></a></div>
+          <table style="margin-top:12px">
+            <thead><tr><th>QR</th><th data-i18n="th_type">Loại</th><th data-i18n="th_status">Trạng thái</th><th style="text-align:right" data-i18n="th_scans">Lượt quét</th><th></th></tr></thead>
+            <tbody id="toptbl"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div class="t" data-i18n="att_t">Cần chú ý</div><span class="badge2 secondary" style="margin-left:auto">4</span></div>
+          <div class="alertlist" id="alerts" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="dashboard-data.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

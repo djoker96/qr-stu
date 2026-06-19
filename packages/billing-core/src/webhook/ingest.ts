@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { WebhookEvent } from "../payment/gateway.ts";
@@ -69,6 +69,20 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       planTier: session.planTier,
       status: "active",
     });
+  }
+
+  // 4) Record coupon use if session had one.
+  if (session.couponId && session.discountAmount > 0) {
+    await db.insert(schema.couponUses).values({
+      couponId: session.couponId,
+      workspaceId: session.workspaceId,
+      paymentId: payment!.id,
+      discountAmount: session.discountAmount,
+    });
+    await db
+      .update(schema.coupons)
+      .set({ usedCount: sql`${schema.coupons.usedCount} + 1` })
+      .where(eq(schema.coupons.id, session.couponId));
   }
 
   return { status: "processed", paymentId: payment!.id };

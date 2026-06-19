@@ -21,9 +21,17 @@ import {
   Archive,
   Users,
   Clock,
-  BarChart2,
+  Repeat2,
+  Fingerprint,
   Check,
   X,
+  Pause,
+  Play,
+  Smartphone,
+  MapPin,
+  Tablet,
+  Plus,
+  Info as InfoIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -204,9 +212,19 @@ function DangerZone({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
+  async function doArchive() {
+    if (!confirm("Bạn có chắc muốn lưu trữ mã QR này?")) return;
+    setLoading(true);
+    await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/status`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "archived" }),
+    });
+    setLoading(false);
+    router.push(`/workspaces/${workspaceId}/qr`);
+  }
   async function doDelete() {
-    const action = isDynamic ? "lưu trữ" : "xoá vĩnh viễn";
-    if (!confirm(`Bạn có chắc muốn ${action} mã QR này?`)) return;
+    if (!confirm("Bạn có chắc muốn xoá vĩnh viễn mã QR này?")) return;
     setLoading(true);
     await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}`, { method: "DELETE" });
     setLoading(false);
@@ -218,7 +236,7 @@ function DangerZone({
   return (
     <div className="mt-2.5 flex gap-2">
       {isDynamic && (
-        <Button variant="outline" size="sm" className="flex-1 justify-center text-[12px]" disabled={loading}>
+        <Button variant="outline" size="sm" className="flex-1 justify-center text-[12px]" onClick={doArchive} disabled={loading}>
           <Archive className="h-3.5 w-3.5" />
           Lưu trữ
         </Button>
@@ -347,21 +365,28 @@ function ScanTable({
       <TableHeader>
         <TableRow>
           <TableHead className="pl-0">Thời gian</TableHead>
-          <TableHead>Quốc gia</TableHead>
+          <TableHead>Vị trí</TableHead>
           <TableHead>Thiết bị</TableHead>
-          <TableHead>Trình duyệt</TableHead>
+          <TableHead>OS</TableHead>
           <TableHead className="pr-0 text-right">Bot</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {scans.map((s) => (
           <TableRow key={s.id}>
-            <TableCell className="pl-0 font-mono text-[12px] text-muted-foreground">
+            <TableCell className="whitespace-nowrap pl-0 font-mono text-[12px] text-muted-foreground">
               {fmtDatetime(s.scannedAt)}
             </TableCell>
-            <TableCell>{s.country ?? "—"}</TableCell>
+            <TableCell>
+              <span className="flex items-center gap-1.5">
+                <MapPin className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
+                {s.country ?? "—"}
+              </span>
+            </TableCell>
             <TableCell>{s.device ?? "—"}</TableCell>
-            <TableCell>{s.browser ?? "—"}</TableCell>
+            <TableCell>
+              {s.os ? <Badge variant="secondary">{s.os}</Badge> : "—"}
+            </TableCell>
             <TableCell className="pr-0 text-right">
               {s.isBot && <Badge variant="outline" className="text-[10px]">bot</Badge>}
             </TableCell>
@@ -389,10 +414,47 @@ export default function QrDetailView({
   workspaceId: string;
   canWrite: boolean;
 }) {
-  const { qr, currentDestination, stats, daily14, recentScans } = data;
-  const [tab, setTab] = useState<"overview" | "scans">("overview");
+  const { qr, currentDestination, stats, daily30, breakdown, recentScans } = data;
+  const [tab, setTab] = useState<"ana" | "detail" | "rules" | "log">("ana");
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function duplicate() {
+    setActionError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qr.id}/duplicate`, { method: "POST" });
+      if (!res.ok) { setActionError("Nhân bản thất bại. Vui lòng thử lại."); return; }
+      const d = await res.json().catch(() => ({}));
+      if (d?.id) router.push(`/workspaces/${workspaceId}/qr/${d.id}`);
+      else router.refresh();
+    } catch {
+      setActionError("Không thể kết nối. Vui lòng thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function setStatus(status: string) {
+    setActionError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qr.id}/status`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) { setActionError("Cập nhật trạng thái thất bại. Vui lòng thử lại."); return; }
+      router.refresh();
+    } catch {
+      setActionError("Không thể kết nối. Vui lòng thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const isDynamic = qr.type === "dynamic";
+  const repeat = Math.max(0, stats.totalScans - stats.uniqueScans);
   const contentUrl = isDynamic
     ? (currentDestination ?? "")
     : (qr.content as Record<string, string>)?.url ?? (qr.content as Record<string, string>)?.text ?? "";
@@ -408,12 +470,12 @@ export default function QrDetailView({
       ? { dir: "up" as const, text: `+${Math.round(((stats.last7 - stats.prev7) / stats.prev7) * 100)}%` }
       : { dir: "dn" as const, text: `-${Math.round(((stats.prev7 - stats.last7) / stats.prev7) * 100)}%` };
 
-  const avg7 = stats.last7 > 0 ? (stats.last7 / 7).toFixed(1) : "0";
-
-  const TABS = [
-    { key: "overview", label: "Tổng quan" },
-    { key: "scans", label: "Lịch sử quét" },
-  ] as const;
+  const TABS: { key: "ana" | "detail" | "rules" | "log"; label: string }[] = [
+    { key: "ana", label: "Phân tích" },
+    { key: "detail", label: "Chi tiết" },
+    ...(isDynamic ? [{ key: "rules" as const, label: "Redirect rules" }] : []),
+    { key: "log", label: "Scan log" },
+  ];
 
   return (
     <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
@@ -434,16 +496,40 @@ export default function QrDetailView({
             {STATUS_LABEL[qr.status] ?? qr.status}
           </Badge>
           {canWrite && (
-            <Link
-              href={`/workspaces/${workspaceId}/qr/${qr.id}/edit`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <Pencil className="h-4 w-4" />
-              Chỉnh sửa
-            </Link>
+            <>
+              <Button variant="outline" size="sm" onClick={duplicate} disabled={busy}>
+                <Copy className="h-4 w-4" />
+                Nhân bản
+              </Button>
+              {isDynamic && qr.status === "active" && (
+                <Button variant="outline" size="sm" onClick={() => setStatus("paused")} disabled={busy}>
+                  <Pause className="h-4 w-4" />
+                  Tạm dừng
+                </Button>
+              )}
+              {isDynamic && qr.status === "paused" && (
+                <Button variant="outline" size="sm" onClick={() => setStatus("active")} disabled={busy}>
+                  <Play className="h-4 w-4" />
+                  Tiếp tục
+                </Button>
+              )}
+              <Link
+                href={`/workspaces/${workspaceId}/qr/${qr.id}/edit`}
+                className={buttonVariants({ variant: "default", size: "sm" })}
+              >
+                <Pencil className="h-4 w-4" />
+                Chỉnh sửa
+              </Link>
+            </>
           )}
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+          {actionError}
+        </div>
+      )}
 
       {/* 2-col layout */}
       <div className="grid items-start gap-5" style={{ gridTemplateColumns: "300px 1fr" }}>
@@ -540,32 +626,11 @@ export default function QrDetailView({
         <div className="flex flex-col gap-4">
 
           {/* 4 stat cards */}
-          <div className="grid grid-cols-4 gap-[14px]">
-            <StatCard
-              label="Tổng lượt quét"
-              value={fmt(stats.totalScans)}
-              icon={ScanLine}
-              sub="tất cả thời gian"
-            />
-            <StatCard
-              label="Unique người dùng"
-              value={fmt(stats.uniqueScans)}
-              icon={Users}
-              sub="phân biệt theo hash"
-            />
-            <StatCard
-              label="Hôm nay"
-              value={String(stats.today)}
-              icon={Clock}
-              sub={`7 ngày: ${stats.last7}`}
-            />
-            <StatCard
-              label="TB/ngày (7 ngày)"
-              value={avg7}
-              icon={BarChart2}
-              trend={trend7}
-              sub="vs 7 ngày trước"
-            />
+          <div className="grid grid-cols-4 gap-[14px] max-[1060px]:grid-cols-2">
+            <StatCard label="Tổng quét" value={fmt(stats.totalScans)} icon={ScanLine} trend={trend7} sub="so kỳ trước" />
+            <StatCard label="Độc nhất" value={fmt(stats.uniqueScans)} icon={Fingerprint} sub="phân biệt visitor" />
+            <StatCard label="Hôm nay" value={String(stats.today)} icon={Clock} sub={`7 ngày: ${stats.last7}`} />
+            <StatCard label="Quét lại" value={fmt(repeat)} icon={Repeat2} sub="tổng − độc nhất" />
           </div>
 
           {/* tabs + content */}
@@ -591,29 +656,88 @@ export default function QrDetailView({
               </div>
 
               <div className="p-[18px]">
-                {tab === "overview" && (
+                {tab === "ana" && (
                   <div>
-                    <div className="mb-2 text-[12.5px] text-muted-foreground">Lượt quét 14 ngày gần nhất</div>
-                    <MiniChart data={daily14} />
-                    {/* summary rows */}
-                    <div className="mt-4 flex flex-col border-t pt-4">
+                    <div className="mb-2 text-[13px] font-semibold text-muted-foreground">Lượt quét 30 ngày</div>
+                    <MiniChart data={daily30} />
+                    <div className="mt-[18px] grid grid-cols-3 gap-3 border-t pt-4 max-[640px]:grid-cols-1">
                       {([
-                        ["Tổng lượt quét (không bot)", fmt(stats.totalScans)],
-                        ["Unique (phân biệt IP+UA)", fmt(stats.uniqueScans)],
-                        ["7 ngày gần nhất", String(stats.last7)],
-                        ["7 ngày trước đó", String(stats.prev7)],
-                      ] as [string, string][]).map(([k, v]) => (
-                        <div key={k} className="flex justify-between border-b py-[10px] text-[13px] last:border-b-0">
-                          <span className="text-muted-foreground">{k}</span>
-                          <span className="font-medium">{v}</span>
+                        ["Di động", `${breakdown.mobilePct}%`, Smartphone],
+                        [breakdown.topCountry ? `Từ ${breakdown.topCountry.name}` : "Quốc gia", breakdown.topCountry ? `${breakdown.topCountry.pct}%` : "—", MapPin],
+                        ["iOS", `${breakdown.iosPct}%`, Tablet],
+                      ] as [string, string, React.ComponentType<{ className?: string }>][]).map(([l, v, Ic]) => (
+                        <div key={l} className="flex items-center gap-2.5">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary">
+                            <Ic className="h-[15px] w-[15px] text-muted-foreground" />
+                          </span>
+                          <div>
+                            <div className="text-[11.5px] text-muted-foreground">{l}</div>
+                            <div className="font-mono text-[16px] font-semibold">{v}</div>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {tab === "scans" && (
-                  <ScanTable scans={recentScans} />
+                {tab === "detail" && (
+                  <div className="grid grid-cols-2 gap-x-7 gap-y-0 max-[640px]:grid-cols-1">
+                    {([
+                      ["Loại", isDynamic ? "Dynamic · URL" : `Static · ${qr.contentType ?? qr.type}`, "badge"],
+                      ["Short link", qr.slug ? `qrs.io/${qr.slug}` : "—", "mono"],
+                      ["Link đích", currentDestination ?? "—", "mono"],
+                      ["Trạng thái", STATUS_LABEL[qr.status] ?? qr.status, "text"],
+                      ["Tags", qr.tags.length ? qr.tags.join(", ") : "—", "text"],
+                      ["Chiến dịch", String((qr.content as Record<string, unknown>)?.campaign ?? "—"), "text"],
+                      ["Thư mục", String((qr.content as Record<string, unknown>)?.folder ?? "—"), "text"],
+                      ["Người tạo", String((qr.content as Record<string, unknown>)?.createdByName ?? "—"), "text"],
+                      ["Tạo lúc", fmtDatetime(qr.createdAt), "mono"],
+                      ["Cập nhật", fmtDatetime(qr.updatedAt), "mono"],
+                      ["Hết hạn", qr.expiresAt ? fmtDate(qr.expiresAt) : "Không", "text"],
+                      ["Giới hạn quét", qr.scanLimit ? String(qr.scanLimit) : "Không", "text"],
+                      ["Mật khẩu", qr.hasPassword ? "Có" : "Không", "text"],
+                      ["Fallback", qr.fallbackUrl ?? "—", "mono"],
+                    ] as [string, string, string][]).map(([k, v, type]) => (
+                      <div key={k} className="border-b py-3">
+                        <div className="mb-1 text-[11.5px] text-muted-foreground">{k}</div>
+                        <div className={cn("text-[13px] font-medium", type === "mono" && "font-mono text-[12px] break-all")}>
+                          {type === "badge" ? (
+                            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">{v}</Badge>
+                          ) : v}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === "rules" && (
+                  <div className="flex flex-col items-center gap-3 py-10 text-center">
+                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">
+                      <InfoIcon className="h-5 w-5 text-muted-foreground" />
+                    </span>
+                    <div className="text-[14px] font-semibold">Chưa hỗ trợ redirect rules</div>
+                    <p className="max-w-sm text-[12.5px] text-muted-foreground">
+                      Chuyển hướng có điều kiện theo OS / vị trí / thiết bị sẽ có ở bản sau.
+                      Hiện QR chỉ dùng 1 link đích (chỉnh ở panel bên trái).
+                    </p>
+                    <Button variant="outline" size="sm" disabled>
+                      <Plus className="h-4 w-4" />
+                      Thêm rule (sắp có)
+                    </Button>
+                  </div>
+                )}
+
+                {tab === "log" && (
+                  <div>
+                    <ScanTable scans={recentScans} />
+                    <div className="flex items-center justify-between border-t pt-3 text-[12.5px] text-muted-foreground">
+                      <span>Hiển thị {recentScans.length} / {fmt(stats.totalScans)} lượt</span>
+                      <Button variant="outline" size="sm" disabled>
+                        <Download className="h-4 w-4" />
+                        Xuất CSV (sắp có)
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
             </CardContent>

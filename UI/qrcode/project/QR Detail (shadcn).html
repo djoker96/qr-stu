@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi" class="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRStudio — Chi tiết QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app-ui.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+/* ===== QR Detail specific ===== */
+.detail-grid{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start;}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.stat{padding:16px;display:flex;flex-direction:column;gap:7px;}
+.stat .top{display:flex;align-items:center;justify-content:space-between;}
+.stat .lbl{font-size:12.5px;color:var(--muted-foreground);font-weight:500;white-space:nowrap;}
+.stat .ic{width:30px;height:30px;border-radius:7px;background:var(--secondary);display:grid;place-items:center;}
+.stat .ic svg{width:15px;height:15px;color:var(--muted-foreground);}
+.stat .big{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1;font-family:'Geist Mono',monospace;}
+.stat .foot{font-size:11.5px;color:var(--muted-foreground);display:flex;align-items:center;gap:5px;}
+.trend{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:11.5px;border-radius:5px;padding:1px 5px;}
+.trend.up{color:var(--success);background:color-mix(in oklch,var(--success) 14%,transparent);}
+.trend.dn{color:var(--destructive);background:color-mix(in oklch,var(--destructive) 12%,transparent);}
+.trend svg{width:11px;height:11px;}
+
+/* left panel */
+.qr-panel{display:flex;flex-direction:column;gap:14px;}
+.qr-preview-card{padding:22px;display:flex;flex-direction:column;align-items:center;gap:0;}
+.qr-canvas{width:220px;height:220px;border-radius:12px;display:grid;place-items:center;position:relative;border:1px solid var(--border);margin-bottom:16px;}
+.qr-canvas .logo-badge{position:absolute;width:46px;height:46px;border-radius:9px;background:var(--card);border:1.5px solid var(--border);display:grid;place-items:center;box-shadow:0 2px 6px oklch(0 0 0/.12);}
+.qr-canvas .cta-label{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.06em;}
+.dl-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;}
+.shortlink{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--border);border-radius:var(--radius);padding:0 12px;font-family:'Geist Mono',monospace;font-size:12.5px;color:var(--muted-foreground);background:var(--secondary);width:100%;cursor:pointer;}
+.shortlink:hover{border-color:var(--ring);}
+.shortlink .lv{color:var(--foreground);font-weight:500;}
+.danger-zone{display:flex;gap:8px;width:100%;}
+
+/* detail kv */
+.kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;}
+.kv{display:flex;flex-direction:column;gap:3px;}
+.kv .k{font-size:11.5px;color:var(--muted-foreground);font-weight:500;}
+.kv .v{font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.kv .v.link{font-family:'Geist Mono',monospace;font-size:12px;color:var(--foreground);}
+
+/* tag chip */
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:5px;background:var(--secondary);color:var(--secondary-foreground);white-space:nowrap;}
+
+/* edit destination overlay */
+.dest-wrap{position:relative;}
+.dest-edit{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--border);border-radius:var(--radius);padding:0 10px;background:var(--card);font-family:'Geist Mono',monospace;font-size:12.5px;width:100%;}
+.dest-edit input{border:none;background:transparent;outline:none;font-family:inherit;font-size:12.5px;color:var(--foreground);flex:1;min-width:0;}
+.dest-edit:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch,var(--ring) 20%,transparent);}
+.dest-edit svg{width:14px;height:14px;color:var(--muted-foreground);flex:none;}
+
+/* scan mini chart */
+.minichart{width:100%;height:160px;}
+
+/* redirect rules */
+.rule-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+.rule-row:last-child{border-bottom:none;}
+.rule-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:5px;font-size:11.5px;font-weight:600;background:var(--secondary);white-space:nowrap;}
+
+/* scan table */
+.scan-tbl th{padding:8px 14px;}
+.scan-tbl td{padding:9px 14px;}
+
+/* tabs nav inside page */
+.page-tabs{display:flex;gap:0;border-bottom:1.5px solid var(--border);margin-bottom:16px;}
+.page-tab{padding:9px 16px;font-size:13.5px;font-weight:500;color:var(--muted-foreground);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1.5px;white-space:nowrap;}
+.page-tab:hover{color:var(--foreground);}
+.page-tab.active{color:var(--foreground);font-weight:600;border-bottom-color:var(--primary);}
+
+@media(max-width:1060px){.detail-grid{grid-template-columns:1fr;}.grid4{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:760px){.sidebar{display:none;}.layout{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="app-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="content">
+
+      <!-- page header -->
+      <div class="pagehead">
+        <div>
+          <div class="crumb"><a href="QR List (shadcn).html" style="color:var(--muted-foreground);text-decoration:none" data-i18n="crumb_qr">Mã QR</a> / <span data-i18n="crumb_id">#QR-1042</span></div>
+          <h1 id="qrName">Menu quán Q3</h1>
+        </div>
+        <div class="actions" id="pageActions"></div>
+      </div>
+
+      <!-- main layout -->
+      <div class="detail-grid">
+
+        <!-- LEFT: QR card + metadata -->
+        <div class="qr-panel">
+          <!-- QR preview -->
+          <div class="card qr-preview-card">
+            <div class="qr-canvas" id="qrCanvas">
+              <div id="qrGlyphBig"></div>
+              <div class="logo-badge"><i data-lucide="coffee" style="width:22px;height:22px"></i></div>
+              <div class="cta-label" id="ctaLabel">SCAN ME</div>
+            </div>
+            <div class="dl-row" id="dlRow"></div>
+            <div style="height:10px"></div>
+            <div class="shortlink" id="shortLinkEl">
+              <i data-lucide="link" style="width:14px;height:14px"></i>
+              <span class="lv">qrs.io/mq3</span>
+              <i data-lucide="copy" style="width:13px;height:13px;margin-left:auto"></i>
+            </div>
+            <div class="danger-zone" id="dangerZone" style="margin-top:10px"></div>
+          </div>
+
+          <!-- details meta card -->
+          <div class="card cardp">
+            <div class="sectitle" style="margin-bottom:14px"><i data-lucide="info" style="width:15px;height:15px;color:var(--muted-foreground)"></i><span data-i18n="det_title">Thông tin</span></div>
+            <div class="kv-grid" id="kvGrid"></div>
+          </div>
+
+          <!-- destination edit -->
+          <div class="card cardp">
+            <div class="sectitle" style="margin-bottom:12px"><i data-lucide="navigation" style="width:15px;height:15px;color:var(--muted-foreground)"></i><span data-i18n="dest_title">Link đích (Dynamic)</span></div>
+            <div class="dest-edit">
+              <i data-lucide="link"></i>
+              <input id="destInput" value="https://maycoffee.vn/menu">
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px" id="destActions"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: stats + chart + tabs -->
+        <div style="display:flex;flex-direction:column;gap:16px">
+
+          <!-- stat row -->
+          <div class="grid4" id="statCards"></div>
+
+          <!-- chart + tab content -->
+          <div class="card">
+            <div class="page-tabs" id="pageTabs"></div>
+            <div id="tabContent" style="padding:0 18px 18px"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app-shell.js"></script>
+<script src="qrdetail.js"></script>
+</body>
+</html>
