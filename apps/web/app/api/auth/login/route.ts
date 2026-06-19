@@ -29,5 +29,5 @@ export async function POST(req: Request) {
   if (r.status === "rate_limited") {
     return NextResponse.json({ status: "rate_limited", retryAfterMs: r.retryAfterMs }, { status: 429 });
   }
-  return NextResponse.json({ status: "invalid" }, { status: 401 });
+  return NextResponse.json({ status: "invalid", attemptsRemaining: r.attemptsRemaining }, { status: 401 });
 }

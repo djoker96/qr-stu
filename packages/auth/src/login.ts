@@ -33,7 +33,7 @@ export interface LoginDeps {
 export type LoginResult =
   | { status: "ok"; session: CreatedSession }
   | { status: "needs_2fa"; userId: string }
-  | { status: "invalid" }
+  | { status: "invalid"; attemptsRemaining: number }
   | { status: "rate_limited"; retryAfterMs: number };
 
 async function recordLogin(
@@ -90,13 +90,13 @@ export async function loginWithPassword(
   // Không tồn tại / không có pass / không active → verify dummy để đều thời gian, trả invalid đồng nhất.
   if (!user || !user.passwordHash || user.status !== "active") {
     await verifyPassword(await dummyHash(), input.password);
-    return { status: "invalid" };
+    return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
   const ok = await verifyPassword(user.passwordHash, input.password);
   if (!ok) {
     await recordLogin(db, user.id, false, "password", input.ctx);
-    return { status: "invalid" };
+    return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
   if (user.twoFactorEnabled) {
@@ -131,7 +131,7 @@ export async function complete2faLogin(
   const ok = await verifyUserTotp(db, userId, code, now);
   if (!ok) {
     await recordLogin(db, userId, false, "password+2fa", input.ctx);
-    return { status: "invalid" };
+    return { status: "invalid", attemptsRemaining: 0 };
   }
   const session = await createSession(db, userId, input.ctx ?? {}, now);
   await recordLogin(db, userId, true, "password+2fa", input.ctx);
