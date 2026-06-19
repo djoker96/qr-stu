@@ -63,6 +63,7 @@ export async function changePlan(
       billingCycle: newCycle,
       gateway: "vnpay",
       couponCode: undefined,
+      subscriptionId: subscriptionId,
     }, now);
     return { type: "payment_required", amountDue, creditApplied: credit, originalAmount: newPrice, session };
   }

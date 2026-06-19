@@ -64,7 +64,10 @@ export async function listCampaigns(
 ): Promise<{ campaigns: (typeof schema.campaigns.$inferSelect)[]; total: number }> {
   const { search, status, sort = "createdAt", order = "desc", limit = 20, offset = 0 } = opts;
   const conditions = [eq(schema.campaigns.workspaceId, workspaceId)];
-  if (search) conditions.push(like(schema.campaigns.name, `%${search}%`));
+  if (search) {
+    const escaped = search.replace(/[%_\\]/g, "\\$&");
+    conditions.push(like(schema.campaigns.name, `%${escaped}%`));
+  }
   if (status) conditions.push(eq(schema.campaigns.status, status));
 
   const orderBy = order === "desc"

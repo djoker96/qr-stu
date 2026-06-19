@@ -61,12 +61,13 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
   if (existing) {
     await db
       .update(schema.subscriptions)
-      .set({ planTier: session.planTier, status: "active" })
+      .set({ planTier: session.planTier, billingCycle: session.billingCycle, status: "active" })
       .where(eq(schema.subscriptions.id, existing.id));
   } else {
     await db.insert(schema.subscriptions).values({
       workspaceId: session.workspaceId,
       planTier: session.planTier,
+      billingCycle: session.billingCycle,
       status: "active",
     });
   }

@@ -13,6 +13,7 @@ import {
   detachQrFromCampaign,
   getCampaignReport,
 } from "../src/campaign.ts";
+import { createStatic } from "../src/qr.ts";
 
 const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
 const sql = postgres(url, { max: 1 });
@@ -129,7 +130,7 @@ d("deleteCampaign", () => {
       name: "QR in campaign",
       type: "static",
       contentType: "url",
-      contentValue: "https://example.com",
+      content: { url: "https://example.com" },
       slug: `slug-del-${Date.now()}`,
       campaignId: c.id,
     }).returning();
@@ -141,7 +142,7 @@ d("deleteCampaign", () => {
 
     // QR still exists, campaignId is null
     const [refreshedQr] = await db.select().from(schema.qrCodes).where(
-      (await import("drizzle-orm")).eq(schema.qrCodes.id, qr!.id)
+      eq(schema.qrCodes.id, qr!.id)
     );
     expect(refreshedQr?.campaignId).toBeNull();
   });
@@ -155,7 +156,7 @@ d("attachQrToCampaign / detachQrFromCampaign", () => {
       name: "Attachable QR",
       type: "static",
       contentType: "url",
-      contentValue: "https://example.com",
+      content: { url: "https://example.com" },
       slug: `slug-att-${Date.now()}`,
     }).returning();
 
@@ -172,7 +173,7 @@ d("attachQrToCampaign / detachQrFromCampaign", () => {
       name: "Detachable QR",
       type: "static",
       contentType: "url",
-      contentValue: "https://example.com",
+      content: { url: "https://example.com" },
       slug: `slug-det-${Date.now()}`,
       campaignId: c.id,
     }).returning();
@@ -190,7 +191,7 @@ d("attachQrToCampaign / detachQrFromCampaign", () => {
       name: "Other WS QR",
       type: "static",
       contentType: "url",
-      contentValue: "https://example.com",
+      content: { url: "https://example.com" },
       slug: `slug-cross-${Date.now()}`,
     }).returning();
 
@@ -219,7 +220,7 @@ d("getCampaignReport", () => {
       name: "Report QR",
       type: "dynamic",
       contentType: "url",
-      contentValue: "https://example.com",
+      content: { url: "https://example.com" },
       slug: `slug-rpt-${Date.now()}`,
       campaignId: c.id,
     }).returning();

@@ -19,7 +19,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!planTier || !billingCycle) {
       return NextResponse.json({ error: "planTier and billingCycle required" }, { status: 400 });
     }
-    const allowedTiers = ["free", "pro", "business", "enterprise"];
+    // free = no payment, enterprise = custom pricing — both handled outside this flow
+    const allowedTiers = ["pro", "business"];
     const allowedCycles = ["monthly", "yearly"];
     if (!allowedTiers.includes(planTier) || !allowedCycles.includes(billingCycle)) {
       return NextResponse.json({ error: "invalid planTier or billingCycle" }, { status: 400 });

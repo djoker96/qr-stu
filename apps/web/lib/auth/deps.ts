@@ -55,12 +55,25 @@ class MemoryRateStore implements RateStore {
     if (!e) return -2;
     return e.expiresAt === Number.POSITIVE_INFINITY ? -1 : e.expiresAt - this.now();
   }
+  async del(key: string): Promise<unknown> {
+    this.store.delete(key);
+    return 1;
+  }
+  clear(): void {
+    this.store.clear();
+  }
 }
 
 let _store: RateStore | null = null;
 export function getRateStore(): RateStore {
   if (!_store) _store = new MemoryRateStore();
   return _store;
+}
+
+export function resetAllRateLimits(): void {
+  if (_store instanceof MemoryRateStore) {
+    _store.clear();
+  }
 }
 
 // Ngữ cảnh request (IP + UA) cho session/login_history.

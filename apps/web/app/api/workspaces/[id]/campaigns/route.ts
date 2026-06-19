@@ -18,12 +18,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const url = new URL(req.url);
   const search = url.searchParams.get("search") || undefined;
-  const status = url.searchParams.get("status") as "draft" | "active" | "ended" | null;
-  const limit = Number(url.searchParams.get("limit") ?? 20);
-  const offset = Number(url.searchParams.get("offset") ?? 0);
+  const rawStatus = url.searchParams.get("status");
+  const ALLOWED_STATUSES = ["draft", "active", "ended"] as const;
+  type CampaignStatus = typeof ALLOWED_STATUSES[number];
+  const status: CampaignStatus | undefined = ALLOWED_STATUSES.includes(rawStatus as CampaignStatus)
+    ? (rawStatus as CampaignStatus) : undefined;
+  const ALLOWED_SORTS = ["createdAt", "name", "startDate"] as const;
+  type SortKey = typeof ALLOWED_SORTS[number];
+  const rawSort = url.searchParams.get("sort");
+  const sort: SortKey = ALLOWED_SORTS.includes(rawSort as SortKey) ? (rawSort as SortKey) : "createdAt";
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 20) || 20));
+  const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
 
   const db = getDb();
-  const result = await listCampaigns(db, id, { search, status: status ?? undefined, limit, offset });
+  const result = await listCampaigns(db, id, { search, status, sort, limit, offset });
   return NextResponse.json(result);
 }
 
