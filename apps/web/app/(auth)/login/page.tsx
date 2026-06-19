@@ -8,6 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+function fmtCountdown(s: number): string {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m > 0 ? `${m}:${String(sec).padStart(2, "0")}` : `${sec}s`;
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,7 +84,7 @@ export default function LoginPage() {
             <p className="mb-4 text-sm text-destructive">
               {error === "rate_limited"
                 ? retryAfterSec > 0
-                  ? `Quá nhiều lần thử. Thử lại sau ${retryAfterSec}s.`
+                  ? `Quá nhiều lần thử. Thử lại sau ${fmtCountdown(retryAfterSec)}.`
                   : "Quá nhiều lần thử. Bạn có thể thử lại."
                 : error}
             </p>
@@ -94,7 +100,7 @@ export default function LoginPage() {
                 <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
               <Button type="submit" className="w-full" disabled={retryAfterSec > 0}>
-                {retryAfterSec > 0 ? `Thử lại sau ${retryAfterSec}s` : "Đăng nhập"}
+                {retryAfterSec > 0 ? `Thử lại sau ${fmtCountdown(retryAfterSec)}` : "Đăng nhập"}
               </Button>
             </form>
           ) : (
