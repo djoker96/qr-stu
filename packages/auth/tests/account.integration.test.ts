@@ -43,6 +43,9 @@ function fakeStore(): RateStore {
     async pttl() {
       return 60_000;
     },
+    async del() {
+      return 1;
+    },
   };
 }
 

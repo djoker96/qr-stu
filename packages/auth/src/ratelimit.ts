@@ -1,9 +1,10 @@
 // Rate-limit fixed-window qua Redis. Inject store để unit test bằng fake.
-// Interface khớp subset ioredis (incr + pexpire + pttl).
+// Interface khớp subset ioredis (incr + pexpire + pttl + del).
 export interface RateStore {
   incr(key: string): Promise<number>;
   pexpire(key: string, ms: number): Promise<unknown>;
   pttl(key: string): Promise<number>;
+  del(key: string): Promise<unknown>;
 }
 
 export interface RateLimitOptions {
@@ -45,4 +46,14 @@ export async function checkRateLimit(
 
 export function rateLimitKey(scope: string, id: string): string {
   return `rl:${scope}:${id}`;
+}
+
+// Hard reset, không phụ thuộc runtime (tiện dev/ops).
+export function rateLimitResetKey(scope: string, id: string): string {
+  return `reset:rl:${scope}:${id}`;
+}
+
+export async function resetRateLimit(store: RateStore, scope: string, id: string): Promise<void> {
+  const key = rateLimitKey(scope, id);
+  await store.del(key);
 }

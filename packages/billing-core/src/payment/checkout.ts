@@ -13,6 +13,7 @@ export interface CheckoutRequest {
   billingCycle: BillingCycle;
   gateway: GatewayName;
   couponCode?: string;
+  subscriptionId?: string;
 }
 
 export interface CheckoutResult {
@@ -25,6 +26,7 @@ export interface CheckoutResult {
   payContent: string;
   qrPayload: string;
   expiresAt: Date;
+  subscriptionId?: string;
 }
 
 export class NotCheckoutableError extends Error {
@@ -73,6 +75,7 @@ export async function prepareCheckout(
       couponId: couponId ?? null,
       payContent: "PENDING",
       expiresAt,
+      subscriptionId: input.subscriptionId ?? null,
     })
     .returning({ id: schema.paymentSessions.id });
 
@@ -102,5 +105,6 @@ export async function prepareCheckout(
     payContent,
     qrPayload,
     expiresAt,
+    subscriptionId: input.subscriptionId,
   };
 }

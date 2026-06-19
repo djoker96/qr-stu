@@ -252,11 +252,16 @@ export const subscriptions = pgTable("subscriptions", {
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   planTier: planTier("plan_tier").notNull().default("free"),
+  billingCycle: text("billing_cycle").notNull().default("monthly"),
   status: subStatus("status").notNull().default("active"),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
   graceEndsAt: timestamp("grace_ends_at", { withTimezone: true }),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  pendingTier: planTier("pending_tier"),
+  pendingCycle: text("pending_cycle"),
+  credit: integer("credit").notNull().default(0), // proration credit pending
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const paymentSessions = pgTable("payment_sessions", {
@@ -274,6 +279,7 @@ export const paymentSessions = pgTable("payment_sessions", {
   couponId: uuid("coupon_id"),
   discountAmount: integer("discount_amount").notNull().default(0),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), // now + 10'
+  subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

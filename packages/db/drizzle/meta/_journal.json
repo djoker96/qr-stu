@@ -50,6 +50,13 @@
       "when": 1781857200358,
       "tag": "0006_illegal_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1781859927559,
+      "tag": "0007_fuzzy_harrier",
+      "breakpoints": true
     }
   ]
 }

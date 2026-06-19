@@ -35,6 +35,10 @@ class FakeRedis implements RateStore {
     if (!e) return -2;
     return e.expiresAt === Infinity ? -1 : e.expiresAt - this.nowFn();
   }
+  async del(key: string): Promise<unknown> {
+    this.store.delete(key);
+    return 1;
+  }
 }
 
 describe("ratelimit (fixed window)", () => {

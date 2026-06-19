@@ -71,7 +71,14 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     });
   }
 
-  // 4) Record coupon use if session had one.
+  // 4) Plan change: apply tier/cycle/credit when session linked to a subscription.
+  if (session.subscriptionId) {
+    const { applyTierChange } = await import("../subscription/lifecycle.ts");
+    const cycle = session.billingCycle === "yearly" ? "yearly" : "monthly";
+    await applyTierChange(db, session.subscriptionId, session.planTier, cycle, 0, payment!.id, new Date());
+  }
+
+  // 5) Record coupon use if session had one.
   if (session.couponId && session.discountAmount > 0) {
     await db.insert(schema.couponUses).values({
       couponId: session.couponId,
