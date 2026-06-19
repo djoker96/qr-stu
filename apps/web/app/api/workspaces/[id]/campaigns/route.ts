@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { getDb, schema } from "@qr/db";
+import { requireMembership } from "@/lib/workspace-guard.ts";
+import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { createCampaign, listCampaigns } from "@qr/qr-core";
+
+export const runtime = "nodejs";
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const currentUser = await getCurrentUser();
+  if (!currentUser) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  try {
+    await requireMembership(currentUser.id, id, "qr:read");
+  } catch {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  const url = new URL(req.url);
+  const search = url.searchParams.get("search") || undefined;
+  const status = url.searchParams.get("status") as "draft" | "active" | "ended" | null;
+  const limit = Number(url.searchParams.get("limit") ?? 20);
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+
+  const db = getDb();
+  const result = await listCampaigns(db, id, { search, status: status ?? undefined, limit, offset });
+  return NextResponse.json(result);
+}
+
+interface CreateBody {
+  name: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const currentUser = await getCurrentUser();
+  if (!currentUser) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  try {
+    await requireMembership(currentUser.id, id, "qr:write");
+  } catch {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  const body = (await req.json().catch(() => ({}))) as CreateBody;
+  const { name, description, startDate, endDate } = body;
+
+  if (!name?.trim()) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+
+  const db = getDb();
+  try {
+    const campaign = await createCampaign(db, {
+      workspaceId: id,
+      name: name.trim(),
+      description: description?.trim() || undefined,
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+    });
+    return NextResponse.json({ campaign }, { status: 201 });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes("after startDate")) return NextResponse.json({ error: "invalid_dates" }, { status: 400 });
+    throw e;
+  }
+}

@@ -41,7 +41,7 @@ export default function AppSidebar(props: SidebarProps) {
   const items = [
     { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
     { href: ws ? `/workspaces/${ws}/qr` : "/workspaces", label: "Mã QR", icon: QrCode },
-    { href: "#", label: "Chiến dịch", icon: Flag },
+    { href: ws ? `/workspaces/${ws}/campaigns` : "#", label: "Chiến dịch", icon: Flag },
     { href: "#", label: "Tạo hàng loạt", icon: Layers },
     { href: ws ? `/workspaces/${ws}/analytics` : "#", label: "Phân tích", icon: BarChart3 },
   ];
