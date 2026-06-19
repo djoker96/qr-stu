@@ -326,3 +326,79 @@ Chạy test cần Postgres: `docker compose up -d` + `DATABASE_URL=... bun test`
 - `apps/web/lib/qr-detail.ts`
 - `apps/web/lib/report-export.ts`
 - `apps/web/package.json` (thêm `@react-pdf/renderer`, `xlsx`)
+
+## 2026-06-19 — Plan Change (8N.3)
+
+**Task:** Implement subscription plan change — upgrade/downgrade trong chu kỳ hiện tại.
+
+**Files created:**
+- `packages/billing-core/src/subscription/lifecycle.ts` — `changePlan` (proration + payment_required / scheduled) + `applyTierChange`
+- `packages/billing-core/tests/plan-change.test.ts` — 4 tests (guard + proration math)
+- `apps/web/app/api/workspaces/[id]/billing/change-plan/route.ts` — POST endpoint (auth + billing:write guard)
+- `packages/db/drizzle/0007_fuzzy_harrier.sql` — migration: billingCycle, pendingTier, pendingCycle, credit, updatedAt trên subscriptions; subscriptionId trên payment_sessions
+- `specs/plan-change.spec.md`, `specs/plan-change.tasks.md`
+
+**Files modified:**
+- `packages/billing-core/src/payment/checkout.ts` — subscriptionId support (đã có sẵn)
+- `packages/billing-core/src/webhook/ingest.ts` — apply tier change khi session.subscriptionId
+- `packages/billing-core/src/index.ts` — export lifecycle
+- `packages/db/src/schema.ts` — thêm billing columns
+- `packages/auth/src/ratelimit.ts` — thêm `del` vào RateStore interface
+- `packages/auth/tests/ratelimit.test.ts` — thêm `del` vào FakeRedis
+- `packages/auth/tests/account.integration.test.ts` + `login.integration.test.ts` — thêm `del` vào fakeStore
+
+**Logic:**
+- Upgrade (amountDue > 0): tạo PaymentSession → UI mở checkout modal → webhook apply tier sau khi thanh toán
+- Downgrade (credit cover hết hoặc hạ free): apply ngay, trả về `scheduled` + effectiveAt
+- UI: billing-panel.tsx đã có full flow (đã implement session trước)
+
+**Tests:** 49/49 billing-core (+ 4 plan-change), 180/180 tổng. Typecheck clean. Web build pass.
+**Commit:** `7db8549`
+
+## 2026-06-19 — Campaigns (8H) + Coupon xác nhận hoàn tất
+
+### Campaigns (8H) — 2026-06-19
+
+**Task:** Implement campaign module — CRUD, attach/detach QR, report, API routes, UI, tests.
+
+**Files created:**
+- `packages/qr-core/src/campaign.ts` — createCampaign, getCampaign, listCampaigns, updateCampaign, deleteCampaign, attachQrToCampaign, detachQrFromCampaign, getCampaignReport (dùng inArray thay ANY, isNull, gte/lte)
+- `packages/qr-core/tests/campaign.test.ts` — 6 unit tests (date validation)
+- `packages/qr-core/tests/campaign.integration.test.ts` — 16 integration tests (CRUD, attach/detach, report, cross-workspace)
+- `apps/web/app/api/workspaces/[id]/campaigns/[campaignId]/route.ts` — GET/PATCH/DELETE
+- `apps/web/app/api/workspaces/[id]/campaigns/[campaignId]/attach/route.ts` — POST attach/detach
+- `apps/web/app/api/workspaces/[id]/campaigns/[campaignId]/qrs/route.ts` — GET QRs in campaign
+- `apps/web/app/api/workspaces/[id]/campaigns/[campaignId]/report/route.ts` — GET report
+
+**Files modified:**
+- `packages/qr-core/src/index.ts` — export campaign.ts
+- `apps/web/app/api/workspaces/[id]/campaigns/route.ts` — fix missing await
+- `apps/web/components/AppSidebar.tsx` — wire "Chiến dịch" → /workspaces/[id]/campaigns
+
+**Tests:** 202/202 pass (22 campaign mới). Build pass. Typecheck clean.
+**Commit:** `c92f25d`
+
+### Coupon (8N.7) — đã hoàn tất từ session trước
+Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API routes, admin UI, billing-panel UI — tất cả đã committed và pass.
+
+## 2026-06-19 — Security fixes sau code review
+
+### Code Review → Security Fixes
+
+**Trigger:** `/superpowers:requesting-code-review` trên range `4b38ac9`→`c92f25d`.
+
+**Critical fixes (f5a6b2f):**
+1. `billing/lifecycle.ts`: truyền `subscriptionId` vào `prepareCheckout` — thiếu thì webhook bỏ qua tier change sau upgrade payment
+2. `billing/webhook/ingest.ts`: thêm `billingCycle` vào upsert subscription (cả update + insert path)
+3. `billing/change-plan/route.ts`: giới hạn `allowedTiers` = `["pro","business"]` — free/enterprise phải đi flow riêng
+
+**Important fixes:**
+4. `campaigns/route.ts`: validate status/sort bằng whitelist, cap limit=100, fix missing `await`
+5. `auth/deps.ts`: lazy `getDb()` tránh top-level module init
+
+**Minor fixes:**
+6. `campaign.ts`: escape LIKE wildcard (`%_\`) trong search param
+7. `campaign.integration.test.ts`: sửa schema mismatch (`contentValue` → `content: jsonb`), thay dynamic import bằng static `eq`
+
+**Typecheck:** tất cả 8 packages pass clean.
+**Commit:** `f5a6b2f`
