@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -142,7 +143,9 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
               {campaigns.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>
-                    <div className="font-semibold text-[13px]">{c.name}</div>
+                    <Link href={`/workspaces/${workspaceId}/campaigns/${c.id}`}>
+                      <div className="font-semibold text-[13px] hover:underline">{c.name}</div>
+                    </Link>
                     {c.description && <div className="text-[11.5px] text-muted-foreground">{c.description}</div>}
                   </TableCell>
                   <TableCell>{statusBadge(c.status)}</TableCell>
