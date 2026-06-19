@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,22 @@ export default function LoginPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [retryAfterSec, setRetryAfterSec] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (retryAfterSec <= 0) return;
+    timerRef.current = setInterval(() => {
+      setRetryAfterSec((s) => {
+        if (s <= 1) {
+          clearInterval(timerRef.current!);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timerRef.current!);
+  }, [retryAfterSec > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,7 +42,12 @@ export default function LoginPage() {
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = "/dashboard");
     if (data.status === "needs_2fa") return setUserId(data.userId);
-    if (data.status === "rate_limited") return setError("Quá nhiều lần thử. Thử lại sau.");
+    if (data.status === "rate_limited") {
+      const secs = Math.ceil((data.retryAfterMs ?? 60000) / 1000);
+      setRetryAfterSec(secs);
+      setError("rate_limited");
+      return;
+    }
     setError("Email hoặc mật khẩu không đúng.");
   }
 
@@ -53,7 +74,15 @@ export default function LoginPage() {
           <CardTitle className="text-xl">{userId ? "Xác thực 2 lớp" : "Đăng nhập QRStudio"}</CardTitle>
         </CardHeader>
         <CardContent>
-          {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+          {error && (
+            <p className="mb-4 text-sm text-destructive">
+              {error === "rate_limited"
+                ? retryAfterSec > 0
+                  ? `Quá nhiều lần thử. Thử lại sau ${retryAfterSec}s.`
+                  : "Quá nhiều lần thử. Bạn có thể thử lại."
+                : error}
+            </p>
+          )}
           {!userId ? (
             <form onSubmit={submit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
@@ -64,7 +93,9 @@ export default function LoginPage() {
                 <Label htmlFor="pw">Mật khẩu</Label>
                 <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
-              <Button type="submit" className="w-full">Đăng nhập</Button>
+              <Button type="submit" className="w-full" disabled={retryAfterSec > 0}>
+                {retryAfterSec > 0 ? `Thử lại sau ${retryAfterSec}s` : "Đăng nhập"}
+              </Button>
             </form>
           ) : (
             <form onSubmit={submit2fa} className="flex flex-col gap-4">
