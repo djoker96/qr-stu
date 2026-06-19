@@ -402,3 +402,21 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 
 **Typecheck:** tất cả 8 packages pass clean.
 **Commit:** `f5a6b2f`
+
+## 2026-06-19 — Campaign Detail + Report UI (8H hoàn tất)
+
+**Task:** Implement campaign detail page + report UI (Task 5 + 6 của campaigns.tasks.md).
+
+**Files created:**
+- `apps/web/app/(app)/workspaces/[id]/campaigns/[campaignId]/page.tsx` — server wrapper (getMembership, canWrite)
+- `apps/web/app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx` — client component:
+  - Left panel: info card, inline edit form, status change (draft→active→ended), delete + confirm
+  - Right panel: 2 stat cards (Tổng quét / Độc nhất)
+  - Tab "Báo cáo": period selector 7/30/90N, SVG area chart (daily trend), top QRs table
+  - Tab "QR Codes": list QRs in campaign, detach button, attach by id/name input
+
+**Files modified:**
+- `apps/web/app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx` — thêm Link click tên → detail page
+
+**Campaign module (8H) hoàn tất 100%:** schema, core, API, UI list, UI detail, UI report, tests.
+**Commit:** `6136860`
