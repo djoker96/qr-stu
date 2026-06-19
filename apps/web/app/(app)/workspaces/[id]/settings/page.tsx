@@ -39,7 +39,7 @@ export default async function WorkspaceSettingsPage({
   return (
     <div className="flex w-full max-w-[960px] flex-col gap-5 p-6">
       <div>
-        <div className="mb-1 text-[13px] text-muted-foreground">Workspace · {ws.name}</div>
+        <div className="mb-1 text-[13px] text-muted-foreground">Cài đặt · {ws.name}</div>
         <h1 className="text-[23px] font-semibold tracking-tight leading-none">Cài đặt</h1>
       </div>
 
