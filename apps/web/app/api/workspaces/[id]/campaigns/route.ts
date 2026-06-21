@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, schema } from "@qr/db";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
-import { createCampaign, listCampaigns } from "@qr/qr-core";
+import { createCampaign, listCampaigns, attachQrToCampaign } from "@qr/qr-core";
 
 export const runtime = "nodejs";
 
@@ -40,6 +40,12 @@ interface CreateBody {
   description?: string;
   startDate?: string;
   endDate?: string;
+  objective?: string;
+  channels?: string[];
+  kpiMetric?: string;
+  kpiTarget?: number;
+  ownerIds?: Array<{ userId: string; isLead: boolean }>;
+  attachQrIds?: string[];
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -53,7 +59,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const body = (await req.json().catch(() => ({}))) as CreateBody;
-  const { name, description, startDate, endDate } = body;
+  const { name, description, startDate, endDate, objective, channels, kpiMetric, kpiTarget, ownerIds, attachQrIds } = body;
 
   if (!name?.trim()) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 
@@ -65,7 +71,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       description: description?.trim() || undefined,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
+      objective: objective || undefined,
+      channels: channels?.length ? channels : undefined,
+      kpiMetric: kpiMetric || undefined,
+      kpiTarget: kpiTarget ? Number(kpiTarget) : undefined,
+      ownerIds: ownerIds?.length ? ownerIds : undefined,
     });
+
+    if (attachQrIds?.length) {
+      await attachQrToCampaign(db, campaign.id, id, attachQrIds);
+    }
+
     return NextResponse.json({ campaign }, { status: 201 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
