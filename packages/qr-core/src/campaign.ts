@@ -10,6 +10,11 @@ export interface CreateCampaignInput {
   description?: string;
   startDate?: Date;
   endDate?: Date;
+  objective?: string;
+  channels?: string[];
+  kpiMetric?: string;
+  kpiTarget?: number;
+  ownerIds?: Array<{ userId: string; isLead: boolean }>;
 }
 
 function validateDates(startDate?: Date | null, endDate?: Date | null): void {
@@ -32,8 +37,23 @@ export async function createCampaign(
       status: "draft",
       startDate: input.startDate ?? null,
       endDate: input.endDate ?? null,
+      objective: input.objective ?? null,
+      channels: input.channels ?? null,
+      kpiMetric: input.kpiMetric ?? null,
+      kpiTarget: input.kpiTarget ?? null,
     })
     .returning();
+
+  if (input.ownerIds?.length) {
+    await db.insert(schema.campaignOwners).values(
+      input.ownerIds.map((o) => ({
+        campaignId: created!.id,
+        userId: o.userId,
+        isLead: o.isLead,
+      })),
+    );
+  }
+
   return created!;
 }
 
