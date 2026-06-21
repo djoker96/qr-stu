@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { createCampaign, listCampaigns, attachQrToCampaign } from "@qr/qr-core";
+
+const VALID_CHANNELS = ["print", "pos", "social", "email", "pack", "event"] as const;
 
 export const runtime = "nodejs";
 
@@ -63,24 +66,47 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   if (!name?.trim()) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 
-  const db = getDb();
-  try {
-    const campaign = await createCampaign(db, {
-      workspaceId: id,
-      name: name.trim(),
-      description: description?.trim() || undefined,
-      startDate: startDate ? new Date(startDate) : undefined,
-      endDate: endDate ? new Date(endDate) : undefined,
-      objective: objective || undefined,
-      channels: channels?.length ? channels : undefined,
-      kpiMetric: kpiMetric || undefined,
-      kpiTarget: kpiTarget ? Number(kpiTarget) : undefined,
-      ownerIds: ownerIds?.length ? ownerIds : undefined,
-    });
+  // FIX 3: Validate channels against allowlist
+  if (channels && !channels.every((c) => VALID_CHANNELS.includes(c as typeof VALID_CHANNELS[number]))) {
+    return NextResponse.json({ error: "invalid_channels" }, { status: 400 });
+  }
 
-    if (attachQrIds?.length) {
-      await attachQrToCampaign(db, campaign.id, id, attachQrIds);
+  const db = getDb();
+
+  // FIX 4: Verify ownerIds are workspace members
+  if (ownerIds?.length) {
+    const memberUserIds = await db
+      .select({ userId: schema.workspaceMembers.userId })
+      .from(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.workspaceId, id));
+    const memberSet = new Set(memberUserIds.map((m) => m.userId));
+    if (!ownerIds.every((o) => memberSet.has(o.userId))) {
+      return NextResponse.json({ error: "invalid_owner" }, { status: 400 });
     }
+  }
+
+  try {
+    // FIX 2: Wrap createCampaign + attachQrToCampaign in a single transaction
+    const campaign = await db.transaction(async (tx) => {
+      const created = await createCampaign(tx, {
+        workspaceId: id,
+        name: name.trim(),
+        description: description?.trim() || undefined,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate: endDate ? new Date(endDate) : undefined,
+        objective: objective || undefined,
+        channels: channels?.length ? channels : undefined,
+        kpiMetric: kpiMetric || undefined,
+        kpiTarget: kpiTarget ? Number(kpiTarget) : undefined,
+        ownerIds: ownerIds?.length ? ownerIds : undefined,
+      });
+
+      if (attachQrIds?.length) {
+        await attachQrToCampaign(tx, created.id, id, attachQrIds);
+      }
+
+      return created;
+    });
 
     return NextResponse.json({ campaign }, { status: 201 });
   } catch (e) {
