@@ -1,4 +1,4 @@
-import { eq, and, ne, count, ilike, gte, lte, isNull, asc, desc, sql } from "drizzle-orm";
+import { eq, and, ne, count, ilike, gte, lte, isNull, asc, desc, sql, getTableColumns } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { getLimits, canCreateDynamicQr, type Tier } from "@qr/billing-core";
@@ -10,11 +10,11 @@ import { buildCachePayload, type CacheSync } from "./cache.ts";
 type QrRow = typeof schema.qrCodes.$inferSelect;
 
 // Loại field nhạy cảm trước khi trả ra client (passwordHash/salt KHÔNG bao giờ lộ).
-export type PublicQr = Omit<QrRow, "passwordHash" | "passwordSalt"> & { hasPassword: boolean };
+export type PublicQr = Omit<QrRow, "passwordHash" | "passwordSalt"> & { hasPassword: boolean; scanCount: number };
 
-export function toPublicQr(qr: QrRow): PublicQr {
-  const { passwordHash, passwordSalt, ...rest } = qr;
-  return { ...rest, hasPassword: passwordHash != null };
+export function toPublicQr(qr: QrRow & { scanCount?: number }): PublicQr {
+  const { passwordHash, passwordSalt, scanCount = 0, ...rest } = qr;
+  return { ...rest, scanCount, hasPassword: passwordHash != null };
 }
 
 export class QuotaExceededError extends Error {
@@ -197,11 +197,14 @@ export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}
   const page = Math.max(1, opts.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 20));
 
-  const [items, [total]] = await Promise.all([
-    db.select().from(schema.qrCodes).where(where).orderBy(orderBy).limit(pageSize).offset((page - 1) * pageSize),
+  const [rows, [total]] = await Promise.all([
+    db.select({
+      ...getTableColumns(schema.qrCodes),
+      scanCount: sql<number>`coalesce((SELECT count(*) FROM qr_scan_events WHERE qr_id = ${schema.qrCodes.id}), 0)`,
+    }).from(schema.qrCodes).where(where).orderBy(orderBy).limit(pageSize).offset((page - 1) * pageSize),
     db.select({ c: count() }).from(schema.qrCodes).where(where),
   ]);
-  return { items, total: total?.c ?? 0, page, pageSize };
+  return { items: rows, total: total?.c ?? 0, page, pageSize };
 }
 
 export interface UpdateQrInput {

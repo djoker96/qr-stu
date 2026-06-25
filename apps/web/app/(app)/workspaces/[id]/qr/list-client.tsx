@@ -361,7 +361,7 @@ function QrGridCard({ qr, workspaceId }: { qr: PublicQr; workspaceId: string }) 
           </div>
           <div className="mt-[11px] flex items-center justify-between">
             <span className="text-[12px] text-muted-foreground">
-              Lượt quét · <b className="font-mono text-[13px] text-foreground">—</b>
+              Lượt quét · <b className="font-mono text-[13px] text-foreground">{qr.scanCount ?? 0}</b>
             </span>
             <Eye className="h-[15px] w-[15px] text-muted-foreground" />
           </div>
@@ -668,7 +668,7 @@ export default function QrListClient({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <b className="font-mono font-semibold">—</b>
+                        <b className="font-mono font-semibold">{q.scanCount ?? 0}</b>
                       </TableCell>
                       <TableCell className="font-mono text-[12px] text-muted-foreground">
                         {fmtDate(q.expiresAt)}
