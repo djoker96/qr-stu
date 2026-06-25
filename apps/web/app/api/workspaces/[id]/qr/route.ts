@@ -19,6 +19,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       type: (u.searchParams.get("type") as "static" | "dynamic") ?? undefined,
       status: (u.searchParams.get("status") as never) ?? undefined,
       tag: u.searchParams.get("tag") ?? undefined,
+      dateFrom: u.searchParams.get("dateFrom") ? new Date(u.searchParams.get("dateFrom")!) : undefined,
+      dateTo: u.searchParams.get("dateTo") ? new Date(u.searchParams.get("dateTo")!) : undefined,
       sort: (u.searchParams.get("sort") as never) ?? undefined,
       order: (u.searchParams.get("order") as "asc" | "desc") ?? undefined,
       page: u.searchParams.get("page") ? Number(u.searchParams.get("page")) : undefined,

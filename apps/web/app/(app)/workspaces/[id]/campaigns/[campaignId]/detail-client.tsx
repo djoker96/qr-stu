@@ -29,7 +29,7 @@ interface CampaignReport {
   totalScans: number;
   uniqueScans: number;
   topQrs: { qrId: string; qrName: string; scanCount: number }[];
-  dailyTrend: { date: string; scanCount: number }[];
+  dailyTrend: { date: string; scanCount: number; uniqueCount: number }[];
 }
 
 interface QrItem {
@@ -49,7 +49,7 @@ const STATUS_MAP = {
   ended: { label: "Kết thúc", variant: "secondary" as const },
 };
 
-function MiniChart({ data }: { data: { date: string; scanCount: number }[] }) {
+function MiniChart({ data }: { data: { date: string; scanCount: number; uniqueCount: number }[] }) {
   if (data.length < 2)
     return (
       <div className="text-[13px] text-muted-foreground py-4">
@@ -58,16 +58,22 @@ function MiniChart({ data }: { data: { date: string; scanCount: number }[] }) {
     );
   const W = 560;
   const H = 100;
-  const max = Math.max(...data.map((d) => d.scanCount), 1);
-  const pts: [number, number][] = data.map((d, i) => [
-    (i / (data.length - 1)) * W,
-    H - (d.scanCount / max) * (H - 12) - 6,
-  ]);
-  const linePath = pts
-    .map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
-    .join(" ");
-  const areaPath = `${linePath} L${W},${H} L0,${H}Z`;
-  const polyPts = pts.map((p) => p.join(",")).join(" ");
+  const max = Math.max(...data.map((d) => Math.max(d.scanCount, d.uniqueCount)), 1);
+
+  function buildPath(fn: (d: (typeof data)[number]) => number): string {
+    const pts: [number, number][] = data.map((d, i) => [
+      (i / (data.length - 1)) * W,
+      H - (fn(d) / max) * (H - 12) - 6,
+    ]);
+    const line = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
+      .join(" ");
+    return line + ` L${W},${H} L0,${H}Z`;
+  }
+
+  const totalArea = buildPath((d) => d.scanCount);
+  const uniqueLine = buildPath((d) => d.uniqueCount)
+    .replace(` L${W},${H} L0,${H}Z`, "");
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 100 }}>
@@ -77,14 +83,9 @@ function MiniChart({ data }: { data: { date: string; scanCount: number }[] }) {
           <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
         </linearGradient>
       </defs>
-      <path d={areaPath} fill="url(#cg)" />
-      <polyline
-        points={polyPts}
-        fill="none"
-        stroke="var(--color-primary)"
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-      />
+      <path d={totalArea} fill="url(#cg)" />
+      <path d={totalArea.replace(` L${W},${H} L0,${H}Z`, "")} fill="none" stroke="var(--color-primary)" strokeWidth={1.5} strokeLinejoin="round" />
+      <path d={uniqueLine} fill="none" stroke="var(--color-chart-2)" strokeWidth={1.5} strokeDasharray="4 3" strokeLinejoin="round" />
     </svg>
   );
 }

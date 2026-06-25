@@ -207,6 +207,23 @@ export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}
   return { items: rows, total: total?.c ?? 0, page, pageSize };
 }
 
+// Return all distinct tags used across a workspace's QR codes, sorted A–Z.
+export async function listTags(db: Db, workspaceId: string): Promise<string[]> {
+  const rows = await db
+    .select({ tags: schema.qrCodes.tags })
+    .from(schema.qrCodes)
+    .where(and(
+      eq(schema.qrCodes.workspaceId, workspaceId),
+      sql`${schema.qrCodes.tags}::text <> '[]'`,
+    ));
+
+  const set = new Set<string>();
+  for (const r of rows) {
+    for (const t of r.tags) set.add(t);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
 export interface UpdateQrInput {
   name?: string;
   description?: string | null;

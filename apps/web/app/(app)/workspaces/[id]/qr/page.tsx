@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { listQr, listCampaigns, toPublicQr } from "@qr/qr-core";
+import { listQr, listTags, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,16 +34,25 @@ export default async function QrListPage({
   const status = (typeof sp.status === "string" ? sp.status : undefined) as
     | "active" | "paused" | "expired" | "draft" | "archived" | undefined;
   const campaignId = typeof sp.campaignId === "string" ? sp.campaignId : undefined;
+  const tag = typeof sp.tag === "string" ? sp.tag : undefined;
+  const dateFrom = typeof sp.dateFrom === "string" ? sp.dateFrom : undefined;
+  const dateTo = typeof sp.dateTo === "string" ? sp.dateTo : undefined;
   const sort = (typeof sp.sort === "string" ? sp.sort : "createdAt") as
     | "createdAt" | "name" | "expiresAt" | "scanCount";
   const order = (typeof sp.order === "string" ? sp.order : "desc") as "asc" | "desc";
   const page = parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1;
 
   const { items, total, pageSize } = await listQr(getDb(), id, {
-    search, type, status, campaignId, sort, order, page, pageSize: 20,
+    search, type, status, campaignId, sort, order, page, pageSize: 20, tag,
+    dateFrom: dateFrom ? new Date(dateFrom) : undefined,
+    dateTo: dateTo ? new Date(dateTo + "T23:59:59") : undefined,
   });
 
-  const { campaigns } = await listCampaigns(getDb(), id, { limit: 100 });
+  const [campaignsResult, tags] = await Promise.all([
+    listCampaigns(getDb(), id, { limit: 100 }),
+    listTags(getDb(), id),
+  ]);
+  const { campaigns } = campaignsResult;
 
   return (
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
@@ -71,7 +80,11 @@ export default async function QrListPage({
         currentType={type ?? ""}
         currentStatus={status ?? ""}
         currentCampaignId={campaignId ?? ""}
+        currentTag={tag ?? ""}
+        dateFrom={dateFrom ?? ""}
+        dateTo={dateTo ?? ""}
         campaigns={campaigns}
+        tags={tags}
         currentSort={sort}
         currentOrder={order}
       />

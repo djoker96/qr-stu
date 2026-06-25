@@ -206,7 +206,7 @@ export interface CampaignReport {
   totalScans: number;
   uniqueScans: number;
   topQrs: Array<{ qrId: string; qrName: string; scanCount: number }>;
-  dailyTrend: Array<{ date: string; scanCount: number }>;
+  dailyTrend: Array<{ date: string; scanCount: number; uniqueCount: number }>;
 }
 
 export async function getCampaignReport(
@@ -232,9 +232,10 @@ export async function getCampaignReport(
   }
 
   const qrFilter = inArray(schema.qrScanEvents.qrId, qrIds);
+  const notBot = eq(schema.qrScanEvents.isBot, false);
   const fromFilter = period?.from ? gte(schema.qrScanEvents.scannedAt, period.from) : undefined;
   const toFilter = period?.to ? lte(schema.qrScanEvents.scannedAt, period.to) : undefined;
-  const scanWhere = and(qrFilter, fromFilter, toFilter);
+  const scanWhere = and(qrFilter, notBot, fromFilter, toFilter);
 
   const [{ total }] = await db
     .select({ total: count() })
@@ -274,6 +275,7 @@ export async function getCampaignReport(
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const trendWhere = and(
     qrFilter,
+    notBot,
     gte(schema.qrScanEvents.scannedAt, period?.from ?? thirtyDaysAgo),
     period?.to ? lte(schema.qrScanEvents.scannedAt, period.to) : undefined,
   );
@@ -282,6 +284,7 @@ export async function getCampaignReport(
     .select({
       date: sql<string>`DATE(${schema.qrScanEvents.scannedAt})`,
       scanCount: count(),
+      uniqueCount: sql<number>`count(DISTINCT ${schema.qrScanEvents.visitorHash})`,
     })
     .from(schema.qrScanEvents)
     .where(trendWhere)
@@ -292,6 +295,6 @@ export async function getCampaignReport(
     totalScans: total,
     uniqueScans: unique,
     topQrs: topQrsWithNames,
-    dailyTrend: dailyRows.map(r => ({ date: r.date, scanCount: r.scanCount })),
+    dailyTrend: dailyRows.map(r => ({ date: r.date, scanCount: r.scanCount, uniqueCount: r.uniqueCount })),
   };
 }

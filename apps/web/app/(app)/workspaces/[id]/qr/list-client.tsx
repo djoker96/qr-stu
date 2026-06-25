@@ -298,6 +298,137 @@ function TypeDropdown({
   );
 }
 
+/* ─── Tags filter dropdown ─── */
+function TagsDropdown({
+  value, tags, onChange, onClose,
+}: {
+  value: string;
+  tags: string[];
+  onChange: (v: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[160px] max-h-[260px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      <button
+        type="button"
+        onClick={() => { onChange(""); onClose(); }}
+        className={cn(
+          "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+          !value && "font-semibold text-foreground",
+        )}
+      >
+        {!value && <Check className="h-3.5 w-3.5 text-primary" />}
+        {value && <span className="w-3.5" />}
+        <span>Tất cả</span>
+      </button>
+      {tags.length === 0 && (
+        <div className="px-3 py-2 text-[12px] text-muted-foreground">Chưa có tag nào</div>
+      )}
+      {tags.map((t) => (
+        <button
+          key={t}
+          type="button"
+          onClick={() => { onChange(t); onClose(); }}
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+            value === t && "font-semibold text-foreground",
+          )}
+        >
+          {value === t && <Check className="h-3.5 w-3.5 text-primary" />}
+          {value !== t && <span className="w-3.5" />}
+          <span className="truncate">{t}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ─── Date range filter dropdown ─── */
+function DateRangeDropdown({
+  dateFrom, dateTo, onChange, onClose,
+}: {
+  dateFrom: string;
+  dateTo: string;
+  onChange: (from: string, to: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  const [f, setF] = useState(dateFrom);
+  const [t, setT] = useState(dateTo);
+
+  function apply() {
+    onChange(f, t);
+    onClose();
+  }
+
+  function clear() {
+    onChange("", "");
+    onClose();
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[230px] rounded-[var(--radius)] border border-border bg-card p-3 shadow-md"
+    >
+      <div className="flex flex-col gap-2">
+        <label className="text-[12px] font-medium text-muted-foreground">Từ ngày</label>
+        <input
+          type="date"
+          value={f}
+          onChange={(e) => setF(e.target.value)}
+          className="h-9 w-full rounded-[var(--radius)] border border-border bg-background px-2.5 text-[13px] outline-none focus:border-ring"
+        />
+      </div>
+      <div className="mt-2 flex flex-col gap-2">
+        <label className="text-[12px] font-medium text-muted-foreground">Đến ngày</label>
+        <input
+          type="date"
+          value={t}
+          onChange={(e) => setT(e.target.value)}
+          className="h-9 w-full rounded-[var(--radius)] border border-border bg-background px-2.5 text-[13px] outline-none focus:border-ring"
+        />
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={apply}
+          className="flex-1 rounded-[var(--radius)] bg-primary px-3 py-1.5 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          Áp dụng
+        </button>
+        <button
+          type="button"
+          onClick={clear}
+          className="rounded-[var(--radius)] border border-border px-3 py-1.5 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+        >
+          Xoá
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Campaign filter dropdown ─── */
 function CampaignDropdown({
   value, campaigns, onChange, onClose,
@@ -430,7 +561,11 @@ export default function QrListClient({
   currentType,
   currentStatus,
   currentCampaignId,
+  currentTag,
+  dateFrom,
+  dateTo,
   campaigns,
+  tags,
   currentSort,
   currentOrder,
 }: {
@@ -444,7 +579,11 @@ export default function QrListClient({
   currentType: string;
   currentStatus: string;
   currentCampaignId: string;
+  currentTag: string;
+  dateFrom: string;
+  dateTo: string;
   campaigns: Array<{ id: string; name: string }>;
+  tags: string[];
   currentSort: string;
   currentOrder: string;
 }) {
@@ -456,6 +595,8 @@ export default function QrListClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [searchVal, setSearchVal] = useState(currentSearch);
   const [showTypeDrop, setShowTypeDrop] = useState(false);
+  const [showTagDrop, setShowTagDrop] = useState(false);
+  const [showDateDrop, setShowDateDrop] = useState(false);
   const [showStatusDrop, setShowStatusDrop] = useState(false);
   const [showCampaignDrop, setShowCampaignDrop] = useState(false);
   const [showSortDrop, setShowSortDrop] = useState(false);
@@ -468,6 +609,9 @@ export default function QrListClient({
       type: currentType,
       status: currentStatus,
       campaignId: currentCampaignId,
+      tag: currentTag,
+      dateFrom: dateFrom,
+      dateTo: dateTo,
       sort: currentSort,
       order: currentOrder,
       page: String(page),
@@ -499,6 +643,19 @@ export default function QrListClient({
 
   function handleCampaign(c: string) {
     pushParams({ campaignId: c, page: "1" });
+  }
+
+  function handleTag(t: string) {
+    pushParams({ tag: t, page: "1" });
+  }
+
+  function handleDateRange(from: string, to: string) {
+    const p: Record<string, string> = { page: "1" };
+    if (from) p.dateFrom = from;
+    if (to) p.dateTo = to;
+    if (!from) p.dateFrom = "";
+    if (!to) p.dateTo = "";
+    pushParams(p);
   }
 
   function handleSort(sort: string, order: string) {
@@ -613,7 +770,7 @@ export default function QrListClient({
               label="Loại"
               active={!!currentType}
               count={currentType ? 1 : 0}
-              onClick={() => { setShowTypeDrop((v) => !v); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+              onClick={() => { setShowTypeDrop((v) => !v); setShowTagDrop(false); setShowDateDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
             />
             {showTypeDrop && (
               <TypeDropdown
@@ -623,8 +780,40 @@ export default function QrListClient({
               />
             )}
           </div>
-          <FilterBtn icon={Tag} label="Tags" />
-          <FilterBtn icon={Calendar} label="Khoảng ngày" />
+          <div className="relative">
+            <FilterBtn
+              icon={Tag}
+              label="Tags"
+              active={!!currentTag}
+              count={currentTag ? 1 : 0}
+              onClick={() => { setShowTagDrop((v) => !v); setShowTypeDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+            />
+            {showTagDrop && (
+              <TagsDropdown
+                value={currentTag}
+                tags={tags}
+                onChange={handleTag}
+                onClose={() => setShowTagDrop(false)}
+              />
+            )}
+          </div>
+          <div className="relative">
+            <FilterBtn
+              icon={Calendar}
+              label="Khoảng ngày"
+              active={!!(dateFrom || dateTo)}
+              count={(dateFrom || dateTo) ? 1 : 0}
+              onClick={() => { setShowDateDrop((v) => !v); setShowTypeDrop(false); setShowTagDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+            />
+            {showDateDrop && (
+              <DateRangeDropdown
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onChange={handleDateRange}
+                onClose={() => setShowDateDrop(false)}
+              />
+            )}
+          </div>
         </div>
 
         <div className="flex-1" />
