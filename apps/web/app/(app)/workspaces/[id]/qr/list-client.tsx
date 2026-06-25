@@ -251,6 +251,53 @@ function SortDropdown({
   );
 }
 
+/* ─── Type filter dropdown ─── */
+function TypeDropdown({
+  value, onChange, onClose,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  const opts = [
+    { id: "", label: "Tất cả" },
+    { id: "dynamic", label: "Dynamic" },
+    { id: "static", label: "Static" },
+  ];
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[140px] rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      {opts.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => { onChange(opt.id); onClose(); }}
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+            value === opt.id && "font-semibold text-foreground",
+          )}
+        >
+          {value === opt.id && <Check className="h-3.5 w-3.5 text-primary" />}
+          {value !== opt.id && <span className="w-3.5" />}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ─── Campaign filter dropdown ─── */
 function CampaignDropdown({
   value, campaigns, onChange, onClose,
@@ -380,6 +427,7 @@ export default function QrListClient({
   pageSize,
   canWrite,
   currentSearch,
+  currentType,
   currentStatus,
   currentCampaignId,
   campaigns,
@@ -393,6 +441,7 @@ export default function QrListClient({
   pageSize: number;
   canWrite: boolean;
   currentSearch: string;
+  currentType: string;
   currentStatus: string;
   currentCampaignId: string;
   campaigns: Array<{ id: string; name: string }>;
@@ -406,6 +455,7 @@ export default function QrListClient({
   const [view, setView] = useState<"table" | "grid">("table");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [searchVal, setSearchVal] = useState(currentSearch);
+  const [showTypeDrop, setShowTypeDrop] = useState(false);
   const [showStatusDrop, setShowStatusDrop] = useState(false);
   const [showCampaignDrop, setShowCampaignDrop] = useState(false);
   const [showSortDrop, setShowSortDrop] = useState(false);
@@ -415,6 +465,7 @@ export default function QrListClient({
     const p = new URLSearchParams();
     const merged = {
       search: currentSearch,
+      type: currentType,
       status: currentStatus,
       campaignId: currentCampaignId,
       sort: currentSort,
@@ -436,6 +487,10 @@ export default function QrListClient({
     searchTimer.current = setTimeout(() => {
       pushParams({ search: val, page: "1" });
     }, 350);
+  }
+
+  function handleType(s: string) {
+    pushParams({ type: s, page: "1" });
   }
 
   function handleStatus(s: string) {
@@ -525,7 +580,7 @@ export default function QrListClient({
               label="Trạng thái"
               active={!!currentStatus}
               count={currentStatus ? 1 : 0}
-              onClick={() => { setShowStatusDrop((v) => !v); setShowCampaignDrop(false); setShowSortDrop(false); }}
+              onClick={() => { setShowStatusDrop((v) => !v); setShowTypeDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
             />
             {showStatusDrop && (
               <StatusDropdown
@@ -552,7 +607,22 @@ export default function QrListClient({
               />
             )}
           </div>
-          <FilterBtn icon={Shapes} label="Loại" />
+          <div className="relative">
+            <FilterBtn
+              icon={Shapes}
+              label="Loại"
+              active={!!currentType}
+              count={currentType ? 1 : 0}
+              onClick={() => { setShowTypeDrop((v) => !v); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+            />
+            {showTypeDrop && (
+              <TypeDropdown
+                value={currentType}
+                onChange={handleType}
+                onClose={() => setShowTypeDrop(false)}
+              />
+            )}
+          </div>
           <FilterBtn icon={Tag} label="Tags" />
           <FilterBtn icon={Calendar} label="Khoảng ngày" />
         </div>

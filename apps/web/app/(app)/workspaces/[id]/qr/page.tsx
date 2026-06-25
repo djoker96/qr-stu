@@ -29,6 +29,8 @@ export default async function QrListPage({
   const canWrite = role === "owner" || role === "admin" || role === "editor";
 
   const search = typeof sp.search === "string" ? sp.search : undefined;
+  const type = (typeof sp.type === "string" ? sp.type : undefined) as
+    | "static" | "dynamic" | undefined;
   const status = (typeof sp.status === "string" ? sp.status : undefined) as
     | "active" | "paused" | "expired" | "draft" | "archived" | undefined;
   const campaignId = typeof sp.campaignId === "string" ? sp.campaignId : undefined;
@@ -38,7 +40,7 @@ export default async function QrListPage({
   const page = parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1;
 
   const { items, total, pageSize } = await listQr(getDb(), id, {
-    search, status, campaignId, sort, order, page, pageSize: 20,
+    search, type, status, campaignId, sort, order, page, pageSize: 20,
   });
 
   const { campaigns } = await listCampaigns(getDb(), id, { limit: 100 });
@@ -66,6 +68,7 @@ export default async function QrListPage({
         pageSize={pageSize}
         canWrite={canWrite}
         currentSearch={search ?? ""}
+        currentType={type ?? ""}
         currentStatus={status ?? ""}
         currentCampaignId={campaignId ?? ""}
         campaigns={campaigns}
