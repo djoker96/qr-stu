@@ -30,13 +30,13 @@ export async function POST(
     };
 
     const { from, to } = periodToDates(period);
-    const rows = await getExportRows(db, workspaceId, { from, to });
+    const rows = await getExportRows(db, workspaceId, from, to);
 
     const now = new Date().toISOString().slice(0, 10);
 
     if (format === "excel") {
       const buf = rowsToXlsx(rows);
-      return new Response(buf, {
+      return new Response(new Blob([buf as any]), {
         headers: {
           "content-type":
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

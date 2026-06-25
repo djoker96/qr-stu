@@ -66,7 +66,7 @@ function escapeCell(val: string): string {
   return val;
 }
 
-export function rowsToXlsx(rows: ExportRow[]): Buffer {
+export function rowsToXlsx(rows: ExportRow[]): Uint8Array {
   const data = [
     ["QR Name", "Scanned At", "Country", "Device", "OS", "Browser", "Is Bot"],
     ...rows.map((r) => [
@@ -82,7 +82,7 @@ export function rowsToXlsx(rows: ExportRow[]): Buffer {
   const ws = XLSX.utils.aoa_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Scans");
-  return Buffer.from(XLSX.write(wb, { type: "array", bookType: "xlsx" }) as Uint8Array);
+  return XLSX.write(wb, { type: "array", bookType: "xlsx" }) as Uint8Array;
 }
 
 export function rowsToCsv(rows: ExportRow[]): string {
