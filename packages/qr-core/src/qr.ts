@@ -1,4 +1,4 @@
-import { eq, and, ne, count, ilike, gte, lte, asc, desc, sql } from "drizzle-orm";
+import { eq, and, ne, count, ilike, gte, lte, isNull, asc, desc, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { getLimits, canCreateDynamicQr, type Tier } from "@qr/billing-core";
@@ -159,13 +159,14 @@ export interface ListOptions {
   tag?: string;
   dateFrom?: Date;
   dateTo?: Date;
-  sort?: "createdAt" | "name" | "expiresAt";
+  campaignId?: string;
+  sort?: "createdAt" | "name" | "expiresAt" | "scanCount";
   order?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 }
 
-// List scope workspace + search/filter/sort/paginate. (scanCount sort = analytics 8G, defer.)
+// List scope workspace + search/filter/sort/paginate.
 export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}) {
   const conds = [eq(schema.qrCodes.workspaceId, workspaceId)];
   if (opts.search) conds.push(ilike(schema.qrCodes.name, `%${opts.search}%`));
@@ -174,6 +175,11 @@ export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}
   if (opts.tag) conds.push(sql`${schema.qrCodes.tags} ? ${opts.tag}`); // jsonb contains key
   if (opts.dateFrom) conds.push(gte(schema.qrCodes.createdAt, opts.dateFrom));
   if (opts.dateTo) conds.push(lte(schema.qrCodes.createdAt, opts.dateTo));
+  if (opts.campaignId === "none") {
+    conds.push(isNull(schema.qrCodes.campaignId));
+  } else if (opts.campaignId) {
+    conds.push(eq(schema.qrCodes.campaignId, opts.campaignId));
+  }
   const where = and(...conds);
 
   const sortCol =
@@ -182,7 +188,11 @@ export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}
       : opts.sort === "expiresAt"
         ? schema.qrCodes.expiresAt
         : schema.qrCodes.createdAt;
-  const orderBy = opts.order === "asc" ? asc(sortCol) : desc(sortCol);
+  const orderBy = opts.sort === "scanCount"
+    ? (opts.order === "asc"
+      ? asc(sql`(SELECT count(*) FROM qr_scan_events WHERE qr_id = ${schema.qrCodes.id})`)
+      : desc(sql`(SELECT count(*) FROM qr_scan_events WHERE qr_id = ${schema.qrCodes.id})`))
+    : (opts.order === "asc" ? asc(sortCol) : desc(sortCol));
 
   const page = Math.max(1, opts.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 20));

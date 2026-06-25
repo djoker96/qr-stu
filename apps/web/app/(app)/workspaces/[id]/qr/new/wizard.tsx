@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Check,
   Coffee,
+  Download,
   Link2,
   Type,
   Phone,
@@ -25,6 +26,7 @@ import {
   Upload,
   LayoutGrid,
   Save,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -51,6 +53,7 @@ interface WizardState {
   bg: string;
   pattern: PatternIdx;
   logo: boolean;
+  logoDataUrl: string;
   cta: boolean;
   gradient: boolean;
   fmt: string;
@@ -90,12 +93,12 @@ const PATTERNS: { label: string; radius: string }[] = [
 ];
 
 const FORMATS = [
-  { id: "png", ext: "PNG", desc: "Ảnh raster" },
-  { id: "svg", ext: "SVG", desc: "Vector co giãn" },
-  { id: "pdf", ext: "PDF", desc: "In ấn" },
-  { id: "jpg", ext: "JPG", desc: "Ảnh nén" },
-  { id: "eps", ext: "EPS", desc: "In chuyên nghiệp" },
-  { id: "webp", ext: "WebP", desc: "Web tối ưu" },
+  { id: "png", ext: "PNG", desc: "Ảnh raster", comingSoon: false },
+  { id: "svg", ext: "SVG", desc: "Vector co giãn", comingSoon: false },
+  { id: "jpg", ext: "JPG", desc: "Ảnh nén", comingSoon: false },
+  { id: "pdf", ext: "PDF", desc: "In ấn", comingSoon: true },
+  { id: "eps", ext: "EPS", desc: "In chuyên nghiệp", comingSoon: true },
+  { id: "webp", ext: "WebP", desc: "Web tối ưu", comingSoon: true },
 ];
 
 /* ─── Real QR preview using qrcode library ─── */
@@ -104,12 +107,14 @@ function QrPreview({
   fg,
   bg,
   logo,
+  logoDataUrl,
   cta,
 }: {
   data: string;
   fg: string;
   bg: string;
   logo: boolean;
+  logoDataUrl: string;
   cta: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -142,7 +147,14 @@ function QrPreview({
         className="h-full w-full object-contain"
         style={{ opacity: ready ? 1 : 0.3, transition: "opacity 0.2s" }}
       />
-      {logo && (
+      {logo && logoDataUrl && (
+        <img
+          src={logoDataUrl}
+          alt="Logo"
+          className="pointer-events-none absolute h-[44px] w-[44px] rounded-xl bg-card object-contain p-1 shadow-sm"
+        />
+      )}
+      {logo && !logoDataUrl && (
         <span className="pointer-events-none absolute grid h-10.5 w-10.5 place-items-center rounded-xl bg-card shadow-sm">
           <Coffee className="h-5.5 w-5.5" style={{ color: fg }} />
         </span>
@@ -359,6 +371,24 @@ function StepContent({ state, set }: { state: WizardState; set: (p: Partial<Wiza
 
 /* ─── Step 2: Design ─── */
 function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      set({ logoDataUrl: ev.target?.result as string, logo: true });
+    };
+    reader.readAsDataURL(file);
+    // Reset input so re-uploading the same file triggers onChange
+    e.target.value = "";
+  }
+
+  function handleRemoveLogo() {
+    set({ logoDataUrl: "", logo: false });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -470,15 +500,32 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
             checked={state.cta}
             onChange={() => set({ cta: !state.cta })}
           />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleLogoUpload}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
+            >
               <Upload className="h-[14px] w-[14px]" />
-              Tải logo
+              {state.logoDataUrl ? "Đổi logo" : "Tải logo"}
             </button>
-            <button type="button" className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground">
-              <LayoutGrid className="h-[14px] w-[14px]" />
-              Mẫu theo ngành
-            </button>
+            {state.logoDataUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveLogo}
+                className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+              >
+                <X className="h-[14px] w-[14px]" />
+                Xoá logo
+              </button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -487,7 +534,7 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
 }
 
 /* ─── Step 3: Export ─── */
-function StepExport({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+function StepExport({ state, set, onDownload }: { state: WizardState; set: (p: Partial<WizardState>) => void; onDownload: (fmt: string) => void }) {
   const selectedType = QR_TYPES.find((t) => t.id === state.type);
   return (
     <div className="flex flex-col gap-4">
@@ -502,16 +549,22 @@ function StepExport({ state, set }: { state: WizardState; set: (p: Partial<Wizar
               <button
                 key={f.id}
                 type="button"
-                onClick={() => set({ fmt: f.id })}
+                onClick={() => !f.comingSoon && set({ fmt: f.id })}
                 className={cn(
-                  "cursor-pointer rounded-[var(--radius)] border bg-card px-[10px] py-[14px] text-center transition-all",
-                  state.fmt === f.id
+                  "cursor-pointer rounded-[var(--radius)] border bg-card px-[10px] py-[14px] text-center transition-all relative",
+                  state.fmt === f.id && !f.comingSoon
                     ? "border-primary bg-primary/9 shadow-[0_0_0_1px_var(--color-primary)]"
                     : "border-border hover:border-ring hover:bg-accent",
+                  f.comingSoon && "opacity-50 pointer-events-none",
                 )}
               >
                 <div className="font-mono text-[15px] font-semibold">{f.ext}</div>
                 <div className="mt-[3px] text-[10.5px] text-muted-foreground">{f.desc}</div>
+                {f.comingSoon && (
+                  <span className="absolute -top-1.5 -right-1.5 rounded-full bg-muted-foreground px-1.5 py-0.5 text-[9px] font-medium text-background">
+                    Sắp ra mắt
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -581,6 +634,20 @@ function StepExport({ state, set }: { state: WizardState; set: (p: Partial<Wizar
               </div>
             ))}
           </div>
+
+          <div className="mt-4 flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onDownload(state.fmt)}
+              disabled={FORMATS.find((f) => f.id === state.fmt)?.comingSoon}
+              className="flex-1 justify-center gap-1.5"
+            >
+              <Download className="h-4 w-4" />
+              Tải xuống
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -616,6 +683,7 @@ function PreviewPanel({
           fg={state.fg}
           bg={state.bg}
           logo={state.logo}
+          logoDataUrl={state.logoDataUrl}
           cta={state.cta}
         />
 
@@ -694,6 +762,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     bg: "#ffffff",
     pattern: 0,
     logo: true,
+    logoDataUrl: "",
     cta: true,
     gradient: false,
     fmt: "png",
@@ -747,6 +816,82 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     if (state.step > 1) goTo((state.step - 1) as Step);
   }
 
+  async function downloadQr(fmt: string) {
+    const f = FORMATS.find((x) => x.id === fmt);
+    if (f?.comingSoon) return;
+
+    try {
+      const QRCode = await import("qrcode");
+      const content = state.url.trim() || state.name || "https://example.com";
+      const size = Number(state.size) || 1024;
+      const name = (state.name || "ma-qr").replace(/[^a-zA-Z0-9_\-]/g, "_");
+
+      if (fmt === "png") {
+        const url = await QRCode.toDataURL(content, {
+          width: size, margin: 2, errorCorrectionLevel: "H",
+          color: { dark: state.fg, light: state.bg },
+        });
+
+        if (state.logo && state.logoDataUrl) {
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d")!;
+          const qrImg = new Image();
+          qrImg.src = url;
+          await qrImg.decode();
+          ctx.drawImage(qrImg, 0, 0);
+          const logoImg = new Image();
+          logoImg.src = state.logoDataUrl;
+          await logoImg.decode();
+          const logoSize = Math.round(size * 0.2);
+          const lx = Math.round((size - logoSize) / 2);
+          const ly = Math.round((size - logoSize) / 2);
+          ctx.beginPath();
+          ctx.roundRect(lx - 4, ly - 4, logoSize + 8, logoSize + 8, 8);
+          ctx.fillStyle = state.bg;
+          ctx.fill();
+          ctx.drawImage(logoImg, lx, ly, logoSize, logoSize);
+          const dlUrl = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = dlUrl; a.download = `${name}.png`; a.click();
+        } else {
+          const a = document.createElement("a");
+          a.href = url; a.download = `${name}.png`; a.click();
+        }
+      } else if (fmt === "svg") {
+        const svg = await QRCode.toString(content, {
+          type: "svg", width: size, margin: 2,
+          color: { dark: state.fg, light: state.bg },
+        });
+        const blob = new Blob([svg], { type: "image/svg+xml" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = `${name}.svg`; a.click();
+        URL.revokeObjectURL(url);
+      } else if (fmt === "jpg") {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        await QRCode.toCanvas(canvas, content, {
+          width: size, margin: 2,
+          color: { dark: state.fg, light: state.bg },
+        });
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.92),
+        );
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = `${name}.jpg`; a.click();
+          URL.revokeObjectURL(url);
+        }
+      }
+    } catch (e) {
+      console.error("Download failed:", e);
+    }
+  }
+
   return (
     <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
       {/* page header */}
@@ -790,7 +935,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
         <div>
           {state.step === 1 && <StepContent state={state} set={set} />}
           {state.step === 2 && <StepDesign state={state} set={set} />}
-          {state.step === 3 && <StepExport state={state} set={set} />}
+          {state.step === 3 && <StepExport state={state} set={set} onDownload={downloadQr} />}
         </div>
 
         <PreviewPanel

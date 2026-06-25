@@ -205,6 +205,8 @@ const SORT_OPTIONS = [
   { sort: "name",      order: "asc",  label: "Tên A→Z" },
   { sort: "name",      order: "desc", label: "Tên Z→A" },
   { sort: "expiresAt", order: "asc",  label: "Hết hạn sớm nhất" },
+  { sort: "scanCount", order: "desc", label: "Nhiều lượt quét nhất" },
+  { sort: "scanCount", order: "asc",  label: "Ít lượt quét nhất" },
 ] as const;
 
 function SortDropdown({
@@ -245,6 +247,54 @@ function SortDropdown({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/* ─── Campaign filter dropdown ─── */
+function CampaignDropdown({
+  value, campaigns, onChange, onClose,
+}: {
+  value: string;
+  campaigns: Array<{ id: string; name: string }>;
+  onChange: (v: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  const allOptions = [
+    { id: "", label: "Tất cả" },
+    { id: "none", label: "Không có chiến dịch" },
+    ...campaigns.map((c) => ({ id: c.id, label: c.name })),
+  ];
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[200px] max-h-[300px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      {allOptions.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => { onChange(opt.id); onClose(); }}
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+            value === opt.id && "font-semibold text-foreground",
+          )}
+        >
+          {value === opt.id && <Check className="h-3.5 w-3.5 text-primary" />}
+          {value !== opt.id && <span className="w-3.5" />}
+          <span className="truncate">{opt.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -331,6 +381,8 @@ export default function QrListClient({
   canWrite,
   currentSearch,
   currentStatus,
+  currentCampaignId,
+  campaigns,
   currentSort,
   currentOrder,
 }: {
@@ -342,6 +394,8 @@ export default function QrListClient({
   canWrite: boolean;
   currentSearch: string;
   currentStatus: string;
+  currentCampaignId: string;
+  campaigns: Array<{ id: string; name: string }>;
   currentSort: string;
   currentOrder: string;
 }) {
@@ -353,6 +407,7 @@ export default function QrListClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [searchVal, setSearchVal] = useState(currentSearch);
   const [showStatusDrop, setShowStatusDrop] = useState(false);
+  const [showCampaignDrop, setShowCampaignDrop] = useState(false);
   const [showSortDrop, setShowSortDrop] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -361,6 +416,7 @@ export default function QrListClient({
     const merged = {
       search: currentSearch,
       status: currentStatus,
+      campaignId: currentCampaignId,
       sort: currentSort,
       order: currentOrder,
       page: String(page),
@@ -384,6 +440,10 @@ export default function QrListClient({
 
   function handleStatus(s: string) {
     pushParams({ status: s, page: "1" });
+  }
+
+  function handleCampaign(c: string) {
+    pushParams({ campaignId: c, page: "1" });
   }
 
   function handleSort(sort: string, order: string) {
@@ -465,7 +525,7 @@ export default function QrListClient({
               label="Trạng thái"
               active={!!currentStatus}
               count={currentStatus ? 1 : 0}
-              onClick={() => { setShowStatusDrop((v) => !v); setShowSortDrop(false); }}
+              onClick={() => { setShowStatusDrop((v) => !v); setShowCampaignDrop(false); setShowSortDrop(false); }}
             />
             {showStatusDrop && (
               <StatusDropdown
@@ -475,8 +535,24 @@ export default function QrListClient({
               />
             )}
           </div>
+          <div className="relative">
+            <FilterBtn
+              icon={Folder}
+              label="Chiến dịch"
+              active={!!currentCampaignId}
+              count={currentCampaignId ? 1 : 0}
+              onClick={() => { setShowCampaignDrop((v) => !v); setShowStatusDrop(false); setShowSortDrop(false); }}
+            />
+            {showCampaignDrop && (
+              <CampaignDropdown
+                value={currentCampaignId}
+                campaigns={campaigns}
+                onChange={handleCampaign}
+                onClose={() => setShowCampaignDrop(false)}
+              />
+            )}
+          </div>
           <FilterBtn icon={Shapes} label="Loại" />
-          <FilterBtn icon={Folder} label="Thư mục" />
           <FilterBtn icon={Tag} label="Tags" />
           <FilterBtn icon={Calendar} label="Khoảng ngày" />
         </div>

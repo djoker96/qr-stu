@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { listQr, toPublicQr } from "@qr/qr-core";
+import { listQr, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,14 +31,17 @@ export default async function QrListPage({
   const search = typeof sp.search === "string" ? sp.search : undefined;
   const status = (typeof sp.status === "string" ? sp.status : undefined) as
     | "active" | "paused" | "expired" | "draft" | "archived" | undefined;
+  const campaignId = typeof sp.campaignId === "string" ? sp.campaignId : undefined;
   const sort = (typeof sp.sort === "string" ? sp.sort : "createdAt") as
-    | "createdAt" | "name" | "expiresAt";
+    | "createdAt" | "name" | "expiresAt" | "scanCount";
   const order = (typeof sp.order === "string" ? sp.order : "desc") as "asc" | "desc";
   const page = parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1;
 
   const { items, total, pageSize } = await listQr(getDb(), id, {
-    search, status, sort, order, page, pageSize: 20,
+    search, status, campaignId, sort, order, page, pageSize: 20,
   });
+
+  const { campaigns } = await listCampaigns(getDb(), id, { limit: 100 });
 
   return (
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
@@ -64,6 +67,8 @@ export default async function QrListPage({
         canWrite={canWrite}
         currentSearch={search ?? ""}
         currentStatus={status ?? ""}
+        currentCampaignId={campaignId ?? ""}
+        campaigns={campaigns}
         currentSort={sort}
         currentOrder={order}
       />
