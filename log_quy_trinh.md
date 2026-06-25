@@ -420,3 +420,77 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 
 **Campaign module (8H) hoàn tất 100%:** schema, core, API, UI list, UI detail, UI report, tests.
 **Commit:** `6136860`
+
+## 2026-06-19 — Auth UX Polish
+
+**Task:** Cải thiện UX cho auth pages — rate-limit countdown, attempts remaining, password visibility toggle.
+
+| Commit | Nội dung |
+|---|---|
+| `1346fa8` | Countdown timer on rate-limited login |
+| `86587d3` | Format rate-limit countdown as mm:ss |
+| `47ea765` | Show attempts remaining + password show/hide toggle |
+| `bbb2eac` | Fix breadcrumb on workspace settings page |
+
+- **Files:** Auth UI components (login page), AppSidebar breadcrumb
+- **Tests:** TypeScript compile + dev server build pass
+
+## 2026-06-21 — Campaign Create Form (branch feat/campaign-create-form)
+
+**Task:** Build "Tạo chiến dịch" (Create Campaign) page — multi-section form with sticky summary sidebar.
+
+**SDD tracking:** `.superpowers/sdd/progress.md` — 7 tasks, ALL COMPLETE.
+
+| Commit | Task | Nội dung |
+|---|---|---|
+| `332f533` | Task 1 | DB: thêm objective, channels, kpi, owners vào campaigns + campaign_owners table |
+| `c1bb851` | Task 2 | qr-core: extend createCampaign với objective, channels, kpi, ownerIds |
+| `ee6d94b` | Task 3 | API: extend POST /campaigns nhận fields mới + attachQrIds |
+| `42e9234` | Task 4 | UI: Switch toggle component (apps/web/components/ui/switch.tsx) |
+| `84d448e` | Task 5 | Page: /campaigns/new server shell (auth guard) |
+| `0e92ba6` | Task 6 | Form: CreateCampaignForm (683 dòng) — 7 sections + sticky summary sidebar |
+| `e3e9c8b` | Task 7 | Link "Tạo chiến dịch" button → /new page |
+| `0475bb8` | Fix | Transaction wrappers, channels allowlist, owner membership validation |
+
+**Form sections:**
+1. Thông tin cơ bản (name + description)
+2. Mục tiêu (4 objective tiles: Nhận diện/Lead/Phản hồi/Bán hàng)
+3. Thời gian chạy (start/end date + no-limit toggle)
+4. Kênh phân phối (6 channel chips: In ấn/Tại quầy/Mạng XH/Email/Bao bì/Sự kiện)
+5. Chỉ tiêu KPI (metric selector + target number)
+6. Gắn mã QR (popover picker từ API data thật)
+7. Người phụ trách (owner chips + lead indicator + picker)
+
+**Files created:** 4 files (+ migration), **Files modified:** 3 files
+**Design reference:** `UI/qrcode/project/QR Campaign Create - standalone.html` (Claude Design handoff)
+**Branch:** feat/campaign-create-form (8 commits ahead of main)
+
+## 2026-06-25 — Merge campaign-create-form + WIP commits
+
+**Task:** Merge feat/campaign-create-form vào main + commit WIP changes (code quality).
+
+| Commit | Nội dung |
+|---|---|
+| `a4f9431` | **Merge** feat/campaign-create-form (8 commits, 0 conflicts, 9 files changed, +876/−64) |
+| `f333b09` | ESLint: migrate FlatCompat → direct next/core-web-vitals + typescript configs |
+| `72baafe` | Report export: wire report-export library thay placeholder, fix xlsx return type |
+| `4830ad6` | Change-plan: dynamic import() → top-level, MembershipError handling |
+| `557a95b` | Fix TS errors: getExportRows args, Blob type cast |
+
+**Verification:**
+- ✅ Typecheck: 8/8 packages pass
+- ✅ Build: Next.js build pass (all routes bao gồm /campaigns/new)
+- ✅ Tests: 202/202 pass (qr-core 38 + billing-core 34 + auth 60 + workspace 32)
+
+**Còn lại (untracked):** seed scripts, UI mock HTML files, campaign-create-form plan doc
+
+### Tổng test theo mốc (cập nhật)
+
+| Mốc | Tổng test pass |
+|---|---|
+| Redirect 8F xong | 67 |
+| Auth 8A xong | ~127 |
+| Workspace 8B xong | 167 |
+| QR core 8D xong | 205 |
+| Design system + Dashboard | 205 |
+| Campaigns 8H + Plan Change + Coupon xong | ~213+ |
