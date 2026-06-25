@@ -390,9 +390,32 @@ export const campaigns = pgTable(
     status: campaignStatus("status").notNull().default("draft"),
     startDate: timestamp("start_date", { withTimezone: true }),
     endDate: timestamp("end_date", { withTimezone: true }),
+    objective: text("objective"),
+    channels: text("channels").array(),
+    kpiMetric: text("kpi_metric"),
+    kpiTarget: integer("kpi_target"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("campaign_ws_idx").on(t.workspaceId)],
+);
+
+export const campaignOwners = pgTable(
+  "campaign_owners",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    isLead: boolean("is_lead").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("campaign_owner_uq").on(t.campaignId, t.userId),
+    index("campaign_owner_campaign_idx").on(t.campaignId),
+  ],
 );
 
 // ---------- QR core ----------

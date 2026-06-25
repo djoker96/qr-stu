@@ -24,11 +24,6 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("");
-  const [name, setName] = useState("");
-  const [desc, setDesc] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchCampaigns = useCallback(async () => {
@@ -50,35 +45,6 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
 
   useEffect(() => { fetchCampaigns(); }, [fetchCampaigns]);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setSubmitting(true);
-    try {
-      const body: Record<string, unknown> = {
-        name: name.trim(),
-        description: desc.trim() || undefined,
-        startDate: start || undefined,
-        endDate: end || undefined,
-      };
-      const res = await fetch(`/api/workspaces/${workspaceId}/campaigns`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "failed");
-      }
-      setName(""); setDesc(""); setStart(""); setEnd("");
-      await fetchCampaigns();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Tạo chiến dịch thất bại.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   const statusBadge = (s: Campaign["status"]) => {
     const map = {
       draft: { label: "Nháp", variant: "outline" as const },
@@ -91,15 +57,9 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={submit} className="rounded-[var(--radius)] border p-4 grid gap-3 sm:grid-cols-[2fr_2fr_1fr_1fr_auto]">
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên chiến dịch *" required />
-        <Input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả (tuỳ chọn)" />
-        <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-        <Button type="submit" disabled={submitting || !name.trim()}>
-          {submitting ? "Đang tạo..." : "Tạo"}
-        </Button>
-      </form>
+      <Link href={`/workspaces/${workspaceId}/campaigns/new`}>
+        <Button>Tạo chiến dịch</Button>
+      </Link>
 
       <div className="flex items-center gap-2">
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên..." className="max-w-xs" />

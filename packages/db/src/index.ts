@@ -1,10 +1,14 @@
 import { drizzle } from "drizzle-orm/postgres-js";
+import type { PgDatabase } from "drizzle-orm/pg-core";
+import type { PostgresJsQueryResultHKT } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema.ts";
 
 export { schema };
 
-export type Db = ReturnType<typeof drizzle<typeof schema>>;
+// Use PgDatabase as the base so transaction objects (PgTransaction extends PgDatabase)
+// are assignable to Db without requiring the $client property from PostgresJsDatabase.
+export type Db = PgDatabase<PostgresJsQueryResultHKT, typeof schema>;
 
 let _db: Db | null = null;
 
