@@ -45,6 +45,7 @@ interface WizardState {
   name: string;
   url: string;
   folder: string;
+  folderId: string;
   tags: string;
   expiry: boolean;
   password: boolean;
@@ -252,7 +253,26 @@ function Stepper({ step, onGo }: { step: Step; onGo: (s: Step) => void }) {
 }
 
 /* ─── Step 1: Content ─── */
-function StepContent({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p: Partial<WizardState>) => void; workspaceId: string }) {
+  const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
+  const [showFolderDrop, setShowFolderDrop] = useState(false);
+  const folderRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch(`/api/workspaces/${workspaceId}/folders`)
+      .then((r) => r.json())
+      .then((d) => { if (d.folders) setFolders(d.folders); })
+      .catch(() => {});
+  }, [workspaceId]);
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (folderRef.current && !folderRef.current.contains(e.target as Node)) setShowFolderDrop(false);
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, []);
+
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -324,12 +344,45 @@ function StepContent({ state, set }: { state: WizardState; set: (p: Partial<Wiza
               </div>
               <p className="text-[11.5px] text-muted-foreground">Có thể đổi link bất cứ lúc nào mà không tạo lại mã.</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
+	           <div className="grid grid-cols-2 gap-3">
+              <div className="relative flex flex-col gap-1.5">
                 <Label className="text-[13px]">Thư mục</Label>
-                <div className="flex h-9 items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px]">
-                  <span>{state.folder || "Nhà hàng"}</span>
-                  <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+                <div ref={folderRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowFolderDrop((v) => !v)}
+                    className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px] hover:border-ring"
+                  >
+                    <span className={state.folder ? "text-foreground" : "text-muted-foreground"}>
+                      {state.folder || "Chọn thư mục"}
+                    </span>
+                    <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  {showFolderDrop && (
+                    <div className="absolute z-50 mt-1 w-full max-h-[200px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md">
+                      <button
+                        type="button"
+                        onClick={() => { set({ folderId: "", folder: "" }); setShowFolderDrop(false); }}
+                        className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
+                      >
+                        {!state.folderId && <Check className="h-3.5 w-3.5 text-primary" />}
+                        {state.folderId && <span className="w-3.5" />}
+                        <span>Không có thư mục</span>
+                      </button>
+                      {folders.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => { set({ folderId: f.id, folder: f.name }); setShowFolderDrop(false); }}
+                          className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
+                        >
+                          {state.folderId === f.id && <Check className="h-3.5 w-3.5 text-primary" />}
+                          {state.folderId !== f.id && <span className="w-3.5" />}
+                          <span className="truncate">{f.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -754,6 +807,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     name: "",
     url: "",
     folder: "",
+    folderId: "",
     tags: "",
     expiry: false,
     password: false,
@@ -788,9 +842,10 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     setError("");
     try {
       const body = {
-        mode: "dynamic",
-        name: state.name || "Mã QR mới",
-        destination: state.url || "https://example.com",
+      mode: "dynamic",
+      name: state.name || "Ma QR moi",
+      destination: state.url || "https://example.com",
+      folderId: state.folderId || undefined,
       };
       const res = await fetch(`/api/workspaces/${workspaceId}/qr`, {
         method: "POST",
@@ -933,7 +988,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
       {/* wizard grid: content + preview */}
       <div className="grid items-start gap-5" style={{ gridTemplateColumns: "1fr 360px" }}>
         <div>
-          {state.step === 1 && <StepContent state={state} set={set} />}
+          {state.step === 1 && <StepContent state={state} set={set} workspaceId={workspaceId} />}
           {state.step === 2 && <StepDesign state={state} set={set} />}
           {state.step === 3 && <StepExport state={state} set={set} onDownload={downloadQr} />}
         </div>

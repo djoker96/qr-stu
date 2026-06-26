@@ -160,6 +160,7 @@ export interface ListOptions {
   dateFrom?: Date;
   dateTo?: Date;
   campaignId?: string;
+  folderId?: string;
   sort?: "createdAt" | "name" | "expiresAt" | "scanCount";
   order?: "asc" | "desc";
   page?: number;
@@ -179,6 +180,11 @@ export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}
     conds.push(isNull(schema.qrCodes.campaignId));
   } else if (opts.campaignId) {
     conds.push(eq(schema.qrCodes.campaignId, opts.campaignId));
+  }
+  if (opts.folderId === "none") {
+    conds.push(isNull(schema.qrCodes.folderId));
+  } else if (opts.folderId) {
+    conds.push(eq(schema.qrCodes.folderId, opts.folderId));
   }
   const where = and(...conds);
 

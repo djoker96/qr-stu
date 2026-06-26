@@ -6,3 +6,4 @@ export * from "./qr.ts";
 export * from "./destination.ts";
 export * from "./bulk.ts";
 export * from "./campaign.ts";
+export * from "./folder.ts";

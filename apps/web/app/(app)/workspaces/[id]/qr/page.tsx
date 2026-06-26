@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { listQr, listTags, listCampaigns, toPublicQr } from "@qr/qr-core";
+import { listQr, listTags, listFolders, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,6 +34,7 @@ export default async function QrListPage({
   const status = (typeof sp.status === "string" ? sp.status : undefined) as
     | "active" | "paused" | "expired" | "draft" | "archived" | undefined;
   const campaignId = typeof sp.campaignId === "string" ? sp.campaignId : undefined;
+  const folderId = typeof sp.folderId === "string" ? sp.folderId : undefined;
   const tag = typeof sp.tag === "string" ? sp.tag : undefined;
   const dateFrom = typeof sp.dateFrom === "string" ? sp.dateFrom : undefined;
   const dateTo = typeof sp.dateTo === "string" ? sp.dateTo : undefined;
@@ -43,14 +44,15 @@ export default async function QrListPage({
   const page = parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1;
 
   const { items, total, pageSize } = await listQr(getDb(), id, {
-    search, type, status, campaignId, sort, order, page, pageSize: 20, tag,
+    search, type, status, campaignId, folderId, sort, order, page, pageSize: 20, tag,
     dateFrom: dateFrom ? new Date(dateFrom) : undefined,
     dateTo: dateTo ? new Date(dateTo + "T23:59:59") : undefined,
   });
 
-  const [campaignsResult, tags] = await Promise.all([
+  const [campaignsResult, tags, folders] = await Promise.all([
     listCampaigns(getDb(), id, { limit: 100 }),
     listTags(getDb(), id),
+    listFolders(getDb(), id),
   ]);
   const { campaigns } = campaignsResult;
 
@@ -80,11 +82,13 @@ export default async function QrListPage({
         currentType={type ?? ""}
         currentStatus={status ?? ""}
         currentCampaignId={campaignId ?? ""}
+        currentFolderId={folderId ?? ""}
         currentTag={tag ?? ""}
         dateFrom={dateFrom ?? ""}
         dateTo={dateTo ?? ""}
         campaigns={campaigns}
         tags={tags}
+        folders={folders}
         currentSort={sort}
         currentOrder={order}
       />

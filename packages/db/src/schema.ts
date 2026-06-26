@@ -7,6 +7,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  varchar,
   pgEnum,
   uniqueIndex,
   index,
@@ -418,6 +419,21 @@ export const campaignOwners = pgTable(
   ],
 );
 
+// ---------- Folders (Phase 2) ----------
+export const folders = pgTable(
+  "folders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    parentId: uuid("parent_id"), // FK handled in migration SQL (self-ref)
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("folder_ws_idx").on(t.workspaceId)],
+);
+
 // ---------- QR core ----------
 export const qrCodes = pgTable(
   "qr_codes",
@@ -442,11 +458,15 @@ export const qrCodes = pgTable(
     passwordSalt: text("password_salt"),
     fallbackUrl: text("fallback_url"),
     campaignId: uuid("campaign_id").references(() => campaigns.id),
+    folderId: uuid("folder_id").references(() => folders.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("qr_ws_idx").on(t.workspaceId)],
+  (t) => [
+    index("qr_ws_idx").on(t.workspaceId),
+    index("qr_folder_idx").on(t.folderId),
+  ],
 );
 
 // dynamic QR đổi destination — bản ghi current + history
@@ -476,4 +496,47 @@ export const qrScanEvents = pgTable(
     scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("scan_qr_time_idx").on(t.qrId, t.scannedAt)],
+);
+
+// ---------- Files (Phase 2, 8L) ----------
+export const files = pgTable(
+  "files",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    qrId: uuid("qr_id").references(() => qrCodes.id, { onDelete: "set null" }),
+    originalName: text("original_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull(),
+    viewCount: integer("view_count").notNull().default(0),
+    downloadCount: integer("download_count").notNull().default(0),
+    passwordHash: text("password_hash"),
+    passwordSalt: text("password_salt"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("file_ws_idx").on(t.workspaceId)],
+);
+
+// ---------- Bulk Jobs (Phase 2) ----------
+export const bulkJobs = pgTable(
+  "bulk_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    status: text("status").notNull().default("pending"),
+    total: integer("total").notNull().default(0),
+    processed: integer("processed").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [index("bulk_job_ws_idx").on(t.workspaceId)],
 );

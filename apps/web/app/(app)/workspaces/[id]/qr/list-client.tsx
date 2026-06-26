@@ -298,6 +298,75 @@ function TypeDropdown({
   );
 }
 
+/* ─── Folder filter dropdown ─── */
+function FolderDropdown({
+  value, folders, onChange, onClose,
+}: {
+  value: string;
+  folders: Array<{ id: string; name: string }>;
+  onChange: (v: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 mt-1 min-w-[180px] max-h-[260px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md"
+    >
+      <button
+        type="button"
+        onClick={() => { onChange(""); onClose(); }}
+        className={cn(
+          "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+          !value && "font-semibold text-foreground",
+        )}
+      >
+        {!value && <Check className="h-3.5 w-3.5 text-primary" />}
+        {value && <span className="w-3.5" />}
+        <span>Tất cả</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => { onChange("none"); onClose(); }}
+        className={cn(
+          "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+          value === "none" && "font-semibold text-foreground",
+        )}
+      >
+        {value === "none" && <Check className="h-3.5 w-3.5 text-primary" />}
+        {value !== "none" && <span className="w-3.5" />}
+        <span className="text-muted-foreground">Không có thư mục</span>
+      </button>
+      {folders.length === 0 && (
+        <div className="px-3 py-2 text-[12px] text-muted-foreground">Chưa có thư mục</div>
+      )}
+      {folders.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          onClick={() => { onChange(f.id); onClose(); }}
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent",
+            value === f.id && "font-semibold text-foreground",
+          )}
+        >
+          {value === f.id && <Check className="h-3.5 w-3.5 text-primary" />}
+          {value !== f.id && <span className="w-3.5" />}
+          <span className="truncate">{f.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ─── Tags filter dropdown ─── */
 function TagsDropdown({
   value, tags, onChange, onClose,
@@ -561,11 +630,13 @@ export default function QrListClient({
   currentType,
   currentStatus,
   currentCampaignId,
+  currentFolderId,
   currentTag,
   dateFrom,
   dateTo,
   campaigns,
   tags,
+  folders,
   currentSort,
   currentOrder,
 }: {
@@ -579,11 +650,13 @@ export default function QrListClient({
   currentType: string;
   currentStatus: string;
   currentCampaignId: string;
+  currentFolderId: string;
   currentTag: string;
   dateFrom: string;
   dateTo: string;
   campaigns: Array<{ id: string; name: string }>;
   tags: string[];
+  folders: Array<{ id: string; name: string }>;
   currentSort: string;
   currentOrder: string;
 }) {
@@ -599,6 +672,7 @@ export default function QrListClient({
   const [showDateDrop, setShowDateDrop] = useState(false);
   const [showStatusDrop, setShowStatusDrop] = useState(false);
   const [showCampaignDrop, setShowCampaignDrop] = useState(false);
+  const [showFolderDrop, setShowFolderDrop] = useState(false);
   const [showSortDrop, setShowSortDrop] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -609,6 +683,7 @@ export default function QrListClient({
       type: currentType,
       status: currentStatus,
       campaignId: currentCampaignId,
+      folderId: currentFolderId,
       tag: currentTag,
       dateFrom: dateFrom,
       dateTo: dateTo,
@@ -643,6 +718,10 @@ export default function QrListClient({
 
   function handleCampaign(c: string) {
     pushParams({ campaignId: c, page: "1" });
+  }
+
+  function handleFolder(f: string) {
+    pushParams({ folderId: f, page: "1" });
   }
 
   function handleTag(t: string) {
@@ -766,11 +845,28 @@ export default function QrListClient({
           </div>
           <div className="relative">
             <FilterBtn
+              icon={Folder}
+              label="Thư mục"
+              active={!!currentFolderId}
+              count={currentFolderId ? 1 : 0}
+              onClick={() => { setShowFolderDrop((v) => !v); setShowTypeDrop(false); setShowTagDrop(false); setShowDateDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+            />
+            {showFolderDrop && (
+              <FolderDropdown
+                value={currentFolderId}
+                folders={folders}
+                onChange={handleFolder}
+                onClose={() => setShowFolderDrop(false)}
+              />
+            )}
+          </div>
+          <div className="relative">
+            <FilterBtn
               icon={Shapes}
               label="Loại"
               active={!!currentType}
               count={currentType ? 1 : 0}
-              onClick={() => { setShowTypeDrop((v) => !v); setShowTagDrop(false); setShowDateDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
+              onClick={() => { setShowTypeDrop((v) => !v); setShowTagDrop(false); setShowDateDrop(false); setShowFolderDrop(false); setShowStatusDrop(false); setShowCampaignDrop(false); setShowSortDrop(false); }}
             />
             {showTypeDrop && (
               <TypeDropdown
