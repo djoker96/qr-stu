@@ -7,3 +7,5 @@ export * from "./destination.ts";
 export * from "./bulk.ts";
 export * from "./campaign.ts";
 export * from "./folder.ts";
+export * from "./job.ts";
+export * from "./storage.ts";

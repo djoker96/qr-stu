@@ -548,36 +548,108 @@ function CampaignDropdown({
 
 /* ─── Bulk bar ─── */
 function BulkBar({
-  count, onClear, onBulkDelete, onBulkPause,
+  count, onClear, onBulkDelete, onBulkPause, onBulkArchive, onBulkTag,
 }: {
   count: number;
   onClear: () => void;
   onBulkDelete: () => void;
   onBulkPause: () => void;
+  onBulkArchive: () => void;
+  onBulkTag: (tags: string) => void;
 }) {
+  const [tagInput, setTagInput] = useState("");
+  const [showTagInput, setShowTagInput] = useState(false);
+
   if (count === 0) return null;
   return (
-    <div className="flex items-center gap-[10px] rounded-[var(--radius)] border border-primary/35 bg-primary/10 px-[14px] py-[9px] text-[13px]">
-      <span className="font-semibold text-primary/80 dark:text-primary">
-        {count} đã chọn
-      </span>
-      <span className="h-[18px] w-px bg-primary/30" />
-      <button type="button" onClick={onBulkPause} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
-        <Pause className="h-[14px] w-[14px]" /><span>Tạm dừng</span>
-      </button>
-      <button type="button" className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
-        <Tag className="h-[14px] w-[14px]" /><span>Gắn tag</span>
-      </button>
-      <button type="button" className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
-        <Download className="h-[14px] w-[14px]" /><span>Xuất</span>
-      </button>
-      <span className="flex-1" />
-      <button type="button" onClick={onBulkDelete} className="inline-flex items-center gap-1.5 text-destructive hover:text-destructive/80">
-        <Trash2 className="h-[14px] w-[14px]" /><span>Xoá</span>
-      </button>
-      <button type="button" onClick={onClear} className="ml-1 text-muted-foreground hover:text-foreground">
-        <X className="h-4 w-4" />
-      </button>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-[10px] rounded-[var(--radius)] border border-primary/35 bg-primary/10 px-[14px] py-[9px] text-[13px]">
+        <span className="font-semibold text-primary/80 dark:text-primary">
+          {count} đã chọn
+        </span>
+        <span className="h-[18px] w-px bg-primary/30" />
+        <button type="button" onClick={onBulkPause} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+          <Pause className="h-[14px] w-[14px]" /><span>Tạm dừng</span>
+        </button>
+        <button type="button" onClick={onBulkArchive} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+          <FolderInput className="h-[14px] w-[14px]" /><span>Lưu trữ</span>
+        </button>
+        <button type="button" onClick={() => setShowTagInput((v) => !v)} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+          <Tag className="h-[14px] w-[14px]" /><span>Gắn tag</span>
+        </button>
+        <button type="button" className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
+          <Download className="h-[14px] w-[14px]" /><span>Xuất</span>
+        </button>
+        <span className="flex-1" />
+        <button type="button" onClick={onBulkDelete} className="inline-flex items-center gap-1.5 text-destructive hover:text-destructive/80">
+          <Trash2 className="h-[14px] w-[14px]" /><span>Xoá</span>
+        </button>
+        <button type="button" onClick={onClear} className="ml-1 text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {showTagInput && (
+        <div className="flex items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-[14px] py-[7px]">
+          <input
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            placeholder="Nhập tag, cách nhau bằng dấu phẩy..."
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            autoFocus
+          />
+          <button
+            type="button"
+            onClick={() => { onBulkTag(tagInput); setTagInput(""); setShowTagInput(false); }}
+            disabled={!tagInput.trim()}
+            className="text-[12px] font-medium text-primary hover:text-primary/80 disabled:text-muted-foreground"
+          >
+            Áp dụng
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── BulkProgress ─── */
+function BulkProgress({ status, onDismiss }: { status: string | null; onDismiss: () => void }) {
+  if (!status) return null;
+  const isProcessing = status === "pending" || status === "processing";
+  const isFailed = status === "failed";
+  const isDone = status === "completed";
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-[var(--radius)] border px-[14px] py-[9px] text-[13px]",
+        isProcessing && "border-primary/30 bg-primary/5",
+        isFailed && "border-destructive/40 bg-destructive/10 text-destructive",
+        isDone && "border-success/40 bg-success/10 text-success",
+      )}
+    >
+      {isProcessing && (
+        <>
+          <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+          <span>Đang xử lý hàng loạt…</span>
+        </>
+      )}
+      {isFailed && (
+        <>
+          <span className="font-semibold">Thất bại</span>
+          <span className="text-muted-foreground">Có lỗi xảy ra trong quá trình xử lý.</span>
+        </>
+      )}
+      {isDone && (
+        <>
+          <Check className="h-4 w-4" />
+          <span className="font-semibold">Hoàn thành</span>
+        </>
+      )}
+      {(isDone || isFailed) && (
+        <button type="button" onClick={onDismiss} className="ml-auto text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -761,28 +833,69 @@ export default function QrListClient({
     }
   }
 
-  async function bulkDelete() {
-    if (!confirm(`Xoá ${selected.size} mã QR?`)) return;
-    await fetch(`/api/workspaces/${workspaceId}/qr/bulk`, {
-      method: "DELETE",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids: [...selected] }),
-    });
-    setSelected(new Set());
-    startTransition(() => router.refresh());
+  const [bulkJobId, setBulkJobId] = useState<string | null>(null);
+  const [bulkStatus, setBulkStatus] = useState<string | null>(null);
+
+  async function runBulkAction(action: string, tags?: string[]) {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    if (action === "delete" && !confirm(`Xoá ${ids.length} mã QR?`)) return;
+
+    setBulkJobId(null);
+    setBulkStatus("processing");
+
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/bulk`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: action, qrIds: ids, tags }),
+      });
+      const data = await res.json();
+      if (data.job) {
+        setBulkJobId(data.job.id);
+        setBulkStatus(data.job.status);
+        if (data.job.status === "completed" || data.job.status === "failed") {
+          setSelected(new Set());
+          setTimeout(() => { setBulkJobId(null); setBulkStatus(null); }, 2000);
+          startTransition(() => router.refresh());
+          return;
+        }
+        // Poll if still processing
+        pollJob(data.job.id);
+      }
+    } catch {
+      setBulkStatus("failed");
+      setTimeout(() => setBulkStatus(null), 3000);
+    }
   }
 
-  async function bulkPause() {
-    for (const id of selected) {
-      await fetch(`/api/workspaces/${workspaceId}/qr/${id}/status`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: "paused" }),
-      });
+  async function pollJob(jobId: string) {
+    const maxAttempts = 30;
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try {
+        const res = await fetch(`/api/workspaces/${workspaceId}/bulk/${jobId}`);
+        const data = await res.json();
+        if (data.job) {
+          setBulkStatus(data.job.status);
+          if (data.job.status === "completed" || data.job.status === "failed") {
+            setSelected(new Set());
+            setTimeout(() => { setBulkJobId(null); setBulkStatus(null); }, 3000);
+            startTransition(() => router.refresh());
+            return;
+          }
+        }
+      } catch {
+        break;
+      }
     }
-    setSelected(new Set());
-    startTransition(() => router.refresh());
+    setBulkStatus(null);
+    setBulkJobId(null);
   }
+
+  const bulkDelete = () => runBulkAction("delete");
+  const bulkPause = () => runBulkAction("pause");
+  const bulkArchive = () => runBulkAction("archive");
 
   const sortLabel = SORT_OPTIONS.find(
     (o) => o.sort === currentSort && o.order === currentOrder,
@@ -956,7 +1069,10 @@ export default function QrListClient({
         onClear={() => setSelected(new Set())}
         onBulkDelete={bulkDelete}
         onBulkPause={bulkPause}
+        onBulkArchive={bulkArchive}
+        onBulkTag={(tags) => runBulkAction("tag", tags.split(",").map((t) => t.trim()).filter(Boolean))}
       />
+      <BulkProgress status={bulkStatus} onDismiss={() => { setBulkJobId(null); setBulkStatus(null); }} />
 
       {/* TABLE VIEW */}
       {view === "table" && (

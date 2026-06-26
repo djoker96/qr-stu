@@ -59,6 +59,10 @@ interface WizardState {
   gradient: boolean;
   fmt: string;
   size: string;
+  fileId: string;
+  fileName: string;
+  fileUploading: boolean;
+  fileError: string;
 }
 
 /* ─── constants ─── */
@@ -252,6 +256,93 @@ function Stepper({ step, onGo }: { step: Step; onGo: (s: Step) => void }) {
   );
 }
 
+/* ─── FileUploader ─── */
+function FileUploader({ workspaceId, state, set }: { workspaceId: string; state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 10MB check
+    if (file.size > 10 * 1024 * 1024) {
+      set({ fileError: `Tệp vượt quá 10MB (${(file.size / 1024 / 1024).toFixed(1)}MB)` });
+      return;
+    }
+
+    setUploading(true);
+    set({ fileError: "", fileId: "", fileName: file.name });
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/workspaces/${workspaceId}/files`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.file) {
+        set({ fileId: data.file.id, fileName: data.file.originalName });
+      } else {
+        set({ fileError: data.error ?? "Tải lên thất bại", fileId: "", fileName: "" });
+      }
+    } catch {
+      set({ fileError: "Không thể kết nối máy chủ.", fileId: "", fileName: "" });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <input
+        ref={fileInputRef}
+        type="file"
+        onChange={handleFile}
+        className="hidden"
+        accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv"
+      />
+      {!state.fileId && !uploading && (
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="flex cursor-pointer flex-col items-center gap-2 rounded-[var(--radius)] border-2 border-dashed border-border bg-card px-4 py-6 text-[13px] text-muted-foreground transition-all hover:border-primary hover:text-primary"
+        >
+          <Upload className="h-6 w-6" />
+          <span className="font-medium">Nhấn để chọn tệp</span>
+          <span className="text-[11.5px]">PDF, hình ảnh, tài liệu (tối đa 10MB)</span>
+        </button>
+      )}
+      {uploading && (
+        <div className="flex items-center gap-2 rounded-[var(--radius)] border border-primary/30 bg-primary/5 px-4 py-3">
+          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+          <span className="text-[13px] text-muted-foreground">Đang tải lên…</span>
+        </div>
+      )}
+      {state.fileId && !uploading && (
+        <div className="flex items-center gap-3 rounded-[var(--radius)] border border-success/40 bg-success/10 px-4 py-3">
+          <File className="h-5 w-5 text-success" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium">{state.fileName}</p>
+            <p className="text-[11.5px] text-muted-foreground">Đã tải lên thành công</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { set({ fileId: "", fileName: "" }); }}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      {state.fileError && (
+        <p className="text-[12px] text-destructive">{state.fileError}</p>
+      )}
+    </div>
+  );
+}
+
 /* ─── Step 1: Content ─── */
 function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p: Partial<WizardState>) => void; workspaceId: string }) {
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
@@ -331,19 +422,33 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                 placeholder="Menu quán Q3"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[13px]">Link đích</Label>
-              <div className="relative">
-                <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={state.url}
-                  onChange={(e) => set({ url: e.target.value })}
-                  placeholder="https://maycoffee.vn/menu"
-                  className="pl-9"
+            {state.type === "file" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Tệp tin</Label>
+                <FileUploader
+                  workspaceId={workspaceId}
+                  state={state}
+                  set={set}
                 />
+                <p className="text-[11.5px] text-muted-foreground">
+                  Tải lên tệp PDF, hình ảnh hoặc tài liệu. QR sẽ trỏ đến tệp này.
+                </p>
               </div>
-              <p className="text-[11.5px] text-muted-foreground">Có thể đổi link bất cứ lúc nào mà không tạo lại mã.</p>
-            </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Link đích</Label>
+                <div className="relative">
+                  <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="https://maycoffee.vn/menu"
+                    className="pl-9"
+                  />
+                </div>
+                <p className="text-[11.5px] text-muted-foreground">Có thể đổi link bất cứ lúc nào mà không tạo lại mã.</p>
+              </div>
+            )}
 	           <div className="grid grid-cols-2 gap-3">
               <div className="relative flex flex-col gap-1.5">
                 <Label className="text-[13px]">Thư mục</Label>
@@ -821,6 +926,10 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     gradient: false,
     fmt: "png",
     size: "1024",
+    fileId: "",
+    fileName: "",
+    fileUploading: false,
+    fileError: "",
   });
 
   function set(partial: Partial<WizardState>) {
@@ -841,11 +950,21 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     setLoading(true);
     setError("");
     try {
+      const isFile = state.type === "file";
+      const destination = isFile
+        ? `/api/files/${state.fileId}`
+        : state.url || "https://example.com";
+      if (isFile && !state.fileId) {
+        setError("Vui lòng tải lên tệp tin trước khi tạo QR.");
+        setLoading(false);
+        return;
+      }
       const body = {
       mode: "dynamic",
-      name: state.name || "Ma QR moi",
-      destination: state.url || "https://example.com",
+      name: state.name || (isFile ? state.fileName : "Ma QR moi"),
+      destination,
       folderId: state.folderId || undefined,
+      ...(isFile ? { contentType: "file", content: { fileId: state.fileId, fileName: state.fileName } } : {}),
       };
       const res = await fetch(`/api/workspaces/${workspaceId}/qr`, {
         method: "POST",

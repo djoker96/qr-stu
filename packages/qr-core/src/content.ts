@@ -8,9 +8,10 @@ export type ContentType =
   | "sms"
   | "email"
   | "wifi"
-  | "vcard";
+  | "vcard"
+  | "file";
 
-const SUPPORTED: ContentType[] = ["url", "text", "phone", "sms", "email", "wifi", "vcard"];
+const SUPPORTED: ContentType[] = ["url", "text", "phone", "sms", "email", "wifi", "vcard", "file"];
 
 export class UnsupportedContentTypeError extends Error {
   constructor(public contentType: string) {
@@ -104,6 +105,12 @@ export function encodeContent(contentType: string, fields: ContentFields): strin
       if (email) lines.push(`EMAIL:${esc(email)}`);
       lines.push("END:VCARD");
       return lines.join("\n");
+    }
+    case "file": {
+      // For dynamic QR, the content is the file serve URL
+      const fileId = str(fields, "fileId");
+      const fileName = str(fields, "fileName", false);
+      return `/api/files/${fileId}${fileName ? `?name=${encodeURIComponent(fileName)}` : ""}`;
     }
   }
 }
