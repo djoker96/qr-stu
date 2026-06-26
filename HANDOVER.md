@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-06-25. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-06-26. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -34,7 +34,7 @@ Tài liệu output theo thứ tự đọc:
 - Monorepo **Bun workspaces**: `apps/*` + `packages/*`.
 - **Next.js 16** (App Router) fullstack — `apps/web`.
 - **Cloudflare Workers** edge redirect — `apps/redirect`.
-- **Postgres + Drizzle ORM** — `packages/db` (15 bảng, 8 migrations, tiền = integer minor unit VND).
+- **Postgres + Drizzle ORM** — `packages/db` (18 bảng, 9 migrations, tiền = integer minor unit VND).
 - **Redis** cache/queue. Payment: **VNPAY/MoMo/ZaloPay** (Stripe out-of-scope MVP).
 - QR render: `packages/qr` (`qrcode`).
 
@@ -122,8 +122,11 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | **Admin panel 8P/8Q** (`apps/web`) | ✅ 16 test — stats, users, workspaces, billing override; guard requireAdmin() luôn đọc DB |
 | **Auth UX polish** | ✅ countdown timer rate-limit, attempts remaining, password show/hide toggle, breadcrumb fix |
 | **Security fixes (code review)** | ✅ critical: lifecycle subscriptionId, webhook billingCycle, allowedTiers whitelist; important: campaign validation, lazy getDb |
+| **Phase 2: Folder** (`packages/qr-core` + `apps/web`) | ✅ schema folders + folderId on qr_codes, CRUD (createFolder/listFolders/getFolder/updateFolder/deleteFolder), moveQrToFolder/bulkMoveQrToFolder, API routes GET/POST/PATCH/DELETE, FolderDropdown filter in QR list, folder picker in wizard |
+| **Phase 2: Bulk queue** (`packages/qr-core` + `apps/web`) | ✅ job abstraction (createJob/processJob/getJob) with DB-backed bulk_jobs, API routes POST create + GET poll, BulkBar UI with pause/archive/tag/delete, BulkProgress component |
+| **Phase 2: File QR (8L)** (`packages/qr-core` + `apps/web`) | ✅ ContentType "file" support, local filesystem storage service (swap-ready for S3), POST file upload (multipart/base64 10MB), GET file serve with view count, wizard file upload UI |
 
-### Tổng quan test toàn repo (06-2025)
+### Tổng quan test toàn repo (06-2026)
 ```
 packages/auth:         60 pass
 packages/workspace:    32 pass
@@ -150,20 +153,28 @@ Tổng:                 ~213+ pass
 ### Ngay (không cần creds)
 1. **Commit seed scripts** — `scripts/seed-demo-account.ts`, `scripts/seed-demo-campaigns.ts` đang untracked, hữu ích cho demo.
 2. **Process UI mock files** — `UI/qrcode/project/QR Campaign Create - standalone.html` và `QR Campaigns - standalone.html` là Claude Design handoff files — có thể commit vào `UI/` để tham khảo sau.
-3. **Cập nhật SDD progress** — `.superpowers/sdd/progress.md` cần đánh dấu campaign-create-form đã merge.
+3. **Apply DB migration 0009** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate` để tạo folders/files/bulk_jobs tables.
 4. **Nợ UI QR Wizard** — logo upload thật, download thật (step 2 + step 3 hiện là placeholder).
-5. **Nợ QR List** — thêm campaign filter, scan count sort (đã defer từ 8G).
+5. **File QR storage: S3/R2** — thay local filesystem bằng S3-compatible storage (hiện dùng `createLocalStorage()` trong `packages/qr-core/src/storage.ts`).
+6. **File QR security** — password protection, expiry date enforcement, file replacement.
+7. **Bulk queue: async worker** — hiện xử lý inline, có thể tách thành background worker cho job >100 QR.
 
 ### Khi có creds / hạ tầng
-6. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
-7. **Redirect deploy CF** — KV/Queue/CacheSync REST → đo p95 → `/ship`.
-8. **CP5 `/ship` full** — ResendEmailSender, Turnstile, Google OAuth, Redis thật.
+8. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
+9. **Redirect deploy CF** — KV/Queue/CacheSync REST → đo p95 → `/ship`.
+10. **CP5 `/ship` full** — ResendEmailSender, Turnstile, Google OAuth, Redis thật.
+
+### Phase 3 (kế tiếp)
+```
+Landing page builder, API keys + public API, webhooks, geo/device targeting,
+A/B testing, white-label, custom domain.
+```
 
 ### Thứ tự dependency MVP
 ```
 Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) → Scan pipeline(✅)
-→ Analytics(✅) → Billing(✅ logic) → Admin(✅) → **MVP UI hoàn chỉnh**
-→ Còn lại: Billing adapter + Redirect deploy + CP5 ship (cần creds)
+→ Analytics(✅) → Billing(✅ logic) → Admin(✅) → **Phase 2 hoàn chỉnh**
+→ Còn lại: S3 storage, Billing adapter, Redirect deploy + CP5 ship (cần creds)
 ```
 
 ---
@@ -181,9 +192,11 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 
 ## 9. Git
 - Repo **local-only** (không remote) tại project root. `agent-skills/`, `node_modules`, `next-env.d.ts` gitignored.
-- **94 commits** (2026-06-14 → 2026-06-25, 1 author). 2 branches: `main` + `feat/campaign-create-form` (đã merge).
+- **96 commits** (2026-06-14 → 2026-06-26, 1 author). Branch: `main`.
 - Git history gần nhất (main → cũ):
   ```
+  5f255ca feat(phase2): Bulk queue + File QR (8L) — complete remaining Phase 2 features
+  a89d4e5 feat(phase2): Folder feature — schema, CRUD, API, filter UI, wizard integration
   557a95b fix(api): resolve TS type errors in report-export route
   4830ad6 refactor(billing): replace dynamic imports in change-plan route
   72baafe refactor(api): wire report-export library in export route
