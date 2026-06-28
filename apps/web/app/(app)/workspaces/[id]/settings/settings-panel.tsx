@@ -359,9 +359,11 @@ function WorkspaceSection({
 function SecuritySection({
   sessions: initSessions,
   onToast,
+  workspaceId,
 }: {
   sessions: Session[];
   onToast: (m: string) => void;
+  workspaceId: string;
 }) {
   const [sessions, setSessions] = useState(initSessions);
 
@@ -533,11 +535,141 @@ function SecuritySection({
           )}
         </CardContent>
       </Card>
+
+      {/* SSO / Single Sign-On */}
+      <SsoSection workspaceId={workspaceId} onToast={onToast} />
     </div>
   );
 }
 
-/* ─── notifications section ─── */
+/* ─── SSO section ─── */
+
+/* ─── SSO section ─── */
+
+function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const [providers, setProviders] = useState<Array<{ id: string; label: string; providerType: string; status: string; issuer: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ label: "", issuer: "", clientId: "", clientSecret: "", providerType: "oidc" });
+
+  useEffect(() => {
+    fetch(`/api/workspaces/${workspaceId}/sso`)
+      .then((r) => r.json())
+      .then((data) => setProviders(data.providers ?? []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [workspaceId]);
+
+  async function handleCreate() {
+    if (!form.label || !form.issuer || !form.clientId || !form.clientSecret) {
+      onToast("Vui lòng điền đầy đủ thông tin.");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/sso`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error("Failed to create SSO provider");
+      const data = await res.json();
+      setProviders((prev) => [...prev, { id: data.provider.id, label: data.provider.label, providerType: data.provider.providerType, status: data.provider.status, issuer: data.provider.issuer }]);
+      setShowForm(false);
+      setForm({ label: "", issuer: "", clientId: "", clientSecret: "", providerType: "oidc" });
+      onToast("Đã thêm SSO provider.");
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to create");
+    }
+  }
+
+  async function handleDelete(providerId: string, providerLabel: string) {
+    if (!confirm(`Xóa SSO provider "${providerLabel}"?`)) return;
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/sso/${providerId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete");
+      setProviders((prev) => prev.filter((p) => p.id !== providerId));
+      onToast(`Đã xóa SSO provider "${providerLabel}".`);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to delete");
+    }
+  }
+
+  async function toggleStatus(providerId: string, currentStatus: string) {
+    const newStatus = currentStatus === "active" ? "paused" : "active";
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/sso/${providerId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      setProviders((prev) => prev.map((p) => p.id === providerId ? { ...p, status: newStatus } : p));
+      onToast(`SSO provider ${newStatus === "active" ? "đã bật" : "đã tắt"}.`);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to update");
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            SSO / Single Sign-On
+          </CardTitle>
+          <Button variant="outline" size="sm" onClick={() => setShowForm(!showForm)}>
+            {showForm ? "Huỷ" : <><Plus className="size-3.5 mr-1" /> Thêm OIDC</>}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {showForm && (
+          <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+            <input className="w-full rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Tên hiển thị (VD: Microsoft Entra ID)" value={form.label} onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))} />
+            <input className="w-full rounded border px-2.5 py-1.5 text-sm bg-background font-mono" placeholder="Issuer URL (VD: https://login.microsoftonline.com/.../v2.0)" value={form.issuer} onChange={(e) => setForm((p) => ({ ...p, issuer: e.target.value }))} />
+            <div className="flex gap-2">
+              <input className="flex-1 rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Client ID" value={form.clientId} onChange={(e) => setForm((p) => ({ ...p, clientId: e.target.value }))} />
+              <input className="flex-1 rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Client Secret" type="password" value={form.clientSecret} onChange={(e) => setForm((p) => ({ ...p, clientSecret: e.target.value }))} />
+            </div>
+            <Button size="sm" onClick={handleCreate}>Thêm</Button>
+          </div>
+        )}
+
+        {loading ? (
+          <p className="text-[13px] text-muted-foreground">Đang tải...</p>
+        ) : providers.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">Chưa có SSO provider nào. Thêm OIDC provider để bật đăng nhập một lần.</p>
+        ) : (
+          <div className="space-y-2">
+            {providers.map((p) => (
+              <div key={p.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] font-medium">{p.label}</p>
+                  <p className="text-[11px] text-muted-foreground font-mono truncate">{p.issuer}</p>
+                </div>
+                <Badge className={p.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"}>
+                  {p.status === "active" ? "Đang bật" : "Đã tắt"}
+                </Badge>
+                <Button variant="ghost" size="sm" className="text-[11px]" onClick={() => toggleStatus(p.id, p.status)}>
+                  {p.status === "active" ? "Tắt" : "Bật"}
+                </Button>
+                <Button variant="ghost" size="sm" className="text-destructive text-[11px]" onClick={() => handleDelete(p.id, p.label)}>
+                  Xoá
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {providers.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            Login URL: <code className="font-mono bg-muted px-1 rounded">{typeof window !== "undefined" ? window.location.origin : ""}/api/auth/sso/&lt;providerId&gt;</code>
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 interface NotifToggle {
   id: string;
@@ -833,14 +965,97 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
   const [connected, setConnected] = useState<Record<string, boolean>>(
     Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.connected])),
   );
+  const [connConfigs, setConnConfigs] = useState<Record<string, { id: string; label: string }>>({});
+  const [loading, setLoading] = useState(true);
+  const [connectDialog, setConnectDialog] = useState<string | null>(null); // provider id
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [showCreate, setShowCreate] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
   const [creating, setCreating] = useState(false);
   const [createdKey, setCreatedKey] = useState<CreatedKeyResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Fetch real integration connections
+  useEffect(() => {
+    fetch(`/api/workspaces/${workspaceId}/integrations`)
+      .then((r) => r.json())
+      .then((data) => {
+        const conns = (data.connections ?? []) as Array<{ provider: string; id: string; label: string }>;
+        const status: Record<string, boolean> = {};
+        const configs: Record<string, { id: string; label: string }> = {};
+        for (const c of conns) {
+          status[c.provider] = true;
+          configs[c.provider] = { id: c.id, label: c.label };
+        }
+        setConnected((prev) => ({ ...prev, ...status }));
+        setConnConfigs(configs);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [workspaceId]);
+
+  async function connectIntegration(provider: string) {
+    if (provider === "gsheets") {
+      try {
+        const res = await fetch(`/api/workspaces/${workspaceId}/integrations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider, label: "Google Sheets" }),
+        });
+        if (!res.ok) throw new Error("Failed to create connection");
+        const data = await res.json();
+        window.location.href = `/api/integrations/google-sheets?workspaceId=${workspaceId}&connId=${data.connection.id}`;
+      } catch (e) {
+        onToast(e instanceof Error ? e.message : "Failed to connect");
+      }
+      return;
+    }
+    setConnectDialog(provider);
+    setWebhookUrl("");
+  }
+
+  async function confirmWebhookConnect() {
+    if (!connectDialog || !webhookUrl.trim()) return;
+    setConnecting(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/integrations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: connectDialog,
+          label: INTEGRATIONS.find((i) => i.id === connectDialog)?.name ?? connectDialog,
+          webhookUrl: webhookUrl.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to connect");
+      const data = await res.json();
+      setConnected((prev) => ({ ...prev, [connectDialog]: true }));
+      setConnConfigs((prev) => ({ ...prev, [connectDialog]: { id: data.connection.id, label: data.connection.label } }));
+      setConnectDialog(null);
+      onToast(`Da ket noi ${INTEGRATIONS.find((i) => i.id === connectDialog)?.name}.`);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to connect");
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function disconnectIntegration(provider: string) {
+    const config = connConfigs[provider];
+    if (!config) return;
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/integrations/${config.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to disconnect");
+      setConnected((prev) => ({ ...prev, [provider]: false }));
+      setConnConfigs((prev) => { const c = { ...prev }; delete c[provider]; return c; });
+      onToast(`Da ngat ket noi ${INTEGRATIONS.find((i) => i.id === provider)?.name}.`);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to disconnect");
+    }
+  }
 
   const fetchKeys = useCallback(async () => {
     try {
@@ -960,18 +1175,48 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                   variant={isOn ? "outline" : "default"}
                   size="sm"
                   className="shrink-0"
+                  disabled={loading}
                   onClick={() => {
-                    setConnected((p) => ({ ...p, [intg.id]: !isOn }));
-                    onToast(isOn ? `Đã ngắt kết nối ${intg.name}.` : `Đã kết nối ${intg.name}.`);
+                    if (isOn) {
+                      disconnectIntegration(intg.id);
+                    } else {
+                      connectIntegration(intg.id);
+                    }
                   }}
                 >
-                  {isOn ? "Ngắt kết nối" : "Kết nối"}
+                  {loading ? "..." : isOn ? "Ngắt kết nối" : "Kết nối"}
                 </Button>
               </div>
             );
           })}
         </CardContent>
       </Card>
+
+      {/* Webhook connect dialog */}
+      {connectDialog && (
+        <Card className="border-primary/40">
+          <CardContent className="pt-4">
+            <p className="text-[13px] font-medium mb-2">
+              Nhập Webhook URL cho {INTEGRATIONS.find((i) => i.id === connectDialog)?.name}
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                className="flex-1 rounded-lg border px-3 py-1.5 text-sm bg-background font-mono"
+                placeholder="https://hooks.example.com/..."
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") confirmWebhookConnect(); }}
+              />
+              <Button size="sm" onClick={confirmWebhookConnect} disabled={connecting || !webhookUrl.trim()}>
+                {connecting ? "Đang kết nối..." : "Kết nối"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConnectDialog(null)} disabled={connecting}>
+                <X className="size-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* API keys */}
       <Card className="overflow-hidden p-0">
@@ -1323,6 +1568,7 @@ export default function SettingsPanel({
           <SecuritySection
             sessions={sessions}
             onToast={toast.show}
+            workspaceId={workspaceId}
           />
         )}
         {tab === "notifications" && <NotificationsSection onToast={toast.show} />}

@@ -155,6 +155,11 @@ export default function LoginPage() {
             <Link className="text-primary" href="/reset">Quên mật khẩu?</Link>
             <Link className="text-primary" href="/api/auth/oauth/google">Đăng nhập với Google</Link>
           </div>
+          <div className="mt-3 pt-3 border-t text-center">
+            <p className="text-[12px] text-muted-foreground">
+              Doanh nghiệp? <Link href="/contact" className="text-primary font-medium">Đăng nhập SSO</Link>
+            </p>
+          </div>
         </CardContent>
       </Card>
     </main>
