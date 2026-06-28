@@ -551,31 +551,36 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                         <div className="flex items-center gap-2">
                           <Input
                             placeholder="Tên thư mục mới..."
-                            className="h-8 text-[12px]"
+                            className="h-8 text-[12px] flex-1"
                             value={state.newFolderName ?? ""}
                             onChange={(e) => set({ newFolderName: e.target.value })}
-                            onKeyDown={async (e) => {
-                              if (e.key === "Enter" && state.newFolderName?.trim()) {
-                                try {
-                                  const res = await fetch(`/api/workspaces/${workspaceId}/folders`, {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ name: state.newFolderName.trim() }),
-                                  });
-                                  if (res.ok) {
-                                    const data = await res.json();
-                                    set({ folderId: data.id, folder: state.newFolderName.trim(), newFolderName: "" });
-                                    setShowFolderDrop(false);
-                                    // Refresh folder list
-                                    fetch(`/api/workspaces/${workspaceId}/folders`)
-                                      .then((r) => r.json())
-                                      .then((d) => { if (d.folders) setFolders(d.folders); })
-                                      .catch(() => {});
-                                  }
-                                } catch {}
-                              }
-                            }}
                           />
+                          <Button
+                            size="sm"
+                            className="h-8 shrink-0"
+                            disabled={!state.newFolderName?.trim()}
+                            onClick={async () => {
+                              if (!state.newFolderName?.trim()) return;
+                              try {
+                                const res = await fetch(`/api/workspaces/${workspaceId}/folders`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ name: state.newFolderName.trim() }),
+                                });
+                                if (res.ok) {
+                                  const data = await res.json();
+                                  set({ folderId: data.id, folder: state.newFolderName.trim(), newFolderName: "" });
+                                  setShowFolderDrop(false);
+                                  fetch(`/api/workspaces/${workspaceId}/folders`)
+                                    .then((r) => r.json())
+                                    .then((d) => { if (d.folders) setFolders(d.folders); })
+                                    .catch(() => {});
+                                }
+                              } catch {}
+                            }}
+                          >
+                            Tạo
+                          </Button>
                         </div>
                       </div>
                     </div>
