@@ -1,6 +1,8 @@
-import QrWizard from "./wizard";
+import dynamic from "next/dynamic";
 
-export const dynamic = "force-dynamic";
+const QrWizard = dynamic(() => import("./wizard"), {
+  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+});
 
 export default function NewQrPage({ params }: { params: { id: string } }) {
   return <QrWizard workspaceId={params.id} />;

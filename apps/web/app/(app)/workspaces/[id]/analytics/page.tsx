@@ -3,7 +3,11 @@ import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getWorkspaceAnalytics } from "@/lib/analytics";
-import AnalyticsView from "./analytics-view";
+import dynamicImport from "next/dynamic";
+
+const AnalyticsView = dynamicImport(() => import("./analytics-view"), {
+  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+});
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

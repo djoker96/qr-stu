@@ -4,7 +4,11 @@ import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { getLimits, PLANS, type Tier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
-import BillingPanel from "./billing-panel.tsx";
+import dynamicImport from "next/dynamic";
+
+const BillingPanel = dynamicImport(() => import("./billing-panel.tsx"), {
+  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+});
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
