@@ -569,7 +569,8 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                                 });
                                 if (res.ok) {
                                   const data = await res.json();
-                                  set({ folderId: data.id, folder: state.newFolderName.trim(), newFolderName: "" });
+                                  const folder = data.folder || data;
+                                  set({ folderId: folder.id, folder: state.newFolderName.trim(), newFolderName: "" });
                                   setShowFolderDrop(false);
                                   fetch(`/api/workspaces/${workspaceId}/folders`)
                                     .then((r) => r.json())
