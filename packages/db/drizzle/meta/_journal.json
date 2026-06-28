@@ -57,6 +57,13 @@
       "when": 1781859927559,
       "tag": "0007_fuzzy_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1782634088284,
+      "tag": "0008_jazzy_puff_adder",
+      "breakpoints": true
     }
   ]
 }

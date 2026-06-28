@@ -56,6 +56,7 @@ interface WizardState {
   logo: boolean;
   logoDataUrl: string;
   cta: boolean;
+  ctaText: string;
   gradient: boolean;
   fmt: string;
   size: string;
@@ -114,6 +115,7 @@ function QrPreview({
   logo,
   logoDataUrl,
   cta,
+  ctaText,
 }: {
   data: string;
   fg: string;
@@ -121,6 +123,7 @@ function QrPreview({
   logo: boolean;
   logoDataUrl: string;
   cta: boolean;
+  ctaText: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
@@ -170,6 +173,14 @@ function QrPreview({
           style={{ color: fg }}
         >
           QUÉT MÃ
+        </span>
+      )}
+      {cta && ctaText && (
+        <span
+          className="pointer-events-none absolute bottom-2.5 left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
+          style={{ color: fg }}
+        >
+          {(ctaText || "QUÉT MÃ").toUpperCase()}
         </span>
       )}
     </div>
@@ -434,6 +445,57 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                   Tải lên tệp PDF, hình ảnh hoặc tài liệu. QR sẽ trỏ đến tệp này.
                 </p>
               </div>
+            ) : state.type === "text" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Nội dung văn bản</Label>
+                <textarea
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="Nhập nội dung văn bản..."
+                  className="min-h-[100px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring"
+                />
+                <p className="text-[11.5px] text-muted-foreground">Văn bản sẽ hiển thị khi quét QR.</p>
+              </div>
+            ) : state.type === "phone" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Số điện thoại</Label>
+                <Input
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="+84912345678"
+                  type="tel"
+                />
+                <p className="text-[11.5px] text-muted-foreground">QR sẽ mở ứng dụng gọi điện với số này.</p>
+              </div>
+            ) : state.type === "email" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Địa chỉ email</Label>
+                <Input
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="contact@example.com"
+                  type="email"
+                />
+                <p className="text-[11.5px] text-muted-foreground">QR sẽ mở ứng dụng email soạn thư mới.</p>
+              </div>
+            ) : state.type === "wifi" ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Tên mạng (SSID)</Label>
+                  <Input value={state.url} onChange={(e) => set({ url: e.target.value })} placeholder="Tên WiFi" />
+                </div>
+              </div>
+            ) : state.type === "vcard" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Nội dung liên hệ (vCard)</Label>
+                <textarea
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="BEGIN:VCARD&#10;FN:Nguyễn Văn A&#10;TEL:+84912345678&#10;END:VCARD"
+                  className="min-h-[100px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] font-mono outline-none focus:border-ring"
+                />
+                <p className="text-[11.5px] text-muted-foreground">Nhập nội dung vCard chuẩn. QR sẽ lưu thông tin liên hệ.</p>
+              </div>
             ) : (
               <div className="flex flex-col gap-1.5">
                 <Label className="text-[13px]">Link đích</Label>
@@ -442,7 +504,7 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                   <Input
                     value={state.url}
                     onChange={(e) => set({ url: e.target.value })}
-                    placeholder="https://maycoffee.vn/menu"
+                    placeholder="https://example.com"
                     className="pl-9"
                   />
                 </div>
@@ -658,6 +720,16 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
             checked={state.cta}
             onChange={() => set({ cta: !state.cta })}
           />
+          {state.cta && (
+            <div className="mt-2">
+              <Input
+                value={state.ctaText}
+                onChange={(e) => set({ ctaText: e.target.value })}
+                placeholder="Quét mã"
+                className="text-center"
+              />
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input
               ref={fileInputRef}
@@ -843,6 +915,7 @@ function PreviewPanel({
           logo={state.logo}
           logoDataUrl={state.logoDataUrl}
           cta={state.cta}
+          ctaText={state.ctaText}
         />
 
         <div className="mb-[14px] flex items-center gap-[7px] text-[12px] text-muted-foreground">
@@ -920,9 +993,10 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     fg: "#1a1a1a",
     bg: "#ffffff",
     pattern: 0,
-    logo: true,
+    logo: false,
     logoDataUrl: "",
-    cta: true,
+    cta: false,
+    ctaText: "Quét mã",
     gradient: false,
     fmt: "png",
     size: "1024",
