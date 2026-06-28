@@ -1131,13 +1131,22 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
         setLoading(false);
         return;
       }
-      const body = {
+      const body: Record<string, unknown> = {
       mode: "dynamic",
       name: state.name || (isFile ? state.fileName : "Ma QR moi"),
       destination,
       folderId: state.folderId || undefined,
       ...(isFile ? { contentType: "file", content: { fileId: state.fileId, fileName: state.fileName } } : {}),
       };
+      if (state.password && state.passwordValue) {
+        body.password = state.passwordValue;
+      }
+      if (state.expiry && state.expiryDate) {
+        body.expiresAt = state.expiryDate;
+      }
+      if (state.limit && state.scanLimit > 0) {
+        body.scanLimit = state.scanLimit;
+      }
       const res = await fetch(`/api/workspaces/${workspaceId}/qr`, {
         method: "POST",
         headers: { "content-type": "application/json" },
