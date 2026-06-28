@@ -48,8 +48,11 @@ interface WizardState {
   folderId: string;
   tags: string;
   expiry: boolean;
+  expiryDate: string;
   password: boolean;
+  passwordValue: string;
   limit: boolean;
+  scanLimit: number;
   fg: string;
   bg: string;
   pattern: PatternIdx;
@@ -64,6 +67,7 @@ interface WizardState {
   fileName: string;
   fileUploading: boolean;
   fileError: string;
+  newFolderName: string;
 }
 
 /* ─── constants ─── */
@@ -91,11 +95,13 @@ const QR_TYPES = [
 const FG_COLORS = ["#1a1a1a", "#3a5a40", "#1d4ed8", "#7c2d12", "#581c87", "#be123c"];
 const BG_COLORS = ["#ffffff", "#f4f4f5", "#ecfccb", "#fef9c3"];
 
-const PATTERNS: { label: string; radius: string }[] = [
-  { label: "Vuông", radius: "0px" },
-  { label: "Bo tròn", radius: "2px" },
-  { label: "Chấm", radius: "50%" },
-  { label: "Classy", radius: "1px" },
+const PATTERNS: { label: string; radius: string; style: "square" | "circle" | "diamond" | "dots" | "rounded" | "classy" }[] = [
+  { label: "Vuông", radius: "0px", style: "square" },
+  { label: "Tròn", radius: "50%", style: "circle" },
+  { label: "Chấm", radius: "50%", style: "dots" },
+  { label: "Classy", radius: "1px", style: "classy" },
+  { label: "Kim cương", radius: "0px", style: "diamond" },
+  { label: "Bo tròn", radius: "2px", style: "rounded" },
 ];
 
 const FORMATS = [
@@ -167,20 +173,12 @@ function QrPreview({
           <Coffee className="h-5.5 w-5.5" style={{ color: fg }} />
         </span>
       )}
-      {cta && (
-        <span
-          className="pointer-events-none absolute bottom-2.5 left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
-          style={{ color: fg }}
-        >
-          QUÉT MÃ
-        </span>
-      )}
       {cta && ctaText && (
         <span
           className="pointer-events-none absolute bottom-2.5 left-0 right-0 text-center text-[12px] font-semibold tracking-[0.04em]"
           style={{ color: fg }}
         >
-          {(ctaText || "QUÉT MÃ").toUpperCase()}
+          {ctaText.toUpperCase()}
         </span>
       )}
     </div>
@@ -526,7 +524,7 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                     <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
                   {showFolderDrop && (
-                    <div className="absolute z-50 mt-1 w-full max-h-[200px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md">
+                    <div className="absolute z-50 mt-1 w-full max-h-[240px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md">
                       <button
                         type="button"
                         onClick={() => { set({ folderId: "", folder: "" }); setShowFolderDrop(false); }}
@@ -548,6 +546,38 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                           <span className="truncate">{f.name}</span>
                         </button>
                       ))}
+                      {/* Create new folder */}
+                      <div className="border-t border-border mt-1 pt-1 px-3 py-[7px]">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            placeholder="Tên thư mục mới..."
+                            className="h-8 text-[12px]"
+                            value={state.newFolderName ?? ""}
+                            onChange={(e) => set({ newFolderName: e.target.value })}
+                            onKeyDown={async (e) => {
+                              if (e.key === "Enter" && state.newFolderName?.trim()) {
+                                try {
+                                  const res = await fetch(`/api/workspaces/${workspaceId}/folders`, {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ name: state.newFolderName.trim() }),
+                                  });
+                                  if (res.ok) {
+                                    const data = await res.json();
+                                    set({ folderId: data.id, folder: state.newFolderName.trim(), newFolderName: "" });
+                                    setShowFolderDrop(false);
+                                    // Refresh folder list
+                                    fetch(`/api/workspaces/${workspaceId}/folders`)
+                                      .then((r) => r.json())
+                                      .then((d) => { if (d.folders) setFolders(d.folders); })
+                                      .catch(() => {});
+                                  }
+                                } catch {}
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -569,18 +599,52 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                 checked={state.expiry}
                 onChange={() => set({ expiry: !state.expiry })}
               />
+              {state.expiry && (
+                <div className="pb-3">
+                  <Input
+                    type="date"
+                    value={state.expiryDate}
+                    onChange={(e) => set({ expiryDate: e.target.value })}
+                    className="mt-1"
+                    min={new Date().toISOString().split("T")[0]}
+                  />
+                </div>
+              )}
               <OptRow
                 title="Bảo vệ mật khẩu"
                 sub="Yêu cầu nhập mật khẩu trước khi mở"
                 checked={state.password}
                 onChange={() => set({ password: !state.password })}
               />
+              {state.password && (
+                <div className="pb-3">
+                  <Input
+                    type="password"
+                    value={state.passwordValue}
+                    onChange={(e) => set({ passwordValue: e.target.value })}
+                    placeholder="Nhập mật khẩu"
+                    className="mt-1"
+                  />
+                </div>
+              )}
               <OptRow
                 title="Giới hạn lượt quét"
                 sub="Dừng sau số lượt quét nhất định"
                 checked={state.limit}
                 onChange={() => set({ limit: !state.limit })}
               />
+              {state.limit && (
+                <div className="pb-3">
+                  <Input
+                    type="number"
+                    value={state.scanLimit}
+                    onChange={(e) => set({ scanLimit: parseInt(e.target.value) || 0 })}
+                    placeholder="Số lượt quét tối đa"
+                    className="mt-1"
+                    min={1}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </CardContent>
@@ -633,6 +697,18 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
                     style={{ background: c }}
                   />
                 ))}
+                <input
+                  type="color"
+                  value={state.fg}
+                  onChange={(e) => set({ fg: e.target.value })}
+                  className="h-[30px] w-[30px] cursor-pointer rounded-[8px] border-2 border-transparent p-0.5"
+                />
+                <Input
+                  value={state.fg}
+                  onChange={(e) => set({ fg: e.target.value })}
+                  className="h-[30px] w-[72px] text-[11px] font-mono px-2"
+                  placeholder="#000000"
+                />
               </div>
             </div>
             <div className="flex flex-col gap-2">
@@ -650,6 +726,18 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
                     style={{ background: c }}
                   />
                 ))}
+                <input
+                  type="color"
+                  value={state.bg}
+                  onChange={(e) => set({ bg: e.target.value })}
+                  className="h-[30px] w-[30px] cursor-pointer rounded-[8px] border-2 border-transparent p-0.5"
+                />
+                <Input
+                  value={state.bg}
+                  onChange={(e) => set({ bg: e.target.value })}
+                  className="h-[30px] w-[72px] text-[11px] font-mono px-2"
+                  placeholder="#ffffff"
+                />
               </div>
             </div>
           </div>
@@ -988,8 +1076,11 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     folderId: "",
     tags: "",
     expiry: false,
+    expiryDate: "",
     password: false,
+    passwordValue: "",
     limit: false,
+    scanLimit: 100,
     fg: "#1a1a1a",
     bg: "#ffffff",
     pattern: 0,
@@ -1004,6 +1095,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     fileName: "",
     fileUploading: false,
     fileError: "",
+    newFolderName: "",
   });
 
   function set(partial: Partial<WizardState>) {
