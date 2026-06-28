@@ -25,3 +25,11 @@ export function scanUsageRatio(usage: Usage, limits: PlanLimits): number {
   if (isUnlimited(limits.scanQuotaMonthly) || limits.scanQuotaMonthly === 0) return 0;
   return Math.min(1, usage.scanCount / limits.scanQuotaMonthly);
 }
+
+/**
+ * Check if a plan tier has a specific feature enabled.
+ * Features are defined in PlanLimits.features (e.g., "custom_domain", "white_label").
+ */
+export function hasFeature(limits: PlanLimits, feature: string): boolean {
+  return limits.features?.[feature] === true;
+}

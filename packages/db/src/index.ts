@@ -5,6 +5,7 @@ import postgres from "postgres";
 import * as schema from "./schema.ts";
 
 export { schema };
+export type { RuleCondition } from "./schema.ts";
 
 // Use PgDatabase as the base so transaction objects (PgTransaction extends PgDatabase)
 // are assignable to Db without requiring the $client property from PostgresJsDatabase.

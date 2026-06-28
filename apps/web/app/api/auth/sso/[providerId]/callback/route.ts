@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { getDb } from "@qr/db";
+import { getSsoProviderById, exchangeOidcCode, loginWithOidc } from "@qr/auth";
+import { setSessionCookie } from "@/lib/auth/cookie.ts";
+import { ssoErrorStatus } from "@/lib/sso/deps.ts";
+
+export const runtime = "nodejs";
+
+/**
+ * GET /api/auth/sso/:providerId/callback
+ *
+ * Handle IdP callback: validate state, exchange code, login, set session.
+ */
+export async function GET(req: Request, { params }: { params: Promise<{ providerId: string }> }) {
+  try {
+    const { providerId } = await params;
+    const url = new URL(req.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const error = url.searchParams.get("error");
+
+    if (error) {
+      return NextResponse.json({ error: `SSO provider returned error: ${error}` }, { status: 400 });
+    }
+
+    if (!code || !state) {
+      return NextResponse.json({ error: "Missing code or state" }, { status: 400 });
+    }
+
+    // Validate CSRF state
+    const jar = await cookies();
+    const savedState = jar.get("qr_sso_state")?.value;
+    jar.delete("qr_sso_state");
+
+    if (!savedState || savedState !== state) {
+      return NextResponse.json({ error: "Invalid state (CSRF)" }, { status: 400 });
+    }
+
+    // Get provider config
+    const config = await getSsoProviderById(providerId);
+    if (config.status !== "active") {
+      return NextResponse.json({ error: "SSO provider is not active" }, { status: 400 });
+    }
+
+    // Exchange code for user info
+    const redirectUri = `${url.origin}/api/auth/sso/${providerId}/callback`;
+    const profile = await exchangeOidcCode(config, code, redirectUri);
+
+    // Login/create user
+    const db = getDb();
+    const result = await loginWithOidc(db, providerId, profile);
+
+    // Set session cookie
+    await setSessionCookie(result.session.token, result.session.expiresAt);
+
+    // Redirect to dashboard
+    return NextResponse.redirect(new URL("/dashboard", url.origin));
+  } catch (e) {
+    const m = ssoErrorStatus(e);
+    if (m) {
+      return NextResponse.json({ error: m.error }, { status: m.status });
+    }
+    throw e;
+  }
+}

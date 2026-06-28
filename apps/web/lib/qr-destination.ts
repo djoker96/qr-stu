@@ -6,7 +6,7 @@ import { schema } from "@qr/db";
 export interface CachedQrPayload {
   qrId: string;
   destination: string;
-  status: "active" | "paused" | "expired" | "archived" | "draft";
+  status: "active" | "paused" | "expired" | "archived" | "draft" | "taken_down";
   fallback?: string;
 }
 

@@ -8,14 +8,15 @@ export interface PlanLimits {
   dynamicQrLimit: number;
   scanQuotaMonthly: number;
   teamSeats: number;
+  features: Record<string, boolean>;
 }
 
 // Enterprise = custom; -1 nghĩa "không giới hạn / theo hợp đồng".
 export const PLANS: Record<Tier, PlanLimits> = {
-  free: { priceMonthly: 0, priceYearly: 0, dynamicQrLimit: 3, scanQuotaMonthly: 1_000, teamSeats: 1 },
-  pro: { priceMonthly: 199_000, priceYearly: 1_990_000, dynamicQrLimit: 50, scanQuotaMonthly: 50_000, teamSeats: 1 },
-  business: { priceMonthly: 599_000, priceYearly: 5_990_000, dynamicQrLimit: 500, scanQuotaMonthly: 500_000, teamSeats: 10 },
-  enterprise: { priceMonthly: -1, priceYearly: -1, dynamicQrLimit: -1, scanQuotaMonthly: -1, teamSeats: -1 },
+  free: { priceMonthly: 0, priceYearly: 0, dynamicQrLimit: 3, scanQuotaMonthly: 1_000, teamSeats: 1, features: {} },
+  pro: { priceMonthly: 199_000, priceYearly: 1_990_000, dynamicQrLimit: 50, scanQuotaMonthly: 50_000, teamSeats: 1, features: {} },
+  business: { priceMonthly: 599_000, priceYearly: 5_990_000, dynamicQrLimit: 500, scanQuotaMonthly: 500_000, teamSeats: 10, features: { custom_domain: true, white_label: true, integrations: true } },
+  enterprise: { priceMonthly: -1, priceYearly: -1, dynamicQrLimit: -1, scanQuotaMonthly: -1, teamSeats: -1, features: { custom_domain: true, white_label: true, integrations: true } },
 };
 
 export function getLimits(tier: Tier): PlanLimits {

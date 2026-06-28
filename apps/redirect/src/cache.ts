@@ -1,11 +1,23 @@
 // KV cache: slug -> CachedQr. Hot path KV-only; miss -> warm từ origin API nội bộ.
 // Daily salt cho visitor_hash lưu KV `salt:YYYYMMDD` (docs/04_decisions §2).
 
+export interface CachedRule {
+  conditions: {
+    countries?: string[];
+    devices?: ("mobile" | "desktop")[];
+    os?: string[];
+    browsers?: string[];
+  };
+  destination: string;
+}
+
 export interface CachedQr {
   qrId: string;
+  workspaceId?: string;
   destination: string;
   status: "active" | "paused" | "expired" | "archived" | "draft";
   fallback?: string;
+  rules?: CachedRule[];
 }
 
 // KvLike: decouple khỏi KVNamespace để test bằng fake (in-memory).

@@ -54,6 +54,13 @@ describe("encodeContent (7 loại MVP)", () => {
   });
   test("loại ngoài MVP → UnsupportedContentTypeError", () => {
     expect(() => encodeContent("vcard_plus", {})).toThrow(UnsupportedContentTypeError);
-    expect(() => encodeContent("file", {})).toThrow(UnsupportedContentTypeError);
+  });
+
+  test("file type → requires fileId field", () => {
+    expect(() => encodeContent("file", {})).toThrow(ContentValidationError);
+    expect(encodeContent("file", { fileId: "abc-123" })).toBe("/api/files/abc-123");
+    expect(encodeContent("file", { fileId: "abc-123", fileName: "doc.pdf" })).toBe(
+      "/api/files/abc-123?name=doc.pdf",
+    );
   });
 });

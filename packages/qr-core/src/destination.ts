@@ -6,7 +6,7 @@ import { buildCachePayload, type CacheSync } from "./cache.ts";
 
 type QrStatus = (typeof schema.qrCodes.$inferSelect)["status"];
 
-async function currentDestination(db: Db, qrId: string): Promise<string> {
+export async function currentDestination(db: Db, qrId: string): Promise<string> {
   const [d] = await db
     .select({ url: schema.qrDestinations.url })
     .from(schema.qrDestinations)

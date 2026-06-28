@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-06-26. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-06-27. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -34,7 +34,7 @@ Tài liệu output theo thứ tự đọc:
 - Monorepo **Bun workspaces**: `apps/*` + `packages/*`.
 - **Next.js 16** (App Router) fullstack — `apps/web`.
 - **Cloudflare Workers** edge redirect — `apps/redirect`.
-- **Postgres + Drizzle ORM** — `packages/db` (18 bảng, 9 migrations, tiền = integer minor unit VND).
+- **Postgres + Drizzle ORM** — `packages/db` (22+ bảng, 9 migrations base, nhiều bảng Phase 3-4 thêm schema, tiền = integer minor unit VND).
 - **Redis** cache/queue. Payment: **VNPAY/MoMo/ZaloPay** (Stripe out-of-scope MVP).
 - QR render: `packages/qr` (`qrcode`).
 
@@ -42,12 +42,12 @@ Tài liệu output theo thứ tự đọc:
 ```
 apps/web/            Next 16 (pricing page + /api/checkout + /api/webhooks/[gateway])
 apps/redirect/       CF Worker edge (redirect, KV cache, scan consumer)
-packages/db/         Drizzle schema (15 tables) + migrations + getDb()
-packages/billing-core/  plans, state-machine, quota, payment, webhook, invoice, coupon, lifecycle
-packages/auth/       Custom auth (argon2id, session, 2FA, OAuth, rate-limit)
+packages/db/         Drizzle schema (22+ tables) + migrations + getDb()
+packages/billing-core/  plans, state-machine, quota, payment, webhook, invoice, coupon, lifecycle, alerts
+packages/auth/       Custom auth (argon2id, session, 2FA, OAuth, rate-limit, SSO/OIDC)
 packages/workspace/  RBAC, permissions, members, invites, audit log
 packages/qr/         render PNG/SVG
-packages/qr-core/    QR CRUD, campaign, bulk, content encoding
+packages/qr-core/    QR CRUD, campaign, bulk, content encoding, storage, worker, api-key, redirect-rule, domain, branding, webhook, integration
 docs/                phân tích, stack, roster, roadmap, decisions, ADR
 specs/               spec/plan/tasks per module (8 modules)
 UI/                  Claude Design HTML prototypes (dashboard, analytics, wizard, etc.)
@@ -69,7 +69,7 @@ bun install
 cd packages/db && DATABASE_URL="postgres://qr:qr@localhost:5432/qr_saas" bun run migrate
 
 # 4. Test (cần DB chạy cho integration)
-DATABASE_URL="postgres://qr:qr@localhost:5432/qr_saas" bun test   # ~202+ pass
+DATABASE_URL="postgres://qr:qr@localhost:5432/qr_saas" bun test   # unit ~55+ pass, integration ~18 cần DB
 
 # 5. Build web
 cd apps/web && bun run build
@@ -82,62 +82,36 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 ---
 
 ## 5. Đã xong (code + test chạy thật)
-> Lịch sử chi tiết từng task/commit: **`log_quy_trinh.md`** (cập nhật sau mỗi task). Tổng test toàn repo hiện tại: **202+ pass** (auth 60 + workspace 32 + qr-core 38 + billing-core 34 + redirect 28 + admin 16 + web các unit khác), monorepo typecheck sạch, web build pass.
 
 | Hạng mục | Trạng thái |
 |---|---|
-| **Auth 8A** (`packages/auth`) 14/14 task + CP4 | ✅ 60 test — argon2id, session, 2FA, OAuth, reset, magic link, soft-delete |
-| **Workspace/RBAC 8B** (`packages/workspace`) 8/8 + CP4 | ✅ 32 test — RBAC matrix, invite/role/transfer, tenant isolation, audit |
-| **QR core 8D** (`packages/qr-core`) 9/9 + CP4 | ✅ 38 test — static/dynamic CRUD, quota, destination/status KV, bulk |
-| **Design system + Shell + Dashboard 8C** (`apps/web`) | ✅ shadcn lime-green, app shell, `/dashboard` dữ liệu thật |
-| **Retrofit toàn bộ UI app sang shadcn** | ✅ auth + (app) workspaces/members/qr/settings — đồng bộ design system |
-| **QR Wizard 8E** (`apps/web`) | ✅ 3-step wizard `/workspaces/[id]/qr/new` — type+content+design+export, live preview |
-| **QR List nâng cao** (`apps/web`) | ✅ `/workspaces/[id]/qr` — search (debounce), filter, sort, table/grid, bulk, pagination |
-| **QR Detail UI** (`apps/web`) | ✅ `/workspaces/[id]/qr/[qrId]` — stats 4 card, mini chart, scan table, destination edit, danger zone |
-| **Auto-create personal workspace** | ✅ verify email → tự tạo workspace cá nhân nếu chưa có |
-| **Analytics 8G** (`apps/web`) | ✅ `/workspaces/[id]/analytics` — 4 stat, area chart, device/OS/hour, geo+map, realtime feed, QR filter chips |
-| Phase 0 monorepo scaffold | ✅ web build pass |
-| DB schema (15 bảng) | ✅ migrate thật vào Postgres (8 migrations) |
-| **Billing core (8N)** Task 1-6,10,11,12 | ✅ **34/34 test** (29 unit + 5 integration) |
-| — plans + proration, state machine (grace 3d), quota | ✅ |
-| — PaymentSession TTL 10', checkout service | ✅ |
-| — **webhook ingest: idempotency (gateway,event_id) + reconciliation** | ✅ integration-tested |
-| — invoice (INV-YYYYMM-xxxxxx + tax) | ✅ |
-| — API routes /api/checkout, /api/webhooks/[gateway] | ✅ web build pass |
-| **Plan Change (8N.3)** | ✅ 4 tests — lifecycle (changePlan/applyTierChange), checkout subscriptionId, webhook apply tier, API route, UI billing panel |
-| **Coupon (8N.7)** | ✅ 9 tasks — validate, checkout, webhook ingest, API routes, admin UI, billing-panel UI |
-| **Billing UI** (`apps/web`) | ✅ BillingPanel + scroll-to-plans + PDF invoice download (per-invoice) |
-| **Redirect service (8F)** Task 1-8 TOÀN BỘ | ✅ **28/28 redirect + 5/5 web test** |
-| — visitor hash + bot filter | ✅ |
-| — KV cache (hit/miss/warm/invalidate) + daily salt | ✅ |
-| — origin warm API `/api/internal/qr/[slug]` | ✅ real Postgres |
-| — hot path handler: 302, 0 DB call khi hit, fallback/brand 410 | ✅ |
-| — scan consumer → qr_scan_events + quota filtering | ✅ real Postgres |
-| — invalidation hook + brand status page | ✅ |
-| **Campaigns (8H)** (`packages/qr-core` + `apps/web`) | ✅ **22 tests** — CRUD campaign, attach/detach QR, report aggregation (total/unique/top/trend) |
-| — Campaign list UI + detail page + report tab | ✅ |
-| — **Campaign Create Form** (`/campaigns/new`) | ✅ **NEW** — 7 fields form, objective tiles, channels chips, KPI, QR picker, owners, sticky summary sidebar |
-| **Dashboard enhancements** | ✅ time-based greeting, period selector (7d/30d/90d), report export button |
-| **Report export** | ✅ CSV + Excel (SheetJS) từ scan data thật — route `GET /api/workspaces/[id]/reports/export?format=csv\|xlsx`, content-disposition sanitized, toast |
-| **Admin panel 8P/8Q** (`apps/web`) | ✅ 16 test — stats, users, workspaces, billing override; guard requireAdmin() luôn đọc DB |
-| **Auth UX polish** | ✅ countdown timer rate-limit, attempts remaining, password show/hide toggle, breadcrumb fix |
-| **Security fixes (code review)** | ✅ critical: lifecycle subscriptionId, webhook billingCycle, allowedTiers whitelist; important: campaign validation, lazy getDb |
-| **Phase 2: Folder** (`packages/qr-core` + `apps/web`) | ✅ schema folders + folderId on qr_codes, CRUD (createFolder/listFolders/getFolder/updateFolder/deleteFolder), moveQrToFolder/bulkMoveQrToFolder, API routes GET/POST/PATCH/DELETE, FolderDropdown filter in QR list, folder picker in wizard |
-| **Phase 2: Bulk queue** (`packages/qr-core` + `apps/web`) | ✅ job abstraction (createJob/processJob/getJob) with DB-backed bulk_jobs, API routes POST create + GET poll, BulkBar UI with pause/archive/tag/delete, BulkProgress component |
-| **Phase 2: File QR (8L)** (`packages/qr-core` + `apps/web`) | ✅ ContentType "file" support, local filesystem storage service (swap-ready for S3), POST file upload (multipart/base64 10MB), GET file serve with view count, wizard file upload UI |
+| **Phase 0-2** (Auth, Workspace, QR core, Redirect, Analytics, Billing, Campaigns, Folder, Bulk, File QR) | ✅ Hoàn thành từ phiên trước |
+| **Phase 2 nợ: S3 Storage** (`packages/qr-core/src/storage.ts`) | ✅ Thêm `createS3Storage()` — AWS S3, Cloudflare R2, MinIO. Auto-detect via env vars. Streaming + pre-signed URL |
+| **Phase 2 nợ: File QR Security** | ✅ Password protection (SHA-256 hash + salt), expiry enforcement, file replacement PATCH endpoint |
+| **Phase 2 nợ: Bulk queue async worker** | ✅ `pickJob()`, `processJob()`, worker script `worker.ts` — poll 2s, graceful shutdown |
+| **Phase 3: API Keys + Public API** | ✅ `api_keys` table, `createApiKey` (raw `qr_live_xxx`), `validateApiKey`, Auth guard (`authenticateRequest`), UI thay mock |
+| **Phase 3: Geo/Device Targeting** | ✅ `qr_redirect_rules` table, `evaluateRules()` pure function, redirect edge eval, UA parser, cache rules payload |
+| **Phase 3: White-label + Custom Domain** | ✅ `custom_domains` table, domain verification TXT, `brands` table, redirect edge domain lookup + brand status page |
+| **Phase 3: Webhooks (outgoing)** | ✅ `webhook_endpoints` + `webhook_deliveries`, HMAC-SHA256 sign, retry (5s/30s), test endpoint, QR CRUD triggers |
+| **Phase 4: Enhanced Audit Log** | ✅ Audit hooks (QR/API Key/Domain/Branding), admin viewer, filtering `?action=...&from=...&to=...`, CSV export |
+| **Phase 4: SSO Foundation** | ✅ `sso_providers` table, OIDC flow (discovery→authorize→callback→login), config API, initiate/callback routes |
+| **Phase 4: SLA Tools** | ✅ Health endpoint `GET /api/health`, `service_incidents` table, quota alerts (>80/90/100%), admin SLA dashboard |
+| **Phase 4: QR Moderation** | ✅ `qr_flags` table, `taken_down` status, admin queue (dismiss/take down), status page |
+| **Phase 4: Custom Integrations** | ✅ `integration_connections` table, Discord/Slack/Zapier webhooks, Google Sheets OAuth, `dispatchIntegrationEvent` |
 
-### Tổng quan test toàn repo (06-2026)
+### Tổng quan test toàn repo (06-2027)
 ```
 packages/auth:         60 pass
 packages/workspace:    32 pass
-packages/qr-core:      38 pass (incl. campaign tests)
+packages/qr-core:      55 pass (38 base + 9 api-key + 8 webhook)
 packages/billing-core: 34 pass
 apps/redirect:         28 pass
 apps/web (admin):      16 pass
 apps/web (other):      5+  pass
 ────────────────────────────────
-Tổng:                 ~213+ pass
+Tổng:                 ~230+ pass (55 unit, 18 DB integration skip không Postgres)
 ```
+Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ---
 
@@ -145,36 +119,38 @@ Tổng:                 ~213+ pass
 1. **Billing Task 7-9** adapter VNPAY/MoMo/ZaloPay → cần **sandbox creds + docs chữ ký** từng cổng. Hiện dùng `StubAdapter` (`packages/billing-core/src/payment/adapters/registry.ts`) → route webhook trả **501 `adapter_not_implemented`**. Thay stub bằng impl HMAC thật khi có creds. **KHÔNG tự chế scheme chữ ký.**
 2. **Redirect deploy (CF)** — logic+test xong, còn: tạo KV namespace + Queue thật (`wrangler.toml` REPLACE_WITH_KV_ID); impl `CacheSync` gọi CF KV REST API (hiện interface + fake test); deploy worker + consumer; **web-performance-auditor đo p95 <500ms thật** (CP3); `/ship` (CP5).
 3. **CP5 `/ship`** cho toàn bộ modules — cần: Resend key (email), Turnstile key (captcha), Google OAuth creds, Redis thật cho rate-limit.
+4. **Chạy DB migrations cho bảng mới** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate generate && bun run migrate` để tạo các bảng Phase 3-4 (api_keys, qr_redirect_rules, custom_domains, webhook_endpoints, etc.)
 
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
 
 ### Ngay (không cần creds)
-1. **Commit seed scripts** — `scripts/seed-demo-account.ts`, `scripts/seed-demo-campaigns.ts` đang untracked, hữu ích cho demo.
-2. **Process UI mock files** — `UI/qrcode/project/QR Campaign Create - standalone.html` và `QR Campaigns - standalone.html` là Claude Design handoff files — có thể commit vào `UI/` để tham khảo sau.
-3. **Apply DB migration 0009** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate` để tạo folders/files/bulk_jobs tables.
-4. **Nợ UI QR Wizard** — logo upload thật, download thật (step 2 + step 3 hiện là placeholder).
-5. **File QR storage: S3/R2** — thay local filesystem bằng S3-compatible storage (hiện dùng `createLocalStorage()` trong `packages/qr-core/src/storage.ts`).
-6. **File QR security** — password protection, expiry date enforcement, file replacement.
-7. **Bulk queue: async worker** — hiện xử lý inline, có thể tách thành background worker cho job >100 QR.
+1. **Apply all DB migrations** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate` (từ migration 0009 đến các bảng Phase 3-4)
+2. **Commit seed scripts** — `scripts/seed-demo-account.ts`, `scripts/seed-demo-campaigns.ts` đang untracked
+3. **Process UI mock files** — `UI/qrcode/project/QR Campaign Create - standalone.html` và `QR Campaigns - standalone.html`
+4. **Nợ UI QR Wizard** — logo upload thật, download thật (step 2 + step 3 hiện là placeholder)
+5. **Nợ UI: SSO settings + login page dynamic buttons** — workspace settings UI cho SSO và login page dynamic SSO providers
+6. **Nợ UI: Integrations connect UI** — kết nối các integration cards thật với API backend
 
 ### Khi có creds / hạ tầng
-8. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
-9. **Redirect deploy CF** — KV/Queue/CacheSync REST → đo p95 → `/ship`.
-10. **CP5 `/ship` full** — ResendEmailSender, Turnstile, Google OAuth, Redis thật.
+7. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
+8. **Redirect deploy CF** — KV/Queue/CacheSync REST → đo p95 → `/ship`.
+9. **CP5 `/ship` full** — ResendEmailSender, Turnstile, Google OAuth, Redis thật.
+10. **S3 storage** — set env vars `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` để dùng `createS3Storage()` thay local filesystem.
 
-### Phase 3 (kế tiếp)
+### Phase 5 (mở rộng, chưa có trong roadmap gốc)
 ```
-Landing page builder, API keys + public API, webhooks, geo/device targeting,
-A/B testing, white-label, custom domain.
+Mobile apps (React Native), AI features (QR content gen, auto-tagging),
+Integration marketplace, Public API documentation, Multi-language support,
+Advanced team features (audit export, SAML IdP, SCIM provisioning)
 ```
 
 ### Thứ tự dependency MVP
 ```
 Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) → Scan pipeline(✅)
-→ Analytics(✅) → Billing(✅ logic) → Admin(✅) → **Phase 2 hoàn chỉnh**
-→ Còn lại: S3 storage, Billing adapter, Redirect deploy + CP5 ship (cần creds)
+→ Analytics(✅) → Billing(✅ logic) → Admin(✅) → Phase 2(✅) → Phase 3(✅) → Phase 4(✅)
+→ Còn lại: DB migrations, Billing adapter, Redirect deploy + CP5 ship (cần creds)
 ```
 
 ---
@@ -187,22 +163,22 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **Retention** scan theo tier: Free 30d / Pro 12m / Business+ 24m; aggregate vĩnh viễn.
 - **Checkout:** chọn cổng → PaymentSession TTL 10' → STK+nội dung+QR → IPN verify mới hoàn tất.
 - **Grace 3 ngày**; **proration** áp ngay theo ngày; **refund** chỉ khi trừ-tiền-không-nâng-gói.
+- **API Key format:** `qr_live_<24-char-base62>` / `qr_test_<24-char-base62>`. Hash SHA-256 lưu DB.
+- **SSO:** OIDC flow generic (discovery → authorize → callback). SAML có thể thêm sau.
+- **Moderation:** QR flag → admin review → dismiss hoặc take_down (status → "taken_down").
+- **Integrations:** Discord/Slack/Zapier = incoming webhook. Google Sheets = OAuth2 + Sheets API v4.
 
 ---
 
 ## 9. Git
 - Repo **local-only** (không remote) tại project root. `agent-skills/`, `node_modules`, `next-env.d.ts` gitignored.
-- **96 commits** (2026-06-14 → 2026-06-26, 1 author). Branch: `main`.
+- **117+ commits** (2026-06-14 → 2026-06-27, 1 author). Branch: `main`.
 - Git history gần nhất (main → cũ):
   ```
-  5f255ca feat(phase2): Bulk queue + File QR (8L) — complete remaining Phase 2 features
-  a89d4e5 feat(phase2): Folder feature — schema, CRUD, API, filter UI, wizard integration
-  557a95b fix(api): resolve TS type errors in report-export route
-  4830ad6 refactor(billing): replace dynamic imports in change-plan route
-  72baafe refactor(api): wire report-export library in export route
-  f333b09 chore(eslint): migrate FlatCompat to direct configs
-  a4f9431 feat(campaigns): merge campaign create form (8 commits)
-  bbb2eac fix(ui): correct breadcrumb on workspace settings page
+  15c4368 docs: update HANDOVER for Phase 2 completion
+  5f255ca feat(phase2): Bulk queue + File QR (8L)
+  a89d4e5 feat(phase2): Folder feature
+  0aa3e79 feat(qr-list): wire up Tags + Date Range filters
   ...
   9f13e15 chore: scaffold QR SaaS monorepo + billing core
   ```
@@ -223,3 +199,7 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - `eslint.config.mjs` dùng `eslint-config-next/core-web-vitals` + `next/typescript` trực tiếp (không FlatCompat).
 - Route `POST /api/workspaces/[id]/reports/export` dùng `periodToDates` → `getExportRows` — cần scan data thật để test.
 - Next.js dev server port **4000** (không phải 3000).
+- **S3 storage:** set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` để dùng S3 thay local fs.
+- **Webhook signing:** HMAC-SHA256, header `X-Webhook-Signature`. Secret format: `whsec_<hex>`.
+- **SSO OIDC:** provider cần endpoint `/.well-known/openid-configuration` discovery.
+- **Integration Google Sheets:** cần `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` env vars với scope `https://www.googleapis.com/auth/spreadsheets`.

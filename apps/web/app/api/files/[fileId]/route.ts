@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getStorage } from "@qr/qr-core";
+import { getStorage, getFileAccessTokenFromUrl } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 
 export const runtime = "nodejs";
@@ -9,10 +9,15 @@ export const runtime = "nodejs";
 /**
  * GET /api/files/:fileId
  *
- * Serve a file (stream from local storage).
- * Increments view count.
+ * Serve a file (stream from local/S3 storage).
+ * Enforces:
+ *   - Expiry check → 410 Gone if expired
+ *   - Password check → 401 if protected and no valid access token
+ *   - View count increments (async, best-effort)
  *
- * Supports ?download=1 for force-download via Content-Disposition.
+ * Supports:
+ *   ?download=1 → Content-Disposition: attachment
+ *   ?token=...  → pre-verified access token (bypasses password)
  */
 export async function GET(req: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const user = await getCurrentUser();
@@ -31,8 +36,25 @@ export async function GET(req: Request, { params }: { params: Promise<{ fileId: 
     return NextResponse.json({ error: "file not found" }, { status: 404 });
   }
 
+  // ── Expiry check ──────────────────────────────────────────
+  if (fileRecord.expiresAt && new Date(fileRecord.expiresAt) < new Date()) {
+    return NextResponse.json({ error: "file has expired" }, { status: 410 });
+  }
+
+  // ── Password protection check ─────────────────────────────
+  const isProtected = !!(fileRecord.passwordHash && fileRecord.passwordSalt);
+  if (isProtected) {
+    const hasAccess = getFileAccessTokenFromUrl(req.url, fileId);
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: "file is password protected", protected: true, fileId },
+        { status: 401 },
+      );
+    }
+  }
+
   const storage = getStorage();
-  const stream = storage.getStream(fileRecord.storageKey);
+  const stream = await storage.getStream(fileRecord.storageKey);
 
   // Increment view count asynchronously
   db.update(schema.files)

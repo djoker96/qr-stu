@@ -4,6 +4,7 @@ export * from "./subscription/lifecycle.ts";
 export * from "./payment/gateway.ts";
 export * from "./payment/session.ts";
 export * from "./quota/enforce.ts";
+export * from "./quota/alerts.ts";
 export * from "./payment/checkout.ts";
 export * from "./coupon/validate.ts";
 export * from "./webhook/ingest.ts";

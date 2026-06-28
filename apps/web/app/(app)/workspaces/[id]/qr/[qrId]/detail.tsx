@@ -404,6 +404,265 @@ function ScanTable({
   );
 }
 
+/* ─── Rules manager ─── */
+interface RuleItem {
+  id: string;
+  qrId: string;
+  priority: number;
+  conditions: {
+    countries?: string[];
+    devices?: ("mobile" | "desktop")[];
+    os?: string[];
+    browsers?: string[];
+  };
+  destination: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qrId: string; canWrite: boolean }) {
+  const [rules, setRules] = useState<RuleItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const emptyCond = { countries: [], devices: [], os: [], browsers: [] };
+  const [form, setForm] = useState<{
+    conditions: RuleItem["conditions"];
+    destination: string;
+  }>({ conditions: { ...emptyCond }, destination: "" });
+
+  const fetchRules = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules`);
+      if (res.ok) { const d = await res.json(); setRules(d.rules ?? []); }
+    } catch {} finally { setLoading(false); }
+  }, [workspaceId, qrId]);
+  useEffect(() => { fetchRules(); }, [fetchRules]);
+
+  function resetForm() { setForm({ conditions: { ...emptyCond }, destination: "" }); setError(null); }
+
+  async function handleCreate() {
+    if (!form.destination) { setError("Destination URL is required"); return; }
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conditions: form.conditions,
+          destination: form.destination,
+          priority: rules.length,
+        }),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      await fetchRules();
+      setShowAdd(false);
+      resetForm();
+    } catch (e) { setError(e instanceof Error ? e.message : "Failed to create rule"); }
+  }
+
+  async function handleUpdate(ruleId: string) {
+    if (!form.destination) { setError("Destination URL is required"); return; }
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules/${ruleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conditions: form.conditions,
+          destination: form.destination,
+        }),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      await fetchRules();
+      setEditingId(null);
+      resetForm();
+    } catch (e) { setError(e instanceof Error ? e.message : "Failed to update rule"); }
+  }
+
+  async function handleDelete(ruleId: string) {
+    if (!confirm("Xóa rule này?")) return;
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules/${ruleId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete");
+      await fetchRules();
+    } catch (e) { setError(e instanceof Error ? e.message : "Failed to delete rule"); }
+  }
+
+  function startEdit(rule: RuleItem) {
+    setEditingId(rule.id);
+    setShowAdd(false);
+    setForm({
+      conditions: {
+        countries: rule.conditions.countries ?? [],
+        devices: rule.conditions.devices ?? [],
+        os: rule.conditions.os ?? [],
+        browsers: rule.conditions.browsers ?? [],
+      },
+      destination: rule.destination,
+    });
+    setError(null);
+  }
+
+  function toggleCond(field: keyof RuleItem["conditions"], value: string) {
+    setForm((prev) => {
+      const arr = prev.conditions[field] as string[] | undefined ?? [];
+      const next = arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
+      return { ...prev, conditions: { ...prev.conditions, [field]: next } };
+    });
+  }
+
+  function fmtRuleChip(rule: RuleItem): string {
+    const parts: string[] = [];
+    if (rule.conditions.countries?.length) parts.push(`🌍 ${rule.conditions.countries.join(", ")}`);
+    if (rule.conditions.devices?.length) parts.push(`📱 ${rule.conditions.devices.join(", ")}`);
+    if (rule.conditions.os?.length) parts.push(`💻 ${rule.conditions.os.join(", ")}`);
+    if (rule.conditions.browsers?.length) parts.push(`🌐 ${rule.conditions.browsers.join(", ")}`);
+    return parts.length ? parts.join(" | ") : "🔀 All traffic";
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] text-muted-foreground">
+          {rules.length} rule{rules.length !== 1 ? "s" : ""}
+        </span>
+        {canWrite && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setShowAdd(true); setEditingId(null); resetForm(); }}
+          >
+            <Plus className="h-4 w-4" />
+            Thêm rule
+          </Button>
+        )}
+      </div>
+
+      {/* Add / Edit form */}
+      {(showAdd || editingId) && (
+        <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {(["countries", "devices", "os", "browsers"] as const).map((field) => {
+              const options = field === "countries"
+                ? ["VN", "US", "JP", "KR", "SG", "TH", "ID", "MY", "PH", "CN", "GB", "DE", "FR", "AU", "CA"]
+                : field === "devices"
+                  ? ["mobile", "desktop"]
+                  : field === "os"
+                    ? ["Android", "iOS", "Windows", "macOS", "Linux"]
+                    : ["Chrome", "Firefox", "Safari", "Edge"];
+              const selected = form.conditions[field] as string[] ?? [];
+              return (
+                <div key={field} className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase mr-1">
+                    {field === "countries" ? "Quốc gia" : field === "devices" ? "T.bị" : field === "os" ? "OS" : "Tr.dụy"}:
+                  </span>
+                  {options.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => toggleCond(field, opt)}
+                      className={cn(
+                        "px-2 py-0.5 rounded text-[11px] border transition-colors",
+                        selected.includes(opt)
+                          ? "bg-primary/10 border-primary/30 text-primary font-medium"
+                          : "bg-card border-border text-muted-foreground hover:border-ring",
+                      )}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+          <Input
+            placeholder="Destination URL (https://...)"
+            value={form.destination}
+            onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value }))}
+            className="text-[13px]"
+          />
+          {error && <p className="text-[12px] text-destructive">{error}</p>}
+          <div className="flex gap-2">
+            <Button size="sm" onClick={editingId ? () => handleUpdate(editingId) : handleCreate}>
+              {editingId ? "Cập nhật" : "Tạo rule"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => { setShowAdd(false); setEditingId(null); resetForm(); }}>
+              Hủy
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Rules list */}
+      {loading ? (
+        <p className="text-[13px] text-muted-foreground py-4 text-center">Đang tải...</p>
+      ) : rules.length === 0 && !showAdd ? (
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">
+            <MapPin className="h-5 w-5 text-muted-foreground" />
+          </span>
+          <div className="text-[14px] font-semibold">Chưa có redirect rules</div>
+          <p className="max-w-sm text-[12.5px] text-muted-foreground">
+            Tạo rule để chuyển hướng theo quốc gia, thiết bị, OS hoặc trình duyệt.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {rules.map((rule) => (
+            <div
+              key={rule.id}
+              className={cn(
+                "rounded-lg border p-3 transition-colors",
+                rule.isActive ? "bg-card" : "bg-muted/30 opacity-60",
+              )}
+            >
+              {editingId === rule.id ? null : (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        #{rule.priority}
+                      </span>
+                      {!rule.isActive && (
+                        <Badge variant="outline" className="text-[10px]">Tắt</Badge>
+                      )}
+                    </div>
+                    <p className="text-[12.5px] font-medium truncate">{fmtRuleChip(rule)}</p>
+                    <p className="text-[12px] text-muted-foreground truncate font-mono">
+                      → {rule.destination}
+                    </p>
+                  </div>
+                  {canWrite && (
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        onClick={() => startEdit(rule)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 text-destructive"
+                        onClick={() => handleDelete(rule.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ─── Main component ─── */
 export default function QrDetailView({
   data,
@@ -711,20 +970,7 @@ export default function QrDetailView({
                 )}
 
                 {tab === "rules" && (
-                  <div className="flex flex-col items-center gap-3 py-10 text-center">
-                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">
-                      <InfoIcon className="h-5 w-5 text-muted-foreground" />
-                    </span>
-                    <div className="text-[14px] font-semibold">Chưa hỗ trợ redirect rules</div>
-                    <p className="max-w-sm text-[12.5px] text-muted-foreground">
-                      Chuyển hướng có điều kiện theo OS / vị trí / thiết bị sẽ có ở bản sau.
-                      Hiện QR chỉ dùng 1 link đích (chỉnh ở panel bên trái).
-                    </p>
-                    <Button variant="outline" size="sm" disabled>
-                      <Plus className="h-4 w-4" />
-                      Thêm rule (sắp có)
-                    </Button>
-                  </div>
+                  <RulesManager workspaceId={workspaceId} qrId={qr.id} canWrite={canWrite} />
                 )}
 
                 {tab === "log" && (

@@ -14,7 +14,9 @@ export type Action =
   | "campaign:write"
   | "analytics:read"
   | "billing:read"
-  | "billing:write";
+  | "billing:write"
+  | "apikey:read"
+  | "apikey:write";
 
 // owner = toàn quyền ('*'). Các role khác liệt kê tường minh.
 export const PERMISSIONS: Record<MemberRole, Action[] | ["*"]> = {
@@ -30,6 +32,8 @@ export const PERMISSIONS: Record<MemberRole, Action[] | ["*"]> = {
     "campaign:write",
     "analytics:read",
     "billing:read",
+    "apikey:read",
+    "apikey:write",
   ],
   editor: ["qr:read", "qr:write", "analytics:read"],
   analyst: ["qr:read", "analytics:read"],

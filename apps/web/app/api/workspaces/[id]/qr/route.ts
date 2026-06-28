@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { createStatic, createDynamic, listQr, toPublicQr } from "@qr/qr-core";
+import { createStatic, createDynamic, listQr, toPublicQr, dispatchWebhookEvent } from "@qr/qr-core";
+import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
@@ -61,6 +62,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         content: body.content,
         tags: body.tags,
       });
+      // Fire webhook + audit async
+      dispatchWebhookEvent(getDb(), "qr.created", { qrId: qr.id, workspaceId: id, name: body.name, type: "static" }).catch(() => {});
+      recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:create", targetType: "qr", targetId: qr.id, metadata: { name: body.name, type: "static" } }).catch(() => {});
       return NextResponse.json({ id: qr.id });
     }
     if (!body.destination) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
@@ -74,6 +78,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       password: body.password,
       fallbackUrl: body.fallbackUrl,
     });
+    // Fire webhook + audit async
+    dispatchWebhookEvent(getDb(), "qr.created", { qrId: qr.id, workspaceId: id, name: body.name, type: "dynamic", slug: qr.slug }).catch(() => {});
+    recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:create", targetType: "qr", targetId: qr.id, metadata: { name: body.name, type: "dynamic" } }).catch(() => {});
     return NextResponse.json({ id: qr.id, slug: qr.slug });
   } catch (e) {
     const m = qrErrorStatus(e);

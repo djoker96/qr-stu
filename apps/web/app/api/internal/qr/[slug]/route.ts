@@ -24,6 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const design = qr.design as { fallback?: string };
   return NextResponse.json({
     qrId: qr.id,
+    workspaceId: qr.workspaceId,
     destination: dest?.url ?? "",
     status: qr.status,
     fallback: design.fallback,

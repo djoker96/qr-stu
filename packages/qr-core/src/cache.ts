@@ -1,4 +1,5 @@
 import type { schema } from "@qr/db";
+import type { RuleCondition } from "@qr/db";
 
 type QrRow = typeof schema.qrCodes.$inferSelect;
 
@@ -7,13 +8,18 @@ type QrRow = typeof schema.qrCodes.$inferSelect;
 // (expiresAt/scanLimit/passwordHash/passwordSalt) để 8F enforce expire/scan-limit/password.
 export interface CachedQrPayload {
   qrId: string;
+  workspaceId?: string;
   destination: string;
-  status: "active" | "paused" | "expired" | "archived" | "draft";
+  status: "active" | "paused" | "expired" | "archived" | "draft" | "taken_down";
   fallback?: string;
   expiresAt?: string; // ISO
   scanLimit?: number;
   passwordHash?: string;
   passwordSalt?: string;
+  rules?: Array<{
+    conditions: RuleCondition;
+    destination: string;
+  }>;
 }
 
 // Cache sync sang edge. Impl thật gọi CF KV REST API; test dùng fake.
@@ -23,9 +29,14 @@ export interface CacheSync {
 }
 
 // Build payload từ qr row + destination hiện hành.
-export function buildCachePayload(qr: QrRow, destination: string): CachedQrPayload {
+export function buildCachePayload(
+  qr: QrRow,
+  destination: string,
+  rules?: Array<{ conditions: RuleCondition; destination: string }>,
+): CachedQrPayload {
   const payload: CachedQrPayload = {
     qrId: qr.id,
+    workspaceId: qr.workspaceId,
     destination,
     status: qr.status,
   };
@@ -36,6 +47,7 @@ export function buildCachePayload(qr: QrRow, destination: string): CachedQrPaylo
     payload.passwordHash = qr.passwordHash;
     payload.passwordSalt = qr.passwordSalt;
   }
+  if (rules && rules.length > 0) payload.rules = rules;
   return payload;
 }
 

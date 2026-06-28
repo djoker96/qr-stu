@@ -24,7 +24,7 @@ export const subStatus = pgEnum("sub_status", [
   "expired",
 ]);
 export const qrType = pgEnum("qr_type", ["static", "dynamic"]);
-export const qrStatus = pgEnum("qr_status", ["draft", "active", "paused", "expired", "archived"]);
+export const qrStatus = pgEnum("qr_status", ["draft", "active", "paused", "expired", "archived", "taken_down"]);
 export const memberRole = pgEnum("member_role", [
   "owner",
   "admin",
@@ -33,7 +33,7 @@ export const memberRole = pgEnum("member_role", [
   "billing",
 ]);
 export const userStatus = pgEnum("user_status", ["active", "suspended", "deleted"]);
-export const oauthProvider = pgEnum("oauth_provider", ["google"]);
+export const oauthProvider = pgEnum("oauth_provider", ["google", "oidc", "saml"]);
 export const gatewayName = pgEnum("gateway_name", ["vnpay", "momo", "zalopay"]);
 export const paySessionStatus = pgEnum("pay_session_status", ["pending", "paid", "expired"]);
 export const payStatus = pgEnum("pay_status", ["pending", "success", "failed", "refunded"]);
@@ -174,6 +174,12 @@ export const workspaces = pgTable("workspaces", {
   ownerId: uuid("owner_id")
     .notNull()
     .references(() => users.id),
+  // Phase 3: Custom Domain + White-label
+  customDomain: text("custom_domain").unique(),
+  domainVerifiedAt: timestamp("domain_verified_at", { withTimezone: true }),
+  domainVerificationToken: text("domain_verification_token"),
+  brandColor: text("brand_color").default("#2563eb"),
+  whiteLabelEnabled: boolean("white_label_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -535,8 +541,162 @@ export const bulkJobs = pgTable(
     processed: integer("processed").notNull().default(0),
     failed: integer("failed").notNull().default(0),
     error: text("error"),
+    params: jsonb("params").$type<{ qrIds: string[]; tags?: string[] }>().default({ qrIds: [] }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (t) => [index("bulk_job_ws_idx").on(t.workspaceId)],
+);
+
+// ---------- API Keys (Phase 3) ----------
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("apikey_ws_idx").on(t.workspaceId)],
+);
+
+// ---------- Redirect Rules (Phase 3, Geo/Device targeting) ----------
+export interface RuleCondition {
+  countries?: string[];
+  devices?: ("mobile" | "desktop")[];
+  os?: string[];
+  browsers?: string[];
+}
+
+export const qrRedirectRules = pgTable(
+  "qr_redirect_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    qrId: uuid("qr_id")
+      .notNull()
+      .references(() => qrCodes.id, { onDelete: "cascade" }),
+    priority: integer("priority").notNull().default(0),
+    conditions: jsonb("conditions").$type<RuleCondition>().notNull().default({}),
+    destination: text("destination").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("redirect_rule_qr_idx").on(t.qrId)],
+);
+
+// ---------- Webhooks (Phase 3, outgoing) ----------
+export const webhookStatus = pgEnum("webhook_status", ["active", "paused"]);
+
+export const webhookEndpoints = pgTable(
+  "webhook_endpoints",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    secret: text("secret").notNull(), // HMAC signing secret
+    events: text("events").array().notNull().default([]), // e.g. {"scan.created","qr.created"}
+    status: webhookStatus("status").notNull().default("active"),
+    lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("webhook_endpoint_ws_idx").on(t.workspaceId)],
+);
+
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+    event: text("event").notNull(),
+    status: text("status").notNull().default("pending"), // pending, success, failed
+    requestBody: jsonb("request_body").notNull(),
+    responseStatus: integer("response_status"),
+    responseBody: text("response_body"),
+    retryCount: integer("retry_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("webhook_delivery_endpoint_idx").on(t.endpointId)],
+);
+
+// ---------- SSO Providers (Phase 4, Enterprise) ----------
+export const ssoProviders = pgTable(
+  "sso_providers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    providerType: text("provider_type").notNull(), // "oidc" | "saml"
+    label: text("label").notNull(),
+    issuer: text("issuer").notNull(),
+    clientId: text("client_id").notNull(),
+    clientSecret: text("client_secret").notNull(),
+    scopes: text("scopes").notNull().default("openid email profile"),
+    domains: text("domains").array(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sso_provider_ws_idx").on(t.workspaceId)],
+);
+
+// ---------- Service Incidents (Phase 4, SLA) ----------
+export const serviceIncidents = pgTable("service_incidents", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  type: text("type").notNull(), // "outage" | "degradation" | "maintenance"
+  severity: text("severity").notNull(), // "critical" | "major" | "minor"
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default("investigating"), // investigating | identified | monitoring | resolved
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---------- QR Moderation (Phase 4, Enterprise) ----------
+export const qrFlags = pgTable(
+  "qr_flags",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    qrId: uuid("qr_id")
+      .notNull()
+      .references(() => qrCodes.id, { onDelete: "cascade" }),
+    flaggedBy: uuid("flagged_by")
+      .notNull()
+      .references(() => users.id),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("pending"), // pending | reviewed | dismissed | taken_down
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("qr_flag_qr_idx").on(t.qrId), index("qr_flag_status_idx").on(t.status)],
+);
+
+// ---------- Integration Connections (Phase 4, Enterprise) ----------
+export const integrationConnections = pgTable(
+  "integration_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(), // "gsheets" | "slack" | "discord" | "zapier"
+    label: text("label").notNull(),
+    config: jsonb("config").$type<Record<string, unknown>>().notNull().default({}),
+    status: text("status").notNull().default("active"),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("integration_ws_idx").on(t.workspaceId)],
 );

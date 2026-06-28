@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { getQr, updateQr, bulkDelete, toPublicQr } from "@qr/qr-core";
+import { getQr, updateQr, bulkDelete, toPublicQr, dispatchWebhookEvent } from "@qr/qr-core";
+import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
@@ -40,6 +41,9 @@ export async function PATCH(req: Request, { params }: P) {
       fallbackUrl: body.fallbackUrl as string | undefined,
       password: body.password as string | null | undefined,
     });
+    // Fire webhook + audit async
+    dispatchWebhookEvent(getDb(), "qr.updated", { qrId, workspaceId: id }).catch(() => {});
+    recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:update", targetType: "qr", targetId: qrId, metadata: { updates: Object.keys(body) } }).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch (e) {
     const m = qrErrorStatus(e);
@@ -56,6 +60,9 @@ export async function DELETE(_req: Request, { params }: P) {
   try {
     await requireMembership(user.id, id, "qr:write");
     const r = await bulkDelete(getDb(), getQrCache(), id, [qrId]);
+    // Fire webhook + audit async
+    dispatchWebhookEvent(getDb(), "qr.deleted", { qrId, workspaceId: id }).catch(() => {});
+    recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:delete", targetType: "qr", targetId: qrId }).catch(() => {});
     return NextResponse.json(r);
   } catch (e) {
     const m = qrErrorStatus(e);

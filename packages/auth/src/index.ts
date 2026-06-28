@@ -10,5 +10,6 @@ export * from "./reset.ts";
 export * from "./magic-link.ts";
 export * from "./totp.ts";
 export * from "./oauth.ts";
+export * from "./sso.ts";
 export * from "./account.ts";
 export * from "./delete-account.ts";

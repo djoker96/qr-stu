@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
-import { createJob, processJobWithIds, bulkTag, getJob } from "@qr/qr-core";
+import { getDb } from "@qr/db";
+import { createJob } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
-import { getQrCache } from "@/lib/qr/deps.ts";
 
 export const runtime = "nodejs";
 
 /**
  * POST /api/workspaces/:id/bulk
  *
- * Create and process a bulk job.
- * Body: { type: "delete"|"tag"|"pause"|"archive", qrIds: string[], tags?: string[] }
+ * Create a bulk job and return immediately.
+ * The background worker picks it up and processes it asynchronously.
+ * Client polls GET /api/workspaces/:id/bulk/:jobId for progress.
  *
- * Returns the job record immediately (processed inline for MVP).
+ * Body: { type: "delete"|"tag"|"pause"|"archive", qrIds: string[], tags?: string[] }
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -37,40 +36,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "type and qrIds required" }, { status: 400 });
   }
 
-  const validTypes = ["delete", "tag", "pause", "archive"];
+  const validTypes: readonly string[] = ["delete", "tag", "pause", "archive"];
   if (!validTypes.includes(body.type)) {
     return NextResponse.json({ error: `type must be one of: ${validTypes.join(", ")}` }, { status: 400 });
   }
 
   const db = getDb();
-  const cache = getQrCache();
   const type = body.type as "delete" | "tag" | "pause" | "archive";
-  const qrIds = body.qrIds;
 
-  // Create job record
-  const job = await createJob(db, id, type, { qrIds });
+  // Create job record with params stored in JSONB column
+  // The background worker will pick this up and process it
+  const job = await createJob(db, id, type, {
+    qrIds: body.qrIds,
+    tags: body.tags,
+  });
 
-  // For tag jobs, apply tags via bulkTag directly
-  if (type === "tag" && body.tags && body.tags.length > 0) {
-    try {
-      const result = await bulkTag(db, id, qrIds, body.tags);
-      // Update job as completed
-      await db
-        .update(schema.bulkJobs)
-        .set({ status: "completed", processed: result.affected, completedAt: new Date() })
-        .where(eq(schema.bulkJobs.id, job.id));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await db
-        .update(schema.bulkJobs)
-        .set({ status: "failed", error: msg, completedAt: new Date() })
-        .where(eq(schema.bulkJobs.id, job.id));
-    }
-  } else {
-    // Process inline via the general worker
-    await processJobWithIds(db, cache, job.id, id, qrIds);
-  }
-
-  const finalJob = await getJob(db, id, job.id);
-  return NextResponse.json({ job: finalJob });
+  return NextResponse.json({
+    job,
+    message: "Job created and queued for background processing",
+  });
 }

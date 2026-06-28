@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Building2,
   ShieldCheck,
@@ -19,6 +19,10 @@ import {
   ChevronRight,
   Upload,
   X,
+  Key as KeyIcon,
+  AlertCircle,
+  Palette,
+  Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -62,7 +66,7 @@ interface Props {
   sessions: Session[];
 }
 
-type Tab = "workspace" | "security" | "notifications" | "integrations" | "danger";
+type Tab = "workspace" | "security" | "notifications" | "branding" | "integrations" | "danger";
 
 /* ─── helpers ─── */
 
@@ -612,16 +616,302 @@ const INTEGRATIONS: Integration[] = [
   { id: "discord", name: "Discord", description: "Gửi webhook sự kiện vào kênh Discord.", connected: false, icon: "DC" },
 ];
 
-const FAKE_KEYS = [
-  { name: "Production", key: "qr_live_K7mNp2xRvQdY8sBtJwAc3fHuE6oLiGz1", created: "2026-01-15", lastUsed: "2026-06-17" },
-  { name: "Development", key: "qr_test_Xv4nZ9cRmBpK2wYdFjTs8eQgU5aOhWl7", created: "2026-03-01", lastUsed: "2026-06-10" },
-];
+interface ApiKeyItem {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
 
-function IntegrationsSection({ onToast }: { onToast: (m: string) => void }) {
+interface CreatedKeyResponse extends ApiKeyItem {
+  rawKey: string;
+}
+
+/* ─── branding & domain section ─── */
+
+const BRAND_COLORS = ["#2563eb", "#059669", "#dc2626", "#d97706", "#7c3aed", "#0891b2", "#be185d", "#4f46e5"];
+
+function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const [domain, setDomain] = useState("");
+  const [domainStatus, setDomainStatus] = useState<{
+    domain: string | null;
+    verified: boolean;
+    verificationToken: string | null;
+  } | null>(null);
+  const [brandColor, setBrandColor] = useState("#2563eb");
+  const [verifying, setVerifying] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`/api/workspaces/${workspaceId}/domain`)
+      .then((r) => r.json())
+      .then((d) => { setDomain(d.domain ?? ""); setDomainStatus(d); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    fetch(`/api/workspaces/${workspaceId}/branding`)
+      .then((r) => r.json())
+      .then((d) => { if (d.brandColor) setBrandColor(d.brandColor); })
+      .catch(() => {});
+  }, [workspaceId]);
+
+  async function handleSaveDomain() {
+    if (!domain.trim()) return;
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/domain`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: domain.trim() }),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      const d = await res.json();
+      setDomainStatus(d);
+      onToast("Đã đặt tên miền. Vui lòng thêm bản ghi TXT và xác minh.");
+    } catch (e) { onToast(e instanceof Error ? e.message : "Failed to set domain"); }
+  }
+
+  async function handleVerify() {
+    setVerifying(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/domain/verify`, { method: "POST" });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      const d = await res.json();
+      setDomainStatus(d);
+      onToast("Xác minh tên miền thành công! ✅");
+    } catch (e) { onToast(e instanceof Error ? e.message : "Verification failed"); }
+    finally { setVerifying(false); }
+  }
+
+  async function handleRemoveDomain() {
+    if (!confirm("Xóa tên miền này?")) return;
+    try {
+      await fetch(`/api/workspaces/${workspaceId}/domain`, { method: "DELETE" });
+      setDomain("");
+      setDomainStatus(null);
+      onToast("Đã xóa tên miền.");
+    } catch (e) { onToast(e instanceof Error ? e.message : "Failed to remove"); }
+  }
+
+  async function handleSaveColor() {
+    try {
+      await fetch(`/api/workspaces/${workspaceId}/branding`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brandColor }),
+      });
+      onToast("Đã lưu màu thương hiệu.");
+    } catch (e) { onToast(e instanceof Error ? e.message : "Failed to save"); }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SectionHeader
+        title="Thương hiệu & Tên miền"
+        description="Tùy chỉnh giao diện thương hiệu và gắn tên miền riêng cho QR codes."
+      />
+
+      {/* Brand color */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+            Màu thương hiệu
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {BRAND_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setBrandColor(c)}
+                className={cn(
+                  "size-8 rounded-full border-2 transition-all",
+                  brandColor === c ? "border-foreground scale-110" : "border-transparent",
+                )}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+            <input
+              type="color"
+              value={brandColor}
+              onChange={(e) => setBrandColor(e.target.value)}
+              className="size-8 rounded-full border-2 border-input cursor-pointer"
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-16 rounded-lg flex items-center justify-center text-[11px] font-bold text-white" style={{ backgroundColor: brandColor }}>
+              Aa
+            </div>
+            <code className="text-[12px] font-mono">{brandColor}</code>
+            <Button variant="outline" size="sm" className="ml-auto" onClick={handleSaveColor}>
+              Lưu màu
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Custom Domain */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+            <Globe className="size-4" />
+            Tên miền riêng
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {loading ? (
+            <p className="text-[13px] text-muted-foreground">Đang tải...</p>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <Input
+                  placeholder="vd: qr.example.com"
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  className="flex-1 font-mono text-[13px]"
+                />
+                <Button size="sm" onClick={handleSaveDomain}>
+                  Lưu
+                </Button>
+                {domainStatus?.domain && (
+                  <Button variant="ghost" size="sm" className="text-destructive" onClick={handleRemoveDomain}>
+                    Xóa
+                  </Button>
+                )}
+              </div>
+
+              {domainStatus?.domain && (
+                <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium">Tên miền:</span>
+                    <code className="text-[13px] font-mono">{domainStatus.domain}</code>
+                    {domainStatus.verified ? (
+                      <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[11px]">
+                        ✅ Đã xác minh
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px]">
+                        ⏳ Chờ xác minh
+                      </Badge>
+                    )}
+                  </div>
+
+                  {!domainStatus.verified && domainStatus.verificationToken && (
+                    <div className="space-y-2">
+                      <p className="text-[12px] text-muted-foreground">
+                        Thêm bản ghi TXT sau vào DNS của bạn:
+                      </p>
+                      <div className="rounded border bg-background px-3 py-2">
+                        <p className="text-[11px] text-muted-foreground">Loại: <b>TXT</b></p>
+                        <p className="text-[11px] text-muted-foreground">Tên: <b>{domainStatus.domain}</b></p>
+                        <p className="text-[11px] text-muted-foreground">Giá trị:</p>
+                        <code className="block mt-1 font-mono text-[12px] break-all select-all bg-muted rounded px-2 py-1">
+                          {domainStatus.verificationToken}
+                        </code>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleVerify}
+                        disabled={verifying}
+                      >
+                        {verifying ? "Đang xác minh..." : "Xác minh tên miền"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
   const [connected, setConnected] = useState<Record<string, boolean>>(
     Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.connected])),
   );
+  const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [showCreate, setShowCreate] = useState(false);
+  const [newKeyName, setNewKeyName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createdKey, setCreatedKey] = useState<CreatedKeyResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchKeys = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/api-keys`);
+      if (!res.ok) throw new Error("Failed to fetch API keys");
+      const data = await res.json();
+      setKeys(data.keys ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load API keys");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId]);
+
+  useEffect(() => { fetchKeys(); }, [fetchKeys]);
+
+  async function handleCreate() {
+    if (!newKeyName.trim()) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/api-keys`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newKeyName.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error ?? "Failed to create key");
+      }
+      const data = await res.json();
+      setCreatedKey(data.key);
+      setNewKeyName("");
+      await fetchKeys();
+      onToast("Đã tạo API key thành công.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to create key");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleRevoke(keyId: string, keyName: string) {
+    if (!confirm(`Thu hồi key "${keyName}"? Hành động này không thể hoàn tác.`)) return;
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/api-keys/${keyId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to revoke key");
+      onToast(`Đã thu hồi key "${keyName}".`);
+      setKeys((prev) => prev.filter((k) => k.id !== keyId));
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Failed to revoke key");
+    }
+  }
+
+  function fmtDate(iso: string) {
+    try {
+      return new Date(iso).toLocaleDateString("vi-VN", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+      });
+    } catch { return iso; }
+  }
+
+  function maskKeyDisplay(prefix: string) {
+    if (prefix.length > 8) {
+      return prefix.slice(0, 8) + "•".repeat(24) + prefix.slice(-4);
+    }
+    return prefix;
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -691,12 +981,64 @@ function IntegrationsSection({ onToast }: { onToast: (m: string) => void }) {
             variant="outline"
             size="sm"
             className="ml-auto"
-            onClick={() => onToast("Tính năng tạo API key sẽ sớm ra mắt.")}
+            onClick={() => { setShowCreate(true); setCreatedKey(null); setNewKeyName(""); }}
           >
             <Plus className="size-3.5" />
             Tạo key mới
           </Button>
         </div>
+
+        {/* Create key dialog */}
+        {showCreate && (
+          <div className="border-b px-[18px] py-4 bg-muted/30">
+            {createdKey ? (
+              <div className="space-y-3">
+                <p className="text-[13px] font-medium text-amber-600 flex items-center gap-2">
+                  <AlertCircle className="size-4" />
+                  Đây là lần duy nhất bạn thấy key này. Hãy sao chép ngay!
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded border bg-background px-3 py-2 font-mono text-[12px] break-all select-all">
+                    {createdKey.rawKey}
+                  </code>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(createdKey.rawKey);
+                      onToast("Đã sao chép key.");
+                    }}
+                  >
+                    <Copy className="size-3.5" />
+                  </Button>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setShowCreate(false)}>
+                  Đóng
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <Input
+                  placeholder="Nhập tên cho key (VD: Production, Dev, CI/CD...)"
+                  value={newKeyName}
+                  onChange={(e) => setNewKeyName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
+                  className="flex-1"
+                  disabled={creating}
+                />
+                <Button size="sm" onClick={handleCreate} disabled={creating || !newKeyName.trim()}>
+                  {creating ? "Đang tạo..." : "Tạo"}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setShowCreate(false)} disabled={creating}>
+                  <X className="size-4" />
+                </Button>
+              </div>
+            )}
+            {error && <p className="mt-2 text-[12px] text-destructive">{error}</p>}
+          </div>
+        )}
+
+        {/* Keys table */}
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -709,45 +1051,63 @@ function IntegrationsSection({ onToast }: { onToast: (m: string) => void }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {FAKE_KEYS.map((k) => {
-                const shown = revealedKeys[k.name];
-                return (
-                  <TableRow key={k.name}>
-                    <TableCell className="pl-[18px] font-medium text-[13px]">{k.name}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <code className="font-mono text-[12px]">
-                          {shown ? k.key : maskKey(k.key)}
-                        </code>
-                        <button
-                          className="text-muted-foreground hover:text-foreground transition-colors"
-                          onClick={() => setRevealedKeys((p) => ({ ...p, [k.name]: !shown }))}
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-[13px] text-muted-foreground py-8">
+                    Đang tải...
+                  </TableCell>
+                </TableRow>
+              ) : keys.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-[13px] text-muted-foreground py-8">
+                    Chưa có API key nào. Nhấn "Tạo key mới" để bắt đầu.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                keys.map((k) => {
+                  const shown = revealedKeys[k.id];
+                  const displayKey = shown ? k.keyPrefix : maskKeyDisplay(k.keyPrefix);
+                  return (
+                    <TableRow key={k.id}>
+                      <TableCell className="pl-[18px] font-medium text-[13px]">{k.name}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <code className="font-mono text-[12px]">{displayKey}</code>
+                          <button
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                            onClick={() => setRevealedKeys((p) => ({ ...p, [k.id]: !shown }))}
+                          >
+                            {shown ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                          </button>
+                          <button
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                            onClick={() => {
+                              navigator.clipboard.writeText(k.keyPrefix);
+                              onToast("Đã sao chép key.");
+                            }}
+                          >
+                            <Copy className="size-3.5" />
+                          </button>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-[12.5px] text-muted-foreground">{fmtDate(k.createdAt)}</TableCell>
+                      <TableCell className="font-mono text-[12.5px] text-muted-foreground">
+                        {k.lastUsedAt ? fmtDate(k.lastUsedAt) : "Chưa dùng"}
+                      </TableCell>
+                      <TableCell className="pr-[18px] text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-muted-foreground hover:text-destructive text-[12px]"
+                          onClick={() => handleRevoke(k.id, k.name)}
                         >
-                          {shown ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                        </button>
-                        <button
-                          className="text-muted-foreground hover:text-foreground transition-colors"
-                          onClick={() => { navigator.clipboard.writeText(k.key); onToast("Đã sao chép key."); }}
-                        >
-                          <Copy className="size-3.5" />
-                        </button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-[12.5px] text-muted-foreground">{k.created}</TableCell>
-                    <TableCell className="font-mono text-[12.5px] text-muted-foreground">{k.lastUsed}</TableCell>
-                    <TableCell className="pr-[18px] text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground hover:text-destructive text-[12px]"
-                        onClick={() => onToast("Thu hồi key sẽ sớm ra mắt.")}
-                      >
-                        Thu hồi
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+                          Thu hồi
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         </div>
@@ -872,6 +1232,7 @@ const TABS: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "workspace", label: "Workspace", icon: Building2 },
   { id: "security", label: "Tài khoản & Bảo mật", icon: ShieldCheck },
   { id: "notifications", label: "Thông báo", icon: Bell },
+  { id: "branding", label: "Thương hiệu & Tên miền", icon: Palette },
   { id: "integrations", label: "Tích hợp & API", icon: Zap },
   { id: "danger", label: "Vùng nguy hiểm", icon: AlertTriangle },
 ];
@@ -965,7 +1326,8 @@ export default function SettingsPanel({
           />
         )}
         {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
-        {tab === "integrations" && <IntegrationsSection onToast={toast.show} />}
+        {tab === "branding" && <BrandingSection workspaceId={workspaceId} onToast={toast.show} />}
+        {tab === "integrations" && <IntegrationsSection workspaceId={workspaceId} onToast={toast.show} />}
         {tab === "danger" && (
           <DangerSection
             workspaceId={workspaceId}
