@@ -700,3 +700,37 @@ export const integrationConnections = pgTable(
   },
   (t) => [index("integration_ws_idx").on(t.workspaceId)],
 );
+
+// ---------- A/B Testing (Phase 3) ----------
+export const abTests = pgTable(
+  "ab_tests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("draft"), // draft | active | ended
+    winningMetric: text("winning_metric"), // clicks | scans
+    winnerVariantId: uuid("winner_variant_id"),
+    startDate: timestamp("start_date", { withTimezone: true }),
+    endDate: timestamp("end_date", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ab_test_campaign_idx").on(t.campaignId)],
+);
+
+export const abTestVariants = pgTable(
+  "ab_test_variants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    abTestId: uuid("ab_test_id")
+      .notNull()
+      .references(() => abTests.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    destination: text("destination").notNull(),
+    weight: integer("weight").notNull().default(50), // 0-100, split %
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ab_test_variant_test_idx").on(t.abTestId)],
+);
