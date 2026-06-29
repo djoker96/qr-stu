@@ -9,9 +9,10 @@ export type ContentType =
   | "email"
   | "wifi"
   | "vcard"
-  | "file";
+  | "file"
+  | "landing";
 
-const SUPPORTED: ContentType[] = ["url", "text", "phone", "sms", "email", "wifi", "vcard", "file"];
+const SUPPORTED: ContentType[] = ["url", "text", "phone", "sms", "email", "wifi", "vcard", "file", "landing"];
 
 export class UnsupportedContentTypeError extends Error {
   constructor(public contentType: string) {
@@ -69,7 +70,7 @@ export function encodeContent(contentType: string, fields: ContentFields): strin
     case "sms": {
       const number = str(fields, "phone");
       const message = str(fields, "message", false);
-      return `SMSTO:${number}:${message}`;
+      return `SMSTO:${number}${message ? `:${message}` : ""}`;
     }
     case "email": {
       const email = str(fields, "email");
@@ -86,7 +87,8 @@ export function encodeContent(contentType: string, fields: ContentFields): strin
     }
     case "wifi": {
       const ssid = str(fields, "ssid");
-      const auth = (str(fields, "auth", false) || "WPA").toUpperCase(); // WPA|WEP|nopass
+      // Support both "auth" and "encryption" field names
+      const auth = (str(fields, "auth", false) || str(fields, "encryption", false) || "WPA").toUpperCase(); // WPA|WEP|nopass
       if (!["WPA", "WEP", "NOPASS"].includes(auth)) {
         throw new ContentValidationError("wifi auth phải WPA/WEP/nopass");
       }
@@ -111,6 +113,10 @@ export function encodeContent(contentType: string, fields: ContentFields): strin
       const fileId = str(fields, "fileId");
       const fileName = str(fields, "fileName", false);
       return `/api/files/${fileId}${fileName ? `?name=${encodeURIComponent(fileName)}` : ""}`;
+    }
+    case "landing": {
+      const qrId = str(fields, "qrId");
+      return `/api/render/${qrId}`;
     }
   }
 }
