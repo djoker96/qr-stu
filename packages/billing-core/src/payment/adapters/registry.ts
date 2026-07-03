@@ -1,33 +1,21 @@
-import type {
-  PaymentGateway, GatewayName, RawWebhook, WebhookEvent,
-  CheckoutInput, CheckoutSession, StatusCheckResult,
-} from "../gateway.ts";
+import type { PaymentGateway, GatewayName } from "../gateway.ts";
+import { VnPayAdapter } from "./vnpay.ts";
+import { MoMoAdapter } from "./momo.ts";
+import { ZaloPayAdapter } from "./zalopay.ts";
 
+// Backward-compat: adapter chưa impl throw error này.
+// Hiện tại 3 adapter đã impl thật, class này giữ để webhook route không break.
 export class NotImplementedError extends Error {
   constructor(gateway: GatewayName) {
-    super(`Adapter chưa cài đặt cho gateway: ${gateway} (chờ sandbox creds + docs chữ ký)`);
+    super(`Adapter chưa cài đặt cho gateway: ${gateway}`);
     this.name = "NotImplementedError";
   }
 }
 
-// Stub adapter — sẽ được thay bằng adapter thật trong Tasks 3-6.
-class StubAdapter implements PaymentGateway {
-  constructor(readonly name: GatewayName) {}
-  async createCheckout(_input: CheckoutInput): Promise<CheckoutSession> {
-    throw new NotImplementedError(this.name);
-  }
-  verifyWebhook(_req: RawWebhook): WebhookEvent {
-    throw new NotImplementedError(this.name);
-  }
-  async checkStatus(_orderId: string): Promise<StatusCheckResult> {
-    throw new NotImplementedError(this.name);
-  }
-}
-
 const REGISTRY: Record<GatewayName, PaymentGateway> = {
-  vnpay: new StubAdapter("vnpay"),
-  momo: new StubAdapter("momo"),
-  zalopay: new StubAdapter("zalopay"),
+  vnpay: new VnPayAdapter(),
+  momo: new MoMoAdapter(),
+  zalopay: new ZaloPayAdapter(),
 };
 
 export function getGateway(name: string): PaymentGateway {

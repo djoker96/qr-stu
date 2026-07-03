@@ -95,8 +95,8 @@ export class VnPayAdapter implements PaymentGateway {
     return {
       gateway: this.name,
       eventId: body.vnp_TxnRef ?? body.vnp_TransactionNo ?? "",
-      orderId: body.vnp_TxnRef,
-      amount: parseInt(body.vnp_Amount) / 100,
+      orderId: body.vnp_TxnRef ?? "",
+      amount: parseInt(body.vnp_Amount ?? "0") / 100,
       success: body.vnp_ResponseCode === "00",
       raw: body as Record<string, unknown>,
     };
