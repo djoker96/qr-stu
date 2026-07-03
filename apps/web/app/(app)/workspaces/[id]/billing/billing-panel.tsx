@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Briefcase,
   Sparkles,
@@ -78,7 +79,9 @@ interface CheckoutResult {
   amount: number;
   payContent: string;
   qrImage: string;
+  gatewayOrderId: string;
   expiresAt: string;
+  subscriptionId?: string;
 }
 
 interface Props {
@@ -338,6 +341,82 @@ export default function BillingPanel({
   const [changing, setChanging] = useState(false);
   const [checkout, setCheckout] = useState<CheckoutState | null>(null);
 
+  /* ── gateway selection + polling ── */
+  const [selectedGateway, setSelectedGateway] = useState<"vnpay" | "momo" | "zalopay">("vnpay");
+  const [creatingSession, setCreatingSession] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const router = useRouter();
+
+  // Cleanup polling khi unmount
+  useEffect(() => {
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, []);
+
+  // Start polling khi có checkoutResult.sessionId
+  useEffect(() => {
+    if (!checkout?.checkoutResult?.sessionId) return;
+    const sessionId = checkout.checkoutResult.sessionId;
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/checkout-status?sessionId=${sessionId}`);
+        const data = await res.json() as { status: "pending" | "paid" | "expired" };
+        if (data.status === "paid") {
+          if (pollRef.current) clearInterval(pollRef.current);
+          showToast("Thanh toán thành công!");
+          setTimeout(() => router.refresh(), 1500);
+          setCheckout(null);
+        } else if (data.status === "expired") {
+          if (pollRef.current) clearInterval(pollRef.current);
+          showToast("Phiên thanh toán hết hạn. Vui lòng thử lại.");
+          setCheckout(null);
+        }
+        // pending → continue polling
+      } catch {
+        // Lỗi mạng → silent retry lần sau
+      }
+    }, 3000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [checkout?.checkoutResult?.sessionId]);
+
+  // Tạo checkout session qua /api/checkout
+  async function createCheckoutSession(newTier: Tier) {
+    setCreatingSession(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          planTier: newTier,
+          billingCycle: cycle,
+          gateway: selectedGateway,
+          couponCode: couponPreview?.valid ? couponCode : undefined,
+          returnUrl: `${window.location.origin}/workspaces/${workspaceId}/billing?paid=1`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const errMap: Record<string, string> = {
+          gateway_not_configured: "Phương thức thanh toán chưa cấu hình. Vui lòng chọn phương thức khác.",
+          not_checkoutable: "Gói này không thể thanh toán trực tiếp.",
+          invalid_input: "Dữ liệu không hợp lệ.",
+        };
+        showToast(errMap[data.error] ?? "Không thể tạo phiên thanh toán.");
+        return;
+      }
+      setCheckout((prev) => prev ? {
+        ...prev,
+        gateway: selectedGateway,
+        checkoutResult: data as CheckoutResult,
+        loading: false,
+      } : prev);
+    } catch {
+      showToast("Lỗi mạng. Vui lòng thử lại.");
+    } finally {
+      setCreatingSession(false);
+    }
+  }
+
   async function downloadPdf(invoiceId: string, number: string) {
     setDownloadingId(invoiceId);
     try {
@@ -376,7 +455,7 @@ export default function BillingPanel({
         body: JSON.stringify({ planTier: newTier, billingCycle: cycle }),
       });
       const data = (await res.json()) as
-        | { type: string; amountDue?: number; creditApplied?: number; originalAmount?: number; session?: CheckoutResult }
+        | { type: string; amountDue?: number; creditApplied?: number; originalAmount?: number }
         | { error: string };
       if (!res.ok) {
         const errKey = "error" in data ? data.error : "unknown";
@@ -392,14 +471,13 @@ export default function BillingPanel({
         return;
       }
       if ("type" in data && data.type === "payment_required") {
-        // Dùng session có sẵn từ changePlan (đã render QR image), bỏ gọi /api/checkout riêng
-        const session = data.session as CheckoutResult;
+        // Mở modal chọn gateway, user sẽ click "Tạo QR" → createCheckoutSession
         setCheckout({
           tier: newTier,
           amount: data.amountDue ?? 0,
           creditApplied: data.creditApplied ?? 0,
-          gateway: session.gateway,
-          checkoutResult: session,
+          gateway: null,
+          checkoutResult: null,
           loading: false,
         });
         return;
@@ -891,11 +969,32 @@ export default function BillingPanel({
                   </div>
                 </div>
 
-                <div className="mb-4 flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
-                  style={{ borderColor: "var(--border)", background: "var(--secondary)" }}>
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                  <span className="text-muted-foreground">Đang tạo phiên thanh toán…</span>
+                <div className="mb-4">
+                  <div className="text-[12.5px] font-semibold text-muted-foreground mb-2">Chọn phương thức thanh toán</div>
+                  <select
+                    value={selectedGateway}
+                    onChange={(e) => setSelectedGateway(e.target.value as "vnpay" | "momo" | "zalopay")}
+                    disabled={creatingSession}
+                    className="w-full rounded-md border px-3 py-2 text-[13px]"
+                    style={{ borderColor: "var(--border)", background: "var(--card)" }}
+                  >
+                    <option value="vnpay">VNPay (Bank QR)</option>
+                    <option value="momo">MoMo</option>
+                    <option value="zalopay">ZaloPay</option>
+                  </select>
                 </div>
+
+                <Button
+                  className="w-full"
+                  disabled={creatingSession}
+                  onClick={() => createCheckoutSession(checkout.tier)}
+                >
+                  {creatingSession ? (
+                    <><Loader2 className="size-4 animate-spin" /> Đang tạo QR…</>
+                  ) : (
+                    "Tạo QR thanh toán"
+                  )}
+                </Button>
               </>
             ) : (
               <>
@@ -932,7 +1031,42 @@ export default function BillingPanel({
                   {new Date(checkout.checkoutResult.expiresAt).toLocaleTimeString("vi-VN")}
                 </div>
 
-                <Button variant="outline" className="w-full" onClick={() => setCheckout(null)}>
+                <div className="flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground mb-4">
+                  <Loader2 className="size-3 animate-spin" />
+                  Đang chờ thanh toán…
+                </div>
+
+                <Button
+                  variant="outline"
+                  className="w-full mb-2"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch("/api/checkout-status", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          sessionId: checkout.checkoutResult!.sessionId,
+                          force: true,
+                        }),
+                      });
+                      const data = await res.json() as { status: "paid" | "pending" | "expired" | "unknown" };
+                      if (data.status === "paid") {
+                        if (pollRef.current) clearInterval(pollRef.current);
+                        showToast("Thanh toán thành công!");
+                        setTimeout(() => router.refresh(), 1000);
+                        setCheckout(null);
+                      } else {
+                        showToast("Chưa phát hiện thanh toán. Vui lòng thử lại sau.");
+                      }
+                    } catch {
+                      showToast("Lỗi mạng. Vui lòng thử lại.");
+                    }
+                  }}
+                >
+                  Tôi đã chuyển khoản
+                </Button>
+
+                <Button variant="ghost" className="w-full" onClick={() => setCheckout(null)}>
                   Đóng
                 </Button>
               </>
