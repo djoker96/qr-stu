@@ -1,4 +1,7 @@
-import type { PaymentGateway, GatewayName, RawWebhook, WebhookEvent, CheckoutInput, CheckoutSession } from "../gateway.ts";
+import type {
+  PaymentGateway, GatewayName, RawWebhook, WebhookEvent,
+  CheckoutInput, CheckoutSession, StatusCheckResult,
+} from "../gateway.ts";
 
 export class NotImplementedError extends Error {
   constructor(gateway: GatewayName) {
@@ -7,14 +10,16 @@ export class NotImplementedError extends Error {
   }
 }
 
-// Stub adapter — Task 7-9 sẽ thay bằng impl HMAC thật khi có creds.
-// KHÔNG tự bịa scheme chữ ký (rủi ro bảo mật).
+// Stub adapter — sẽ được thay bằng adapter thật trong Tasks 3-6.
 class StubAdapter implements PaymentGateway {
   constructor(readonly name: GatewayName) {}
   async createCheckout(_input: CheckoutInput): Promise<CheckoutSession> {
     throw new NotImplementedError(this.name);
   }
   verifyWebhook(_req: RawWebhook): WebhookEvent {
+    throw new NotImplementedError(this.name);
+  }
+  async checkStatus(_orderId: string): Promise<StatusCheckResult> {
     throw new NotImplementedError(this.name);
   }
 }
