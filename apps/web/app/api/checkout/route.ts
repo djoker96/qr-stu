@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { prepareCheckout, NotCheckoutableError, isGatewayName, type Tier, type BillingCycle } from "@qr/billing-core";
+import { prepareCheckout, NotCheckoutableError, GatewayNotConfiguredError, isGatewayName, type Tier, type BillingCycle } from "@qr/billing-core";
 import { renderPngDataUrl } from "@qr/qr";
 
 export const runtime = "nodejs";
@@ -12,11 +12,12 @@ interface Body {
   gateway?: string;
   couponCode?: string;
   subscriptionId?: string;
+  returnUrl?: string;
 }
 
 export async function POST(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as Body;
-  const { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId } = body;
+  const { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId, returnUrl } = body;
 
   if (!workspaceId || !planTier || !billingCycle || !gateway || !isGatewayName(gateway)) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
@@ -25,10 +26,14 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const result = await prepareCheckout(
       getDb(),
-      { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId },
+      { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId, returnUrl },
       new Date(),
     );
-    const qrImage = await renderPngDataUrl(result.qrPayload);
+    // Render QR image: if qrPayload is already a data URL (some gateways return it), use directly;
+    // otherwise render via qrcode library.
+    const qrImage = result.qrPayload.startsWith("data:")
+      ? result.qrPayload
+      : await renderPngDataUrl(result.qrPayload);
     return NextResponse.json({
       sessionId: result.sessionId,
       gateway: result.gateway,
@@ -38,11 +43,16 @@ export async function POST(req: Request): Promise<Response> {
       couponCode: result.couponCode,
       payContent: result.payContent,
       qrImage,
+      gatewayOrderId: result.gatewayOrderId,
       expiresAt: result.expiresAt.toISOString(),
+      subscriptionId: result.subscriptionId,
     });
   } catch (e) {
     if (e instanceof NotCheckoutableError) {
       return NextResponse.json({ error: "not_checkoutable" }, { status: 400 });
+    }
+    if (e instanceof GatewayNotConfiguredError) {
+      return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
     }
     throw e;
   }
