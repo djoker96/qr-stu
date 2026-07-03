@@ -5,12 +5,12 @@ import {
   isGatewayName,
   ingestWebhook,
   InvalidSignatureError,
-  NotImplementedError,
 } from "@qr/billing-core";
 
 export const runtime = "nodejs";
 
-// IPN/webhook ingest — verify chữ ký (adapter) -> ingest idempotent.
+// IPN/webhook ingest — verify chữ ký (adapter thật) -> ingest idempotent.
+// Adapter thật throw GatewayNotConfiguredError nếu thiếu env, InvalidSignatureError nếu sai chữ ký.
 export async function POST(req: Request, ctx: { params: Promise<{ gateway: string }> }) {
   const { gateway } = await ctx.params;
   if (!isGatewayName(gateway)) {
@@ -35,10 +35,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ gateway: strin
   } catch (e) {
     if (e instanceof InvalidSignatureError) {
       return NextResponse.json({ error: "invalid_signature" }, { status: 400 });
-    }
-    if (e instanceof NotImplementedError) {
-      // Task 7-9 chờ sandbox creds.
-      return NextResponse.json({ error: "adapter_not_implemented" }, { status: 501 });
     }
     throw e;
   }
