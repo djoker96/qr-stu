@@ -51,7 +51,13 @@ export default function AppSidebar(props: SidebarProps) {
     { href: ws ? `/workspaces/${ws}/settings` : "/settings", label: "Cài đặt", icon: Settings },
   ];
 
-  const isActive = (href: string) => href !== "#" && (path === href || path.startsWith(href + "/"));
+  const isActive = (href: string, label?: string) => {
+    if (href === "#") return false;
+    if (path === href || path === href + "/") return true;
+    // "Nhóm" chỉ active khi ở đúng trang workspace home, không match sub-page
+    if (label === "Nhóm") return false;
+    return path.startsWith(href + "/");
+  };
   const pct = qrLimit < 0 ? 0 : Math.min(100, Math.round((qrUsed / Math.max(1, qrLimit)) * 100));
   const planName = planTier.charAt(0).toUpperCase() + planTier.slice(1);
 
@@ -60,10 +66,10 @@ export default function AppSidebar(props: SidebarProps) {
       href={href}
       className={cn(
         "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-        isActive(href) && "bg-accent font-semibold text-accent-foreground",
+        isActive(href, label) && "bg-accent font-semibold text-accent-foreground",
       )}
     >
-      <Icon className={cn("size-4 shrink-0", isActive(href) && "text-primary")} />
+      <Icon className={cn("size-4 shrink-0", isActive(href, label) && "text-primary")} />
       <span className="whitespace-nowrap">{label}</span>
     </Link>
   );

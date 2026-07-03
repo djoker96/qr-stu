@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership, MembershipError } from "@/lib/workspace-guard";
-import { changePlan } from "@qr/billing-core";
+import { changePlan, type Tier, type BillingCycle } from "@qr/billing-core";
 
 export const dynamic = "force-dynamic";
 
@@ -21,26 +21,52 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!planTier || !billingCycle) {
       return NextResponse.json({ error: "planTier and billingCycle required" }, { status: 400 });
     }
-    // free = no payment, enterprise = custom pricing — both handled outside this flow
-    const allowedTiers = ["pro", "business"];
+
+    // Cho phép free (downgrade/cancel), pro, business. Enterprise = custom pricing (xử lý ở UI).
+    const allowedTiers: string[] = ["free", "pro", "business"];
     const allowedCycles = ["monthly", "yearly"];
     if (!allowedTiers.includes(planTier) || !allowedCycles.includes(billingCycle)) {
       return NextResponse.json({ error: "invalid planTier or billingCycle" }, { status: 400 });
     }
 
     const db = getDb();
-    const subs = await db.query.subscriptions.findFirst({
+    let subs = await db.query.subscriptions.findFirst({
       where: eq(schema.subscriptions.workspaceId, workspaceId),
     });
-    if (!subs) return NextResponse.json({ error: "subscription_not_found" }, { status: 404 });
+
+    // Free user chưa có subscription row → tạo mới
+    if (!subs) {
+      const now = new Date();
+      const periodEnd = new Date(now.getTime() + 30 * 86400000);
+      [subs] = await db
+        .insert(schema.subscriptions)
+        .values({
+          workspaceId,
+          planTier: "free",
+          billingCycle: "monthly",
+          status: "active",
+          currentPeriodEnd: periodEnd,
+        })
+        .returning();
+      if (!subs) return NextResponse.json({ error: "subscription_create_failed" }, { status: 500 });
+    }
 
     const result = await changePlan(
       db,
       subs.id,
-      planTier as "pro" | "business",
-      billingCycle as "monthly" | "yearly",
+      planTier as Tier,
+      billingCycle as BillingCycle,
       new Date(),
     );
+    // Nếu payment_required, render QR image để frontend dùng trực tiếp (bỏ double session)
+    if (result.type === "payment_required") {
+      const { renderPngDataUrl } = await import("@qr/qr");
+      const qrImage = await renderPngDataUrl(result.session.qrPayload);
+      return NextResponse.json({
+        ...result,
+        session: { ...result.session, qrImage },
+      });
+    }
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof MembershipError) {

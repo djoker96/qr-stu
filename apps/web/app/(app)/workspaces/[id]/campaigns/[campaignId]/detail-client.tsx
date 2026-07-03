@@ -49,46 +49,118 @@ const STATUS_MAP = {
   ended: { label: "Kết thúc", variant: "secondary" as const },
 };
 
-function MiniChart({ data }: { data: { date: string; scanCount: number; uniqueCount: number }[] }) {
-  if (data.length < 2)
+  function MiniChart({ data }: { data: { date: string; scanCount: number; uniqueCount: number }[] }) {
+    if (data.length < 2)
+      return (
+        <div className="text-[13px] text-muted-foreground py-8 text-center">
+          Chưa đủ dữ liệu để hiển thị biểu đồ.
+        </div>
+      );
+
+    const PAD = { top: 16, right: 12, bottom: 32, left: 48 };
+    const barGap = 2;
+    const groupGap = 4;
+    const H = 200;
+    const innerH = H - PAD.top - PAD.bottom;
+    const max = Math.max(...data.map((d) => Math.max(d.scanCount, d.uniqueCount)), 1);
+    const ySteps = 4;
+    const yStepVal = Math.ceil(max / ySteps / 10) * 10 || 10;
+
+    // Compute dynamic width: each group = 2 bars + gaps
+    const barW = Math.max(6, Math.min(20, Math.floor(700 / data.length / 2.5)));
+    const groupW = barW * 2 + barGap + groupGap;
+    const totalW = data.length * groupW + PAD.left + PAD.right;
+    const W = Math.max(totalW, 500);
+
+    function yPos(v: number) { return PAD.top + innerH - (v / max) * innerH; }
+    function xPos(groupIdx: number) { return PAD.left + groupIdx * groupW; }
+
+    // Y-axis labels
+    const yLabels = Array.from({ length: ySteps + 1 }, (_, i) => yStepVal * (ySteps - i));
+
     return (
-      <div className="text-[13px] text-muted-foreground py-4">
-        Chưa đủ dữ liệu để hiển thị biểu đồ.
+      <div className="flex flex-col gap-3 w-full overflow-x-auto">
+        {/* Legend */}
+        <div className="flex items-center gap-4 text-[12px]">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block size-3 rounded-sm bg-primary" />
+            Tổng lượt quét
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block size-3 rounded-sm" style={{ backgroundColor: '#6366f1' }} />
+            Lượt quét duy nhất
+          </span>
+        </div>
+
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ minHeight: 200, maxHeight: 300 }} preserveAspectRatio="xMidYMid meet">
+          {/* Gradient definition */}
+          <defs>
+            <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.85} />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.5} />
+            </linearGradient>
+          </defs>
+
+          {/* Grid lines + Y-axis labels */}
+          {yLabels.map((val) => {
+            const y = yPos(val);
+            return (
+              <g key={val}>
+                <line x1={PAD.left} y1={y} x2={W - PAD.right} y2={y} stroke="var(--color-border)" strokeWidth={1} />
+                <text x={PAD.left - 6} y={y + 4} textAnchor="end" className="fill-muted-foreground" fontSize={10}>
+                  {val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Bars */}
+          {data.map((d, i) => {
+            const gx = xPos(i);
+            const totalH = (d.scanCount / max) * innerH;
+            const uniqueH = (d.uniqueCount / max) * innerH;
+            return (
+              <g key={i}>
+                {/* Total bar */}
+                <rect
+                  x={gx}
+                  y={yPos(d.scanCount)}
+                  width={barW}
+                  height={totalH}
+                  fill="url(#barGrad)"
+                  rx={2}
+                />
+                {/* Unique bar */}
+                <rect
+                  x={gx + barW + barGap}
+                  y={yPos(d.uniqueCount)}
+                  width={barW}
+                  height={uniqueH}
+                  fill="#6366f1"
+                  rx={2}
+                  opacity={0.75}
+                />
+              </g>
+            );
+          })}
+
+          {/* X-axis date labels (show all when <=14 days, otherwise spaced) */}
+          {data.map((d, i) => {
+            const showAll = data.length <= 14;
+            const step = showAll ? 1 : Math.max(1, Math.floor(data.length / 10));
+            if (i % step !== 0 && i !== data.length - 1) return null;
+            const parts = d.date.split("-");
+            const label = `${parts[2]}/${parts[1]}`;
+            return (
+              <text key={i} x={xPos(i) + barW} y={H - 6} textAnchor="end" className="fill-muted-foreground" fontSize={10} transform={`rotate(-40, ${xPos(i) + barW}, ${H - 6})`}>
+                {label}
+              </text>
+            );
+          })}
+        </svg>
       </div>
     );
-  const W = 560;
-  const H = 100;
-  const max = Math.max(...data.map((d) => Math.max(d.scanCount, d.uniqueCount)), 1);
-
-  function buildPath(fn: (d: (typeof data)[number]) => number): string {
-    const pts: [number, number][] = data.map((d, i) => [
-      (i / (data.length - 1)) * W,
-      H - (fn(d) / max) * (H - 12) - 6,
-    ]);
-    const line = pts
-      .map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
-      .join(" ");
-    return line + ` L${W},${H} L0,${H}Z`;
   }
-
-  const totalArea = buildPath((d) => d.scanCount);
-  const uniqueLine = buildPath((d) => d.uniqueCount)
-    .replace(` L${W},${H} L0,${H}Z`, "");
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 100 }}>
-      <defs>
-        <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.25} />
-          <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={totalArea} fill="url(#cg)" />
-      <path d={totalArea.replace(` L${W},${H} L0,${H}Z`, "")} fill="none" stroke="var(--color-primary)" strokeWidth={1.5} strokeLinejoin="round" />
-      <path d={uniqueLine} fill="none" stroke="var(--color-chart-2)" strokeWidth={1.5} strokeDasharray="4 3" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
@@ -113,7 +185,12 @@ export default function CampaignDetailClient({
   const [report, setReport] = useState<CampaignReport | null>(null);
   const [qrs, setQrs] = useState<QrItem[]>([]);
   const [tab, setTab] = useState<"report" | "qrs">("report");
-  const [period, setPeriod] = useState<7 | 30 | 90>(30);
+  const [period, setPeriod] = useState<"7" | "30" | "all" | "custom">("30");
+  const [customFrom, setCustomFrom] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [customTo, setCustomTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,19 +220,28 @@ export default function CampaignDetailClient({
     setEditEnd(c.endDate ? c.endDate.slice(0, 10) : "");
   }, [base]);
 
-  const fetchReport = useCallback(async (p: number) => {
-    const to = new Date();
-    const from = new Date();
-    from.setDate(from.getDate() - p);
-    const q = new URLSearchParams({
-      from: from.toISOString(),
-      to: to.toISOString(),
-    });
+  const fetchReport = useCallback(async (from?: string, to?: string) => {
+    const q = new URLSearchParams();
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
     const res = await fetch(`${base}/report?${q}`);
     if (!res.ok) return;
     const data = await res.json();
     setReport(data as CampaignReport);
   }, [base]);
+
+  function getPeriodDates(p: string): { from?: string; to?: string } {
+    if (p === "custom") {
+      return { from: new Date(customFrom).toISOString(), to: new Date(customTo).toISOString() };
+    }
+    if (p === "all") {
+      return {}; // Không gửi from/to → API trả về toàn bộ
+    }
+    const to = new Date();
+    const from = new Date();
+    from.setDate(from.getDate() - parseInt(p));
+    return { from: from.toISOString(), to: to.toISOString() };
+  }
 
   const fetchQrs = useCallback(async () => {
     const res = await fetch(`${base}/qrs`);
@@ -166,13 +252,17 @@ export default function CampaignDetailClient({
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchCampaign(), fetchReport(period), fetchQrs()])
+    const dates = getPeriodDates(period);
+    Promise.all([fetchCampaign(), fetchReport(dates.from, dates.to), fetchQrs()])
       .catch(() => setError("Không tải được dữ liệu chiến dịch."))
       .finally(() => setLoading(false));
-  }, [fetchCampaign, fetchReport, fetchQrs, period]);
+  }, [fetchCampaign, fetchReport, fetchQrs, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!loading) fetchReport(period);
+    if (!loading) {
+      const dates = getPeriodDates(period);
+      fetchReport(dates.from, dates.to);
+    }
   }, [period]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function changeStatus(newStatus: Campaign["status"]) {
@@ -423,28 +513,65 @@ export default function CampaignDetailClient({
           {tab === "report" && (
             <div className="flex flex-col gap-4">
               {/* Period selector */}
-              <div className="flex items-center gap-2">
-                <span className="text-[12.5px] text-muted-foreground">Khoảng thời gian:</span>
-                {([7, 30, 90] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={[
-                      "px-3 py-1 rounded-md text-[12.5px] border transition-colors",
-                      period === p
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "border-border text-muted-foreground hover:border-foreground",
-                    ].join(" ")}
-                  >
-                    {p}N
-                  </button>
-                ))}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[12.5px] text-muted-foreground">Khoảng thời gian:</span>
+                  {(["7", "30", "all", "custom"] as const).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPeriod(p)}
+                      className={[
+                        "px-3 py-1 rounded-md text-[12.5px] border transition-colors",
+                        period === p
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "border-border text-muted-foreground hover:border-foreground",
+                      ].join(" ")}
+                    >
+                      {p === "all" ? "Toàn bộ" : p === "custom" ? "Tuỳ chỉnh" : `${p}N`}
+                    </button>
+                  ))}
+                </div>
+                {period === "custom" && (
+                  <div className="flex items-center gap-2 ml-1">
+                    <Input
+                      type="date"
+                      value={customFrom}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="h-8 w-[160px] text-[12.5px]"
+                    />
+                    <span className="text-[12.5px] text-muted-foreground">→</span>
+                    <Input
+                      type="date"
+                      value={customTo}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="h-8 w-[160px] text-[12.5px]"
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-[12px]"
+                      onClick={() => {
+                        const dates = getPeriodDates("custom");
+                        fetchReport(dates.from, dates.to);
+                      }}
+                    >
+                      Áp dụng
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Daily trend chart */}
               <div className="rounded-[var(--radius)] border p-4">
                 <div className="text-[12.5px] font-medium mb-3">
-                  Lượt quét theo ngày ({period} ngày qua)
+                  Lượt quét theo ngày
+                  <span className="font-normal text-muted-foreground">
+                    {period === "all"
+                      ? "Toàn bộ thời gian"
+                      : period === "custom"
+                        ? `${new Date(customFrom).toLocaleDateString("vi-VN")} – ${new Date(customTo).toLocaleDateString("vi-VN")}`
+                        : `${period} ngày qua`}
+                  </span>
                 </div>
                 <MiniChart data={report?.dailyTrend ?? []} />
               </div>

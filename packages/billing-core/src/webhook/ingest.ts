@@ -2,6 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { WebhookEvent } from "../payment/gateway.ts";
+import { nextPeriodEnd, type BillingCycle } from "../plans.ts";
+import { createInvoice } from "../invoice/generate.ts";
 
 export type IngestResult =
   | { status: "processed"; paymentId: string } // thành công, sub kích hoạt
@@ -55,13 +57,15 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     .where(eq(schema.paymentSessions.id, session.id));
 
   // upsert subscription -> active cho workspace
+  const now = new Date();
+  const periodEnd = nextPeriodEnd(session.billingCycle as BillingCycle, now);
   const existing = await db.query.subscriptions.findFirst({
     where: eq(schema.subscriptions.workspaceId, session.workspaceId),
   });
   if (existing) {
     await db
       .update(schema.subscriptions)
-      .set({ planTier: session.planTier, billingCycle: session.billingCycle, status: "active" })
+      .set({ planTier: session.planTier, billingCycle: session.billingCycle, status: "active", currentPeriodEnd: periodEnd })
       .where(eq(schema.subscriptions.id, existing.id));
   } else {
     await db.insert(schema.subscriptions).values({
@@ -69,6 +73,7 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       planTier: session.planTier,
       billingCycle: session.billingCycle,
       status: "active",
+      currentPeriodEnd: periodEnd,
     });
   }
 
@@ -76,10 +81,17 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
   if (session.subscriptionId) {
     const { applyTierChange } = await import("../subscription/lifecycle.ts");
     const cycle = session.billingCycle === "yearly" ? "yearly" : "monthly";
-    await applyTierChange(db, session.subscriptionId, session.planTier, cycle, 0, payment!.id, new Date());
+    await applyTierChange(db, session.subscriptionId, session.planTier, cycle, 0, payment!.id, now);
   }
 
-  // 5) Record coupon use if session had one.
+  // 5) Generate invoice for this payment.
+  try {
+    await createInvoice(db, payment!.id, {}, now);
+  } catch {
+    // Non-critical: invoice generation failure shouldn't block payment processing
+  }
+
+  // 6) Record coupon use if session had one.
   if (session.couponId && session.discountAmount > 0) {
     await db.insert(schema.couponUses).values({
       couponId: session.couponId,

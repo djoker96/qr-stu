@@ -376,19 +376,30 @@ export default function BillingPanel({
         body: JSON.stringify({ planTier: newTier, billingCycle: cycle }),
       });
       const data = (await res.json()) as
-        | { type: string; amount?: number; creditApplied?: number; sessionId?: string }
+        | { type: string; amountDue?: number; creditApplied?: number; originalAmount?: number; session?: CheckoutResult }
         | { error: string };
       if (!res.ok) {
-        showToast("error" in data ? data.error : "Không thể đổi gói.");
+        const errKey = "error" in data ? data.error : "unknown";
+        const ERR_VI: Record<string, string> = {
+          "invalid planTier or billingCycle": "Gói hoặc kỳ thanh toán không hợp lệ.",
+          subscription_not_found: "Không tìm thấy đăng ký. Vui lòng thử lại.",
+          subscription_not_active: "Đăng ký không còn hoạt động.",
+          same_plan: "Bạn đang ở gói này rồi.",
+          server_error: "Lỗi máy chủ. Vui lòng thử lại sau.",
+          not_checkoutable: "Gói này không thể thanh toán trực tiếp.",
+        };
+        showToast(ERR_VI[errKey] ?? "Không thể đổi gói.");
         return;
       }
       if ("type" in data && data.type === "payment_required") {
+        // Dùng session có sẵn từ changePlan (đã render QR image), bỏ gọi /api/checkout riêng
+        const session = data.session as CheckoutResult;
         setCheckout({
           tier: newTier,
-          amount: data.amount ?? 0,
+          amount: data.amountDue ?? 0,
           creditApplied: data.creditApplied ?? 0,
-          gateway: null,
-          checkoutResult: null,
+          gateway: session.gateway,
+          checkoutResult: session,
           loading: false,
         });
         return;
@@ -402,34 +413,6 @@ export default function BillingPanel({
       showToast("Lỗi mạng. Vui lòng thử lại.");
     } finally {
       setChanging(false);
-    }
-  }
-
-  async function proceedCheckout() {
-    if (!checkout || !checkout.gateway || checkout.loading) return;
-    setCheckout((prev) => prev ? { ...prev, loading: true } : prev);
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspaceId,
-          planTier: checkout.tier,
-          billingCycle: cycle,
-          gateway: checkout.gateway,
-          couponCode: couponPreview?.valid ? couponCode : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error ?? "Không thể tạo phiên thanh toán.");
-        setCheckout((prev) => prev ? { ...prev, loading: false } : prev);
-        return;
-      }
-      setCheckout((prev) => prev ? { ...prev, checkoutResult: data as CheckoutResult, loading: false } : prev);
-    } catch {
-      showToast("Lỗi mạng. Vui lòng thử lại.");
-      setCheckout((prev) => prev ? { ...prev, loading: false } : prev);
     }
   }
 
@@ -588,7 +571,7 @@ export default function BillingPanel({
 
           <div className="flex flex-wrap gap-2">
             {!isFree && tier !== "enterprise" && (
-              <Button size="sm" onClick={() => changePlan("enterprise")}>
+              <Button size="sm" onClick={() => showToast("Vui lòng liên hệ Sales để nâng lên Enterprise.")}>
                 <ArrowUpCircle className="size-4" />
                 Nâng lên Enterprise
               </Button>
@@ -631,90 +614,13 @@ export default function BillingPanel({
         </Card>
       </div>
 
-      {/* ── payment methods ── */}
+      {/* ── payment methods info ── */}
       <Card>
-        <CardHeader className="flex-row items-center pb-0">
+        <CardHeader>
           <CardTitle className="text-[14px] font-semibold">Phương thức thanh toán</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => showToast("Mở form thêm thẻ mới…")}
-          >
-            <Plus className="size-4" />
-            Thêm thẻ
-          </Button>
         </CardHeader>
-        <CardContent className="mt-4 flex flex-col gap-2.5">
-          {[
-            { brand: "VISA", num: "•••• •••• •••• 4242", exp: "08/27", isDefault: true },
-            { brand: "MC", num: "•••• •••• •••• 5588", exp: "11/26", isDefault: false },
-            { brand: "MoMo", num: "09•• ••• 318", exp: null, isDefault: false },
-          ].map((pm) => (
-            <div
-              key={pm.num}
-              className="flex items-center gap-3.5 rounded-[var(--radius)] border px-4 py-3.5 transition-[border-color]"
-              style={
-                pm.isDefault
-                  ? {
-                      borderColor:
-                        "color-mix(in oklch, var(--primary) 40%, transparent)",
-                      background:
-                        "color-mix(in oklch, var(--primary) 6%, var(--card))",
-                    }
-                  : { borderColor: "var(--border)", background: "var(--card)" }
-              }
-            >
-              <div
-                className="grid size-[46px] shrink-0 place-items-center rounded-md border font-mono text-[11px] font-bold tracking-wide"
-                style={{
-                  borderColor: "var(--border)",
-                  background: "#fff",
-                  color: pm.brand === "VISA" ? "#1a1f71" : pm.brand === "MC" ? "#eb001b" : "#a50064",
-                  height: "32px",
-                  width: "46px",
-                  fontSize: "11px",
-                }}
-              >
-                {pm.brand}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-mono text-[13.5px] font-semibold">{pm.num}</div>
-                <div className="text-[11.5px] text-muted-foreground">
-                  {pm.exp ? `Hết hạn ${pm.exp}` : "Ví điện tử"}
-                </div>
-              </div>
-              {pm.isDefault ? (
-                <Badge
-                  variant="outline"
-                  className="text-[11px]"
-                  style={{
-                    color: "oklch(0.45 0.13 132)",
-                    borderColor: "color-mix(in oklch, var(--primary) 40%, transparent)",
-                    background: "color-mix(in oklch, var(--primary) 14%, transparent)",
-                  }}
-                >
-                  Mặc định
-                </Badge>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-[12px] text-muted-foreground"
-                  onClick={() => showToast(`Đã đặt ${pm.brand} ${pm.num.slice(-4)} làm mặc định.`)}
-                >
-                  Đặt mặc định
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="size-8 p-0 text-muted-foreground"
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </div>
-          ))}
+        <CardContent className="text-[13px] text-muted-foreground">
+          Thanh toán qua QR (VNPay / MoMo / ZaloPay) — chọn phương thức khi nâng gói.
         </CardContent>
       </Card>
 
@@ -985,43 +891,11 @@ export default function BillingPanel({
                   </div>
                 </div>
 
-                <div className="mb-5">
-                  <div className="text-[12.5px] font-semibold text-muted-foreground mb-2">Chọn phương thức thanh toán</div>
-                  <div className="flex flex-col gap-2">
-                    {GATEWAY_OPTIONS.map((gw) => (
-                      <button
-                        key={gw.id}
-                        onClick={() => setCheckout((prev) => prev ? { ...prev, gateway: gw.id } : prev)}
-                        className={cn(
-                          "flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px] font-medium transition-[border-color,background] cursor-pointer",
-                          checkout.gateway === gw.id
-                            ? "border-[var(--primary)] bg-[color-mix(in_oklch,var(--primary)_8%,var(--card))]"
-                            : "border-[var(--border)] bg-[var(--card)]"
-                        )}
-                      >
-                        <span style={{ color: checkout.gateway === gw.id ? "var(--primary)" : undefined }}>
-                          {gw.icon}
-                        </span>
-                        {gw.label}
-                        {checkout.gateway === gw.id && (
-                          <Check className="size-3.5 ml-auto" style={{ color: "var(--primary)" }} />
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                <div className="mb-4 flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
+                  style={{ borderColor: "var(--border)", background: "var(--secondary)" }}>
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                  <span className="text-muted-foreground">Đang tạo phiên thanh toán…</span>
                 </div>
-
-                <Button
-                  className="w-full"
-                  disabled={!checkout.gateway || checkout.loading}
-                  onClick={proceedCheckout}
-                >
-                  {checkout.loading ? (
-                    <><Loader2 className="size-4 animate-spin" /> Đang xử lý...</>
-                  ) : (
-                    "Tiến hành thanh toán"
-                  )}
-                </Button>
               </>
             ) : (
               <>

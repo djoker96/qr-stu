@@ -11,7 +11,7 @@ export default async function CampaignsPage({ params }: { params: Promise<{ id: 
   if (!user) redirect("/login");
 
   return (
-    <div className="flex flex-col gap-5">
+      <div className="flex w-full max-w-275 flex-col gap-5 p-6">
       <div>
         <div className="mb-1 text-[13px] text-muted-foreground">Chiến dịch</div>
         <h1 className="text-[23px] font-semibold tracking-tight">Quản lý chiến dịch</h1>

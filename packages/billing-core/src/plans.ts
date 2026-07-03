@@ -56,3 +56,9 @@ export function upgradeAmountDue(
   const credit = prorationCredit(currentTier, cycle, daysLeft, periodDays);
   return Math.max(0, newPrice - credit);
 }
+
+// Helper: ngày kết thúc kỳ tiếp theo theo chu kỳ billing.
+export function nextPeriodEnd(cycle: BillingCycle, now: Date): Date {
+  const ms = cycle === "yearly" ? 365 * 86400000 : 30 * 86400000;
+  return new Date(now.getTime() + ms);
+}

@@ -186,7 +186,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 p-6">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <Link

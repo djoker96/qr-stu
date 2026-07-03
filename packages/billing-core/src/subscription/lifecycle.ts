@@ -1,7 +1,7 @@
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { eq, sql } from "drizzle-orm";
-import { prorationCredit, priceFor, type Tier, type BillingCycle } from "../plans.ts";
+import { prorationCredit, priceFor, nextPeriodEnd, type Tier, type BillingCycle } from "../plans.ts";
 import { prepareCheckout } from "../payment/checkout.ts";
 
 export type PlanChangeResult =
@@ -37,6 +37,7 @@ export async function changePlan(
   newTier: Tier,
   newCycle: BillingCycle,
   now: Date,
+  couponCode?: string,
 ): Promise<PlanChangeResult> {
   const [sub] = await db
     .select()
@@ -62,18 +63,24 @@ export async function changePlan(
       planTier: newTier,
       billingCycle: newCycle,
       gateway: "vnpay",
-      couponCode: undefined,
+      couponCode,
       subscriptionId: subscriptionId,
     }, now);
     return { type: "payment_required", amountDue, creditApplied: credit, originalAmount: newPrice, session };
   }
 
-  // downgrade hoặc credit cover hết — apply ngay
-  if (!sub.currentPeriodEnd) {
-    throw new Error("Subscription missing currentPeriodEnd");
-  }
-  await applyTierChange(db, subscriptionId, newTier, newCycle, credit, null, now);
-  return { type: "scheduled", pendingTier: newTier, creditApplied: credit, effectiveAt: sub.currentPeriodEnd };
+  // Downgrade hoặc credit cover hết → defer bằng pendingTier/pendingCycle, không apply ngay
+  const effectiveAt = sub.currentPeriodEnd ?? nextPeriodEnd(sub.billingCycle as BillingCycle, now);
+  await db
+    .update(schema.subscriptions)
+    .set({
+      pendingTier: newTier,
+      pendingCycle: newCycle,
+      updatedAt: now,
+    })
+    .where(eq(schema.subscriptions.id, subscriptionId));
+
+  return { type: "scheduled", pendingTier: newTier, creditApplied: credit, effectiveAt };
 }
 
 export async function applyTierChange(
@@ -88,6 +95,9 @@ export async function applyTierChange(
   const updateValues: Record<string, unknown> = {
     planTier: newTier,
     billingCycle: newCycle,
+    currentPeriodEnd: nextPeriodEnd(newCycle, now),
+    pendingTier: null,
+    pendingCycle: null,
     updatedAt: now,
   };
   if (credit > 0) {

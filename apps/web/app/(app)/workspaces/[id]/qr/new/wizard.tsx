@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useDeferredValue } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,10 +25,11 @@ import {
   Eye,
   ShieldCheck,
   Upload,
-  LayoutGrid,
-  Save,
-  X,
-} from "lucide-react";
+	  LayoutGrid,
+	  Save,
+	  X,
+	  Lock,
+	} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +38,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
 /* ─── types ─── */
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
 type PatternIdx = 0 | 1 | 2 | 3;
 
 interface WizardState {
@@ -68,13 +70,35 @@ interface WizardState {
   fileUploading: boolean;
   fileError: string;
   newFolderName: string;
+  // WiFi-specific
+  wifiEncryption: "WPA" | "WEP" | "nopass";
+  wifiPassword: string;
+  wifiHidden: boolean;
+  // vCard-specific
+  vcardPhone: string;
+  vcardEmail: string;
+  vcardOrg: string;
+  // Email-specific
+  emailSubject: string;
+  emailBody: string;
+  // App-specific
+  appAndroidUrl: string;
+  // Event-specific
+  eventTitle: string;
+  eventDate: string;
+  eventLocation: string;
+  eventUrl: string;
+  // Social-specific
+  socialPlatform: string;
+  socialHandle: string;
 }
 
 /* ─── constants ─── */
 const STEPS = [
   { label: "Nội dung", sub: "Bước 01" },
   { label: "Thiết kế", sub: "Bước 02" },
-  { label: "Xuất file", sub: "Bước 03" },
+  { label: "Nâng cao", sub: "Bước 03" },
+  { label: "Xuất file", sub: "Bước 04" },
 ];
 
 const QR_TYPES = [
@@ -112,6 +136,56 @@ const FORMATS = [
   { id: "eps", ext: "EPS", desc: "In chuyên nghiệp", comingSoon: true },
   { id: "webp", ext: "WebP", desc: "Web tối ưu", comingSoon: true },
 ];
+
+/* ─── QR types that show a scan-experience mockup (block 1) ─── */
+const MOCKUP_TYPES = new Set(["url", "landing", "form", "social", "app"]);
+
+/* ─── Build a social profile URL from platform + handle ─── */
+function buildSocialUrl(platform: string, handle: string): string {
+  const username = handle.replace("@", "");
+  const urls: Record<string, string> = {
+    facebook: `https://facebook.com/${username}`,
+    instagram: `https://instagram.com/${username}`,
+    tiktok: `https://tiktok.com/@${username}`,
+    zalo: `https://zalo.me/${username}`,
+    linkedin: `https://linkedin.com/in/${username}`,
+    youtube: `https://youtube.com/@${username}`,
+    twitter: `https://x.com/${username}`,
+    telegram: `https://t.me/${username}`,
+    whatsapp: `https://wa.me/${username}`,
+  };
+  return urls[platform] || handle;
+}
+
+/* ─── Resolve preview destination URL for link-based QR types ─── */
+/* Returns the URL the QR will point to (block 2) and whether block 1 mockup is supported. */
+function getPreviewDestination(state: WizardState): { url: string; hasMockup: boolean } {
+  const hasMockup = MOCKUP_TYPES.has(state.type);
+  let raw = "";
+
+  if (state.type === "social") {
+    if (state.socialHandle.startsWith("@") && !state.socialHandle.startsWith("http")) {
+      raw = buildSocialUrl(state.socialPlatform, state.socialHandle);
+    } else {
+      raw = state.socialHandle || state.url;
+    }
+  } else if (state.type === "app") {
+    raw = state.url || state.appAndroidUrl;
+  } else {
+    // url, landing, form (and fallback for any other link-based type)
+    raw = state.url;
+  }
+
+  // Normalize: add https:// if missing a protocol, fallback to example.com when empty.
+  const trimmed = raw.trim();
+  let url = trimmed;
+  if (trimmed && !/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    url = `https://${trimmed}`;
+  }
+  if (!url) url = "https://example.com";
+
+  return { url, hasMockup };
+}
 
 /* ─── Real QR preview using qrcode library ─── */
 function QrPreview({
@@ -181,6 +255,79 @@ function QrPreview({
           {ctaText.toUpperCase()}
         </span>
       )}
+    </div>
+  );
+}
+
+/* ─── Phone mockup with live iframe (block 1: scan-experience preview) ─── */
+function PhoneMockup({ url, title }: { url: string; title: string }) {
+  const deferredUrl = useDeferredValue(url);
+  const [loaded, setLoaded] = useState(false);
+  const [host, setHost] = useState("");
+
+  // Reset loading state when the URL changes; derive display hostname.
+  useEffect(() => {
+    setLoaded(false);
+    try {
+      setHost(new URL(deferredUrl).host);
+    } catch {
+      setHost(deferredUrl);
+    }
+  }, [deferredUrl]);
+
+  return (
+    <div className="mb-3.5">
+      {/* bezel */}
+      <div className="relative mx-auto aspect-[9/19.5] w-full max-w-[324px] rounded-[28px] bg-neutral-900 p-[10px] shadow-[0_8px_24px_-6px_rgba(0,0,0,0.25)] ring-1 ring-foreground/10">
+        {/* notch */}
+        <div className="absolute left-1/2 top-[14px] z-10 h-[18px] w-[78px] -translate-x-1/2 rounded-full bg-neutral-900" />
+        {/* screen */}
+        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-card">
+          {/* status bar */}
+          <div className="flex h-[22px] flex-none items-center justify-between px-3 pt-1 text-[9px] font-medium text-foreground/70">
+            <span>{new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>
+            <span className="flex items-center gap-[3px]">
+              <span className="inline-block h-[8px] w-[14px] rounded-[2px] border border-foreground/40" />
+              <span className="inline-block h-[7px] w-[7px] rounded-full bg-foreground/60" />
+            </span>
+          </div>
+
+          {/* url bar */}
+          <div className="flex h-[28px] flex-none items-center gap-[6px] border-b border-border px-2.5">
+            <Lock className="h-[11px] w-[11px] flex-none text-green-600" />
+            <span className="truncate text-[10.5px] text-muted-foreground">{host || title}</span>
+          </div>
+
+          {/* iframe viewport */}
+          <div className="relative flex-1 overflow-hidden bg-muted/40">
+            {!loaded && (
+              <div className="absolute inset-0 z-[1] flex items-center justify-center bg-muted/60">
+                <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+              </div>
+            )}
+            {loaded && (
+              <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-card/80 px-4 text-center text-[11px] leading-relaxed text-muted-foreground">
+                Nhiều site chặn nhúng (X-Frame-Options / CSP).<br />
+                Nếu trống, site đã chặn — QR vẫn hoạt động bình thường.
+              </div>
+            )}
+            <iframe
+              key={deferredUrl}
+              src={deferredUrl}
+              title={`Xem trước ${title}`}
+              loading="lazy"
+              sandbox="allow-scripts allow-popups allow-forms"
+              referrerPolicy="no-referrer"
+              onLoad={() => setLoaded(true)}
+              className="h-full w-full border-0"
+              style={{ opacity: loaded ? 0.15 : 0 }}
+            />
+          </div>
+        </div>
+      </div>
+      <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+        Mô phỏng giao diện khi quét mã, thực tế sẽ chính xác hơn
+      </p>
     </div>
   );
 }
@@ -356,7 +503,13 @@ function FileUploader({ workspaceId, state, set }: { workspaceId: string; state:
 function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p: Partial<WizardState>) => void; workspaceId: string }) {
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
   const [showFolderDrop, setShowFolderDrop] = useState(false);
-  const folderRef = useRef<HTMLDivElement>(null);
+  const [folderErr, setFolderErr] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  // Anchored portal: dropdown is rendered to document.body so it escapes the
+  // Card's `overflow-hidden`, but it is positioned to line up with the trigger.
+  const folderBtnRef = useRef<HTMLButtonElement>(null);
+  const folderDropRef = useRef<HTMLDivElement>(null);
+  const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
     fetch(`/api/workspaces/${workspaceId}/folders`)
@@ -365,13 +518,63 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
       .catch(() => {});
   }, [workspaceId]);
 
+  // Recompute dropdown position from the trigger button on open.
   useEffect(() => {
-    function handle(e: MouseEvent) {
-      if (folderRef.current && !folderRef.current.contains(e.target as Node)) setShowFolderDrop(false);
+    if (!showFolderDrop || !folderBtnRef.current) return;
+    const rect = folderBtnRef.current.getBoundingClientRect();
+    setDropPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+  }, [showFolderDrop]);
+
+  // Close on outside click or scroll/resize (so the anchored position never goes stale).
+  useEffect(() => {
+    if (!showFolderDrop) return;
+    function onPointer(e: MouseEvent) {
+      const t = e.target as Node;
+      if (folderDropRef.current?.contains(t)) return;
+      if (folderBtnRef.current?.contains(t)) return;
+      setShowFolderDrop(false);
     }
-    document.addEventListener("mousedown", handle);
-    return () => document.removeEventListener("mousedown", handle);
-  }, []);
+    function onClose() { setShowFolderDrop(false); }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [showFolderDrop]);
+
+  async function handleCreateFolder() {
+    const name = state.newFolderName?.trim();
+    if (!name || creatingFolder) return;
+    setCreatingFolder(true);
+    setFolderErr("");
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/folders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFolderErr(data?.error ?? "Không tạo được thư mục.");
+        return;
+      }
+      const folder = data.folder ?? data;
+      set({ folderId: folder.id, folder: name, newFolderName: "" });
+      setShowFolderDrop(false);
+      // Refresh folder list so the new entry appears.
+      fetch(`/api/workspaces/${workspaceId}/folders`)
+        .then((r) => r.json())
+        .then((d) => { if (d.folders) setFolders(d.folders); })
+        .catch(() => {});
+    } catch {
+      setFolderErr("Không thể kết nối máy chủ.");
+    } finally {
+      setCreatingFolder(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -416,85 +619,15 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
         <CardContent className="p-[18px]">
           <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
             <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">2</span>
-            Nội dung &amp; chuyển hướng
+            Nội dung
             <Badge className="ml-auto border-primary/40 bg-primary/14 text-[11.5px] text-primary dark:text-primary">
-              Dynamic
+              {state.type === "wifi" || state.type === "vcard" ? "Static" : "Dynamic"}
             </Badge>
           </div>
 
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[13px]">Tên QR (nội bộ)</Label>
-              <Input
-                value={state.name}
-                onChange={(e) => set({ name: e.target.value })}
-                placeholder="Menu quán Q3"
-              />
-            </div>
-            {state.type === "file" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Tệp tin</Label>
-                <FileUploader
-                  workspaceId={workspaceId}
-                  state={state}
-                  set={set}
-                />
-                <p className="text-[11.5px] text-muted-foreground">
-                  Tải lên tệp PDF, hình ảnh hoặc tài liệu. QR sẽ trỏ đến tệp này.
-                </p>
-              </div>
-            ) : state.type === "text" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Nội dung văn bản</Label>
-                <textarea
-                  value={state.url}
-                  onChange={(e) => set({ url: e.target.value })}
-                  placeholder="Nhập nội dung văn bản..."
-                  className="min-h-[100px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring"
-                />
-                <p className="text-[11.5px] text-muted-foreground">Văn bản sẽ hiển thị khi quét QR.</p>
-              </div>
-            ) : state.type === "phone" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Số điện thoại</Label>
-                <Input
-                  value={state.url}
-                  onChange={(e) => set({ url: e.target.value })}
-                  placeholder="+84912345678"
-                  type="tel"
-                />
-                <p className="text-[11.5px] text-muted-foreground">QR sẽ mở ứng dụng gọi điện với số này.</p>
-              </div>
-            ) : state.type === "email" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Địa chỉ email</Label>
-                <Input
-                  value={state.url}
-                  onChange={(e) => set({ url: e.target.value })}
-                  placeholder="contact@example.com"
-                  type="email"
-                />
-                <p className="text-[11.5px] text-muted-foreground">QR sẽ mở ứng dụng email soạn thư mới.</p>
-              </div>
-            ) : state.type === "wifi" ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-[13px]">Tên mạng (SSID)</Label>
-                  <Input value={state.url} onChange={(e) => set({ url: e.target.value })} placeholder="Tên WiFi" />
-                </div>
-              </div>
-            ) : state.type === "vcard" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Nội dung liên hệ (vCard)</Label>
-                <textarea
-                  value={state.url}
-                  onChange={(e) => set({ url: e.target.value })}
-                  placeholder="BEGIN:VCARD&#10;FN:Nguyễn Văn A&#10;TEL:+84912345678&#10;END:VCARD"
-                  className="min-h-[100px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] font-mono outline-none focus:border-ring"
-                />
-                <p className="text-[11.5px] text-muted-foreground">Nhập nội dung vCard chuẩn. QR sẽ lưu thông tin liên hệ.</p>
-              </div>
-            ) : (
+            {/* ── Type-specific content forms ── */}
+            {state.type === "url" && (
               <div className="flex flex-col gap-1.5">
                 <Label className="text-[13px]">Link đích</Label>
                 <div className="relative">
@@ -509,148 +642,396 @@ function StepContent({ state, set, workspaceId }: { state: WizardState; set: (p:
                 <p className="text-[11.5px] text-muted-foreground">Có thể đổi link bất cứ lúc nào mà không tạo lại mã.</p>
               </div>
             )}
-	           <div className="grid grid-cols-2 gap-3">
-              <div className="relative flex flex-col gap-1.5">
-                <Label className="text-[13px]">Thư mục</Label>
-                <div ref={folderRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowFolderDrop((v) => !v)}
-                    className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px] hover:border-ring"
-                  >
-                    <span className={state.folder ? "text-foreground" : "text-muted-foreground"}>
-                      {state.folder || "Chọn thư mục"}
-                    </span>
-                    <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
-                  </button>
-                  {showFolderDrop && (
-                    <div className="absolute z-50 mt-1 w-full max-h-[240px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-md">
-                      <button
-                        type="button"
-                        onClick={() => { set({ folderId: "", folder: "" }); setShowFolderDrop(false); }}
-                        className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
-                      >
-                        {!state.folderId && <Check className="h-3.5 w-3.5 text-primary" />}
-                        {state.folderId && <span className="w-3.5" />}
-                        <span>Không có thư mục</span>
-                      </button>
-                      {folders.map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => { set({ folderId: f.id, folder: f.name }); setShowFolderDrop(false); }}
-                          className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
-                        >
-                          {state.folderId === f.id && <Check className="h-3.5 w-3.5 text-primary" />}
-                          {state.folderId !== f.id && <span className="w-3.5" />}
-                          <span className="truncate">{f.name}</span>
-                        </button>
-                      ))}
-                      {/* Create new folder */}
-                      <div className="border-t border-border mt-1 pt-1 px-3 py-[7px]">
-                        <div className="flex items-center gap-2">
-                          <Input
-                            placeholder="Tên thư mục mới..."
-                            className="h-8 text-[12px] flex-1"
-                            value={state.newFolderName ?? ""}
-                            onChange={(e) => set({ newFolderName: e.target.value })}
-                          />
-                          <Button
-                            size="sm"
-                            className="h-8 shrink-0"
-                            disabled={!state.newFolderName?.trim()}
-                            onClick={async () => {
-                              if (!state.newFolderName?.trim()) return;
-                              try {
-                                const res = await fetch(`/api/workspaces/${workspaceId}/folders`, {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ name: state.newFolderName.trim() }),
-                                });
-                                if (res.ok) {
-                                  const data = await res.json();
-                                  const folder = data.folder || data;
-                                  set({ folderId: folder.id, folder: state.newFolderName.trim(), newFolderName: "" });
-                                  setShowFolderDrop(false);
-                                  fetch(`/api/workspaces/${workspaceId}/folders`)
-                                    .then((r) => r.json())
-                                    .then((d) => { if (d.folders) setFolders(d.folders); })
-                                    .catch(() => {});
-                                }
-                              } catch {}
-                            }}
-                          >
-                            Tạo
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+
+            {state.type === "text" && (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Nội dung văn bản</Label>
+                <textarea
+                  value={state.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="Nhập nội dung văn bản..."
+                  className="min-h-[100px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring"
+                />
+                <p className="text-[11.5px] text-muted-foreground">Văn bản sẽ hiển thị khi quét QR.</p>
+              </div>
+            )}
+
+            {state.type === "phone" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Số điện thoại</Label>
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="+84912345678"
+                    type="tel"
+                  />
+                  <p className="text-[11.5px] text-muted-foreground">QR sẽ mở ứng dụng gọi điện với số này. Định dạng: +84 hoặc 0.</p>
                 </div>
               </div>
+            )}
+
+            {state.type === "email" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Địa chỉ email</Label>
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="contact@example.com"
+                    type="email"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Chủ đề (không bắt buộc)</Label>
+                  <Input
+                    value={state.emailSubject}
+                    onChange={(e) => set({ emailSubject: e.target.value })}
+                    placeholder="Thông tin liên hệ"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Nội dung (không bắt buộc)</Label>
+                  <textarea
+                    value={state.emailBody}
+                    onChange={(e) => set({ emailBody: e.target.value })}
+                    placeholder="Xin chào, tôi muốn liên hệ về..."
+                    className="min-h-[60px] rounded-[var(--radius)] border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring"
+                  />
+                </div>
+              </div>
+            )}
+
+            {state.type === "wifi" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Tên mạng (SSID)</Label>
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="Tên WiFi"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Mã hóa</Label>
+                  <select
+                    value={state.wifiEncryption}
+                    onChange={(e) => set({ wifiEncryption: e.target.value as "WPA" | "WEP" | "nopass" })}
+                    className="h-9 rounded-[var(--radius)] border border-border bg-background px-3 text-[13px] outline-none focus:border-ring"
+                  >
+                    <option value="WPA">WPA (khuyên dùng)</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">Không mật khẩu</option>
+                  </select>
+                </div>
+                {state.wifiEncryption !== "nopass" && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-[13px]">Mật khẩu</Label>
+                    <Input
+                      value={state.wifiPassword}
+                      onChange={(e) => set({ wifiPassword: e.target.value })}
+                      placeholder="Nhập mật khẩu WiFi"
+                      type="password"
+                    />
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="wifi-hidden"
+                    checked={state.wifiHidden}
+                    onChange={(e) => set({ wifiHidden: e.target.checked })}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <Label htmlFor="wifi-hidden" className="text-[13px] font-normal cursor-pointer">
+                    Mạng ẩn (Hidden SSID)
+                  </Label>
+                </div>
+                <p className="text-[11.5px] text-muted-foreground">Mã hóa thông tin WiFi trực tiếp vào QR (static).</p>
+              </div>
+            )}
+
+            {state.type === "vcard" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Họ tên *</Label>
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="Nguyễn Văn A"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Số điện thoại (không bắt buộc)</Label>
+                  <Input
+                    value={state.vcardPhone}
+                    onChange={(e) => set({ vcardPhone: e.target.value })}
+                    placeholder="+84912345678"
+                    type="tel"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Email (không bắt buộc)</Label>
+                  <Input
+                    value={state.vcardEmail}
+                    onChange={(e) => set({ vcardEmail: e.target.value })}
+                    placeholder="contact@example.com"
+                    type="email"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Công ty (không bắt buộc)</Label>
+                  <Input
+                    value={state.vcardOrg}
+                    onChange={(e) => set({ vcardOrg: e.target.value })}
+                    placeholder="Công ty TNHH ABC"
+                  />
+                </div>
+                <p className="text-[11.5px] text-muted-foreground">Thông tin liên hệ được nhúng trực tiếp vào QR (static).</p>
+              </div>
+            )}
+
+            {state.type === "app" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Link iOS App Store</Label>
+                  <div className="relative">
+                    <Smartphone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={state.url}
+                      onChange={(e) => set({ url: e.target.value })}
+                      placeholder="https://apps.apple.com/app/id..."
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Link Google Play (không bắt buộc)</Label>
+                  <div className="relative">
+                    <Smartphone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={state.appAndroidUrl}
+                      onChange={(e) => set({ appAndroidUrl: e.target.value })}
+                      placeholder="https://play.google.com/store/apps/details?id="
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11.5px] text-muted-foreground">Chuyển hướng đến cửa hàng ứng dụng tương ứng với thiết bị người dùng.</p>
+              </div>
+            )}
+
+            {state.type === "file" && (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Tệp tin</Label>
+                <FileUploader
+                  workspaceId={workspaceId}
+                  state={state}
+                  set={set}
+                />
+                <p className="text-[11.5px] text-muted-foreground">
+                  Tải lên tệp PDF, hình ảnh hoặc tài liệu. QR sẽ trỏ đến tệp này.
+                </p>
+              </div>
+            )}
+
+            {state.type === "event" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Tên sự kiện</Label>
+                  <Input
+                    value={state.eventTitle}
+                    onChange={(e) => set({ eventTitle: e.target.value })}
+                    placeholder="Hội thảo công nghệ 2026"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Ngày diễn ra (không bắt buộc)</Label>
+                  <Input
+                    type="date"
+                    value={state.eventDate}
+                    onChange={(e) => set({ eventDate: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Địa điểm (không bắt buộc)</Label>
+                  <Input
+                    value={state.eventLocation}
+                    onChange={(e) => set({ eventLocation: e.target.value })}
+                    placeholder="123 Nguyễn Huệ, Quận 1, TP.HCM"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Link sự kiện (không bắt buộc)</Label>
+                  <div className="relative">
+                    <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={state.eventUrl}
+                      onChange={(e) => set({ eventUrl: e.target.value })}
+                      placeholder="https://event.example.com"
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {state.type === "social" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Nền tảng</Label>
+                  <select
+                    value={state.socialPlatform}
+                    onChange={(e) => set({ socialPlatform: e.target.value })}
+                    className="h-9 rounded-[var(--radius)] border border-border bg-background px-3 text-[13px] outline-none focus:border-ring"
+                  >
+                    <option value="facebook">Facebook</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="zalo">Zalo</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="twitter">X (Twitter)</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="other">Khác</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Username hoặc Link</Label>
+                  <div className="relative">
+                    <Share2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={state.socialHandle}
+                      onChange={(e) => set({ socialHandle: e.target.value })}
+                      placeholder="@username hoặc https://..."
+                      className="pl-9"
+                    />
+                  </div>
+                  <p className="text-[11.5px] text-muted-foreground">Nhập username hoặc URL đầy đủ của trang cá nhân.</p>
+                </div>
+              </div>
+            )}
+
+            {state.type === "form" && (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Link biểu mẫu</Label>
+                <div className="relative">
+                  <ClipboardList className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={state.url}
+                    onChange={(e) => set({ url: e.target.value })}
+                    placeholder="https://forms.google.com/..."
+                    className="pl-9"
+                  />
+                </div>
+                <p className="text-[11.5px] text-muted-foreground">Nhập link Google Forms, Typeform hoặc biểu mẫu tùy chỉnh.</p>
+              </div>
+            )}
+
+            {state.type === "landing" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[13px]">Link đích</Label>
+                  <div className="relative">
+                    <LayoutTemplate className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={state.url}
+                      onChange={(e) => set({ url: e.target.value })}
+                      placeholder="https://example.com/landing"
+                      className="pl-9"
+                    />
+                  </div>
+                  <p className="text-[11.5px] text-muted-foreground">Nhập link landing page hoặc URL tùy chỉnh.</p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[13px]">Tên Mã QR</Label>
+              <Input
+                value={state.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="Đặt tên cho mã QR ..."
+              />
+            </div>
+
+		           <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[13px]">Thư mục</Label>
+                <button
+                  ref={folderBtnRef}
+                  type="button"
+                  onClick={() => setShowFolderDrop((v) => !v)}
+                  className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius)] border border-border bg-background px-3 text-[13px] hover:border-ring"
+                >
+                  <span className={state.folder ? "text-foreground" : "text-muted-foreground"}>
+                    {state.folder || "Chọn thư mục"}
+                  </span>
+                  <svg className="h-4 w-4 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </div>
+              {showFolderDrop && dropPos && createPortal(
+                <div
+                  ref={folderDropRef}
+                  style={{ position: "fixed", top: dropPos.top, left: dropPos.left, width: dropPos.width, zIndex: 70 }}
+                  className="max-h-[280px] overflow-y-auto rounded-[var(--radius)] border border-border bg-card py-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    onClick={() => { set({ folderId: "", folder: "" }); setShowFolderDrop(false); }}
+                    className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
+                  >
+                    {!state.folderId && <Check className="h-3.5 w-3.5 text-primary" />}
+                    {state.folderId && <span className="w-3.5" />}
+                    <span>Không có thư mục</span>
+                  </button>
+                  {folders.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => { set({ folderId: f.id, folder: f.name }); setShowFolderDrop(false); }}
+                      className="flex w-full items-center gap-2 px-3 py-[7px] text-[13px] hover:bg-accent"
+                    >
+                      {state.folderId === f.id && <Check className="h-3.5 w-3.5 text-primary" />}
+                      {state.folderId !== f.id && <span className="w-3.5" />}
+                      <span className="truncate">{f.name}</span>
+                    </button>
+                  ))}
+                  {/* Create new folder */}
+                  <div className="mt-1 border-t border-border px-3 py-[7px] pt-1">
+                    <div className="flex items-center gap-2">
+                      <Input
+                        placeholder="Tên thư mục mới..."
+                        className="h-8 flex-1 text-[12px]"
+                        value={state.newFolderName ?? ""}
+                        onChange={(e) => set({ newFolderName: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleCreateFolder(); } }}
+                      />
+                      <Button
+                        size="sm"
+                        className="h-8 shrink-0"
+                        disabled={!state.newFolderName?.trim() || creatingFolder}
+                        onClick={() => void handleCreateFolder()}
+                      >
+                        {creatingFolder ? "Đang tạo…" : "Tạo"}
+                      </Button>
+                    </div>
+                    {folderErr && (
+                      <p className="mt-1.5 text-[11.5px] text-destructive">{folderErr}</p>
+                    )}
+                  </div>
+                </div>,
+                document.body,
+              )}
               <div className="flex flex-col gap-1.5">
                 <Label className="text-[13px]">Tags</Label>
                 <Input
                   value={state.tags}
                   onChange={(e) => set({ tags: e.target.value })}
-                  placeholder="menu, q3"
+                  placeholder="landing, website, ..."
                 />
               </div>
-            </div>
-
-            <div className="mt-1 border-t pt-1">
-              <OptRow
-                title="Hết hạn"
-                sub="Vô hiệu hoá sau ngày đã chọn"
-                checked={state.expiry}
-                onChange={() => set({ expiry: !state.expiry })}
-              />
-              {state.expiry && (
-                <div className="pb-3">
-                  <Input
-                    type="date"
-                    value={state.expiryDate}
-                    onChange={(e) => set({ expiryDate: e.target.value })}
-                    className="mt-1"
-                    min={new Date().toISOString().split("T")[0]}
-                  />
-                </div>
-              )}
-              <OptRow
-                title="Bảo vệ mật khẩu"
-                sub="Yêu cầu nhập mật khẩu trước khi mở"
-                checked={state.password}
-                onChange={() => set({ password: !state.password })}
-              />
-              {state.password && (
-                <div className="pb-3">
-                  <Input
-                    type="password"
-                    value={state.passwordValue}
-                    onChange={(e) => set({ passwordValue: e.target.value })}
-                    placeholder="Nhập mật khẩu"
-                    className="mt-1"
-                  />
-                </div>
-              )}
-              <OptRow
-                title="Giới hạn lượt quét"
-                sub="Dừng sau số lượt quét nhất định"
-                checked={state.limit}
-                onChange={() => set({ limit: !state.limit })}
-              />
-              {state.limit && (
-                <div className="pb-3">
-                  <Input
-                    type="number"
-                    value={state.scanLimit}
-                    onChange={(e) => set({ scanLimit: parseInt(e.target.value) || 0 })}
-                    placeholder="Số lượt quét tối đa"
-                    className="mt-1"
-                    min={1}
-                  />
-                </div>
-              )}
             </div>
           </div>
         </CardContent>
@@ -808,6 +1189,35 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
             checked={state.logo}
             onChange={() => set({ logo: !state.logo })}
           />
+          {state.logo && (
+            <div className="flex flex-wrap items-center gap-2 border-b py-[11px]">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleLogoUpload}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
+              >
+                <Upload className="h-[14px] w-[14px]" />
+                {state.logoDataUrl ? "Đổi logo" : "Tải logo"}
+              </button>
+              {state.logoDataUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveLogo}
+                  className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+                >
+                  <X className="h-[14px] w-[14px]" />
+                  Xoá logo
+                </button>
+              )}
+            </div>
+          )}
           <OptRow
             title='Khung + nhãn CTA'
             sub='Thêm chữ "SCAN ME" quanh mã'
@@ -824,31 +1234,75 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
               />
             </div>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleLogoUpload}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Step 3: Advanced ─── */
+function StepAdvanced({ state, set }: { state: WizardState; set: (p: Partial<WizardState>) => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent className="p-[18px]">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
+            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-secondary font-mono text-[12px] text-muted-foreground">1</span>
+            Bảo vệ &amp; giới hạn
+          </div>
+
+          <div className="flex flex-col">
+            <OptRow
+              title="Hết hạn"
+              sub="Vô hiệu hoá sau ngày đã chọn"
+              checked={state.expiry}
+              onChange={() => set({ expiry: !state.expiry })}
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-dashed border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
-            >
-              <Upload className="h-[14px] w-[14px]" />
-              {state.logoDataUrl ? "Đổi logo" : "Tải logo"}
-            </button>
-            {state.logoDataUrl && (
-              <button
-                type="button"
-                onClick={handleRemoveLogo}
-                className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius)] border border-border bg-card px-[11px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
-              >
-                <X className="h-[14px] w-[14px]" />
-                Xoá logo
-              </button>
+            {state.expiry && (
+              <div className="pb-3">
+                <Input
+                  type="date"
+                  value={state.expiryDate}
+                  onChange={(e) => set({ expiryDate: e.target.value })}
+                  className="mt-1"
+                  min={new Date().toISOString().split("T")[0]}
+                />
+              </div>
+            )}
+            <OptRow
+              title="Bảo vệ mật khẩu"
+              sub="Yêu cầu nhập mật khẩu trước khi mở"
+              checked={state.password}
+              onChange={() => set({ password: !state.password })}
+            />
+            {state.password && (
+              <div className="pb-3">
+                <Input
+                  type="password"
+                  value={state.passwordValue}
+                  onChange={(e) => set({ passwordValue: e.target.value })}
+                  placeholder="Nhập mật khẩu"
+                  className="mt-1"
+                />
+              </div>
+            )}
+            <OptRow
+              title="Giới hạn lượt quét"
+              sub="Dừng sau số lượt quét nhất định"
+              checked={state.limit}
+              onChange={() => set({ limit: !state.limit })}
+            />
+            {state.limit && (
+              <div className="pb-3">
+                <Input
+                  type="number"
+                  value={state.scanLimit}
+                  onChange={(e) => set({ scanLimit: parseInt(e.target.value) || 0 })}
+                  placeholder="Số lượt quét tối đa"
+                  className="mt-1"
+                  min={1}
+                />
+              </div>
             )}
           </div>
         </CardContent>
@@ -857,7 +1311,7 @@ function StepDesign({ state, set }: { state: WizardState; set: (p: Partial<Wizar
   );
 }
 
-/* ─── Step 3: Export ─── */
+/* ─── Step 4: Export ─── */
 function StepExport({ state, set, onDownload }: { state: WizardState; set: (p: Partial<WizardState>) => void; onDownload: (fmt: string) => void }) {
   const selectedType = QR_TYPES.find((t) => t.id === state.type);
   return (
@@ -946,17 +1400,29 @@ function StepExport({ state, set, onDownload }: { state: WizardState; set: (p: P
             Tóm tắt
           </div>
           <div className="flex flex-col">
-            {[
-              ["Loại", `Dynamic · ${selectedType?.label ?? "URL"}`],
-              ["Tên", state.name || "—"],
-              ["Link đích", state.url.replace("https://", "") || "—"],
-              ["Định dạng", `${state.fmt.toUpperCase()} · ${state.size}px`],
-            ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 border-b py-[10px] text-[13px] last:border-b-0">
-                <span className="text-muted-foreground">{k}</span>
-                <span className="text-right font-medium">{v}</span>
-              </div>
-            ))}
+            {(() => {
+              const mode = state.type === "wifi" || state.type === "vcard" ? "Static" : "Dynamic";
+              const dest = state.type === "social"
+                ? (state.socialHandle || state.url || "—")
+                : state.type === "wifi"
+                  ? state.url || "—"
+                : state.type === "vcard"
+                  ? state.url || "—"
+                : state.type === "app"
+                  ? (state.url || state.appAndroidUrl || "—")
+                : state.url.replace("https://", "") || "—";
+              return [
+                ["Loại", `${mode} · ${selectedType?.label ?? "URL"}`],
+                ["Tên", state.name || "—"],
+                ["Link đích", dest],
+                ["Định dạng", `${state.fmt.toUpperCase()} · ${state.size}px`],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3 border-b py-[10px] text-[13px] last:border-b-0">
+                  <span className="text-muted-foreground">{k}</span>
+                  <span className="text-right font-medium">{v}</span>
+                </div>
+              ));
+            })()}
           </div>
 
           <div className="mt-4 flex gap-2">
@@ -991,38 +1457,81 @@ function PreviewPanel({
   loading: boolean;
 }) {
   const selectedType = QR_TYPES.find((t) => t.id === state.type);
-  const isLast = state.step === 3;
+  const isLast = state.step === 4;
+  const dest = getPreviewDestination(state);
+  const [tab, setTab] = useState<"preview" | "qr">("preview");
 
   return (
     <Card className="sticky top-[84px]">
       <CardContent className="p-[18px]">
-        <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
-          <Eye className="h-4 w-4 text-muted-foreground" />
-          Xem trước
+        {/* ── Tabs: Xem trước / Mã QR ── */}
+        <div className="mb-3 grid grid-cols-2 gap-1 rounded-(--radius) bg-secondary p-1">
+          <button
+            type="button"
+            onClick={() => setTab("preview")}
+            className={cn(
+              "flex items-center justify-center gap-[6px] rounded-[calc(var(--radius)-2px)] py-[7px] text-[12.5px] font-medium transition-colors",
+              tab === "preview"
+                ? "bg-card font-semibold text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Eye className="h-[14px] w-[14px]" />
+            Xem trước
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("qr")}
+            className={cn(
+              "flex items-center justify-center gap-[6px] rounded-[calc(var(--radius)-2px)] py-[7px] text-[12.5px] font-medium transition-colors",
+              tab === "qr"
+                ? "bg-card font-semibold text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Smartphone className="h-[14px] w-[14px]" />
+            Mã QR
+          </button>
         </div>
 
-        {/* QR preview */}
-        <QrPreview
-          data={state.url || state.name || "https://example.com"}
-          fg={state.fg}
-          bg={state.bg}
-          logo={state.logo}
-          logoDataUrl={state.logoDataUrl}
-          cta={state.cta}
-          ctaText={state.ctaText}
-        />
+        {/* ── Tab 1: scan-experience mockup (or placeholder for unsupported types) ── */}
+        {tab === "preview" && (
+          dest.hasMockup ? (
+            <PhoneMockup url={dest.url} title={selectedType?.label ?? "Xem trước"} />
+          ) : (
+            <div className="mb-3.5 rounded-(--radius) border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-[12px] text-muted-foreground">
+              Xem trước giao diện quét chưa hỗ trợ cho loại &ldquo;{selectedType?.label ?? state.type}&rdquo;.
+              Vẫn tạo QR bình thường ở tab &ldquo;Mã QR&rdquo;.
+            </div>
+          )
+        )}
 
-        <div className="mb-[14px] flex items-center gap-[7px] text-[12px] text-muted-foreground">
-          <ShieldCheck className="h-[14px] w-[14px] text-green-600" />
-          Mức sửa lỗi H · tương phản tốt
-        </div>
+        {/* ── Tab 2: QR code preview ── */}
+        {tab === "qr" && (
+          <>
+            <QrPreview
+              data={dest.url}
+              fg={state.fg}
+              bg={state.bg}
+              logo={state.logo}
+              logoDataUrl={state.logoDataUrl}
+              cta={state.cta}
+              ctaText={state.ctaText}
+            />
+
+            <div className="mb-[14px] flex items-center gap-[7px] text-[12px] text-muted-foreground">
+              <ShieldCheck className="h-[14px] w-[14px] text-green-600" />
+              Mức sửa lỗi H · tương phản tốt
+            </div>
+          </>
+        )}
 
         {/* summary */}
         <div className="flex flex-col">
           {[
             ["Loại", selectedType?.label ?? "URL"],
             ["Tên", state.name || "—"],
-            [`Bước`, `${state.step} / 3`],
+            [`Bước`, `${state.step} / 4`],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b py-[10px] text-[13px] last:border-b-0">
               <span className="text-muted-foreground">{k}</span>
@@ -1102,6 +1611,21 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
     fileUploading: false,
     fileError: "",
     newFolderName: "",
+    wifiEncryption: "WPA",
+    wifiPassword: "",
+    wifiHidden: false,
+    vcardPhone: "",
+    vcardEmail: "",
+    vcardOrg: "",
+    emailSubject: "",
+    emailBody: "",
+    appAndroidUrl: "",
+    eventTitle: "",
+    eventDate: "",
+    eventLocation: "",
+    eventUrl: "",
+    socialPlatform: "facebook",
+    socialHandle: "",
   });
 
   function set(partial: Partial<WizardState>) {
@@ -1114,57 +1638,117 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
   }
 
   async function handleNext() {
-    if (state.step < 3) {
+    if (state.step < 4) {
       goTo((state.step + 1) as Step);
       return;
     }
-    // Step 3 → create QR
+    // Step 4 → create QR
     setLoading(true);
     setError("");
     try {
-      const isFile = state.type === "file";
-      const destination = isFile
-        ? `/api/files/${state.fileId}`
-        : state.url || "https://example.com";
-      if (isFile && !state.fileId) {
-        setError("Vui lòng tải lên tệp tin trước khi tạo QR.");
-        setLoading(false);
-        return;
+      // ── Build request payload based on type ──
+      const body: Record<string, unknown> = { folderId: state.folderId || undefined };
+
+      if (state.type === "wifi") {
+        Object.assign(body, {
+          mode: "static",
+          name: state.name || "WiFi",
+          contentType: "wifi",
+          content: {
+            ssid: state.url || "WiFi",
+            auth: state.wifiEncryption,
+            password: state.wifiPassword,
+            hidden: state.wifiHidden,
+          },
+          tags: parseTags(state.tags),
+        });
+      } else if (state.type === "vcard") {
+        Object.assign(body, {
+          mode: "static",
+          name: state.name || "Liên hệ",
+          contentType: "vcard",
+          content: {
+            name: state.url || "Liên hệ",
+            phone: state.vcardPhone,
+            email: state.vcardEmail,
+            org: state.vcardOrg,
+          },
+          tags: parseTags(state.tags),
+        });
+      } else {
+        // Dynamic QR
+        if (state.type === "file") {
+          if (!state.fileId) {
+            setError("Vui lòng tải lên tệp tin trước khi tạo QR.");
+            setLoading(false);
+            return;
+          }
+          body.destination = `/api/files/${state.fileId}`;
+          body.contentType = "file";
+          body.content = { fileId: state.fileId, fileName: state.fileName };
+        } else if (state.type === "phone") {
+          body.destination = state.url ? `tel:${state.url}` : "tel:";
+        } else if (state.type === "email") {
+          const q = new URLSearchParams();
+          if (state.emailSubject) q.set("subject", state.emailSubject);
+          if (state.emailBody) q.set("body", state.emailBody);
+          const qs = q.toString();
+          body.destination = `mailto:${state.url || ""}${qs ? `?${qs}` : ""}`;
+        } else if (state.type === "app") {
+          // Prioritize iOS URL, fallback to Android URL
+          body.destination = state.url || state.appAndroidUrl || "https://example.com";
+          // Store both links in content for potential platform detection
+          body.contentType = "app";
+          body.content = { iosUrl: state.url, androidUrl: state.appAndroidUrl };
+        } else if (state.type === "social") {
+          // Build destination from platform + handle
+          body.destination = state.socialHandle || state.url || "https://example.com";
+          // If it looks like a username (starts with @), build platform URL
+          if (state.socialHandle.startsWith("@") && !state.socialHandle.startsWith("http")) {
+            body.destination = buildSocialUrl(state.socialPlatform, state.socialHandle);
+          }
+        } else {
+          body.destination = state.url || "https://example.com";
+        }
+
+        Object.assign(body, {
+          mode: "dynamic",
+          name: state.name || "Mã QR mới",
+          tags: parseTags(state.tags),
+        });
+
+        if (state.password && state.passwordValue) body.password = state.passwordValue;
+        if (state.expiry && state.expiryDate) body.expiresAt = state.expiryDate;
+        if (state.limit && state.scanLimit > 0) body.scanLimit = state.scanLimit;
       }
-      const body: Record<string, unknown> = {
-      mode: "dynamic",
-      name: state.name || (isFile ? state.fileName : "Ma QR moi"),
-      destination,
-      folderId: state.folderId || undefined,
-      ...(isFile ? { contentType: "file", content: { fileId: state.fileId, fileName: state.fileName } } : {}),
-      };
-      if (state.password && state.passwordValue) {
-        body.password = state.passwordValue;
-      }
-      if (state.expiry && state.expiryDate) {
-        body.expiresAt = state.expiryDate;
-      }
-      if (state.limit && state.scanLimit > 0) {
-        body.scanLimit = state.scanLimit;
-      }
+
       const res = await fetch(`/api/workspaces/${workspaceId}/qr`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (res.ok) {
-        router.push(`/workspaces/${workspaceId}/qr`);
-      } else if (data.error === "QuotaExceededError") {
-        setError("Vượt giới hạn Dynamic QR của gói — nâng cấp để tạo thêm.");
-      } else {
-        setError(`Lỗi: ${data.error ?? "Không xác định"}`);
-      }
+      if (!res.ok) {
+        if (data.error === "QuotaExceededError") {
+          setError("Vượt giới hạn Dynamic QR của gói — nâng cấp để tạo thêm.");
+        } else {
+          setError(`Lỗi: ${data.error ?? "Không xác định"}`);
+        }
+        setLoading(false);
+	      return;
+	    }
+
+	    router.push(`/workspaces/${workspaceId}/qr`);
     } catch {
       setError("Không thể kết nối máy chủ.");
     } finally {
       setLoading(false);
     }
+  }
+
+  function parseTags(tagsStr: string): string[] {
+    if (!tagsStr || !tagsStr.trim()) return [];
+    return tagsStr.split(",").map((t) => t.trim()).filter(Boolean);
   }
 
   function handlePrev() {
@@ -1290,7 +1874,8 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
         <div>
           {state.step === 1 && <StepContent state={state} set={set} workspaceId={workspaceId} />}
           {state.step === 2 && <StepDesign state={state} set={set} />}
-          {state.step === 3 && <StepExport state={state} set={set} onDownload={downloadQr} />}
+          {state.step === 3 && <StepAdvanced state={state} set={set} />}
+          {state.step === 4 && <StepExport state={state} set={set} onDownload={downloadQr} />}
         </div>
 
         <PreviewPanel

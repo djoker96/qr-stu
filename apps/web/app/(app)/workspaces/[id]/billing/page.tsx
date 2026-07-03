@@ -114,6 +114,15 @@ export default async function BillingPage({
 
   const tier = (sub[0]?.tier ?? "free") as Tier;
   const limits = getLimits(tier);
+
+  // Tổng QR limit theo gói (dùng cho hiển thị thanh usage, không phải enforce)
+  const qrLimitByTier: Record<Tier, number> = {
+    free: 10,
+    pro: 100,
+    business: 1000,
+    enterprise: -1,
+  };
+  const qrLimit = qrLimitByTier[tier];
   const billingCycle = (recentSessions[0]?.billingCycle ?? "monthly") as
     | "monthly"
     | "yearly";
@@ -178,7 +187,7 @@ export default async function BillingPage({
         subStatus={sub[0]?.status ?? "active"}
         usage={{
           qrTotal: totalQr,
-          qrLimit: 500,
+          qrLimit,
           dynamicQr: dynamicQrUsed,
           dynamicQrLimit: limits.dynamicQrLimit,
           scans: scanUsed,

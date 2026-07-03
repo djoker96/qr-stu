@@ -11,11 +11,12 @@ interface Body {
   billingCycle?: BillingCycle;
   gateway?: string;
   couponCode?: string;
+  subscriptionId?: string;
 }
 
 export async function POST(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as Body;
-  const { workspaceId, planTier, billingCycle, gateway, couponCode } = body;
+  const { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId } = body;
 
   if (!workspaceId || !planTier || !billingCycle || !gateway || !isGatewayName(gateway)) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
@@ -24,7 +25,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const result = await prepareCheckout(
       getDb(),
-      { workspaceId, planTier, billingCycle, gateway, couponCode },
+      { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId },
       new Date(),
     );
     const qrImage = await renderPngDataUrl(result.qrPayload);

@@ -63,7 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-col">
         <AppTopbar
           userInitial={(user.name ?? user.email).charAt(0).toUpperCase()}
-          createHref={workspaces[0] ? `/workspaces/${workspaces[0].id}/qr` : "/workspaces"}
+          createHref={workspaces[0] ? `/workspaces/${workspaces[0].id}/qr/new` : "/workspaces"}
         />
         {children}
       </div>
