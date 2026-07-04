@@ -82,7 +82,7 @@ export function rowsToXlsx(rows: ExportRow[]): Uint8Array {
   const ws = XLSX.utils.aoa_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Scans");
-  return XLSX.write(wb, { type: "array", bookType: "xlsx" }) as Uint8Array;
+  return new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
 }
 
 export function rowsToCsv(rows: ExportRow[]): string {

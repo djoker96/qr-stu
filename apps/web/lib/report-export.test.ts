@@ -46,7 +46,7 @@ describe("rowsToCsv", () => {
 });
 
 describe("rowsToXlsx", () => {
-  it("trả Buffer không rỗng", () => {
+  it("trả Uint8Array không rỗng", () => {
     const rows: ExportRow[] = [{
       qrName: "Test QR",
       scannedAt: new Date("2026-06-01T10:00:00Z"),
@@ -57,7 +57,7 @@ describe("rowsToXlsx", () => {
       isBot: false,
     }];
     const buf = rowsToXlsx(rows);
-    expect(Buffer.isBuffer(buf)).toBe(true);
+    expect(buf).toBeInstanceOf(Uint8Array);
     expect(buf.length).toBeGreaterThan(100);
   });
 
