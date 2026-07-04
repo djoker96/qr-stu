@@ -66,7 +66,7 @@ interface Props {
   sessions: Session[];
 }
 
-type Tab = "workspace" | "security" | "notifications" | "branding" | "integrations" | "danger";
+type Tab = "workspace" | "security" | "notifications" | "branding" | "integrations";
 
 /* ─── helpers ─── */
 
@@ -175,13 +175,17 @@ function SectionHeader({ title, description }: { title: string; description?: st
 
 function WorkspaceSection({
   workspaceId,
+  workspaceName,
   initialName,
   initialLogoUrl,
+  isOwner,
   onToast,
 }: {
   workspaceId: string;
+  workspaceName: string;
   initialName: string;
   initialLogoUrl: string | null;
+  isOwner: boolean;
   onToast: (m: string) => void;
 }) {
   const [name, setName] = useState(initialName);
@@ -191,6 +195,8 @@ function WorkspaceSection({
   const [language, setLanguage] = useState("vi");
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -219,6 +225,16 @@ function WorkspaceSection({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function deleteWorkspace() {
+    if (confirmDelete !== workspaceName) { onToast("Tên workspace không khớp."); return; }
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}`, { method: "DELETE" });
+      if (res.ok) window.location.href = "/workspaces";
+      else onToast("Xoá thất bại — vui lòng thử lại.");
+    } finally { setDeleting(false); }
   }
 
   return (
@@ -287,22 +303,6 @@ function WorkspaceSection({
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">ID Workspace</Label>
-            <div className="flex items-center gap-2">
-              <Input value={workspaceId} readOnly className="font-mono text-[12px] text-muted-foreground" />
-              <Button
-                variant="outline"
-                size="sm"
-                className="shrink-0"
-                onClick={() => { navigator.clipboard.writeText(workspaceId); onToast("Đã sao chép ID."); }}
-              >
-                <Copy className="size-3.5" />
-              </Button>
-            </div>
-            <p className="text-[11.5px] text-muted-foreground">ID không thể thay đổi.</p>
-          </div>
-
-          <div className="grid gap-1.5">
             <Label className="text-[13px]">Mô tả</Label>
             <textarea
               value={description}
@@ -350,6 +350,55 @@ function WorkspaceSection({
           {saving ? "Đang lưu…" : "Lưu thay đổi"}
         </Button>
       </div>
+
+      {/* Xoá Workspace */}
+      {isOwner && (
+        <>
+          <Separator />
+          <div
+            className="flex flex-col gap-4 rounded-[var(--radius)] border p-5"
+            style={{
+              borderColor: "color-mix(in oklch, var(--destructive) 40%, transparent)",
+              background: "color-mix(in oklch, var(--destructive) 5%, var(--card))",
+            }}
+          >
+            <div className="flex items-start gap-4">
+              <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--destructive)" }} />
+              <div>
+                <p className="text-[14px] font-semibold">Xoá Workspace</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  Tất cả mã QR, phân tích, thành viên và dữ liệu sẽ bị xoá vĩnh viễn. Thao tác này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+            <Separator />
+            <div className="flex flex-col gap-2">
+              <Label className="text-[13px]">
+                Nhập tên workspace để xác nhận:{" "}
+                <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-[12px] text-destructive">
+                  {workspaceName}
+                </code>
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  value={confirmDelete}
+                  onChange={(e) => setConfirmDelete(e.target.value)}
+                  placeholder={workspaceName}
+                  className="max-w-72"
+                />
+                <Button
+                  variant="destructive"
+                  disabled={deleting || confirmDelete !== workspaceName}
+                  onClick={deleteWorkspace}
+                >
+                  <Trash2 className="size-4" />
+                  {deleting ? "Đang xoá…" : "Xoá workspace"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -536,140 +585,12 @@ function SecuritySection({
         </CardContent>
       </Card>
 
-      {/* SSO / Single Sign-On */}
-      <SsoSection workspaceId={workspaceId} onToast={onToast} />
     </div>
   );
 }
 
 /* ─── SSO section ─── */
 
-/* ─── SSO section ─── */
-
-function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
-  const [providers, setProviders] = useState<Array<{ id: string; label: string; providerType: string; status: string; issuer: string }>>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ label: "", issuer: "", clientId: "", clientSecret: "", providerType: "oidc" });
-
-  useEffect(() => {
-    fetch(`/api/workspaces/${workspaceId}/sso`)
-      .then((r) => r.json())
-      .then((data) => setProviders(data.providers ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [workspaceId]);
-
-  async function handleCreate() {
-    if (!form.label || !form.issuer || !form.clientId || !form.clientSecret) {
-      onToast("Vui lòng điền đầy đủ thông tin.");
-      return;
-    }
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/sso`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) throw new Error("Failed to create SSO provider");
-      const data = await res.json();
-      setProviders((prev) => [...prev, { id: data.provider.id, label: data.provider.label, providerType: data.provider.providerType, status: data.provider.status, issuer: data.provider.issuer }]);
-      setShowForm(false);
-      setForm({ label: "", issuer: "", clientId: "", clientSecret: "", providerType: "oidc" });
-      onToast("Đã thêm SSO provider.");
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : "Failed to create");
-    }
-  }
-
-  async function handleDelete(providerId: string, providerLabel: string) {
-    if (!confirm(`Xóa SSO provider "${providerLabel}"?`)) return;
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/sso/${providerId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete");
-      setProviders((prev) => prev.filter((p) => p.id !== providerId));
-      onToast(`Đã xóa SSO provider "${providerLabel}".`);
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : "Failed to delete");
-    }
-  }
-
-  async function toggleStatus(providerId: string, currentStatus: string) {
-    const newStatus = currentStatus === "active" ? "paused" : "active";
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/sso/${providerId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (!res.ok) throw new Error("Failed to update");
-      setProviders((prev) => prev.map((p) => p.id === providerId ? { ...p, status: newStatus } : p));
-      onToast(`SSO provider ${newStatus === "active" ? "đã bật" : "đã tắt"}.`);
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : "Failed to update");
-    }
-  }
-
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            SSO / Single Sign-On
-          </CardTitle>
-          <Button variant="outline" size="sm" onClick={() => setShowForm(!showForm)}>
-            {showForm ? "Huỷ" : <><Plus className="size-3.5 mr-1" /> Thêm OIDC</>}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {showForm && (
-          <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-            <input className="w-full rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Tên hiển thị (VD: Microsoft Entra ID)" value={form.label} onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))} />
-            <input className="w-full rounded border px-2.5 py-1.5 text-sm bg-background font-mono" placeholder="Issuer URL (VD: https://login.microsoftonline.com/.../v2.0)" value={form.issuer} onChange={(e) => setForm((p) => ({ ...p, issuer: e.target.value }))} />
-            <div className="flex gap-2">
-              <input className="flex-1 rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Client ID" value={form.clientId} onChange={(e) => setForm((p) => ({ ...p, clientId: e.target.value }))} />
-              <input className="flex-1 rounded border px-2.5 py-1.5 text-sm bg-background" placeholder="Client Secret" type="password" value={form.clientSecret} onChange={(e) => setForm((p) => ({ ...p, clientSecret: e.target.value }))} />
-            </div>
-            <Button size="sm" onClick={handleCreate}>Thêm</Button>
-          </div>
-        )}
-
-        {loading ? (
-          <p className="text-[13px] text-muted-foreground">Đang tải...</p>
-        ) : providers.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Chưa có SSO provider nào. Thêm OIDC provider để bật đăng nhập một lần.</p>
-        ) : (
-          <div className="space-y-2">
-            {providers.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-lg border p-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-medium">{p.label}</p>
-                  <p className="text-[11px] text-muted-foreground font-mono truncate">{p.issuer}</p>
-                </div>
-                <Badge className={p.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"}>
-                  {p.status === "active" ? "Đang bật" : "Đã tắt"}
-                </Badge>
-                <Button variant="ghost" size="sm" className="text-[11px]" onClick={() => toggleStatus(p.id, p.status)}>
-                  {p.status === "active" ? "Tắt" : "Bật"}
-                </Button>
-                <Button variant="ghost" size="sm" className="text-destructive text-[11px]" onClick={() => handleDelete(p.id, p.label)}>
-                  Xoá
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {providers.length > 0 && (
-          <p className="text-[11px] text-muted-foreground">
-            Login URL: <code className="font-mono bg-muted px-1 rounded">{typeof window !== "undefined" ? window.location.origin : ""}/api/auth/sso/&lt;providerId&gt;</code>
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 interface NotifToggle {
   id: string;
@@ -1361,112 +1282,22 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
   );
 }
 
-/* ─── danger section ─── */
+/* ─── coming soon overlay ─── */
 
-function DangerSection({
-  workspaceId,
-  workspaceName,
-  isOwner,
-  onToast,
-}: {
-  workspaceId: string;
-  workspaceName: string;
-  isOwner: boolean;
-  onToast: (m: string) => void;
-}) {
-  const [confirm, setConfirm] = useState("");
-  const [deleting, setDeleting] = useState(false);
-
-  async function deleteWorkspace() {
-    if (confirm !== workspaceName) { onToast("Tên workspace không khớp."); return; }
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}`, { method: "DELETE" });
-      if (res.ok) window.location.href = "/workspaces";
-      else onToast("Xoá thất bại — vui lòng thử lại.");
-    } finally { setDeleting(false); }
-  }
-
+function BlurredSection({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-5">
-      <SectionHeader
-        title="Vùng nguy hiểm"
-        description="Các thao tác không thể hoàn tác. Thực hiện cẩn thận."
-      />
-
-      {/* leave workspace */}
-      {!isOwner && (
-        <div
-          className="flex items-start gap-4 rounded-[var(--radius)] border p-5"
-          style={{
-            borderColor: "color-mix(in oklch, var(--warning) 40%, transparent)",
-            background: "color-mix(in oklch, var(--warning) 6%, var(--card))",
-          }}
-        >
-          <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--warning)" }} />
-          <div className="flex-1">
-            <p className="text-[14px] font-semibold">Rời khỏi Workspace</p>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
-              Bạn sẽ mất quyền truy cập vào tất cả dữ liệu của workspace này.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            style={{ borderColor: "color-mix(in oklch, var(--warning) 50%, transparent)", color: "var(--warning)" }}
-            onClick={() => onToast("Tính năng rời workspace sẽ sớm ra mắt.")}
-          >
-            Rời workspace
-          </Button>
+    <div className="relative">
+      <div className="blur-[3px] pointer-events-none select-none">
+        {children}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-2 rounded-xl bg-background/80 backdrop-blur-sm px-8 py-6 shadow-xl border">
+          <Badge variant="outline" className="text-xs px-3 py-1">
+            🚧 Coming Soon
+          </Badge>
+          <p className="text-sm text-muted-foreground">Tính năng đang được phát triển</p>
         </div>
-      )}
-
-      {/* delete workspace */}
-      {isOwner && (
-        <div
-          className="flex flex-col gap-4 rounded-[var(--radius)] border p-5"
-          style={{
-            borderColor: "color-mix(in oklch, var(--destructive) 40%, transparent)",
-            background: "color-mix(in oklch, var(--destructive) 5%, var(--card))",
-          }}
-        >
-          <div className="flex items-start gap-4">
-            <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--destructive)" }} />
-            <div>
-              <p className="text-[14px] font-semibold">Xoá Workspace</p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">
-                Tất cả mã QR, phân tích, thành viên và dữ liệu sẽ bị xoá vĩnh viễn. Thao tác này không thể hoàn tác.
-              </p>
-            </div>
-          </div>
-          <Separator />
-          <div className="flex flex-col gap-2">
-            <Label className="text-[13px]">
-              Nhập tên workspace để xác nhận:{" "}
-              <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-[12px] text-destructive">
-                {workspaceName}
-              </code>
-            </Label>
-            <div className="flex items-center gap-2">
-              <Input
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder={workspaceName}
-                className="max-w-72"
-              />
-              <Button
-                variant="destructive"
-                disabled={deleting || confirm !== workspaceName}
-                onClick={deleteWorkspace}
-              >
-                <Trash2 className="size-4" />
-                {deleting ? "Đang xoá…" : "Xoá workspace"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -1479,7 +1310,6 @@ const TABS: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "notifications", label: "Thông báo", icon: Bell },
   { id: "branding", label: "Thương hiệu & Tên miền", icon: Palette },
   { id: "integrations", label: "Tích hợp & API", icon: Zap },
-  { id: "danger", label: "Vùng nguy hiểm", icon: AlertTriangle },
 ];
 
 /* ─── main panel ─── */
@@ -1504,7 +1334,6 @@ export default function SettingsPanel({
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
-          const isDanger = t.id === "danger";
           return (
             <button
               key={t.id}
@@ -1513,18 +1342,11 @@ export default function SettingsPanel({
               className={cn(
                 "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] font-medium transition-colors text-left",
                 active
-                  ? isDanger
-                    ? "bg-destructive/10 text-destructive font-semibold"
-                    : "bg-accent font-semibold text-accent-foreground"
-                  : isDanger
-                    ? "text-destructive/70 hover:bg-destructive/8 hover:text-destructive"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  ? "bg-accent font-semibold text-accent-foreground"
+                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
               )}
             >
-              <Icon
-                className={cn("size-4 shrink-0", active && !isDanger && "text-primary")}
-                style={isDanger ? { color: "inherit" } : undefined}
-              />
+              <Icon className={cn("size-4 shrink-0", active && "text-primary")} />
               <span className="whitespace-nowrap">{t.label}</span>
               {active && <ChevronRight className="ml-auto size-3.5 opacity-50" />}
             </button>
@@ -1559,8 +1381,10 @@ export default function SettingsPanel({
         {tab === "workspace" && (
           <WorkspaceSection
             workspaceId={workspaceId}
+            workspaceName={workspaceName}
             initialName={workspaceName}
             initialLogoUrl={workspaceLogoUrl}
+            isOwner={isOwner}
             onToast={toast.show}
           />
         )}
@@ -1572,15 +1396,15 @@ export default function SettingsPanel({
           />
         )}
         {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
-        {tab === "branding" && <BrandingSection workspaceId={workspaceId} onToast={toast.show} />}
-        {tab === "integrations" && <IntegrationsSection workspaceId={workspaceId} onToast={toast.show} />}
-        {tab === "danger" && (
-          <DangerSection
-            workspaceId={workspaceId}
-            workspaceName={workspaceName}
-            isOwner={isOwner}
-            onToast={toast.show}
-          />
+        {tab === "branding" && (
+          <BlurredSection>
+            <BrandingSection workspaceId={workspaceId} onToast={toast.show} />
+          </BlurredSection>
+        )}
+        {tab === "integrations" && (
+          <BlurredSection>
+            <IntegrationsSection workspaceId={workspaceId} onToast={toast.show} />
+          </BlurredSection>
         )}
       </div>
 

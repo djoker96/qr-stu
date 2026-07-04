@@ -8,6 +8,7 @@ export interface CreateCampaignInput {
   workspaceId: string;
   name: string;
   description?: string;
+  status?: CampaignStatus;
   startDate?: Date;
   endDate?: Date;
   objective?: string;
@@ -35,7 +36,7 @@ export async function createCampaign(
         workspaceId: input.workspaceId,
         name: input.name,
         description: input.description ?? null,
-        status: "draft",
+        status: input.status ?? "draft",
         startDate: input.startDate ?? null,
         endDate: input.endDate ?? null,
         objective: input.objective ?? null,

@@ -62,19 +62,31 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
       </Link>
 
       <div className="flex items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên..." className="max-w-xs" />
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="rounded-md border px-3 py-2 text-[13px]"
-          style={{ borderColor: "var(--border)", background: "var(--card)" }}
-        >
-          <option value="">Tất cả trạng thái</option>
-          <option value="draft">Nháp</option>
-          <option value="active">Đang chạy</option>
-          <option value="ended">Kết thúc</option>
-        </select>
-        <Button variant="outline" size="sm" onClick={fetchCampaigns}>Làm mới</Button>
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên..." className="max-w-xs text-sm" />
+        <div className="relative">
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="h-8 appearance-none rounded-lg border border-input bg-transparent pl-2.5 pr-8 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="draft">Nháp</option>
+            <option value="active">Đang chạy</option>
+            <option value="ended">Kết thúc</option>
+          </select>
+          <svg
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
+        <Button variant="outline" onClick={fetchCampaigns}>Làm mới</Button>
       </div>
 
       {error && (

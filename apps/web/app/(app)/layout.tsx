@@ -56,7 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="grid min-h-screen grid-cols-[256px_1fr] max-md:grid-cols-1">
       <AppSidebar
-        workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, role: w.role }))}
+        workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, role: w.role, logoUrl: w.logoUrl }))}
         planByWs={planByWs}
         isAdmin={isAdmin}
       />

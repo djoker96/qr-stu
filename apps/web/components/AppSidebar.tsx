@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
 export interface SidebarProps {
-  workspaces: { id: string; name: string; role: string }[];
+  workspaces: { id: string; name: string; role: string; logoUrl: string | null }[];
   planByWs: Record<string, { tier: string; qrUsed: number; qrLimit: number }>;
   isAdmin: boolean;
 }
@@ -87,9 +87,17 @@ export default function AppSidebar(props: SidebarProps) {
         href="/workspaces"
         className="mb-1.5 flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2"
       >
-        <span className="grid size-6.5 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
-          {(wsName || "W").charAt(0).toUpperCase()}
-        </span>
+        {activeWs?.logoUrl ? (
+          <img
+            src={activeWs.logoUrl}
+            alt=""
+            className="size-6.5 shrink-0 rounded-md object-cover"
+          />
+        ) : (
+          <span className="grid size-6.5 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
+            {(wsName || "W").charAt(0).toUpperCase()}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium leading-tight">{wsName || "Workspace"}</div>
           <div className="text-[11px] text-muted-foreground">Workspace · {role || "—"}</div>

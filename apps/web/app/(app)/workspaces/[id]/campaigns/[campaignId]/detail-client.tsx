@@ -202,6 +202,11 @@ export default function CampaignDetailClient({
   const [editEnd, setEditEnd] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // End campaign confirmation
+  const [showEndModal, setShowEndModal] = useState(false);
+  // Delete campaign confirmation
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
   // Attach QR state
   const [attachInput, setAttachInput] = useState("");
   const [attaching, setAttaching] = useState(false);
@@ -267,6 +272,11 @@ export default function CampaignDetailClient({
 
   async function changeStatus(newStatus: Campaign["status"]) {
     if (!campaign) return;
+    // Không cho phép chuyển về Nháp nếu chiến dịch đã có dữ liệu
+    if (newStatus === "draft" && (report?.totalScans ?? 0) > 0) {
+      setError("Không thể chuyển về Nháp vì chiến dịch đã có dữ liệu.");
+      return;
+    }
     await fetch(base, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -303,7 +313,6 @@ export default function CampaignDetailClient({
   }
 
   async function deleteCampaign() {
-    if (!confirm("Xóa chiến dịch? QR codes sẽ không bị xóa.")) return;
     await fetch(base, { method: "DELETE" });
     router.push(`/workspaces/${workspaceId}/campaigns`);
   }
@@ -362,16 +371,6 @@ export default function CampaignDetailClient({
     return <div className="p-6 text-[13px] text-destructive">Không tìm thấy chiến dịch.</div>;
 
   const statusInfo = STATUS_MAP[campaign.status];
-  const nextStatus: Record<Campaign["status"], Campaign["status"] | null> = {
-    draft: "active",
-    active: "ended",
-    ended: null,
-  };
-  const nextStatusLabel: Record<Campaign["status"], string | null> = {
-    draft: "Kích hoạt",
-    active: "Kết thúc",
-    ended: null,
-  };
 
   return (
     <div className="flex flex-col gap-5 p-6">
@@ -381,7 +380,7 @@ export default function CampaignDetailClient({
           Chiến dịch
         </Link>
         <span>/</span>
-        <span className="font-mono text-[11px]">#{campaign.id.slice(0, 8).toUpperCase()}</span>
+        <span className="font-medium text-[13px]">{campaign.name}</span>
       </div>
 
       {error && (
@@ -454,13 +453,19 @@ export default function CampaignDetailClient({
           </div>
 
           {/* Status change */}
-          {canWrite && nextStatus[campaign.status] && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => changeStatus(nextStatus[campaign.status]!)}
-            >
-              {nextStatusLabel[campaign.status]}
+          {canWrite && campaign.status === "draft" && (
+            <Button variant="outline" size="sm" onClick={() => changeStatus("active")}>
+              Kích hoạt
+            </Button>
+          )}
+          {canWrite && campaign.status === "active" && (
+            <Button variant="outline" size="sm" onClick={() => setShowEndModal(true)}>
+              Kết thúc
+            </Button>
+          )}
+          {canWrite && campaign.status === "ended" && (
+            <Button variant="outline" size="sm" onClick={() => changeStatus("active")}>
+              Chạy lại
             </Button>
           )}
 
@@ -472,7 +477,7 @@ export default function CampaignDetailClient({
                 variant="destructive"
                 size="sm"
                 className="w-full"
-                onClick={deleteCampaign}
+                onClick={() => setShowDeleteModal(true)}
               >
                 Xóa chiến dịch
               </Button>
@@ -678,6 +683,67 @@ export default function CampaignDetailClient({
           )}
         </div>
       </div>
+
+      {/* Confirmation modal — Kết thúc chiến dịch */}
+      {showEndModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Overlay */}
+          <div className="absolute inset-0 bg-black/50" onClick={() => setShowEndModal(false)} />
+          {/* Modal */}
+          <div className="relative bg-background rounded-xl border shadow-xl p-6 w-full max-w-sm mx-4">
+            <h2 className="text-[15px] font-semibold mb-2">Kết thúc chiến dịch</h2>
+            <p className="text-[13px] text-muted-foreground mb-6">
+              Bạn có chắc muốn kết thúc chiến dịch này không?
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" onClick={() => setShowEndModal(false)}>
+                Huỷ
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  setShowEndModal(false);
+                  changeStatus("ended");
+                }}
+              >
+                Xác nhận
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation modal — Xoá chiến dịch */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setShowDeleteModal(false)} />
+          <div className="relative bg-background rounded-xl border shadow-xl p-6 w-full max-w-sm mx-4">
+            <h2 className="text-[15px] font-semibold mb-2">Xoá chiến dịch</h2>
+            <p className="text-[13px] text-muted-foreground mb-1">
+              Bạn có chắc muốn xoá chiến dịch này không?
+            </p>
+            <p className="text-[12px] text-muted-foreground mb-6">
+              QR codes sẽ không bị xoá, chỉ tách khỏi chiến dịch.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" size="sm" onClick={() => setShowDeleteModal(false)}>
+                Huỷ
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  deleteCampaign();
+                }}
+              >
+                Xác nhận
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

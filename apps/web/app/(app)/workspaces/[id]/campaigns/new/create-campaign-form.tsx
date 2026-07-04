@@ -171,7 +171,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           kpiTarget: kpiTarget ? Number(kpiTarget) : undefined,
           ownerIds: owners.map((o) => ({ userId: o.userId, isLead: o.isLead })),
           attachQrIds: attachedQrIds.length ? attachedQrIds : undefined,
-          ...(asDraft ? { status: "draft" } : {}),
+          status: asDraft ? "draft" : "active",
         }),
       });
       if (!res.ok) {

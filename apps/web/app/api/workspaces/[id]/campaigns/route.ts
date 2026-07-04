@@ -41,6 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 interface CreateBody {
   name: string;
   description?: string;
+  status?: string;
   startDate?: string;
   endDate?: string;
   objective?: string;
@@ -62,9 +63,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const body = (await req.json().catch(() => ({}))) as CreateBody;
-  const { name, description, startDate, endDate, objective, channels, kpiMetric, kpiTarget, ownerIds, attachQrIds } = body;
+  const { name, description, status, startDate, endDate, objective, channels, kpiMetric, kpiTarget, ownerIds, attachQrIds } = body;
 
   if (!name?.trim()) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+
+  // Only "draft" or "active" are valid at creation time; "ended" is reached via later transition.
+  const CREATABLE_STATUSES = ["draft", "active"] as const;
+  if (status !== undefined && !CREATABLE_STATUSES.includes(status as typeof CREATABLE_STATUSES[number])) {
+    return NextResponse.json({ error: "invalid_status" }, { status: 400 });
+  }
 
   // FIX 3: Validate channels against allowlist
   if (channels && !channels.every((c) => VALID_CHANNELS.includes(c as typeof VALID_CHANNELS[number]))) {
@@ -92,6 +99,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         workspaceId: id,
         name: name.trim(),
         description: description?.trim() || undefined,
+        status: (status === "draft" || status === "active") ? status : undefined,
         startDate: startDate ? new Date(startDate) : undefined,
         endDate: endDate ? new Date(endDate) : undefined,
         objective: objective || undefined,
