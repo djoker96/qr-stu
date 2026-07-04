@@ -23,6 +23,9 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
   const [retryAfterSec, setRetryAfterSec] = useState(0);
+  const [ssoProviders, setSsoProviders] = useState<{ id: string; label: string }[]>([]);
+  const [ssoChecking, setSsoChecking] = useState(false);
+  const [ssoNotFound, setSsoNotFound] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -62,6 +65,31 @@ export default function LoginPage() {
     const remaining = data.attemptsRemaining ?? null;
     setAttemptsRemaining(remaining);
     setError("Email hoặc mật khẩu không đúng.");
+  }
+
+  async function findSso() {
+    setSsoNotFound(false);
+    if (!email.includes("@")) {
+      setError("Nhập email công ty để tìm cấu hình SSO.");
+      return;
+    }
+    setError("");
+    setSsoChecking(true);
+    try {
+      const res = await fetch("/api/auth/sso/lookup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { providers?: { id: string; label: string }[] };
+      const found = data.providers ?? [];
+      setSsoProviders(found);
+      if (found.length === 0) setSsoNotFound(true);
+      const only = found.length === 1 ? found[0] : undefined;
+      if (only) window.location.href = `/api/auth/sso/${only.id}`;
+    } finally {
+      setSsoChecking(false);
+    }
   }
 
   async function submit2fa(e: React.FormEvent) {
@@ -155,9 +183,35 @@ export default function LoginPage() {
             <Link className="text-primary" href="/reset">Quên mật khẩu?</Link>
             <Link className="text-primary" href="/api/auth/oauth/google">Đăng nhập với Google</Link>
           </div>
-          <div className="mt-3 pt-3 border-t text-center">
-            <p className="text-[12px] text-muted-foreground">
-              Doanh nghiệp? <Link href="/contact" className="text-primary font-medium">Đăng nhập SSO</Link>
+          <div className="mt-3 pt-3 border-t">
+            {ssoProviders.length > 1 && (
+              <div className="mb-2 flex flex-col gap-1.5">
+                {ssoProviders.map((p) => (
+                  <a
+                    key={p.id}
+                    href={`/api/auth/sso/${p.id}`}
+                    className="block rounded-md border px-3 py-2 text-center text-sm font-medium text-primary hover:bg-accent"
+                  >
+                    Đăng nhập với {p.label}
+                  </a>
+                ))}
+              </div>
+            )}
+            {ssoNotFound && (
+              <p className="mb-2 text-center text-[12px] text-muted-foreground">
+                Không tìm thấy cấu hình SSO cho domain email này.
+              </p>
+            )}
+            <p className="text-center text-[12px] text-muted-foreground">
+              Doanh nghiệp?{" "}
+              <button
+                type="button"
+                onClick={findSso}
+                disabled={ssoChecking}
+                className="text-primary font-medium hover:underline disabled:opacity-60"
+              >
+                {ssoChecking ? "Đang tìm SSO…" : "Đăng nhập SSO"}
+              </button>
             </p>
           </div>
         </CardContent>

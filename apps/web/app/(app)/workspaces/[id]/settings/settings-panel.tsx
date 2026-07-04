@@ -591,6 +591,244 @@ function SecuritySection({
 
 /* ─── SSO section ─── */
 
+interface SsoProvider {
+  id: string;
+  providerType: string;
+  label: string;
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  scopes: string;
+  domains: string[] | null;
+  status: string;
+}
+
+function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const [providers, setProviders] = useState<SsoProvider[]>([]);
+  const [allowed, setAllowed] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [fLabel, setFLabel] = useState("");
+  const [fIssuer, setFIssuer] = useState("");
+  const [fClientId, setFClientId] = useState("");
+  const [fClientSecret, setFClientSecret] = useState("");
+  const [fDomains, setFDomains] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/workspaces/${workspaceId}/sso`)
+      .then(async (res) => {
+        if (res.status === 403) { setAllowed(false); return { providers: [] }; }
+        return res.json() as Promise<{ providers?: SsoProvider[] }>;
+      })
+      .then((d) => setProviders(d.providers ?? []))
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, [workspaceId]);
+
+  function resetForm() {
+    setFLabel(""); setFIssuer(""); setFClientId(""); setFClientSecret(""); setFDomains("");
+    setShowForm(false);
+  }
+
+  async function addProvider() {
+    if (!fLabel.trim() || !fIssuer.trim() || !fClientId.trim() || !fClientSecret) {
+      onToast("Điền đủ Tên, Issuer, Client ID và Client Secret.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const domains = fDomains.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
+      const res = await fetch(`/api/workspaces/${workspaceId}/sso`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          providerType: "oidc",
+          label: fLabel.trim(),
+          issuer: fIssuer.trim(),
+          clientId: fClientId.trim(),
+          clientSecret: fClientSecret,
+          domains: domains.length ? domains : undefined,
+        }),
+      });
+      if (res.ok) {
+        const d = (await res.json()) as { provider: SsoProvider };
+        setProviders((prev) => [...prev, d.provider]);
+        resetForm();
+        onToast("Đã thêm nhà cung cấp SSO.");
+      } else {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        onToast(d.error ?? "Thêm SSO thất bại.");
+      }
+    } finally { setSaving(false); }
+  }
+
+  async function toggleStatus(p: SsoProvider) {
+    const next = p.status === "active" ? "disabled" : "active";
+    const res = await fetch(`/api/workspaces/${workspaceId}/sso/${p.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: next }),
+    });
+    if (res.ok) {
+      setProviders((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: next } : x)));
+      onToast(next === "active" ? "Đã bật SSO." : "Đã tắt SSO.");
+    } else onToast("Cập nhật thất bại.");
+  }
+
+  async function removeProvider(p: SsoProvider) {
+    const res = await fetch(`/api/workspaces/${workspaceId}/sso/${p.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setProviders((prev) => prev.filter((x) => x.id !== p.id));
+      onToast("Đã xoá nhà cung cấp SSO.");
+    } else onToast("Xoá thất bại.");
+  }
+
+  if (!loaded || !allowed) return null;
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between pb-3">
+        <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
+          Đăng nhập SSO (OIDC)
+        </CardTitle>
+        {!showForm && (
+          <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>
+            <Plus className="size-3.5" />
+            Thêm nhà cung cấp
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-[12px] text-muted-foreground -mt-1">
+          Cho phép thành viên đăng nhập qua IdP của doanh nghiệp (Microsoft Entra ID, Okta, Keycloak…).
+          Thành viên nhập email công ty ở trang đăng nhập để dùng SSO.
+        </p>
+
+        {providers.map((p) => (
+          <div key={p.id} className="flex items-start gap-3 rounded-lg border px-3.5 py-3">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-medium">{p.label}</span>
+                <Badge
+                  variant="outline"
+                  className="text-[10.5px]"
+                  style={
+                    p.status === "active"
+                      ? {
+                          color: "var(--success)",
+                          borderColor: "color-mix(in oklch, var(--success) 35%, transparent)",
+                          background: "color-mix(in oklch, var(--success) 10%, transparent)",
+                        }
+                      : undefined
+                  }
+                >
+                  {p.status === "active" ? "Đang bật" : "Đã tắt"}
+                </Badge>
+              </div>
+              <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground">{p.issuer}</div>
+              {p.domains && p.domains.length > 0 && (
+                <div className="mt-0.5 text-[11.5px] text-muted-foreground">
+                  Domain: <span className="font-mono">{p.domains.join(", ")}</span>
+                </div>
+              )}
+              <div className="mt-0.5 text-[11.5px] text-muted-foreground">
+                Callback URL:{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10.5px]">
+                  /api/auth/sso/{p.id}/callback
+                </code>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Toggle on={p.status === "active"} onChange={() => toggleStatus(p)} />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => removeProvider(p)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        ))}
+        {providers.length === 0 && !showForm && (
+          <p className="py-3 text-center text-[13px] text-muted-foreground">
+            Chưa cấu hình nhà cung cấp SSO nào.
+          </p>
+        )}
+
+        {showForm && (
+          <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
+            <div className="grid gap-1.5">
+              <Label className="text-[13px]">Tên hiển thị</Label>
+              <Input value={fLabel} onChange={(e) => setFLabel(e.target.value)} placeholder="VD: Công ty ABC (Entra ID)" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label className="text-[13px]">Issuer URL</Label>
+              <Input
+                value={fIssuer}
+                onChange={(e) => setFIssuer(e.target.value)}
+                placeholder="https://login.example.com/realms/company"
+                className="font-mono text-[12px]"
+              />
+              <p className="text-[11.5px] text-muted-foreground">
+                Phải hỗ trợ <code className="font-mono">/.well-known/openid-configuration</code>.
+              </p>
+            </div>
+            <div className="grid gap-1.5">
+              <Label className="text-[13px]">Client ID</Label>
+              <Input value={fClientId} onChange={(e) => setFClientId(e.target.value)} className="font-mono text-[12px]" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label className="text-[13px]">Client Secret</Label>
+              <div className="relative">
+                <Input
+                  type={showSecret ? "text" : "password"}
+                  value={fClientSecret}
+                  onChange={(e) => setFClientSecret(e.target.value)}
+                  className="pr-9 font-mono text-[12px]"
+                />
+                <button
+                  type="button"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setShowSecret(!showSecret)}
+                >
+                  {showSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label className="text-[13px]">Email domain (phân cách bằng dấu phẩy)</Label>
+              <Input
+                value={fDomains}
+                onChange={(e) => setFDomains(e.target.value)}
+                placeholder="congty.vn, congty.com"
+                className="font-mono text-[12px]"
+              />
+              <p className="text-[11.5px] text-muted-foreground">
+                Nút SSO hiện ở trang đăng nhập khi email người dùng thuộc các domain này.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={resetForm} disabled={saving}>
+                Huỷ
+              </Button>
+              <Button size="sm" onClick={addProvider} disabled={saving}>
+                {saving ? "Đang lưu…" : "Thêm SSO"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+
 
 interface NotifToggle {
   id: string;
@@ -1226,7 +1464,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
               ) : keys.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-[13px] text-muted-foreground py-8">
-                    Chưa có API key nào. Nhấn "Tạo key mới" để bắt đầu.
+                    Chưa có API key nào. Nhấn &quot;Tạo key mới&quot; để bắt đầu.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1389,11 +1627,14 @@ export default function SettingsPanel({
           />
         )}
         {tab === "security" && (
-          <SecuritySection
-            sessions={sessions}
-            onToast={toast.show}
-            workspaceId={workspaceId}
-          />
+          <div className="flex flex-col gap-5">
+            <SecuritySection
+              sessions={sessions}
+              onToast={toast.show}
+              workspaceId={workspaceId}
+            />
+            <SsoSection workspaceId={workspaceId} onToast={toast.show} />
+          </div>
         )}
         {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
         {tab === "branding" && (
