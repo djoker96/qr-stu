@@ -119,19 +119,22 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 1. **Billing Task 7-9** adapter VNPAY/MoMo/ZaloPay → cần **sandbox creds + docs chữ ký** từng cổng. Hiện dùng `StubAdapter` (`packages/billing-core/src/payment/adapters/registry.ts`) → route webhook trả **501 `adapter_not_implemented`**. Thay stub bằng impl HMAC thật khi có creds. **KHÔNG tự chế scheme chữ ký.**
 2. **Redirect deploy (CF)** — logic+test xong, còn: tạo KV namespace + Queue thật (`wrangler.toml` REPLACE_WITH_KV_ID); impl `CacheSync` gọi CF KV REST API (hiện interface + fake test); deploy worker + consumer; **web-performance-auditor đo p95 <500ms thật** (CP3); `/ship` (CP5).
 3. **CP5 `/ship`** cho toàn bộ modules — cần: Resend key (email), Turnstile key (captcha), Google OAuth creds, Redis thật cho rate-limit.
-4. **Chạy DB migrations cho bảng mới** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate generate && bun run migrate` để tạo các bảng Phase 3-4 (api_keys, qr_redirect_rules, custom_domains, webhook_endpoints, etc.)
 
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
 
+### Đã xong (2026-07-04)
+1. ~~**Apply all DB migrations**~~ ✅ — 0008_jazzy_puff_adder được record vào `drizzle.__drizzle_migrations` (bảng đã tồn tại từ apply thủ công); generate + apply `0009_vengeful_black_panther` (ab_tests, ab_test_variants). Tổng 10 migrations applied.
+2. ~~**Commit seed scripts**~~ ✅ — đã commit từ phiên trước.
+3. ~~**Process UI mock files**~~ ✅ — Campaign Create (status draft/active khi tạo + validate API), Campaigns list (filter styling), Campaign detail (confirm modal Kết thúc/Xoá, nút Chạy lại, chặn về Nháp khi có scan, breadcrumb tên), sidebar logo workspace, settings danger zone (xoá workspace).
+4. ~~**Nợ UI QR Wizard**~~ ✅ — logo upload (FileReader) + download PNG/SVG/JPG thật (logo composite trên canvas) đã có từ phiên trước.
+5. ~~**Nợ UI: SSO settings + login page dynamic buttons**~~ ✅ — `SsoSection` trong Settings > Tài khoản & Bảo mật (CRUD OIDC provider, toggle status, callback URL hint); `POST /api/auth/sso/lookup` (email domain → provider id+label, public); login page nút "Đăng nhập SSO" động, auto-redirect khi 1 provider.
+6. ~~**Nợ UI: Integrations connect UI**~~ ✅ — đã nối API thật từ phiên trước.
+7. Bonus fix: `rowsToXlsx` trả `Uint8Array` thật (trước đó cast sai `ArrayBuffer`).
+
 ### Ngay (không cần creds)
-1. **Apply all DB migrations** — cần Postgres chạy `cd packages/db && DATABASE_URL="..." bun run migrate` (từ migration 0009 đến các bảng Phase 3-4)
-2. **Commit seed scripts** — `scripts/seed-demo-account.ts`, `scripts/seed-demo-campaigns.ts` đang untracked
-3. **Process UI mock files** — `UI/qrcode/project/QR Campaign Create - standalone.html` và `QR Campaigns - standalone.html`
-4. **Nợ UI QR Wizard** — logo upload thật, download thật (step 2 + step 3 hiện là placeholder)
-5. **Nợ UI: SSO settings + login page dynamic buttons** — workspace settings UI cho SSO và login page dynamic SSO providers
-6. **Nợ UI: Integrations connect UI** — kết nối các integration cards thật với API backend
+- (trống — chờ creds/hạ tầng)
 
 ### Khi có creds / hạ tầng
 7. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
@@ -150,7 +153,7 @@ Advanced team features (audit export, SAML IdP, SCIM provisioning)
 ```
 Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) → Scan pipeline(✅)
 → Analytics(✅) → Billing(✅ logic) → Admin(✅) → Phase 2(✅) → Phase 3(✅) → Phase 4(✅)
-→ Còn lại: DB migrations, Billing adapter, Redirect deploy + CP5 ship (cần creds)
+→ DB migrations(✅) → Còn lại: Billing adapter, Redirect deploy + CP5 ship (cần creds)
 ```
 
 ---
