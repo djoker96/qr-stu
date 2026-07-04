@@ -64,6 +64,13 @@
       "when": 1782634088284,
       "tag": "0008_jazzy_puff_adder",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1783188749643,
+      "tag": "0009_vengeful_black_panther",
+      "breakpoints": true
     }
   ]
 }
