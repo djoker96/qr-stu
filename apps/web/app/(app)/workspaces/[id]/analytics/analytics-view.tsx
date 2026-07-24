@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   QrCode, TrendingUp, TrendingDown, Users, ScanLine, CalendarDays, Clock,
-  Smartphone, Monitor, Globe, Download, RefreshCw, Calendar, ChevronDown,
+  Smartphone, Monitor, Globe, Download, RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -62,14 +62,13 @@ function LiveDot() {
 
 /* ─── Stat card ─── */
 function StatCard({
-  icon: Icon, label, value, foot, trend, prev,
+  icon: Icon, label, value, foot, trend,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: number;
   foot?: string;
   trend?: { curr: number; prev: number };
-  prev?: number;
 }) {
   return (
     <Card>
@@ -91,14 +90,6 @@ function StatCard({
     </Card>
   );
 }
-
-/* ─── Period tabs ─── */
-const PERIODS = [
-  { key: "7d", label: "7 ngày" },
-  { key: "30d", label: "30 ngày" },
-  { key: "90d", label: "90 ngày" },
-] as const;
-type Period = typeof PERIODS[number]["key"];
 
 /* ─── Granularity tabs (for main chart) ─── */
 const GRANS = [
@@ -343,56 +334,114 @@ function GeoTable({ data }: { data: { name: string; value: number }[] }) {
   );
 }
 
-/* ─── Map placeholder with heat dots ─── */
-function MapBox({ data }: { data: { name: string; value: number }[] }) {
-  const maxV = Math.max(...data.map((d) => d.value), 1);
+/* ─── Map bubble (Highcharts mapbubble style, SVG, no deps) ─── */
+// Equirectangular projection on a 0 0 360 180 viewBox: x = lon+180, y = 90-lat.
+const MAP_W = 360;
+const MAP_H = 180;
+const project = (lon: number, lat: number): [number, number] => [lon + 180, 90 - lat];
 
-  // rough lon/lat → 420×220 for top countries
-  const GEO: Record<string, [number, number]> = {
-    "Vietnam": [230, 130], "US": [95, 90], "United States": [95, 90],
-    "China": [295, 90], "Japan": [345, 85], "Korea": [330, 85],
-    "Germany": [210, 65], "France": [195, 68], "UK": [185, 60],
-    "India": [270, 110], "Brazil": [120, 150], "Australia": [345, 155],
-    "Thailand": [280, 115], "Indonesia": [310, 140], "Singapore": [295, 130],
-  };
+// Real [lon, lat] of the countries we surface.
+const GEO_LL: Record<string, [number, number]> = {
+  "Vietnam": [106, 16], "US": [-98, 39], "United States": [-98, 39],
+  "China": [104, 35], "Japan": [138, 36], "Korea": [127, 37],
+  "Germany": [10, 51], "France": [2, 46], "UK": [-1, 52], "United Kingdom": [-1, 52],
+  "India": [78, 22], "Brazil": [-51, -10], "Australia": [133, -25],
+  "Thailand": [100, 15], "Indonesia": [113, -2], "Singapore": [103, 1],
+};
+
+// Simplified continent silhouettes in equirectangular space (recognisable backdrop).
+const CONTINENTS = [
+  "M60,28 C42,32 34,44 44,54 C40,64 56,60 66,64 C78,68 96,58 106,66 C116,74 110,60 100,52 C114,50 122,40 108,34 C90,26 78,24 60,28 Z",
+  "M118,84 C108,88 108,104 116,116 C122,132 132,140 138,132 C146,120 150,104 146,94 C142,84 130,80 118,84 Z",
+  "M176,34 C168,36 168,46 176,50 C188,52 202,46 206,40 C200,32 188,30 176,34 Z",
+  "M182,56 C174,62 176,80 186,96 C194,112 206,120 214,110 C224,96 230,76 224,64 C216,54 196,50 182,56 Z",
+  "M206,30 C202,26 214,24 232,26 C270,28 312,34 328,44 C336,52 322,60 300,58 C270,56 244,66 226,72 C214,76 210,60 214,52 C204,50 200,38 206,30 Z",
+  "M300,102 C290,104 288,116 298,122 C312,128 330,124 334,114 C330,102 314,98 300,102 Z",
+];
+
+function MapBox({ data }: { data: { name: string; value: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const maxV = Math.max(...data.map((d) => d.value), 1);
+  const minR = 4;
+  const maxR = 20;
+  // Area-proportional sizing (r ∝ √value), matching Highcharts sizeBy:'area'.
+  const radius = (v: number) => minR + (maxR - minR) * Math.sqrt(v / maxV);
+
+  // Largest first so small bubbles stay clickable on top.
+  const bubbles = data
+    .map((d) => ({ ...d, ll: GEO_LL[d.name] }))
+    .filter((d): d is typeof d & { ll: [number, number] } => !!d.ll)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10)
+    .map((d) => {
+      const [x, y] = project(d.ll[0], d.ll[1]);
+      return { ...d, x, y, r: radius(d.value) };
+    });
 
   return (
     <div className="relative min-h-[220px] overflow-hidden rounded-[var(--radius)] bg-secondary">
-      <svg viewBox="0 0 420 220" fill="none" className="absolute inset-0 h-full w-full opacity-[0.18]">
-        <ellipse cx="105" cy="100" rx="52" ry="40" fill="currentColor" />
-        <ellipse cx="110" cy="150" rx="28" ry="36" fill="currentColor" />
-        <ellipse cx="230" cy="88" rx="64" ry="34" fill="currentColor" />
-        <ellipse cx="240" cy="130" rx="24" ry="20" fill="currentColor" />
-        <ellipse cx="320" cy="95" rx="38" ry="28" fill="currentColor" />
-        <ellipse cx="330" cy="148" rx="18" ry="28" fill="currentColor" />
-        <ellipse cx="370" cy="80" rx="22" ry="14" fill="currentColor" />
-      </svg>
-      {data.slice(0, 8).map((d) => {
-        const pos = GEO[d.name];
-        if (!pos) return null;
-        const r = 6 + (d.value / maxV) * 18;
-        return (
-          <div
-            key={d.name}
-            title={`${d.name}: ${fmt(d.value)}`}
-            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/60"
-            style={{
-              left: `${(pos[0] / 420) * 100}%`,
-              top: `${(pos[1] / 220) * 100}%`,
-              width: r,
-              height: r,
-            }}
+      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="absolute inset-0 h-full w-full">
+        {/* graticule */}
+        <g className="stroke-muted-foreground/10" strokeWidth={0.5}>
+          {[30, 60, 90, 120, 150].map((y) => (
+            <line key={`h${y}`} x1={0} y1={y} x2={MAP_W} y2={y} />
+          ))}
+          {[30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((x) => (
+            <line key={`v${x}`} x1={x} y1={0} x2={x} y2={MAP_H} />
+          ))}
+        </g>
+        {/* landmasses */}
+        <g className="fill-muted-foreground/20">
+          {CONTINENTS.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+        {/* bubbles */}
+        {bubbles.map((b, i) => (
+          <circle
+            key={b.name}
+            cx={b.x}
+            cy={b.y}
+            r={b.r}
+            className={cn(
+              "cursor-pointer fill-primary stroke-background transition-opacity",
+              hover === null || hover === i ? "opacity-70" : "opacity-30",
+            )}
+            strokeWidth={0.8}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
           />
-        );
-      })}
-      <div className="absolute bottom-3 left-3 flex items-center gap-[6px] text-[11px] text-muted-foreground">
-        <span
-          className="inline-block h-[7px] w-12 rounded-full"
-          style={{ background: "linear-gradient(to right, color-mix(in oklch, #84cc16 20%, transparent), #84cc16)" }}
-        />
-        <span>Ít</span>
-        <span>→</span>
-        <span>Nhiều</span>
+        ))}
+      </svg>
+
+      {/* tooltip */}
+      {hover !== null && bubbles[hover] && (
+        <div
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[var(--radius)] border bg-popover px-2 py-1 text-[11px] shadow-md"
+          style={{
+            left: `${(bubbles[hover].x / MAP_W) * 100}%`,
+            top: `${(bubbles[hover].y / MAP_H) * 100}%`,
+            marginTop: -bubbles[hover].r - 4,
+          }}
+        >
+          <span className="font-medium">{bubbles[hover].name}</span>
+          <span className="ml-1.5 font-mono text-muted-foreground">{fmt(bubbles[hover].value)}</span>
+        </div>
+      )}
+
+      {/* size legend */}
+      <div className="absolute bottom-3 left-3 flex items-end gap-2 text-[11px] text-muted-foreground">
+        {[maxV, maxV / 4].map((v, i) => {
+          const r = radius(v);
+          return (
+            <span
+              key={i}
+              className="inline-block rounded-full bg-primary/30 ring-1 ring-primary/50"
+              style={{ width: r, height: r }}
+            />
+          );
+        })}
+        <span className="ml-0.5">Lượt quét</span>
       </div>
     </div>
   );
