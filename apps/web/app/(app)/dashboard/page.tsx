@@ -18,10 +18,11 @@ import { listForUser } from "@qr/workspace";
 import { type Tier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDashboardData } from "@/lib/dashboard.ts";
+import { isReportPeriod, periodToDates, type ReportPeriod } from "@/lib/report-export";
 import AreaChart from "@/components/AreaChart.tsx";
 import DashboardHeader from "@/components/DashboardHeader.tsx";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -96,8 +97,13 @@ function getGreeting(): string {
   return "Chào buổi tối";
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireUser();
+  const sp = await searchParams;
   const db = getDb();
   const workspaces = await listForUser(db, user.id);
   const active = workspaces[0];
@@ -109,14 +115,34 @@ export default async function DashboardPage() {
     .where(eq(schema.subscriptions.workspaceId, active.id))
     .limit(1);
   const tier = (sub?.tier as Tier) ?? "free";
-  const d = await getDashboardData(active.id, tier);
+  let period: ReportPeriod = isReportPeriod(sp.period) ? sp.period : "30";
+  let from = typeof sp.from === "string" ? sp.from : undefined;
+  let to = typeof sp.to === "string" ? sp.to : undefined;
+  try {
+    periodToDates(period, new Date(), from, to);
+  } catch {
+    period = "30";
+    from = undefined;
+    to = undefined;
+  }
+  const d = await getDashboardData(active.id, tier, { period, from, to });
   const greeting: string = getGreeting();
   const userName = user.name || user.email.split("@")[0] || "User";
 
-  const scanTrend = pct(d.scans30, d.scansPrev30);
+  const scanTrend = d.scansPreviousRange === null ? null : pct(d.scansInRange, d.scansPreviousRange);
   const todayTrend = pct(d.scansToday, d.scansYesterday);
   const dynPct = d.quota.dynamicLimit < 0 ? 0 : Math.min(100, Math.round((d.quota.dynamicUsed / Math.max(1, d.quota.dynamicLimit)) * 100));
   const scanPct = d.quota.scanQuota < 0 ? 0 : Math.min(100, Math.round((d.quota.scansThisMonth / Math.max(1, d.quota.scanQuota)) * 100));
+  const rangeLabel = period === "1"
+    ? "hôm qua"
+    : period === "7"
+      ? "7 ngày qua"
+      : period === "30"
+        ? "30 ngày qua"
+        : period === "all"
+          ? "toàn bộ thời gian"
+          : `${from} đến ${to}`;
+  const labelStep = Math.max(1, Math.ceil(d.daily.length / 5));
 
   const alerts: { kind: "warn" | "danger" | "primary"; text: string; tt: string }[] = [];
   if (scanPct >= 80) alerts.push({ kind: "warn", text: `Đã dùng ${scanPct}% hạn mức quét tháng này`, tt: "Cân nhắc nâng gói" });
@@ -134,7 +160,14 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex w-full max-w-[1400px] flex-col gap-5 p-6">
-      <DashboardHeader greeting={greeting} userName={userName} workspaceId={active.id} />
+      <DashboardHeader
+        greeting={greeting}
+        userName={userName}
+        workspaceId={active.id}
+        period={period}
+        from={from}
+        to={to}
+      />
 
       {/* stats */}
       <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">
@@ -142,9 +175,8 @@ export default async function DashboardPage() {
           <Trend value={d.newThisMonth} suffix="" />
           <span>tháng này</span>
         </StatCard>
-        <StatCard label="Tổng lượt quét" value={fmt(d.scans30)} icon={ScanLine}>
-          <Trend value={scanTrend} />
-          <span>so với kỳ trước</span>
+        <StatCard label="Tổng lượt quét" value={fmt(d.scansInRange)} icon={ScanLine}>
+          {scanTrend === null ? <span>{rangeLabel}</span> : <><Trend value={scanTrend} /><span>so với kỳ trước</span></>}
         </StatCard>
         <StatCard label="Quét hôm nay" value={fmt(d.scansToday)} icon={Clock}>
           <Trend value={todayTrend} />
@@ -160,12 +192,12 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Lượt quét theo thời gian</CardTitle>
-            <p className="text-[12.5px] text-muted-foreground">Tổng lượt quét trên tất cả QR (14 ngày)</p>
+            <p className="text-[12.5px] text-muted-foreground">Tổng lượt quét trên tất cả QR · {rangeLabel}</p>
           </CardHeader>
           <CardContent className="px-[18px] pb-[18px] pt-2">
             <AreaChart points={d.daily.map((x) => x.value)} />
             <div className="flex justify-between px-1 pt-1.5 text-[11px] text-muted-foreground">
-              {d.daily.filter((_, i) => i % 3 === 0).map((x) => (
+              {d.daily.filter((_, i) => i === 0 || i === d.daily.length - 1 || i % labelStep === 0).map((x) => (
                 <span key={x.label}>{x.label}</span>
               ))}
             </div>
@@ -206,7 +238,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-[1.8fr_1fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
           <CardHeader className="flex-row items-center">
-            <CardTitle className="text-sm">Top QR theo lượt quét</CardTitle>
+            <CardTitle className="text-sm">Top QR theo lượt quét · {rangeLabel}</CardTitle>
             <Link href={`/workspaces/${active.id}/qr`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-primary">
               <span>Xem tất cả</span> <ArrowRight className="size-3.5" />
             </Link>

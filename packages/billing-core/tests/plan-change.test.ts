@@ -93,6 +93,10 @@ describe("lifecycle: downgrade defer (B.3)", () => {
 
 describe("lifecycle: coupon forwarding (B.3)", () => {
   test("couponCode passed to prepareCheckout on upgrade", async () => {
+    const previousTmnCode = process.env.VNPAY_TMN_CODE;
+    const previousHashSecret = process.env.VNPAY_HASH_SECRET;
+    process.env.VNPAY_TMN_CODE = "test-tmn-code";
+    process.env.VNPAY_HASH_SECRET = "test-hash-secret-at-least-32-characters";
     const now = new Date("2026-06-14T08:00:00Z");
     const db = makeDb([{
       id: "sub1", workspaceId: "ws1", planTier: "free", billingCycle: "monthly",
@@ -100,15 +104,25 @@ describe("lifecycle: coupon forwarding (B.3)", () => {
     }]);
     // couponCode should be forwarded — either it creates a session (payment_required)
     // or handles the coupon. We just verify no crash and correct type.
-    const result = await changePlan(db, "sub1", "pro", "monthly", now, "DISCOUNT10");
-    expect(result.type).toBe("payment_required");
-    if (result.type === "payment_required") {
-      // The session should have been created — verify the result shape
-      expect(result.amountDue).toBeGreaterThan(0);
-      expect(result.session.amount).toBeGreaterThan(0);
+    try {
+      const result = await changePlan(db, "sub1", "pro", "monthly", now, "DISCOUNT10");
+      expect(result.type).toBe("payment_required");
+      if (result.type === "payment_required") {
+        // The session should have been created — verify the result shape
+        expect(result.amountDue).toBeGreaterThan(0);
+        expect(result.session.amount).toBeGreaterThan(0);
+      }
+    } finally {
+      setEnv("VNPAY_TMN_CODE", previousTmnCode);
+      setEnv("VNPAY_HASH_SECRET", previousHashSecret);
     }
   });
 });
+
+function setEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
 
 describe("lifecycle: applyTierChange (B.7)", () => {
   test("sets currentPeriodEnd and clears pendingTier/pendingCycle", async () => {

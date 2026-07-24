@@ -19,7 +19,18 @@ export function verifyFilePassword(raw: string, hash: string, salt: string): boo
 // ─── Access tokens ──────────────────────────────────────────
 
 const TOKEN_TTL_MS = 5 * 60 * 1000; // 5 minutes
-const DEFAULT_SECRET = process.env.FILE_ACCESS_SECRET ?? "file-access-dev-secret-change-in-prod";
+const DEV_SECRET = "file-access-dev-secret-change-in-prod";
+
+function defaultSecret(): string {
+  const secret = process.env.FILE_ACCESS_SECRET;
+  if (secret && secret.length >= 32 && secret !== DEV_SECRET && secret !== "change-me") {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("FILE_ACCESS_SECRET must be a non-default value of at least 32 characters in production");
+  }
+  return DEV_SECRET;
+}
 
 export interface FileAccessPayload {
   fileId: string;
@@ -31,7 +42,7 @@ export interface FileAccessPayload {
  * Create a short-lived access token for a file.
  * Format: base64url(payload) . base64url(signature)
  */
-export function createFileAccessToken(fileId: string, secret: string = DEFAULT_SECRET): string {
+export function createFileAccessToken(fileId: string, secret: string = defaultSecret()): string {
   const key = secret;
   const now = Date.now();
   const payload: FileAccessPayload = {
@@ -53,7 +64,7 @@ export function createFileAccessToken(fileId: string, secret: string = DEFAULT_S
 /**
  * Validate an access token and return the payload if valid, or null.
  */
-export function verifyFileAccessToken(token: string, secret: string = DEFAULT_SECRET): FileAccessPayload | null {
+export function verifyFileAccessToken(token: string, secret: string = defaultSecret()): FileAccessPayload | null {
   const key = secret;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -95,7 +106,7 @@ export function verifyFileAccessToken(token: string, secret: string = DEFAULT_SE
 /**
  * Extract and validate access token from request URL query params.
  */
-export function getFileAccessTokenFromUrl(url: string, expectedFileId: string, secret: string = DEFAULT_SECRET): boolean {
+export function getFileAccessTokenFromUrl(url: string, expectedFileId: string, secret: string = defaultSecret()): boolean {
   const parsed = new URL(url, "http://localhost");
   const token = parsed.searchParams.get("token");
   if (!token) return false;

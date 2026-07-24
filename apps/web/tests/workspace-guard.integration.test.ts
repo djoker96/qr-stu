@@ -6,6 +6,7 @@ import { createWorkspace } from "@qr/workspace";
 import { requireMembership, MembershipError } from "../lib/workspace-guard.ts";
 
 const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.DATABASE_URL = url;
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 async function reachable() {

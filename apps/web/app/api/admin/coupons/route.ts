@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth-guard.ts";
 
 export const runtime = "nodejs";
 
-export async function GET(_req: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   const user = await getCurrentUser();
   if (!user?.isAdmin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 

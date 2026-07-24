@@ -37,8 +37,9 @@ export async function resolveUserFromToken(
     .where(eq(schema.users.id, session.userId))
     .limit(1);
 
-  if (!user || user.status !== "active") return null;
-  const { status: _status, ...rest } = user;
+  if (!user) return null;
+  const { status, ...rest } = user;
+  if (status !== "active") return null;
   return { ...rest, sessionId: session.sessionId };
 }
 

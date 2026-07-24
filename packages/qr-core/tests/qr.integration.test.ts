@@ -112,19 +112,63 @@ d("qr core create/get/list/update/duplicate (Task 6)", () => {
     expect(search.total).toBe(1);
   });
 
+  test("listQr trả đúng lượt quét và chỉ đếm sự kiện trong khoảng ngày", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Tracked", destination: "https://x.vn" });
+    await db.insert(schema.qrScanEvents).values([
+      { qrId: qr.id, scannedAt: new Date("2026-07-10T12:00:00Z") },
+      { qrId: qr.id, scannedAt: new Date("2026-07-11T12:00:00Z") },
+      { qrId: qr.id, scannedAt: new Date("2026-07-12T12:00:00Z") },
+    ]);
+
+    const all = await listQr(db, wsA);
+    expect(all.items[0]!.scanCount).toBe(3);
+
+    const ranged = await listQr(db, wsA, {
+      dateFrom: new Date("2026-07-11T00:00:00Z"),
+      dateTo: new Date("2026-07-12T00:00:00Z"),
+    });
+    expect(ranged.total).toBe(1);
+    expect(ranged.items[0]!.scanCount).toBe(1);
+  });
+
+  test("listQr ẩn QR lưu trữ mặc định và cho phép lọc archived", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Archived", destination: "https://x.vn" });
+    await setStatus(db, cache, wsA, qr.id, "archived");
+
+    expect((await listQr(db, wsA)).total).toBe(0);
+    expect((await listQr(db, wsA, { status: "archived" })).total).toBe(1);
+  });
+
   test("cross-workspace: getQr wsB không thấy QR của wsA", async () => {
     const qr = await createStatic(db, { workspaceId: wsA, name: "x", contentType: "text", content: { text: "x" } });
     expect(getQr(db, wsB, qr.id)).rejects.toThrow(QrNotFoundError);
   });
 
-  test("updateQr đổi tên/tags; gỡ password bằng null", async () => {
+  test("updateQr đổi field bảo vệ và đồng bộ payload edge", async () => {
     const cache = new SpyCache();
     const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "P", destination: "https://x.vn", password: "s" });
-    await updateQr(db, wsA, qr.id, { name: "Đổi tên", tags: ["sale"], password: null });
+    await db.insert(schema.qrScanEvents).values([
+      { qrId: qr.id, visitorHash: "real-1", isBot: false },
+      { qrId: qr.id, visitorHash: "real-2", isBot: false },
+      { qrId: qr.id, visitorHash: "bot", isBot: true },
+    ]);
+    await updateQr(db, cache, wsA, qr.id, {
+      name: "Đổi tên",
+      tags: ["sale"],
+      password: null,
+      scanLimit: 5,
+      expiresAt: new Date("2030-12-31T00:00:00.000Z"),
+    });
     const updated = await getQr(db, wsA, qr.id);
     expect(updated.name).toBe("Đổi tên");
     expect(updated.tags).toEqual(["sale"]);
     expect(updated.passwordHash).toBeNull();
+    expect(cache.puts.at(-1)!.qr.passwordHash).toBeUndefined();
+    expect(cache.puts.at(-1)!.qr.scanLimit).toBe(5);
+    expect(cache.puts.at(-1)!.qr.scanCount).toBe(2);
+    expect(cache.puts.at(-1)!.qr.expiresAt).toBe("2030-12-31T00:00:00.000Z");
   });
 
   test("duplicate dynamic → QR mới slug khác, KV put", async () => {

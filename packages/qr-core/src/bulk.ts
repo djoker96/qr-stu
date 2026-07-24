@@ -18,7 +18,7 @@ async function scopedQrs(db: Db, workspaceId: string, ids: string[]) {
     .where(and(eq(schema.qrCodes.workspaceId, workspaceId), inArray(schema.qrCodes.id, ids)));
 }
 
-// Delete: dynamic non-draft → archive (link đã in còn sống dạng 410); static/draft → hard-delete.
+// Delete is permanent. Archiving is a separate explicit action.
 export async function bulkDelete(
   db: Db,
   cache: CacheSync,
@@ -26,17 +26,11 @@ export async function bulkDelete(
   ids: string[],
 ): Promise<BulkResult> {
   const qrs = await scopedQrs(db, workspaceId, ids);
-  let affected = 0;
   for (const qr of qrs) {
-    if (qr.type === "dynamic" && qr.status !== "draft") {
-      await setStatus(db, cache, workspaceId, qr.id, "archived");
-    } else {
-      await db.delete(schema.qrCodes).where(eq(schema.qrCodes.id, qr.id));
-      if (qr.slug) await cache.invalidate(qr.slug);
-    }
-    affected++;
+    await db.delete(schema.qrCodes).where(eq(schema.qrCodes.id, qr.id));
+    if (qr.slug) await cache.invalidate(qr.slug);
   }
-  return { affected, skipped: ids.length - qrs.length };
+  return { affected: qrs.length, skipped: ids.length - qrs.length };
 }
 
 export async function bulkTag(

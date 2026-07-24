@@ -1,0 +1,104 @@
+[
+  {
+    "order": 1,
+    "title": "Tổng Quan Dự Án @qr/web",
+    "description": "package.json cho biết đây là ứng dụng Next.js @qr/web nằm trong một monorepo, phụ thuộc vào các package nội bộ như @qr/auth, @qr/db, @qr/qr, @qr/qr-core, @qr/billing-core và @qr/workspace — tách domain logic ra khỏi lớp trình bày (presentation) của apps/web. tsconfig.json kế thừa cấu hình TypeScript chung của monorepo và thiết lập alias đường dẫn '@/*' trỏ về thư mục gốc apps/web. Vì dự án không có README, đây là điểm khởi đầu tự nhiên nhất để nắm ranh giới giữa ứng dụng web và các package dùng chung trước khi đi sâu vào code.",
+    "nodeIds": ["config:package.json", "config:tsconfig.json"],
+    "languageLesson": "Dependency dạng workspace (@qr/*) trong package.json trỏ tới các package khác cùng monorepo thay vì registry npm; tsconfig 'extends' cho phép kế thừa rồi override cấu hình chung."
+  },
+  {
+    "order": 2,
+    "title": "Root Layout — Điểm Khởi Động App Router",
+    "description": "Trong Next.js App Router, app/layout.tsx đóng vai trò entry point thực sự của ứng dụng: không file nào import nó, chính framework tự động mount layout này để bọc mọi route bằng cấu trúc HTML gốc. File này khai báo metadata toàn site và import app/globals.css — nơi định nghĩa biến theme và Tailwind base layer dùng chung cho toàn bộ giao diện. Đây là lý do bước tiếp theo của tour sẽ đi theo cấu trúc thư mục/route thay vì đi theo chuỗi import, vì App Router dùng quy ước file-system chứ không phải import chain truyền thống.",
+    "nodeIds": ["file:app/layout.tsx", "file:app/globals.css"],
+    "languageLesson": "app/layout.tsx là Server Component mặc định, không thể chứa state hay event handler; Next.js phát hiện và mount nó theo vị trí file, không qua import tường minh."
+  },
+  {
+    "order": 3,
+    "title": "Middleware Chặn Request Nguy Hiểm",
+    "description": "proxy.ts chạy trước mọi request đến ứng dụng, đóng vai trò middleware của Next.js: nó chặn các request API không an toàn (non-GET/HEAD/OPTIONS) có origin không hợp lệ để chống tấn công cross-site — một lớp phòng thủ trước khi request chạm tới bất kỳ route handler nào. Nó cũng gắn header x-pathname vào mọi request, header này sẽ được các Server Component ở bước sau (ví dụ sidebar điều hướng) đọc lại để biết route hiện tại. Đây là lớp bảo mật đầu tiên của toàn ứng dụng, nằm ngoài cây layout/page đã thấy ở Bước 2.",
+    "nodeIds": ["file:proxy.ts"],
+    "languageLesson": "Middleware Next.js chạy ở edge runtime, trước cả route handler; kiểm tra Origin header là một kỹ thuật phòng thủ CSRF/cross-site phổ biến."
+  },
+  {
+    "order": 4,
+    "title": "Shell Giao Diện Sau Đăng Nhập",
+    "description": "app/(app)/layout.tsx là layout con bọc mọi trang trong route group (app) — nơi tập trung sidebar, topbar và bước kiểm tra xác thực đầu tiên trước khi render nội dung bên trong. AppSidebar.tsx hiển thị danh sách workspace và menu điều hướng theo route hiện tại (dựa vào header x-pathname được gắn ở Bước 3), còn AppTopbar.tsx quản lý avatar người dùng, nút tạo mới theo ngữ cảnh và menu tài khoản. Route group (app) trong dấu ngoặc đơn không xuất hiện trên URL — đây là cách App Router tổ chức các trang dùng chung layout mà không ảnh hưởng đường dẫn thực tế.",
+    "nodeIds": ["file:app/(app)/layout.tsx", "file:components/AppSidebar.tsx", "file:components/AppTopbar.tsx"],
+    "languageLesson": "Route group (thư mục đặt trong ngoặc đơn, ví dụ (app)) chỉ dùng để nhóm layout dùng chung, hoàn toàn không xuất hiện trong URL cuối cùng."
+  },
+  {
+    "order": 5,
+    "title": "auth-guard.ts — Module Xác Thực Trung Tâm",
+    "description": "lib/auth-guard.ts là file được tham chiếu nhiều nhất trong toàn dự án (70 lượt import) — nó giải mã session cookie, lấy user hiện tại và bắt buộc đăng nhập trước khi cho phép truy cập trang hoặc API, chính là bước xác thực được nhắc tới ở layout Bước 4. lib/auth/cookie.ts cung cấp các hàm cấp thấp để thiết lập/đọc/xoá cookie phiên, còn lib/auth/deps.ts inject các phụ thuộc như captcha, email sender và rate limiter, giúp auth-guard không phụ thuộc cứng vào một implementation cụ thể. Gần như mọi route được bảo vệ trong dự án đều bắt đầu bằng một lệnh gọi tới module này.",
+    "nodeIds": ["file:lib/auth-guard.ts", "file:lib/auth/cookie.ts", "file:lib/auth/deps.ts"],
+    "languageLesson": "Mẫu *.deps.ts thực hiện dependency injection thủ công: tách logic nghiệp vụ khỏi implementation cụ thể (email, cache, rate limiter) để dễ thay thế và kiểm thử."
+  },
+  {
+    "order": 6,
+    "title": "Ba Tầng Phân Quyền: Workspace, Admin, API Key",
+    "description": "Sau khi auth-guard.ts (Bước 5) xác nhận danh tính người dùng, ba module guard này áp thêm các quy tắc phân quyền chi tiết hơn theo ngữ cảnh. lib/workspace-guard.ts (41 lượt import) kiểm tra quyền thành viên trong một workspace cụ thể — nền tảng của mô hình multi-tenant xuyên suốt ứng dụng; lib/admin-guard.ts cung cấp hai biến thể requireAdmin (redirect cho page) và requireAdminOrThrow (ném lỗi cho API route) để bảo vệ khu vực quản trị; còn lib/api-key-guard.ts xác thực request đến từ bên ngoài bằng API key thay vì session cookie. Ba module này cho thấy rõ kiến trúc phân quyền theo lớp: xác thực danh tính trước, rồi mới kiểm tra quyền hạn theo từng ngữ cảnh sử dụng.",
+    "nodeIds": ["file:lib/workspace-guard.ts", "file:lib/admin-guard.ts", "file:lib/api-key-guard.ts"],
+    "languageLesson": "Cặp hàm requireX (redirect) / requireXOrThrow (ném lỗi) là pattern lặp lại cho guard: Server Component cần redirect, còn Route Handler cần throw lỗi để convert sang HTTP status."
+  },
+  {
+    "order": 7,
+    "title": "Luồng Đăng Nhập: Mật Khẩu, 2FA, OAuth",
+    "description": "app/(auth)/login/page.tsx là Client Component xử lý toàn bộ giao diện đăng nhập: mật khẩu, xác thực hai lớp (2FA), phát hiện SSO theo email và đếm ngược khi bị giới hạn số lần thử. Nó gọi tới app/api/auth/login/route.ts để áp rate limit rồi thiết lập session cookie (tái sử dụng cookie.ts từ Bước 5), và app/api/auth/login/2fa/route.ts để hoàn tất bước OTP. Song song đó, app/api/auth/oauth/google/route.ts cùng lib/auth/google.ts triển khai một luồng đăng nhập độc lập — sinh state chống CSRF, redirect sang Google rồi đổi authorization code lấy token — cho thấy dự án hỗ trợ nhiều phương thức đăng nhập trên cùng một nền auth-guard.",
+    "nodeIds": ["file:app/(auth)/login/page.tsx", "file:app/api/auth/login/route.ts", "file:app/api/auth/login/2fa/route.ts", "file:app/api/auth/oauth/google/route.ts", "file:lib/auth/google.ts"],
+    "languageLesson": "OAuth authorization code flow dùng tham số 'state' ngẫu nhiên lưu trong cookie để chống giả mạo callback (CSRF trong OAuth)."
+  },
+  {
+    "order": 8,
+    "title": "Dashboard — Nơi Service Layer Gặp UI",
+    "description": "Sau khi vượt qua các lớp guard ở Bước 5-6, người dùng đăng nhập sẽ thấy app/(app)/dashboard/page.tsx — trang tổng quan hiển thị thẻ thống kê và biểu đồ khu vực. Toàn bộ số liệu hiển thị (đếm QR, lượt quét theo ngày, hạn mức gói cước, top QR nhiều lượt quét nhất) được tính toán sẵn trong lib/dashboard.ts, giữ cho page.tsx chỉ tập trung vào việc render. Ranh giới rõ ràng giữa tầng Service (lib/) và tầng UI (app/) ở đây sẽ lặp lại xuyên suốt các tính năng còn lại của dự án.",
+    "nodeIds": ["file:app/(app)/dashboard/page.tsx", "file:lib/dashboard.ts"]
+  },
+  {
+    "order": 9,
+    "title": "Design System Dùng Chung: shadcn/ui",
+    "description": "components/ui/button.tsx là component UI được import nhiều thứ hai trong dự án (26 lượt) — định nghĩa các biến thể (variant) và kích cỡ bằng class-variance-authority, theo mô hình shadcn/ui đã được cấu hình sẵn. lib/utils.ts chỉ chứa một hàm cn() gộp clsx và tailwind-merge, nhưng được hầu hết component UI trong dự án sử dụng để merge class Tailwind an toàn — một tiện ích nhỏ nhưng lan toả khắp toàn bộ tầng UI. Nền tảng thiết kế này giúp các tính năng phức tạp hơn, như wizard tạo mã QR ở bước tiếp theo, giữ giao diện nhất quán.",
+    "nodeIds": ["file:components/ui/button.tsx", "file:lib/utils.ts"],
+    "languageLesson": "class-variance-authority (cva) định nghĩa variant props có kiểu an toàn cho component; hàm cn() kết hợp clsx (điều kiện class) và tailwind-merge (khử xung đột class Tailwind trùng nhóm)."
+  },
+  {
+    "order": 10,
+    "title": "Wizard Tạo Mã QR — Tính Năng Cốt Lõi",
+    "description": "wizard.tsx có fan-out cao nhất dự án (13 phụ thuộc) — component nhiều bước điều phối toàn bộ luồng tạo QR: chọn loại, nhập nội dung, thiết kế, xác nhận. wizard-model.ts là domain model trung tâm, định nghĩa kiểu nội dung theo từng loại QR, validate nội dung và build payload gửi API, tách hoàn toàn khỏi logic hiển thị; content-forms.tsx cung cấp form con riêng cho từng loại nội dung (URL, PDF, vCard, wifi, mạng xã hội...). qr-code-renderer.tsx render bản xem trước trực tiếp trên trình duyệt bằng thư viện qr-code-styling, cho người dùng thấy kết quả ngay khi họ tuỳ chỉnh màu sắc hay logo.",
+    "nodeIds": ["file:app/(app)/workspaces/[id]/qr/new/wizard.tsx", "file:app/(app)/workspaces/[id]/qr/new/wizard-model.ts", "file:app/(app)/workspaces/[id]/qr/new/content-forms.tsx", "file:components/qr-code-renderer.tsx"],
+    "languageLesson": "Tách domain model (wizard-model.ts) khỏi UI (wizard.tsx) giúp logic validate tái sử dụng được và kiểm thử độc lập, không cần render React."
+  },
+  {
+    "order": 11,
+    "title": "Chi Tiết Mã QR & Quy Tắc Chuyển Hướng",
+    "description": "Sau khi tạo mã QR ở Bước 10, detail.tsx là nơi quản lý toàn bộ vòng đời của nó: xem thống kê lượt quét, chỉnh sửa đích đến, quản lý quy tắc định tuyến (rules) và tải xuống nhiều định dạng. Hai route handler rules/route.ts và rules/[ruleId]/route.ts xử lý việc liệt kê/tạo và cập nhật/xoá các quy tắc chuyển hướng có điều kiện, còn lib/qr-destination.ts quản lý lịch sử đích đến qua cờ isCurrent và đồng bộ lại cache redirect ngay sau mỗi thay đổi. lib/qr/deps.ts cung cấp lớp cache đồng bộ dùng chung, đảm bảo thay đổi ở đây phản ánh ngay lập tức khi có người quét mã ở Bước 12.",
+    "nodeIds": ["file:app/(app)/workspaces/[id]/qr/[qrId]/detail.tsx", "file:app/api/workspaces/[id]/qr/[qrId]/rules/route.ts", "file:app/api/workspaces/[id]/qr/[qrId]/rules/[ruleId]/route.ts", "file:lib/qr-destination.ts", "file:lib/qr/deps.ts"]
+  },
+  {
+    "order": 12,
+    "title": "Điểm Cuối Công Khai: Redirect Khi Quét QR",
+    "description": "Đây là nơi giá trị cốt lõi của sản phẩm được hiện thực hoá: app/p/[qrId]/route.ts phục vụ trang public dạng short-link, phát hiện thiết bị iOS/Android để chuyển hướng phù hợp, dựa trên cache đã được đồng bộ ở Bước 11. app/api/render/[qrId]/route.ts xử lý trường hợp một mã QR trỏ tới nhiều đích bằng cách render một trang HTML trung gian thay vì redirect trực tiếp. app/api/internal/qr/[slug]/route.ts là API nội bộ yêu cầu xác thực bằng header bí mật thay vì session cookie — được một service redirect riêng biệt trong monorepo gọi vào để lấy dữ liệu QR, cho thấy ranh giới rõ ràng giữa web app và edge redirect service.",
+    "nodeIds": ["file:app/p/[qrId]/route.ts", "file:app/api/render/[qrId]/route.ts", "file:app/api/internal/qr/[slug]/route.ts"],
+    "languageLesson": "Route public (không cần session) và route internal (xác thực bằng shared secret header) có thể cùng tồn tại trong một app Next.js, phân biệt bằng tầng bảo vệ khác nhau chứ không phải vị trí file."
+  },
+  {
+    "order": 13,
+    "title": "Thanh Toán, Webhook & Đối Soát Định Kỳ",
+    "description": "billing-panel.tsx cho phép người dùng xem gói cước hiện tại và nâng cấp/hạ cấp, gọi tới app/api/checkout/route.ts để tạo phiên thanh toán mới — có thể trả về QR thanh toán dưới dạng data URL, tái sử dụng chính khái niệm mã QR đã học ở Bước 10. app/api/webhooks/[gateway]/route.ts nhận sự kiện bất đồng bộ từ cổng thanh toán và xác thực chữ ký trước khi xử lý, vì trạng thái thanh toán thực tế thường được xác nhận qua webhook chứ không phải qua response trực tiếp của checkout. app/api/cron/reconcile/route.ts bổ sung lớp an toàn cuối cùng: định kỳ đối soát các phiên thanh toán đang chờ để tránh sót giao dịch khi webhook bị lỗi hoặc đến trễ.",
+    "nodeIds": ["file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "file:app/api/checkout/route.ts", "file:app/api/webhooks/[gateway]/route.ts", "file:app/api/cron/reconcile/route.ts"],
+    "languageLesson": "Xác thực chữ ký webhook (HMAC signature) đảm bảo request thực sự đến từ payment gateway; cron reconciliation là pattern chống lỗi bổ sung cho hệ thống thanh toán phụ thuộc webhook bất đồng bộ."
+  },
+  {
+    "order": 14,
+    "title": "Khu Vực Quản Trị & Xuất Báo Cáo",
+    "description": "app/(app)/admin/page.tsx, được bảo vệ bởi admin-guard.ts đã thấy ở Bước 6, hiển thị số liệu toàn hệ thống — người dùng, workspace, subscription — thông qua lớp truy vấn dữ liệu lib/admin-data.ts, tách biệt hoàn toàn việc truy vấn khỏi trang hiển thị. lib/report-export.ts là tiện ích dùng chung cho tính năng xuất báo cáo: xác thực kỳ báo cáo, chuyển kỳ báo cáo thành khoảng ngày cụ thể và chuyển đổi kết quả sang Excel hoặc CSV, được nhiều tính năng phân tích khác nhau (dashboard, chi tiết QR, campaign) tái sử dụng thay vì mỗi nơi tự viết logic xuất file riêng.",
+    "nodeIds": ["file:app/(app)/admin/page.tsx", "file:lib/admin-data.ts", "file:lib/report-export.ts"]
+  },
+  {
+    "order": 15,
+    "title": "Cấu Hình Build, Lint & Kiểm Thử E2E",
+    "description": "Khép lại tour là các tệp cấu hình vận hành cả dự án: next.config.ts thiết lập tuỳ chọn build/runtime của Next.js, eslint.config.mjs dùng flat config kế thừa rule chuẩn Next.js/TypeScript, và playwright.config.ts định nghĩa thư mục test e2e, baseURL mặc định và chế độ lưu vết (trace) khi test thất bại. components.json, đã nhắc tới ở Bước 9, khép kín bức tranh: đây là cấu hình cho công cụ sinh component shadcn/ui, hoàn thiện vòng lặp từ thiết kế, tính năng, đến build và kiểm thử của toàn bộ ứng dụng @qr/web.",
+    "nodeIds": ["file:next.config.ts", "file:eslint.config.mjs", "file:playwright.config.ts", "config:components.json"],
+    "languageLesson": "ESLint flat config (eslint.config.mjs) thay thế .eslintrc truyền thống bằng một mảng object cấu hình, dễ compose và không cần cơ chế 'extends' phân tầng phức tạp."
+  }
+]

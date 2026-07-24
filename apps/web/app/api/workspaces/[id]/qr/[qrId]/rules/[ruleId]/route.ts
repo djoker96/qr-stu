@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, and } from "drizzle-orm";
+import { and, eq, count } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import {
   updateRule,
@@ -38,7 +38,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     const db = getDb();
     const rule = await updateRule(db, id, ruleId, body);
-    await refreshRulesInCache(db, qrId);
+    await refreshRulesInCache(db, id, qrId);
     return NextResponse.json({ rule });
   } catch (e) {
     const m = ruleErrorStatus(e);
@@ -67,7 +67,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   try {
     const db = getDb();
     await deleteRule(db, id, ruleId);
-    await refreshRulesInCache(db, qrId);
+    await refreshRulesInCache(db, id, qrId);
     return NextResponse.json({ ok: true });
   } catch (e) {
     const m = ruleErrorStatus(e);
@@ -78,6 +78,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
 async function refreshRulesInCache(
   db: ReturnType<typeof getDb>,
+  workspaceId: string,
   qrId: string,
 ): Promise<void> {
   try {
@@ -91,11 +92,21 @@ async function refreshRulesInCache(
     const dest = await currentDestination(db, qrId);
     if (!dest) return;
 
-    const rules = await listRules(db, qrId);
+    const rules = await listRules(db, workspaceId, qrId);
     const cachedRules = rulesToCached(rules);
+    const [scans] = await db
+      .select({ count: count() })
+      .from(schema.qrScanEvents)
+      .where(and(
+        eq(schema.qrScanEvents.qrId, qrId),
+        eq(schema.qrScanEvents.isBot, false),
+      ));
 
     const cache = getQrCache();
-    await cache.put(qr.slug, buildCachePayload(qr, dest, cachedRules));
+    await cache.put(
+      qr.slug,
+      buildCachePayload({ ...qr, scanCount: scans?.count ?? 0 }, dest, cachedRules),
+    );
   } catch {
     // Cache refresh is best-effort
   }

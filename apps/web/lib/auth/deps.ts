@@ -6,6 +6,7 @@ import {
   type EmailSender,
   type RateStore,
 } from "@qr/auth";
+import { createClient, type RedisClientType } from "redis";
 
 // Captcha: Turnstile khi có secret, else AllowAll (dev). KHÔNG dùng AllowAll ở prod.
 export function getCaptcha(): CaptchaVerifier {
@@ -23,8 +24,15 @@ export function getEmailSender(): EmailSender {
   return new NoopEmailSender();
 }
 
-// Rate store: Redis ở prod (deploy concern, như CacheSync). MVP: in-memory fallback.
-// TODO: wire ioredis qua REDIS_URL khi deploy.
+export function getAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET;
+  if (secret && secret.length >= 32 && secret !== "change-me") return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET must be a non-default value of at least 32 characters in production");
+  }
+  return "dev-only-auth-secret-not-for-production";
+}
+
 class MemoryRateStore implements RateStore {
   private store = new Map<string, { count: number; expiresAt: number }>();
   private now() {
@@ -64,9 +72,69 @@ class MemoryRateStore implements RateStore {
   }
 }
 
+class RedisRateStore implements RateStore {
+  private readonly client: RedisClientType;
+  private connecting: Promise<unknown> | null = null;
+
+  constructor(url: string) {
+    this.client = createClient({
+      url,
+      socket: { connectTimeout: 5_000 },
+    });
+    this.client.on("error", (error: Error) => {
+      console.error("Redis rate store error", { message: error.message });
+    });
+  }
+
+  private async ready(): Promise<void> {
+    if (this.client.isReady) return;
+    if (!this.connecting) {
+      this.connecting = this.client.connect().finally(() => {
+        this.connecting = null;
+      });
+    }
+    await this.connecting;
+  }
+
+  async incr(key: string): Promise<number> {
+    await this.ready();
+    return this.client.incr(key);
+  }
+
+  async pexpire(key: string, ms: number): Promise<unknown> {
+    await this.ready();
+    return this.client.pExpire(key, ms);
+  }
+
+  async pttl(key: string): Promise<number> {
+    await this.ready();
+    return this.client.pTTL(key);
+  }
+
+  async del(key: string): Promise<unknown> {
+    await this.ready();
+    return this.client.del(key);
+  }
+
+  destroy(): void {
+    if (this.client.isOpen) this.client.destroy();
+  }
+}
+
 let _store: RateStore | null = null;
 export function getRateStore(): RateStore {
-  if (!_store) _store = new MemoryRateStore();
+  if (_store) return _store;
+
+  const redisUrl = process.env.REDIS_URL;
+  if (redisUrl) {
+    _store = new RedisRateStore(redisUrl);
+    return _store;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("REDIS_URL required in production");
+  }
+
+  _store = new MemoryRateStore();
   return _store;
 }
 
@@ -74,6 +142,11 @@ export function resetAllRateLimits(): void {
   if (_store instanceof MemoryRateStore) {
     _store.clear();
   }
+}
+
+export function resetRateStoreForTests(): void {
+  if (_store instanceof RedisRateStore) _store.destroy();
+  _store = null;
 }
 
 // Ngữ cảnh request (IP + UA) cho session/login_history.

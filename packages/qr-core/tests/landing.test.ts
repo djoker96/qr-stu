@@ -90,4 +90,38 @@ describe("renderLandingPage", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
   });
+
+  test("không thực thi raw HTML block", () => {
+    const page: LandingPage = {
+      title: "Unsafe",
+      blocks: [{ type: "html", html: "<img src=x onerror=alert(1)><script>alert(2)</script>" }],
+      theme: { fontFamily: "Arial", bgColor: "#fff", textColor: "#000" },
+    };
+
+    const html = renderLandingPage(page);
+
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  test("loại URL và CSS token có thể thoát khỏi markup", () => {
+    const page: LandingPage = {
+      title: "Unsafe styles",
+      blocks: [
+        { type: "button", text: "Run", url: "javascript:alert(1)", style: "solid", color: "red;}</style><script>alert(2)</script>" },
+        { type: "image", src: "javascript:alert(3)", alt: "x", width: 1, height: 1 },
+      ],
+      theme: {
+        fontFamily: "Arial;}</style><script>alert(4)</script>",
+        bgColor: "red;}</style><script>alert(5)</script>",
+        textColor: "#000",
+      },
+    };
+
+    const html = renderLandingPage(page);
+
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("<script>");
+  });
 });

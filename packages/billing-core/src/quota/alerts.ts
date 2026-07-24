@@ -5,7 +5,7 @@
 
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { gt } from "drizzle-orm";
+import { gt, or } from "drizzle-orm";
 
 export interface QuotaAlert {
   workspaceId: string;
@@ -32,7 +32,12 @@ export async function checkQuotaAlerts(
       scanCount: schema.usageCounters.scanCount,
     })
     .from(schema.usageCounters)
-    .where(gt(schema.usageCounters.scanCount, 0));
+    .where(
+      or(
+        gt(schema.usageCounters.dynamicQrCount, 0),
+        gt(schema.usageCounters.scanCount, 0),
+      ),
+    );
 
   const alerts: QuotaAlert[] = [];
 
@@ -50,10 +55,17 @@ export async function checkQuotaAlerts(
     const scanRatio = limits.scanQuotaMonthly > 0
       ? counter.scanCount / limits.scanQuotaMonthly
       : 0;
+    const dynamicQrRatio = limits.dynamicQrLimit > 0
+      ? counter.dynamicQrCount / limits.dynamicQrLimit
+      : 0;
 
     const warnings: string[] = [];
 
     for (const threshold of THRESHOLDS) {
+      if (dynamicQrRatio >= threshold) {
+        const pct = Math.round(threshold * 100);
+        warnings.push(`Dynamic QR usage at ${pct}% (${counter.dynamicQrCount}/${limits.dynamicQrLimit})`);
+      }
       if (scanRatio >= threshold) {
         const pct = Math.round(threshold * 100);
         warnings.push(`Scan usage at ${pct}% (${counter.scanCount}/${limits.scanQuotaMonthly})`);

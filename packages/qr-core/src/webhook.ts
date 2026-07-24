@@ -9,6 +9,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { eq, and, inArray } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import { safeFetch } from "@qr/security";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -279,7 +280,7 @@ async function deliverWebhook(
   if (!delivery) return;
 
   try {
-    const response = await fetch(endpoint.url, {
+    const response = await safeFetch(endpoint.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -346,7 +347,7 @@ async function retryDelivery(
   const body = JSON.stringify(payload);
 
   try {
-    const response = await fetch(endpoint.url, {
+    const response = await safeFetch(endpoint.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -439,7 +440,7 @@ export async function testWebhookEndpoint(
   if (!delivery) throw new Error("Failed to create delivery record");
 
   try {
-    const response = await fetch(endpoint.url, {
+    const response = await safeFetch(endpoint.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

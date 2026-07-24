@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useCallback, useTransition, useRef, useEffect } from "react";
+import { useState, useTransition, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  Search, List, LayoutGrid, Plus, Shapes, CircleDot, Folder,
+  Search, List, LayoutGrid, Shapes, CircleDot, Folder,
   Tag, Calendar, ArrowDownNarrowWide, Check, Link2, Eye,
   MoreHorizontal, Trash2, Pause, Download, FolderInput,
-  ChevronLeft, ChevronRight, QrCode, X,
+  ChevronLeft, ChevronRight, QrCode, X, FolderPlus, Archive,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { PublicQr } from "@qr/qr-core";
 
 /* ─── helpers ─── */
@@ -30,16 +37,78 @@ const STATUS_LABEL: Record<string, string> = {
   active: "Đang chạy", paused: "Tạm dừng", expired: "Hết hạn",
   draft: "Nháp", archived: "Lưu trữ",
 };
-const STATUS_OPTIONS = ["", "active", "paused", "expired", "draft"] as const;
+const STATUS_OPTIONS = ["", "active", "paused", "expired", "draft", "archived"] as const;
 const STATUS_FILTER_LABEL: Record<string, string> = {
   "": "Tất cả", active: "Đang chạy", paused: "Tạm dừng",
   expired: "Hết hạn", draft: "Nháp",
+  archived: "Lưu trữ",
 };
 
 function fmtDate(d: Date | string | null | undefined) {
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
   return `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}/${dt.getUTCFullYear()}`;
+}
+
+export function CreateFolderButton({ workspaceId }: { workspaceId: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function createFolder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/workspaces/${workspaceId}/folders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (!response.ok) {
+        setError("Không thể tạo thư mục. Vui lòng thử lại.");
+        return;
+      }
+      setName("");
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setError("Không thể kết nối. Vui lòng thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="relative">
+      <Button type="button" variant="outline" size="sm" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+        <FolderPlus className="h-4 w-4" />
+        Tạo thư mục
+      </Button>
+      {open && (
+        <form onSubmit={createFolder} className="absolute right-0 z-50 mt-2 w-72 rounded-[var(--radius)] border border-border bg-card p-3 shadow-lg">
+          <label htmlFor="new-folder-name" className="text-[12px] font-medium text-muted-foreground">Tên thư mục</label>
+          <input
+            id="new-folder-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="mt-1.5 h-9 w-full rounded-[var(--radius)] border border-border bg-background px-2.5 text-[13px] outline-none focus:border-ring"
+            placeholder="Ví dụ: Chiến dịch tháng 7"
+            maxLength={255}
+            autoFocus
+          />
+          {error && <p className="mt-2 text-[12px] text-destructive">{error}</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Huỷ</Button>
+            <Button type="submit" size="sm" disabled={busy || !name.trim()}>{busy ? "Đang tạo…" : "Tạo"}</Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
 }
 
 /* ─── QR mini thumbnail (icon, not real canvas — 34px is unreadable) ─── */
@@ -433,7 +502,7 @@ function DateRangeDropdown({
   onChange: (from: string, to: string) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     function handle(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
@@ -442,11 +511,10 @@ function DateRangeDropdown({
     return () => document.removeEventListener("mousedown", handle);
   }, [onClose]);
 
-  const [f, setF] = useState(dateFrom);
-  const [t, setT] = useState(dateTo);
-
-  function apply() {
-    onChange(f, t);
+  function apply(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    onChange(String(form.get("dateFrom") ?? ""), String(form.get("dateTo") ?? ""));
     onClose();
   }
 
@@ -456,32 +524,34 @@ function DateRangeDropdown({
   }
 
   return (
-    <div
+    <form
       ref={ref}
+      onSubmit={apply}
       className="absolute z-50 mt-1 min-w-[230px] rounded-[var(--radius)] border border-border bg-card p-3 shadow-md"
     >
       <div className="flex flex-col gap-2">
-        <label className="text-[12px] font-medium text-muted-foreground">Từ ngày</label>
+        <label htmlFor="qr-date-from" className="text-[12px] font-medium text-muted-foreground">Từ ngày</label>
         <input
+          id="qr-date-from"
+          name="dateFrom"
           type="date"
-          value={f}
-          onChange={(e) => setF(e.target.value)}
+          defaultValue={dateFrom}
           className="h-9 w-full rounded-[var(--radius)] border border-border bg-background px-2.5 text-[13px] outline-none focus:border-ring"
         />
       </div>
       <div className="mt-2 flex flex-col gap-2">
-        <label className="text-[12px] font-medium text-muted-foreground">Đến ngày</label>
+        <label htmlFor="qr-date-to" className="text-[12px] font-medium text-muted-foreground">Đến ngày</label>
         <input
+          id="qr-date-to"
+          name="dateTo"
           type="date"
-          value={t}
-          onChange={(e) => setT(e.target.value)}
+          defaultValue={dateTo}
           className="h-9 w-full rounded-[var(--radius)] border border-border bg-background px-2.5 text-[13px] outline-none focus:border-ring"
         />
       </div>
       <div className="mt-3 flex gap-2">
         <button
-          type="button"
-          onClick={apply}
+          type="submit"
           className="flex-1 rounded-[var(--radius)] bg-primary px-3 py-1.5 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
         >
           Áp dụng
@@ -494,7 +564,7 @@ function DateRangeDropdown({
           Xoá
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -655,19 +725,67 @@ function BulkProgress({ status, onDismiss }: { status: string | null; onDismiss:
 }
 
 /* ─── Grid card ─── */
-function QrGridCard({ qr, workspaceId }: { qr: PublicQr; workspaceId: string }) {
+function QrActionsMenu({
+  qr,
+  workspaceId,
+  onAction,
+}: {
+  qr: PublicQr;
+  workspaceId: string;
+  onAction: (action: "archive" | "delete", qr: PublicQr) => void;
+}) {
   return (
-    <Link href={`/workspaces/${workspaceId}/qr/${qr.id}`} className="block">
-      <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card transition-all hover:border-ring hover:shadow-[0_4px_14px_oklch(0_0_0/.08)]">
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground"
+        aria-label={`Mở menu ${qr.name}`}
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="w-40">
+        <DropdownMenuItem onClick={() => window.location.assign(`/workspaces/${workspaceId}/qr/${qr.id}`)}>
+          <Eye />
+          Xem chi tiết
+        </DropdownMenuItem>
+        {qr.status !== "archived" && (
+          <DropdownMenuItem onClick={() => onAction("archive", qr)}>
+            <Archive />
+            Lưu trữ
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={() => onAction("delete", qr)}>
+          <Trash2 />
+          Xoá
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function QrGridCard({
+  qr,
+  workspaceId,
+  redirectBaseUrl,
+  canWrite,
+  onAction,
+}: {
+  qr: PublicQr;
+  workspaceId: string;
+  redirectBaseUrl: string;
+  canWrite: boolean;
+  onAction: (action: "archive" | "delete", qr: PublicQr) => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card transition-all hover:border-ring hover:shadow-[0_4px_14px_oklch(0_0_0/.08)]">
+      <Link href={`/workspaces/${workspaceId}/qr/${qr.id}`} className="block">
         <div className="relative grid place-items-center bg-secondary p-5">
           <span className="absolute left-[10px] top-[10px]">
             <Badge variant="outline" className={cn("text-[10.5px] font-medium", STATUS_CLS[qr.status])}>
               {STATUS_LABEL[qr.status] ?? qr.status}
             </Badge>
           </span>
-          <span className="absolute right-[10px] top-[10px]">
-            <Badge variant="secondary" className="text-[10.5px]">{qr.type}</Badge>
-          </span>
+          <Badge variant="secondary" className="absolute bottom-[10px] right-[10px] text-[10.5px]">{qr.type}</Badge>
           <span className="grid h-[72px] w-[72px] place-items-center rounded-[8px] border border-border bg-card">
             <QrCode className="h-[32px] w-[32px] text-muted-foreground/60" />
           </span>
@@ -676,23 +794,29 @@ function QrGridCard({ qr, workspaceId }: { qr: PublicQr; workspaceId: string }) 
           <div className="truncate text-[13.5px] font-semibold">{qr.name}</div>
           <div className="mt-[3px] flex items-center gap-1 font-mono text-[11.5px] text-muted-foreground">
             <Link2 className="h-[11px] w-[11px]" />
-            {qr.slug ? `qrs.io/${qr.slug}` : "—"}
+            {qr.slug ? `${redirectBaseUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}/${qr.slug}` : "—"}
           </div>
           <div className="mt-[11px] flex items-center justify-between">
             <span className="text-[12px] text-muted-foreground">
               Lượt quét · <b className="font-mono text-[13px] text-foreground">{qr.scanCount ?? 0}</b>
             </span>
-            <Eye className="h-[15px] w-[15px] text-muted-foreground" />
+            <span className="text-[11px] text-muted-foreground">Xem chi tiết</span>
           </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+      {canWrite && (
+        <div className="flex justify-end border-t px-2 py-1">
+          <QrActionsMenu qr={qr} workspaceId={workspaceId} onAction={onAction} />
+        </div>
+      )}
+    </div>
   );
 }
 
 /* ─── Main client component ─── */
 export default function QrListClient({
   workspaceId,
+  redirectBaseUrl,
   items,
   total,
   page,
@@ -713,6 +837,7 @@ export default function QrListClient({
   currentOrder,
 }: {
   workspaceId: string;
+  redirectBaseUrl: string;
   items: PublicQr[];
   total: number;
   page: number;
@@ -820,7 +945,8 @@ export default function QrListClient({
   function toggleRow(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
@@ -833,64 +959,35 @@ export default function QrListClient({
     }
   }
 
-  const [bulkJobId, setBulkJobId] = useState<string | null>(null);
   const [bulkStatus, setBulkStatus] = useState<string | null>(null);
 
-  async function runBulkAction(action: string, tags?: string[]) {
-    const ids = [...selected];
+  async function runBulkAction(action: string, tags?: string[], itemIds?: string[]) {
+    const ids = itemIds ?? [...selected];
     if (ids.length === 0) return;
     if (action === "delete" && !confirm(`Xoá ${ids.length} mã QR?`)) return;
+    if (action === "archive" && !confirm(`Lưu trữ ${ids.length} mã QR?`)) return;
 
-    setBulkJobId(null);
     setBulkStatus("processing");
 
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/bulk`, {
+      const res = await fetch(`/api/workspaces/${workspaceId}/qr/bulk`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: action, qrIds: ids, tags }),
+        body: JSON.stringify({ action, ids, tags }),
       });
-      const data = await res.json();
-      if (data.job) {
-        setBulkJobId(data.job.id);
-        setBulkStatus(data.job.status);
-        if (data.job.status === "completed" || data.job.status === "failed") {
-          setSelected(new Set());
-          setTimeout(() => { setBulkJobId(null); setBulkStatus(null); }, 2000);
-          startTransition(() => router.refresh());
-          return;
-        }
-        // Poll if still processing
-        pollJob(data.job.id);
-      }
+      if (!res.ok) throw new Error("bulk_action_failed");
+      setSelected(new Set());
+      setBulkStatus("completed");
+      setTimeout(() => setBulkStatus(null), 2000);
+      startTransition(() => router.refresh());
     } catch {
       setBulkStatus("failed");
       setTimeout(() => setBulkStatus(null), 3000);
     }
   }
 
-  async function pollJob(jobId: string) {
-    const maxAttempts = 30;
-    for (let i = 0; i < maxAttempts; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      try {
-        const res = await fetch(`/api/workspaces/${workspaceId}/bulk/${jobId}`);
-        const data = await res.json();
-        if (data.job) {
-          setBulkStatus(data.job.status);
-          if (data.job.status === "completed" || data.job.status === "failed") {
-            setSelected(new Set());
-            setTimeout(() => { setBulkJobId(null); setBulkStatus(null); }, 3000);
-            startTransition(() => router.refresh());
-            return;
-          }
-        }
-      } catch {
-        break;
-      }
-    }
-    setBulkStatus(null);
-    setBulkJobId(null);
+  function handleItemAction(action: "archive" | "delete", qr: PublicQr) {
+    void runBulkAction(action, undefined, [qr.id]);
   }
 
   const bulkDelete = () => runBulkAction("delete");
@@ -1072,7 +1169,7 @@ export default function QrListClient({
         onBulkArchive={bulkArchive}
         onBulkTag={(tags) => runBulkAction("tag", tags.split(",").map((t) => t.trim()).filter(Boolean))}
       />
-      <BulkProgress status={bulkStatus} onDismiss={() => { setBulkJobId(null); setBulkStatus(null); }} />
+      <BulkProgress status={bulkStatus} onDismiss={() => setBulkStatus(null)} />
 
       {/* TABLE VIEW */}
       {view === "table" && (
@@ -1127,7 +1224,7 @@ export default function QrListClient({
                         {q.slug ? (
                           <span className="inline-flex items-center gap-[5px] font-mono text-[12px] text-muted-foreground">
                             <Link2 className="h-3 w-3" />
-                            qrs.io/{q.slug}
+                            {redirectBaseUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}/{q.slug}
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -1149,7 +1246,7 @@ export default function QrListClient({
                           <Link href={`/workspaces/${workspaceId}/qr/${q.id}`}>
                             <Eye className="h-[15px] w-[15px] hover:text-foreground" />
                           </Link>
-                          <MoreHorizontal className="h-[15px] w-[15px] cursor-pointer hover:text-foreground" />
+                          {canWrite && <QrActionsMenu qr={q} workspaceId={workspaceId} onAction={handleItemAction} />}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1176,7 +1273,7 @@ export default function QrListClient({
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
             {items.map((q) => (
-              <QrGridCard key={q.id} qr={q} workspaceId={workspaceId} />
+              <QrGridCard key={q.id} qr={q} workspaceId={workspaceId} redirectBaseUrl={redirectBaseUrl} canWrite={canWrite} onAction={handleItemAction} />
             ))}
             {items.length === 0 && (
               <p className="col-span-full py-10 text-center text-muted-foreground">

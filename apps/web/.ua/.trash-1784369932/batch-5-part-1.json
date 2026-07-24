@@ -1,0 +1,270 @@
+{
+  "nodes": [
+    {
+      "id": "file:app/(app)/workspaces/list.tsx",
+      "type": "file",
+      "name": "list.tsx",
+      "filePath": "app/(app)/workspaces/list.tsx",
+      "summary": "Component client hiển thị danh sách workspace hiện có của người dùng và cung cấp form tạo workspace mới, gọi API rồi điều hướng đến workspace vừa tạo.",
+      "tags": ["component", "workspace", "form-handling", "client-component"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/(auth)/invite/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(auth)/invite/page.tsx",
+      "summary": "Trang xử lý việc chấp nhận lời mời tham gia workspace bằng token lấy từ query string, gọi API xác nhận và điều hướng theo kết quả trả về.",
+      "tags": ["auth", "invite-flow", "api-handler", "page"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/(auth)/login/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(auth)/login/page.tsx",
+      "summary": "Trang đăng nhập đầy đủ tính năng: xử lý đăng nhập bằng email/mật khẩu, xác thực hai lớp (2FA), phát hiện nhà cung cấp SSO theo email và giới hạn số lần thử kèm đếm ngược thời gian chờ.",
+      "tags": ["auth", "login", "2fa", "sso", "entry-point"],
+      "complexity": "complex",
+      "languageNotes": "Dùng nhiều useState kết hợp setInterval để đếm ngược thời gian khóa tài khoản sau khi vượt quá số lần đăng nhập cho phép."
+    },
+    {
+      "id": "file:app/(auth)/register/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(auth)/register/page.tsx",
+      "summary": "Trang đăng ký tài khoản mới, thu thập email và mật khẩu, gọi API đăng ký và hiển thị thông báo yêu cầu xác minh email.",
+      "tags": ["auth", "register", "form-handling", "page"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/(auth)/reset/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(auth)/reset/page.tsx",
+      "summary": "Trang đặt lại mật khẩu gồm hai bước: yêu cầu gửi email reset và xác nhận mật khẩu mới bằng token lấy từ URL.",
+      "tags": ["auth", "password-reset", "form-handling", "page"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/(auth)/verify/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(auth)/verify/page.tsx",
+      "summary": "Trang xác minh địa chỉ email bằng token trong URL, tự động gọi API xác minh khi tải trang và hiển thị trạng thái kết quả.",
+      "tags": ["auth", "email-verification", "api-handler", "page"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:components/AppSidebar.tsx",
+      "type": "file",
+      "name": "AppSidebar.tsx",
+      "filePath": "components/AppSidebar.tsx",
+      "summary": "Component sidebar điều hướng chính của ứng dụng, hiển thị danh sách workspace, menu điều hướng theo route hiện tại và thông tin gói cước (plan tier) của workspace đang chọn.",
+      "tags": ["navigation", "sidebar", "component", "workspace"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:components/AppTopbar.tsx",
+      "type": "file",
+      "name": "AppTopbar.tsx",
+      "filePath": "components/AppTopbar.tsx",
+      "summary": "Thanh topbar hiển thị avatar người dùng, nút tạo mới tùy theo route hiện tại và menu dropdown tài khoản (bao gồm đăng xuất).",
+      "tags": ["navigation", "topbar", "component", "dropdown-menu"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:components/AreaChart.tsx",
+      "type": "file",
+      "name": "AreaChart.tsx",
+      "filePath": "components/AreaChart.tsx",
+      "summary": "Component biểu đồ vùng (area chart) đơn giản dùng SVG thuần để vẽ đường xu hướng từ mảng số liệu đầu vào.",
+      "tags": ["chart", "visualization", "svg", "component"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:components/DashboardHeader.tsx",
+      "type": "file",
+      "name": "DashboardHeader.tsx",
+      "filePath": "components/DashboardHeader.tsx",
+      "summary": "Header trang dashboard cho phép chọn khoảng thời gian xem báo cáo (preset hoặc khoảng ngày tùy chỉnh) và xử lý xuất báo cáo dưới dạng file tải về.",
+      "tags": ["dashboard", "date-range-picker", "report-export", "component"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:components/ThemeToggle.tsx",
+      "type": "file",
+      "name": "ThemeToggle.tsx",
+      "filePath": "components/ThemeToggle.tsx",
+      "summary": "Component nút chuyển đổi giao diện sáng/tối, lưu lựa chọn vào localStorage và áp dụng class lên thẻ html.",
+      "tags": ["theme", "dark-mode", "component", "toggle"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/list.tsx:WorkspaceList",
+      "type": "function",
+      "name": "WorkspaceList",
+      "filePath": "app/(app)/workspaces/list.tsx",
+      "lineRange": [18, 75],
+      "summary": "Component chính hiển thị danh sách workspace và xử lý tạo workspace mới qua form submit, gọi API POST rồi điều hướng router đến workspace vừa tạo.",
+      "tags": ["component", "form-handling", "api-call"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(auth)/invite/page.tsx:InviteAcceptPage",
+      "type": "function",
+      "name": "InviteAcceptPage",
+      "filePath": "app/(auth)/invite/page.tsx",
+      "lineRange": [7, 51],
+      "summary": "Component trang tự động gọi API chấp nhận lời mời khi mount, xử lý các nhánh kết quả: thành công thì chuyển đến workspace, chưa đăng nhập thì chuyển đến trang login, lỗi thì hiển thị trạng thái.",
+      "tags": ["component", "invite-flow", "async-effect"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(auth)/login/page.tsx:LoginPage",
+      "type": "function",
+      "name": "LoginPage",
+      "filePath": "app/(auth)/login/page.tsx",
+      "lineRange": [17, 221],
+      "summary": "Component chính của trang đăng nhập, quản lý toàn bộ state cho luồng đăng nhập thường, xác thực 2FA, phát hiện nhà cung cấp SSO và đếm ngược khi bị giới hạn số lần thử.",
+      "tags": ["component", "login", "2fa", "sso"],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:app/(auth)/register/page.tsx:RegisterPage",
+      "type": "function",
+      "name": "RegisterPage",
+      "filePath": "app/(auth)/register/page.tsx",
+      "lineRange": [11, 71],
+      "summary": "Component xử lý form đăng ký, gọi API tạo tài khoản và hiển thị thông báo yêu cầu xác minh email sau khi đăng ký thành công.",
+      "tags": ["component", "register", "form-handling"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(auth)/reset/page.tsx:ResetPage",
+      "type": "function",
+      "name": "ResetPage",
+      "filePath": "app/(auth)/reset/page.tsx",
+      "lineRange": [10, 73],
+      "summary": "Component quản lý luồng đặt lại mật khẩu gồm gửi yêu cầu reset qua email và xác nhận mật khẩu mới bằng token.",
+      "tags": ["component", "password-reset", "form-handling"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(auth)/verify/page.tsx:VerifyPage",
+      "type": "function",
+      "name": "VerifyPage",
+      "filePath": "app/(auth)/verify/page.tsx",
+      "lineRange": [8, 51],
+      "summary": "Component tự động gọi API xác minh email bằng token khi mount và hiển thị trạng thái kết quả cho người dùng.",
+      "tags": ["component", "email-verification", "async-effect"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:components/AppSidebar.tsx:AppSidebar",
+      "type": "function",
+      "name": "AppSidebar",
+      "filePath": "components/AppSidebar.tsx",
+      "lineRange": [27, 153],
+      "summary": "Component sidebar chính, tính toán route đang active, hiển thị thông tin plan/usage của workspace và render danh sách menu điều hướng.",
+      "tags": ["component", "navigation", "sidebar"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:components/AppTopbar.tsx:AppTopbar",
+      "type": "function",
+      "name": "AppTopbar",
+      "filePath": "components/AppTopbar.tsx",
+      "lineRange": [17, 88],
+      "summary": "Component topbar hiển thị nút tạo mới theo ngữ cảnh route, avatar người dùng và xử lý đăng xuất qua dropdown menu.",
+      "tags": ["component", "navigation", "topbar"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:components/AreaChart.tsx:AreaChart",
+      "type": "function",
+      "name": "AreaChart",
+      "filePath": "components/AreaChart.tsx",
+      "lineRange": [2, 27],
+      "summary": "Component vẽ biểu đồ vùng bằng SVG path được tính toán trực tiếp từ mảng điểm dữ liệu đầu vào.",
+      "tags": ["component", "chart", "svg"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:components/DashboardHeader.tsx:DashboardHeader",
+      "type": "function",
+      "name": "DashboardHeader",
+      "filePath": "components/DashboardHeader.tsx",
+      "lineRange": [34, 191],
+      "summary": "Component header quản lý việc chọn khoảng thời gian (preset hoặc tùy chỉnh) cho dashboard và xử lý xuất báo cáo dưới dạng file tải về qua API.",
+      "tags": ["component", "date-range-picker", "report-export"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:components/ThemeToggle.tsx:ThemeToggle",
+      "type": "function",
+      "name": "ThemeToggle",
+      "filePath": "components/ThemeToggle.tsx",
+      "lineRange": [7, 28],
+      "summary": "Component nút bật/tắt chế độ tối, đồng bộ trạng thái với class trên thẻ html và lưu lựa chọn vào localStorage.",
+      "tags": ["component", "dark-mode", "toggle"],
+      "complexity": "simple"
+    }
+  ],
+  "edges": [
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "file:components/ui/badge.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/invite/page.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "file:components/ui/label.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "file:components/ui/label.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "file:components/ui/label.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(auth)/verify/page.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppSidebar.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppSidebar.tsx", "target": "file:lib/utils.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppTopbar.tsx", "target": "file:components/ThemeToggle.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppTopbar.tsx", "target": "file:components/ui/avatar.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppTopbar.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/AppTopbar.tsx", "target": "file:components/ui/dropdown-menu.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/DashboardHeader.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/DashboardHeader.tsx", "target": "file:lib/utils.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:components/ThemeToggle.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "function:app/(app)/workspaces/list.tsx:WorkspaceList", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(auth)/invite/page.tsx", "target": "function:app/(auth)/invite/page.tsx:InviteAcceptPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "function:app/(auth)/login/page.tsx:LoginPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "function:app/(auth)/register/page.tsx:RegisterPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "function:app/(auth)/reset/page.tsx:ResetPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(auth)/verify/page.tsx", "target": "function:app/(auth)/verify/page.tsx:VerifyPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/AppSidebar.tsx", "target": "function:components/AppSidebar.tsx:AppSidebar", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/AppTopbar.tsx", "target": "function:components/AppTopbar.tsx:AppTopbar", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/AreaChart.tsx", "target": "function:components/AreaChart.tsx:AreaChart", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/DashboardHeader.tsx", "target": "function:components/DashboardHeader.tsx:DashboardHeader", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/ThemeToggle.tsx", "target": "function:components/ThemeToggle.tsx:ThemeToggle", "type": "contains", "direction": "forward", "weight": 1.0 },
+
+    { "source": "file:app/(app)/workspaces/list.tsx", "target": "function:app/(app)/workspaces/list.tsx:WorkspaceList", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(auth)/invite/page.tsx", "target": "function:app/(auth)/invite/page.tsx:InviteAcceptPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(auth)/login/page.tsx", "target": "function:app/(auth)/login/page.tsx:LoginPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(auth)/register/page.tsx", "target": "function:app/(auth)/register/page.tsx:RegisterPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(auth)/reset/page.tsx", "target": "function:app/(auth)/reset/page.tsx:ResetPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(auth)/verify/page.tsx", "target": "function:app/(auth)/verify/page.tsx:VerifyPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:components/AppSidebar.tsx", "target": "function:components/AppSidebar.tsx:AppSidebar", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:components/AppTopbar.tsx", "target": "function:components/AppTopbar.tsx:AppTopbar", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:components/AreaChart.tsx", "target": "function:components/AreaChart.tsx:AreaChart", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:components/DashboardHeader.tsx", "target": "function:components/DashboardHeader.tsx:DashboardHeader", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:components/ThemeToggle.tsx", "target": "function:components/ThemeToggle.tsx:ThemeToggle", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "function:components/AppSidebar.tsx:AppSidebar", "target": "function:lib/utils.ts:cn", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:components/DashboardHeader.tsx:DashboardHeader", "target": "function:lib/utils.ts:cn", "type": "calls", "direction": "forward", "weight": 0.8 }
+  ]
+}

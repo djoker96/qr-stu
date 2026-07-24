@@ -4,3 +4,12 @@ args = [
     "code-review-graph",
     "serve",
 ]
+
+[mcp_servers.code-review-graph.tools.get_architecture_overview_tool]
+approval_mode = "approve"
+
+[mcp_servers.code-review-graph.tools.list_flows_tool]
+approval_mode = "approve"
+
+[mcp_servers.code-review-graph.tools.list_communities_tool]
+approval_mode = "approve"

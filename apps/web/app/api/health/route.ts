@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const start = Date.now();
-  const checks: Record<string, { status: string; latencyMs: number; error?: string }> = {};
+  const checks: Record<string, { status: string; latencyMs: number }> = {};
 
   // 1) Database connectivity
   try {
@@ -24,11 +24,10 @@ export async function GET() {
     const db = getDb();
     await db.execute(sql`SELECT 1`);
     checks.database = { status: "ok", latencyMs: Date.now() - dbStart };
-  } catch (e) {
+  } catch {
     checks.database = {
       status: "down",
       latencyMs: Date.now() - start,
-      error: e instanceof Error ? e.message : "unknown",
     };
   }
 

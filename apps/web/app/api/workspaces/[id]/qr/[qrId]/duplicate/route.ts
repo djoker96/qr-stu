@@ -8,7 +8,7 @@ import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
 export const runtime = "nodejs";
 
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string; qrId: string }> },
 ) {
   const user = await getCurrentUser();
@@ -16,7 +16,8 @@ export async function POST(
   const { id, qrId } = await params;
   try {
     await requireMembership(user.id, id, "qr:write");
-    const qr = await duplicateQr(getDb(), getQrCache(), id, qrId);
+    const publicAppUrl = (process.env.PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
+    const qr = await duplicateQr(getDb(), getQrCache(), id, qrId, { publicAppUrl });
     return NextResponse.json({ id: qr.id, slug: qr.slug });
   } catch (e) {
     const m = qrErrorStatus(e);

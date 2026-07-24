@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { getQr, updateQr, bulkDelete, toPublicQr, dispatchWebhookEvent } from "@qr/qr-core";
+import { getQr, updateQr, bulkDelete, toPublicQr, dispatchWebhookEvent, QrNotFoundError } from "@qr/qr-core";
 import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
@@ -31,14 +31,14 @@ export async function PATCH(req: Request, { params }: P) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
     await requireMembership(user.id, id, "qr:write");
-    await updateQr(getDb(), id, qrId, {
+    await updateQr(getDb(), getQrCache(), id, qrId, {
       name: body.name as string | undefined,
-      description: body.description as string | undefined,
+      description: body.description as string | null | undefined,
       tags: body.tags as string[] | undefined,
       design: body.design as Record<string, unknown> | undefined,
-      expiresAt: body.expiresAt ? new Date(body.expiresAt as string) : undefined,
-      scanLimit: body.scanLimit as number | undefined,
-      fallbackUrl: body.fallbackUrl as string | undefined,
+      expiresAt: "expiresAt" in body ? (body.expiresAt ? new Date(body.expiresAt as string) : null) : undefined,
+      scanLimit: body.scanLimit as number | null | undefined,
+      fallbackUrl: body.fallbackUrl as string | null | undefined,
       password: body.password as string | null | undefined,
     });
     // Fire webhook + audit async
@@ -52,7 +52,7 @@ export async function PATCH(req: Request, { params }: P) {
   }
 }
 
-// DELETE = bulkDelete 1 phần tử (dynamic→archive, static/draft→hard-delete).
+// DELETE is permanent; archiving uses the dedicated status endpoint.
 export async function DELETE(_req: Request, { params }: P) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -60,6 +60,7 @@ export async function DELETE(_req: Request, { params }: P) {
   try {
     await requireMembership(user.id, id, "qr:write");
     const r = await bulkDelete(getDb(), getQrCache(), id, [qrId]);
+    if (r.affected === 0) throw new QrNotFoundError(qrId);
     // Fire webhook + audit async
     dispatchWebhookEvent(getDb(), "qr.deleted", { qrId, workspaceId: id }).catch(() => {});
     recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:delete", targetType: "qr", targetId: qrId }).catch(() => {});

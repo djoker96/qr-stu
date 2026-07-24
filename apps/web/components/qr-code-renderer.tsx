@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { QrDesign } from "@qr/qr-core";
+import { cn } from "@/lib/utils";
+import { createStyledQrRenderer } from "@/lib/qr-renderer";
+
+export function QrCodeRenderer({
+  data,
+  design,
+  logoUrl,
+  size = 300,
+  className,
+}: {
+  data: string;
+  design?: Record<string, unknown> | QrDesign | null;
+  logoUrl?: string;
+  size?: number;
+  className?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const container = containerRef.current;
+    setStatus("loading");
+
+    void createStyledQrRenderer({ data, design, logoUrl, size })
+      .then(async (renderer) => {
+        if (cancelled || !container) return;
+        container.replaceChildren();
+        renderer.append(container);
+        await renderer.getRawData("svg");
+        if (!cancelled) setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+      container?.replaceChildren();
+    };
+  }, [data, design, logoUrl, size]);
+
+  return (
+    <div
+      className={cn(
+        "relative grid w-full place-items-center overflow-hidden transition-opacity [&_svg]:block [&_svg]:h-auto [&_svg]:max-h-full [&_svg]:w-full",
+        status === "loading" && "opacity-35",
+        className,
+      )}
+      data-qr-renderer="qr-code-styling"
+      data-status={status}
+      aria-label="Xem trước mã QR"
+    >
+      <div ref={containerRef} className="w-full" />
+      {status === "error" && (
+        <p className="absolute inset-x-4 text-center text-xs text-destructive">
+          Không thể hiển thị mã QR
+        </p>
+      )}
+    </div>
+  );
+}

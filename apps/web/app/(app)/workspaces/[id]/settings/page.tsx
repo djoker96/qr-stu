@@ -48,13 +48,6 @@ export default async function WorkspaceSettingsPage({
         workspaceName={ws.name}
         workspaceLogoUrl={ws.logoUrl}
         isOwner={ws.ownerId === user.id}
-        myRole={role}
-        user={{
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
-        }}
         sessions={sessions.map((s) => ({
           id: s.id,
           ipAddress: s.ipAddress,

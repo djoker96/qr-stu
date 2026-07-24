@@ -77,8 +77,11 @@ function rowFromDb(row: typeof schema.qrRedirectRules.$inferSelect): RedirectRul
 
 export async function createRule(
   db: Db,
+  workspaceId: string,
   input: CreateRuleInput,
 ): Promise<RedirectRuleRow> {
+  await assertQrInWorkspace(db, workspaceId, input.qrId);
+
   const [row] = await db
     .insert(schema.qrRedirectRules)
     .values({
@@ -95,8 +98,11 @@ export async function createRule(
 
 export async function listRules(
   db: Db,
+  workspaceId: string,
   qrId: string,
 ): Promise<RedirectRuleRow[]> {
+  await assertQrInWorkspace(db, workspaceId, qrId);
+
   const rows = await db
     .select()
     .from(schema.qrRedirectRules)
@@ -231,4 +237,23 @@ async function getRuleWithWorkspace(
     .limit(1);
 
   return row ? row.qr_redirect_rules : null;
+}
+
+async function assertQrInWorkspace(
+  db: Db,
+  workspaceId: string,
+  qrId: string,
+): Promise<void> {
+  const [qr] = await db
+    .select({ id: schema.qrCodes.id })
+    .from(schema.qrCodes)
+    .where(
+      and(
+        eq(schema.qrCodes.id, qrId),
+        eq(schema.qrCodes.workspaceId, workspaceId),
+      ),
+    )
+    .limit(1);
+
+  if (!qr) throw new RuleNotFoundError(qrId);
 }

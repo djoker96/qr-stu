@@ -8,6 +8,7 @@
 import { eq, and } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import { safeFetch } from "@qr/security";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -152,7 +153,7 @@ export async function testConnection(
   };
 
   try {
-    const response = await fetch(conn.config.webhookUrl as string, {
+    const response = await safeFetch(conn.config.webhookUrl as string, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(testPayload),
@@ -225,7 +226,7 @@ async function sendIntegrationEvent(
       body = JSON.stringify(payload);
     }
 
-    await fetch(webhookUrl, {
+    await safeFetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,

@@ -198,6 +198,16 @@ export async function declareWinner(
   variantId: string,
   metric: string = "scans",
 ): Promise<AbTest> {
+  const [variant] = await db
+    .select({ id: schema.abTestVariants.id })
+    .from(schema.abTestVariants)
+    .where(and(
+      eq(schema.abTestVariants.id, variantId),
+      eq(schema.abTestVariants.abTestId, testId),
+    ))
+    .limit(1);
+  if (!variant) throw new VariantNotFoundError();
+
   const [row] = await db
     .update(schema.abTests)
     .set({ winnerVariantId: variantId, winningMetric: metric, status: "ended" })

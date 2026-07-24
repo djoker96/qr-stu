@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Layers, Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { listQr, listTags, listFolders, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import QrListClient from "./list-client";
+import QrListClient, { CreateFolderButton } from "./list-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +38,9 @@ export default async function QrListPage({
   const tag = typeof sp.tag === "string" ? sp.tag : undefined;
   const dateFrom = typeof sp.dateFrom === "string" ? sp.dateFrom : undefined;
   const dateTo = typeof sp.dateTo === "string" ? sp.dateTo : undefined;
+  const scanFrom = dateFrom ? new Date(`${dateFrom}T00:00:00Z`) : undefined;
+  const scanTo = dateTo ? new Date(`${dateTo}T00:00:00Z`) : undefined;
+  if (scanTo && !Number.isNaN(scanTo.valueOf())) scanTo.setUTCDate(scanTo.getUTCDate() + 1);
   const sort = (typeof sp.sort === "string" ? sp.sort : "createdAt") as
     | "createdAt" | "name" | "expiresAt" | "scanCount";
   const order = (typeof sp.order === "string" ? sp.order : "desc") as "asc" | "desc";
@@ -45,8 +48,8 @@ export default async function QrListPage({
 
   const { items, total, pageSize } = await listQr(getDb(), id, {
     search, type, status, campaignId, folderId, sort, order, page, pageSize: 20, tag,
-    dateFrom: dateFrom ? new Date(dateFrom) : undefined,
-    dateTo: dateTo ? new Date(dateTo + "T23:59:59") : undefined,
+    dateFrom: scanFrom && !Number.isNaN(scanFrom.valueOf()) ? scanFrom : undefined,
+    dateTo: scanTo && !Number.isNaN(scanTo.valueOf()) ? scanTo : undefined,
   });
 
   const [campaignsResult, tags, folders] = await Promise.all([
@@ -64,15 +67,26 @@ export default async function QrListPage({
           <p className="text-sm text-muted-foreground">Tạo & quản lý mã QR của workspace.</p>
         </div>
         {canWrite && (
-          <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>
-            <Plus className="h-4 w-4" />
-            Tạo QR
-          </Link>
+          <div className="flex items-center gap-2">
+            <CreateFolderButton workspaceId={id} />
+            <Link
+              href={`/workspaces/${id}/qr/bulk`}
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Layers className="h-4 w-4" />
+              Tạo hàng loạt
+            </Link>
+            <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>
+              <Plus className="h-4 w-4" />
+              Tạo QR
+            </Link>
+          </div>
         )}
       </div>
 
       <QrListClient
         workspaceId={id}
+        redirectBaseUrl={process.env.REDIRECT_BASE_URL ?? "http://localhost:8787"}
         items={items.map(toPublicQr)}
         total={total}
         page={page}

@@ -1,9 +1,10 @@
 import { and, count, countDistinct, eq, gte, lt, desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getQr, toPublicQr, type PublicQr } from "@qr/qr-core";
+import { encodeContent, getQr, toPublicQr, type PublicQr } from "@qr/qr-core";
 
 export interface QrDetailData {
   qr: PublicQr;
+  qrData: string;
   currentDestination: string | null;
   stats: {
     totalScans: number;
@@ -93,6 +94,19 @@ export async function getQrDetail(
     )
     .limit(1);
 
+  const redirectBaseUrl = (process.env.REDIRECT_BASE_URL ?? "http://localhost:8787").replace(/\/$/, "");
+  let qrData = "";
+  if (qr.type === "dynamic" && qr.slug) {
+    qrData = `${redirectBaseUrl}/${qr.slug}`;
+  } else {
+    try {
+      qrData = encodeContent(qr.contentType ?? qr.type, qr.content);
+    } catch {
+      const legacyContent = qr.content as Record<string, unknown>;
+      qrData = String(legacyContent.url ?? legacyContent.text ?? qr.name);
+    }
+  }
+
   // 30-day daily chart
   const rows30 = await db
     .select({
@@ -153,6 +167,7 @@ export async function getQrDetail(
 
   return {
     qr,
+    qrData,
     currentDestination: destRow?.url ?? null,
     stats: {
       totalScans: total,

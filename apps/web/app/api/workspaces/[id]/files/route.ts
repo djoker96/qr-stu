@@ -3,6 +3,11 @@ import { getDb } from "@qr/db";
 import { getStorage, hashQrPassword } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
+import {
+  MAX_UPLOAD_BYTES,
+  isFileTooLarge,
+  isRequestBodyTooLarge,
+} from "@/lib/upload-limits.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -42,6 +47,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
+  if (isRequestBodyTooLarge(req)) {
+    return NextResponse.json({ error: "request body exceeds upload limit" }, { status: 413 });
+  }
+
   const contentType = req.headers.get("content-type") ?? "";
   let buffer: Buffer;
   let originalName: string;
@@ -54,6 +63,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const file = formData.get("file");
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ error: "file field required" }, { status: 400 });
+    }
+    if (isFileTooLarge(file)) {
+      return NextResponse.json({ error: "file exceeds 10MB limit" }, { status: 413 });
     }
     const arrBuf = await file.arrayBuffer();
     buffer = Buffer.from(arrBuf);
@@ -101,8 +113,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   // 10MB limit
-  const MAX_BYTES = 10 * 1024 * 1024;
-  if (buffer.length > MAX_BYTES) {
+  if (buffer.length > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: `file exceeds 10MB limit (${(buffer.length / 1024 / 1024).toFixed(1)}MB)` }, { status: 413 });
   }
 

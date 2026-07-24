@@ -561,3 +561,27 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - ⚠️ Chưa render dev thực tế (chỉ typecheck). Bubble chỉ hiện cho country có trong `GEO_LL` (15 nước phổ biến) — country ngoài danh sách không có toạ độ → ẩn (như bản cũ).
 
 **Nợ:** country map `GEO_LL` hardcode 15 nước; muốn full cần dataset lon/lat theo ISO code.
+
+---
+
+## Trang Tạo QR hàng loạt — Bulk create (2026-07-24)
+
+**Task:** Thêm trang tạo hàng loạt dynamic QR loại URL, áp một thiết kế/folder/tags dùng chung.
+
+**Phạm vi (chốt với user):** chỉ loại URL; nhập bằng dán textarea + upload CSV (parse client); xử lý đồng bộ ≤200 dòng/lần (không job queue).
+
+**Thay đổi:**
+- `packages/qr-core/src/qr.ts` — thêm `getDynamicQuota(db, ws)` (reuse `workspaceTier`+`liveDynamicCount`+`getLimits`) cho check quota upfront. Auto re-export qua `index.ts`.
+- `apps/web/app/api/workspaces/[id]/qr/bulk-create/route.ts` (mới) — POST: auth `qr:write`, validate ≤200 dòng + folder + design, quota upfront (402 nếu vượt, không tạo dở), loop **tuần tự** `createDynamic` (mỗi QR 1 transaction → slug unique an toàn), trả `{created, failed, results[]}`, audit tổng + webhook per-row async.
+- `apps/web/app/(app)/workspaces/[id]/qr/bulk/{page.tsx,bulk-client.tsx}` (mới) — 3 bước: dán/CSV → preview bảng; `DesignStep` chung + `QrCodeRenderer` preview; folder/tags + hiện quota → bảng kết quả + export CSV.
+- `apps/web/app/(app)/workspaces/[id]/qr/new/wizard.tsx` — export `DesignStep` để reuse.
+- `apps/web/app/(app)/workspaces/[id]/qr/page.tsx` — nút "Tạo hàng loạt".
+- `apps/web/components/AppSidebar.tsx` — **fix bug**: link sidebar "Tạo hàng loạt" từ `href="#"` (chết) → `/workspaces/{ws}/qr/bulk`. Đây là nguyên nhân thật user báo "crash không nhảy tới trang".
+
+**Verification:**
+- ✅ Typecheck `@qr/qr-core` + `@qr/web`: 0 lỗi.
+- ✅ `next build`: cả 2 route (`/qr/bulk`, `/api/.../qr/bulk-create`) đăng ký OK.
+- ✅ Test tích hợp `apps/web/tests/qr-bulk-create-api.integration.test.ts` 4/4 (DB thật): tạo 3 slug riêng / 402 chặn cả batch khi vượt free=3 / 1 dòng lỗi không chặn còn lại / reject rỗng & >200.
+- ✅ Playwright trên dev server (port 4000): load trực tiếp + click sidebar → nhảy đúng `/qr/bulk`, render OK, **0 console/page error**.
+
+**Nợ:** chỉ hỗ trợ loại URL (chưa vcard/menu/gallery…); slug sinh tuần tự (đúng nhưng chậm với batch lớn) — nếu cần batch nghìn thì chuyển sang job queue (`job.ts`/`worker.ts` đã có, thêm `JobType "create"`).

@@ -1,0 +1,522 @@
+{
+  "nodes": [
+    {
+      "id": "file:.ua/.understandignore",
+      "type": "file",
+      "name": ".understandignore",
+      "filePath": ".ua/.understandignore",
+      "summary": "Danh sách các pattern loại trừ tệp/thư mục khỏi quá trình phân tích của công cụ Understand-Anything, dùng để bỏ qua test, e2e và các tệp không liên quan khi quét dự án.",
+      "tags": ["configuration", "tooling", "ignore-list", "understand-anything"],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:.ua/config.json",
+      "type": "config",
+      "name": "config.json",
+      "filePath": ".ua/config.json",
+      "summary": "Tệp cấu hình tối giản của Understand-Anything, chỉ khai báo ngôn ngữ đầu ra (outputLanguage) cho báo cáo phân tích.",
+      "tags": ["configuration", "tooling", "understand-anything"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/analytics/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(app)/workspaces/[id]/analytics/page.tsx",
+      "summary": "Trang Server Component hiển thị phân tích (analytics) của workspace trong App Router; xác thực người dùng, kiểm tra quyền thành viên rồi lấy dữ liệu thống kê lượt quét QR.",
+      "tags": ["nextjs", "server-component", "page", "analytics", "auth-guard"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/page.tsx:AnalyticsPage",
+      "type": "function",
+      "name": "AnalyticsPage",
+      "filePath": "app/(app)/workspaces/[id]/analytics/page.tsx",
+      "lineRange": [15, 45],
+      "summary": "Server Component mặc định của trang phân tích workspace: xác thực người dùng, kiểm tra thành viên workspace, phân tích tham số lọc QR rồi gọi getWorkspaceAnalytics để lấy dữ liệu hiển thị.",
+      "tags": ["page-component", "entry-point", "server-component", "data-fetching"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(app)/workspaces/[id]/qr/[qrId]/page.tsx",
+      "summary": "Trang chi tiết một mã QR trong workspace; xác thực người dùng, kiểm tra quyền thành viên và tải dữ liệu chi tiết QR trước khi render QrDetailView.",
+      "tags": ["nextjs", "server-component", "page", "qr-detail", "auth-guard"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx:QrDetailPage",
+      "type": "function",
+      "name": "QrDetailPage",
+      "filePath": "app/(app)/workspaces/[id]/qr/[qrId]/page.tsx",
+      "lineRange": [11, 25],
+      "summary": "Server Component mặc định của trang chi tiết QR: xác thực người dùng, kiểm tra thành viên workspace rồi gọi getQrDetail để lấy số liệu quét cho một mã QR cụ thể.",
+      "tags": ["page-component", "entry-point", "server-component", "data-fetching"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/qr/new/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/(app)/workspaces/[id]/qr/new/page.tsx",
+      "summary": "Trang tạo mã QR mới trong workspace, render giao diện wizard tạo QR theo tham số workspace.",
+      "tags": ["nextjs", "page", "entry-point"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/qr/new/page.tsx:NewQrPage",
+      "type": "function",
+      "name": "NewQrPage",
+      "filePath": "app/(app)/workspaces/[id]/qr/new/page.tsx",
+      "lineRange": [7, 10],
+      "summary": "Server Component mặc định của trang 'tạo QR mới', nhận params workspace và render giao diện tạo mã QR.",
+      "tags": ["page-component", "entry-point"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/auth/reset/confirm/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/auth/reset/confirm/route.ts",
+      "summary": "API route xác nhận đặt lại mật khẩu người dùng bằng token, gọi resetPassword và trả kết quả JSON.",
+      "tags": ["api-handler", "auth", "route-handler", "password-reset"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/auth/reset/confirm/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/auth/reset/confirm/route.ts",
+      "lineRange": [7, 15],
+      "summary": "Handler POST xử lý xác nhận reset mật khẩu: đọc body request, gọi resetPassword với token/mật khẩu mới, trả về JSON thành công hoặc lỗi.",
+      "tags": ["api-handler", "auth", "validation"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/auth/sso/lookup/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/auth/sso/lookup/route.ts",
+      "summary": "API route tra cứu nhà cung cấp SSO theo domain email, dùng để hiển thị nút đăng nhập SSO động trên trang login.",
+      "tags": ["api-handler", "auth", "sso", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/auth/sso/lookup/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/auth/sso/lookup/route.ts",
+      "lineRange": [13, 36],
+      "summary": "Handler POST nhận email, trích xuất domain rồi truy vấn bảng ssoProviders để tìm nhà cung cấp SSO đang active khớp domain đó.",
+      "tags": ["api-handler", "sso", "database-query"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/auth/verify-email/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/auth/verify-email/route.ts",
+      "summary": "API route xác minh email người dùng bằng token; sau khi xác minh thành công sẽ tự động tạo workspace đầu tiên cho user nếu chưa có.",
+      "tags": ["api-handler", "auth", "email-verification", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/auth/verify-email/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/auth/verify-email/route.ts",
+      "lineRange": [9, 34],
+      "summary": "Handler POST xác minh email qua token, sau đó nếu user chưa có workspace nào thì tạo workspace mặc định dựa trên phần tên miền email.",
+      "tags": ["api-handler", "auth", "workspace-creation"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/cron/reconcile/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/cron/reconcile/route.ts",
+      "summary": "Cron job API đối soát trạng thái các phiên thanh toán (payment sessions) đang chờ, gọi cổng thanh toán để kiểm tra trạng thái và cập nhật hoặc hết hạn phiên.",
+      "tags": ["api-handler", "cron", "payment", "reconciliation"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/api/cron/reconcile/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/cron/reconcile/route.ts",
+      "lineRange": [11, 63],
+      "summary": "Handler POST được cron gọi định kỳ: xác thực secret header, lấy các payment session đang pending quá hạn, kiểm tra trạng thái qua adapter cổng thanh toán rồi ingest webhook hoặc đánh dấu hết hạn.",
+      "tags": ["cron-job", "payment", "reconciliation", "webhook"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/api/files/[fileId]/verify-password/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/files/[fileId]/verify-password/route.ts",
+      "summary": "API route xác minh mật khẩu bảo vệ tệp và cấp access token tạm thời để tải tệp nếu mật khẩu đúng.",
+      "tags": ["api-handler", "file-access", "password-protection", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/files/[fileId]/verify-password/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/files/[fileId]/verify-password/route.ts",
+      "lineRange": [16, 57],
+      "summary": "Handler POST kiểm tra tệp có tồn tại và có bảo vệ mật khẩu không, xác minh mật khẩu người dùng nhập rồi tạo access token cho phép tải tệp.",
+      "tags": ["api-handler", "file-access", "validation", "token-issuance"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/health/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/health/route.ts",
+      "summary": "API route health-check kiểm tra tình trạng hệ thống bằng cách đo độ trễ truy vấn cơ sở dữ liệu và trả về trạng thái tổng thể (ok/degraded).",
+      "tags": ["api-handler", "health-check", "monitoring", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/health/route.ts:GET",
+      "type": "function",
+      "name": "GET",
+      "filePath": "app/api/health/route.ts",
+      "lineRange": [17, 54],
+      "summary": "Handler GET thực hiện truy vấn SQL đơn giản để đo thời gian phản hồi DB, tổng hợp các check thành trạng thái healthy/degraded/down kèm timestamp.",
+      "tags": ["health-check", "monitoring", "database-check"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/internal/qr/[slug]/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/internal/qr/[slug]/route.ts",
+      "summary": "API route nội bộ trả về dữ liệu QR code và đích chuyển hướng hiện tại theo slug, dùng cho service redirect nội bộ; yêu cầu xác thực bằng header bí mật.",
+      "tags": ["api-handler", "internal-api", "qr-redirect", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/internal/qr/[slug]/route.ts:GET",
+      "type": "function",
+      "name": "GET",
+      "filePath": "app/api/internal/qr/[slug]/route.ts",
+      "lineRange": [9, 37],
+      "summary": "Handler GET kiểm tra header xác thực nội bộ, tra cứu mã QR và đích hiện tại theo slug, đếm số lượt quét rồi trả về payload cache cho service redirect.",
+      "tags": ["internal-api", "qr-lookup", "caching"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/render/[qrId]/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/render/[qrId]/route.ts",
+      "summary": "API route render trang đích (landing page) HTML cho một mã QR cụ thể, dùng khi QR trỏ tới nhiều đích thay vì redirect trực tiếp.",
+      "tags": ["api-handler", "qr-render", "landing-page", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/render/[qrId]/route.ts:GET",
+      "type": "function",
+      "name": "GET",
+      "filePath": "app/api/render/[qrId]/route.ts",
+      "lineRange": [16, 46],
+      "summary": "Handler GET tra cứu mã QR theo id, kiểm tra danh sách đích hợp lệ rồi gọi renderLandingPage để trả về HTML trang đích.",
+      "tags": ["qr-render", "landing-page", "html-response"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/webhooks/[gateway]/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/webhooks/[gateway]/route.ts",
+      "summary": "API route nhận webhook từ các cổng thanh toán (payment gateway), xác thực chữ ký rồi chuyển tiếp sự kiện vào pipeline ingestWebhook.",
+      "tags": ["api-handler", "webhook", "payment", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api/webhooks/[gateway]/route.ts:POST",
+      "type": "function",
+      "name": "POST",
+      "filePath": "app/api/webhooks/[gateway]/route.ts",
+      "lineRange": [14, 41],
+      "summary": "Handler POST kiểm tra tên gateway hợp lệ, đọc raw body và headers, xác thực chữ ký webhook qua adapter tương ứng rồi gọi ingestWebhook xử lý sự kiện thanh toán.",
+      "tags": ["webhook-handler", "payment", "signature-verification"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts",
+      "summary": "API route sinh file PDF hóa đơn cho workspace: xác thực người dùng, kiểm tra quyền thành viên, lấy dữ liệu hóa đơn rồi render PDF bằng @react-pdf/renderer.",
+      "tags": ["api-handler", "invoice", "pdf-generation", "auth-guard"],
+      "complexity": "moderate",
+      "languageNotes": "Dùng renderToStream của @react-pdf/renderer để stream buffer PDF ra response, kèm xử lý Content-Disposition cho tên file tải xuống."
+    },
+    {
+      "id": "function:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts:GET",
+      "type": "function",
+      "name": "GET",
+      "filePath": "app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts",
+      "lineRange": [13, 75],
+      "summary": "Handler GET xác thực người dùng và quyền thành viên workspace, truy vấn dữ liệu hóa đơn, dựng InvoiceDocument bằng React rồi stream ra PDF buffer trả về client.",
+      "tags": ["pdf-generation", "invoice", "auth-guard", "streaming"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/globals.css",
+      "type": "file",
+      "name": "globals.css",
+      "filePath": "app/globals.css",
+      "summary": "Stylesheet CSS toàn cục của ứng dụng Next.js, khai báo biến theme, Tailwind base layer và các style reset dùng chung cho toàn bộ giao diện.",
+      "tags": ["stylesheet", "global-css", "theming", "tailwind"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/layout.tsx",
+      "type": "file",
+      "name": "layout.tsx",
+      "filePath": "app/layout.tsx",
+      "summary": "Root layout của Next.js App Router, khai báo metadata toàn site và bọc mọi trang bằng cấu trúc HTML gốc cùng globals.css.",
+      "tags": ["nextjs", "layout", "entry-point", "root-layout"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/layout.tsx:RootLayout",
+      "type": "function",
+      "name": "RootLayout",
+      "filePath": "app/layout.tsx",
+      "lineRange": [16, 25],
+      "summary": "Component layout gốc bọc children trong thẻ html/body, áp dụng font và stylesheet toàn cục cho toàn bộ ứng dụng.",
+      "tags": ["layout-component", "entry-point"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/p/[qrId]/route.ts",
+      "type": "file",
+      "name": "route.ts",
+      "filePath": "app/p/[qrId]/route.ts",
+      "summary": "API route phục vụ trang public ngắn gọn cho một mã QR (short-link style), phát hiện thiết bị iOS/Android để render trang hosted phù hợp.",
+      "tags": ["api-handler", "qr-redirect", "device-detection", "route-handler"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/p/[qrId]/route.ts:GET",
+      "type": "function",
+      "name": "GET",
+      "filePath": "app/p/[qrId]/route.ts",
+      "lineRange": [10, 55],
+      "summary": "Handler GET tra cứu mã QR theo id, phát hiện user-agent để nhận diện iOS/Android rồi gọi renderHostedQrPage trả về trang HTML tương ứng.",
+      "tags": ["qr-render", "device-detection", "html-response"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "app/page.tsx",
+      "summary": "Trang chủ marketing của sản phẩm, hiển thị các gói giá (pricing tiers) với định dạng tiền VND.",
+      "tags": ["nextjs", "page", "landing-page", "pricing"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/page.tsx:Home",
+      "type": "function",
+      "name": "Home",
+      "filePath": "app/page.tsx",
+      "lineRange": [11, 44],
+      "summary": "Component trang chủ mặc định, lặp qua danh sách TIERS để hiển thị bảng giá và hạn mức quét QR hàng tháng, định dạng số bằng formatVnd.",
+      "tags": ["page-component", "entry-point", "pricing-display"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:components/invoice-pdf.tsx",
+      "type": "file",
+      "name": "invoice-pdf.tsx",
+      "filePath": "components/invoice-pdf.tsx",
+      "summary": "Component React định nghĩa template PDF hóa đơn (dùng @react-pdf/renderer), gồm layout thông tin số hóa đơn, ngày phát hành, số tiền và thông tin thuế.",
+      "tags": ["component", "pdf-template", "invoice", "react-pdf"],
+      "complexity": "moderate",
+      "languageNotes": "Sử dụng @react-pdf/renderer với các thẻ View/Text/StyleSheet thay vì HTML/CSS thông thường để render ra PDF."
+    },
+    {
+      "id": "function:components/invoice-pdf.tsx:InvoiceDocument",
+      "type": "function",
+      "name": "InvoiceDocument",
+      "filePath": "components/invoice-pdf.tsx",
+      "lineRange": [44, 115],
+      "summary": "Component template PDF hiển thị chi tiết hóa đơn: số hóa đơn, ngày phát hành, số tiền định dạng VND và thông tin thuế (taxInfo) nếu có.",
+      "tags": ["pdf-template", "invoice", "formatting"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:eslint.config.mjs",
+      "type": "file",
+      "name": "eslint.config.mjs",
+      "filePath": "eslint.config.mjs",
+      "summary": "Cấu hình ESLint dạng flat config cho dự án Next.js, kế thừa các rule chuẩn của Next.js/TypeScript.",
+      "tags": ["configuration", "linting", "eslint", "build-system"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:lib/analytics.ts",
+      "type": "file",
+      "name": "analytics.ts",
+      "filePath": "lib/analytics.ts",
+      "summary": "Module tính toán số liệu phân tích (analytics) cho toàn workspace: tổng lượt quét, khách truy cập duy nhất, xu hướng theo ngày/tuần/tháng, thiết bị, hệ điều hành, quốc gia và giờ quét.",
+      "tags": ["data-model", "analytics", "database-query", "aggregation"],
+      "complexity": "complex",
+      "languageNotes": "Sử dụng Drizzle ORM với nhiều truy vấn count()/countDistinct() kết hợp sql template literal để nhóm dữ liệu theo ngày/tuần/tháng."
+    },
+    {
+      "id": "function:lib/analytics.ts:getWorkspaceAnalytics",
+      "type": "function",
+      "name": "getWorkspaceAnalytics",
+      "filePath": "lib/analytics.ts",
+      "lineRange": [36, 234],
+      "summary": "Hàm tổng hợp toàn bộ số liệu phân tích của workspace (theo bộ lọc QR tuỳ chọn): tổng lượt quét, xu hướng theo thời gian, phân bổ thiết bị/hệ điều hành/quốc gia/giờ và danh sách lượt quét gần nhất.",
+      "tags": ["aggregation", "analytics", "database-heavy", "reporting"],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:lib/qr-destination.ts",
+      "type": "file",
+      "name": "qr-destination.ts",
+      "filePath": "lib/qr-destination.ts",
+      "summary": "Module xử lý cập nhật đích chuyển hướng (destination URL) của một mã QR, quản lý lịch sử đích qua cờ isCurrent và đồng bộ cache redirect.",
+      "tags": ["data-model", "qr-management", "cache-sync"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:lib/qr-destination.ts:QrNotFoundError",
+      "type": "class",
+      "name": "QrNotFoundError",
+      "filePath": "lib/qr-destination.ts",
+      "lineRange": [19, 24],
+      "summary": "Lớp lỗi tuỳ chỉnh báo hiệu không tìm thấy mã QR khi cập nhật đích chuyển hướng.",
+      "tags": ["error-handling", "custom-error"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:lib/qr-destination.ts:updateQrDestination",
+      "type": "function",
+      "name": "updateQrDestination",
+      "filePath": "lib/qr-destination.ts",
+      "lineRange": [28, 59],
+      "summary": "Cập nhật đích chuyển hướng mới cho một mã QR: đánh dấu đích cũ không còn hiện hành, chèn bản ghi đích mới, cập nhật updatedAt và ghi đè cache redirect tương ứng.",
+      "tags": ["qr-management", "database-write", "cache-sync"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:lib/qr-detail.ts",
+      "type": "file",
+      "name": "qr-detail.ts",
+      "filePath": "lib/qr-detail.ts",
+      "summary": "Module tính toán số liệu chi tiết cho một mã QR cụ thể: tổng lượt quét, khách duy nhất, xu hướng 30 ngày, phân bổ quốc gia và log các lượt quét gần nhất kèm tỷ lệ phần trăm thay đổi.",
+      "tags": ["data-model", "analytics", "database-query", "qr-detail"],
+      "complexity": "complex",
+      "languageNotes": "Cấu trúc tương tự lib/analytics.ts nhưng thu hẹp phạm vi về một QR đơn lẻ, dùng closure scanCond()/pctOf() nội bộ để tái sử dụng điều kiện lọc và tính phần trăm."
+    },
+    {
+      "id": "function:lib/qr-detail.ts:getQrDetail",
+      "type": "function",
+      "name": "getQrDetail",
+      "filePath": "lib/qr-detail.ts",
+      "lineRange": [37, 189],
+      "summary": "Hàm tổng hợp số liệu chi tiết của một mã QR: đếm lượt quét hôm nay/hôm qua/tuần/tháng, xu hướng 30 ngày theo ngày, top quốc gia và log các lượt quét gần đây kèm phần trăm thay đổi so với kỳ trước.",
+      "tags": ["aggregation", "analytics", "database-heavy", "reporting"],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:next.config.ts",
+      "type": "file",
+      "name": "next.config.ts",
+      "filePath": "next.config.ts",
+      "summary": "Cấu hình Next.js cho ứng dụng, thiết lập các tuỳ chọn build/runtime của framework.",
+      "tags": ["configuration", "nextjs", "build-system"],
+      "complexity": "simple"
+    }
+  ],
+  "edges": [
+    { "source": "file:app/(app)/workspaces/[id]/analytics/page.tsx", "target": "file:lib/analytics.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/page.tsx", "target": "file:lib/auth-guard.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx", "target": "file:app/(app)/workspaces/[id]/qr/[qrId]/detail.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx", "target": "file:lib/auth-guard.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx", "target": "file:lib/qr-detail.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts", "target": "file:components/invoice-pdf.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts", "target": "file:lib/auth-guard.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/layout.tsx", "target": "file:app/globals.css", "type": "imports", "direction": "forward", "weight": 0.7 },
+
+    { "source": "file:app/(app)/workspaces/[id]/analytics/page.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/page.tsx:AnalyticsPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/page.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/page.tsx:AnalyticsPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx", "target": "function:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx:QrDetailPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx", "target": "function:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx:QrDetailPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/(app)/workspaces/[id]/qr/new/page.tsx", "target": "function:app/(app)/workspaces/[id]/qr/new/page.tsx:NewQrPage", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/qr/new/page.tsx", "target": "function:app/(app)/workspaces/[id]/qr/new/page.tsx:NewQrPage", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/auth/reset/confirm/route.ts", "target": "function:app/api/auth/reset/confirm/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/auth/reset/confirm/route.ts", "target": "function:app/api/auth/reset/confirm/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/auth/sso/lookup/route.ts", "target": "function:app/api/auth/sso/lookup/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/auth/sso/lookup/route.ts", "target": "function:app/api/auth/sso/lookup/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/auth/verify-email/route.ts", "target": "function:app/api/auth/verify-email/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/auth/verify-email/route.ts", "target": "function:app/api/auth/verify-email/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/cron/reconcile/route.ts", "target": "function:app/api/cron/reconcile/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/cron/reconcile/route.ts", "target": "function:app/api/cron/reconcile/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/files/[fileId]/verify-password/route.ts", "target": "function:app/api/files/[fileId]/verify-password/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/files/[fileId]/verify-password/route.ts", "target": "function:app/api/files/[fileId]/verify-password/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/health/route.ts", "target": "function:app/api/health/route.ts:GET", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/health/route.ts", "target": "function:app/api/health/route.ts:GET", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/internal/qr/[slug]/route.ts", "target": "function:app/api/internal/qr/[slug]/route.ts:GET", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/internal/qr/[slug]/route.ts", "target": "function:app/api/internal/qr/[slug]/route.ts:GET", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/render/[qrId]/route.ts", "target": "function:app/api/render/[qrId]/route.ts:GET", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/render/[qrId]/route.ts", "target": "function:app/api/render/[qrId]/route.ts:GET", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/webhooks/[gateway]/route.ts", "target": "function:app/api/webhooks/[gateway]/route.ts:POST", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/webhooks/[gateway]/route.ts", "target": "function:app/api/webhooks/[gateway]/route.ts:POST", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts", "target": "function:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts:GET", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts", "target": "function:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts:GET", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/layout.tsx", "target": "function:app/layout.tsx:RootLayout", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/layout.tsx", "target": "function:app/layout.tsx:RootLayout", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/p/[qrId]/route.ts", "target": "function:app/p/[qrId]/route.ts:GET", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/p/[qrId]/route.ts", "target": "function:app/p/[qrId]/route.ts:GET", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/page.tsx", "target": "function:app/page.tsx:Home", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/page.tsx", "target": "function:app/page.tsx:Home", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:components/invoice-pdf.tsx", "target": "function:components/invoice-pdf.tsx:InvoiceDocument", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:components/invoice-pdf.tsx", "target": "function:components/invoice-pdf.tsx:InvoiceDocument", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:lib/analytics.ts", "target": "function:lib/analytics.ts:getWorkspaceAnalytics", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:lib/analytics.ts", "target": "function:lib/analytics.ts:getWorkspaceAnalytics", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:lib/qr-destination.ts", "target": "class:lib/qr-destination.ts:QrNotFoundError", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:lib/qr-destination.ts", "target": "class:lib/qr-destination.ts:QrNotFoundError", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:lib/qr-destination.ts", "target": "function:lib/qr-destination.ts:updateQrDestination", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:lib/qr-destination.ts", "target": "function:lib/qr-destination.ts:updateQrDestination", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:lib/qr-detail.ts", "target": "function:lib/qr-detail.ts:getQrDetail", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:lib/qr-detail.ts", "target": "function:lib/qr-detail.ts:getQrDetail", "type": "exports", "direction": "forward", "weight": 0.8 },
+
+    { "source": "function:app/(app)/workspaces/[id]/analytics/page.tsx:AnalyticsPage", "target": "function:lib/auth-guard.ts:requireUser", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:app/(app)/workspaces/[id]/analytics/page.tsx:AnalyticsPage", "target": "function:lib/analytics.ts:getWorkspaceAnalytics", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx:QrDetailPage", "target": "function:lib/auth-guard.ts:requireUser", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:app/(app)/workspaces/[id]/qr/[qrId]/page.tsx:QrDetailPage", "target": "function:lib/qr-detail.ts:getQrDetail", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts:GET", "target": "function:lib/auth-guard.ts:getCurrentUser", "type": "calls", "direction": "forward", "weight": 0.8 },
+    { "source": "function:app/api/workspaces/[id]/invoices/[invoiceId]/pdf/route.ts:GET", "target": "function:components/invoice-pdf.tsx:InvoiceDocument", "type": "calls", "direction": "forward", "weight": 0.8 }
+  ]
+}

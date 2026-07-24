@@ -15,8 +15,13 @@ export interface CachedQr {
   qrId: string;
   workspaceId?: string;
   destination: string;
-  status: "active" | "paused" | "expired" | "archived" | "draft";
+  status: "active" | "paused" | "expired" | "archived" | "draft" | "taken_down";
   fallback?: string;
+  expiresAt?: string;
+  scanLimit?: number;
+  scanCount?: number;
+  passwordHash?: string;
+  passwordSalt?: string;
   rules?: CachedRule[];
 }
 
@@ -39,7 +44,13 @@ const SALT_TTL_SECONDS = 60 * 60 * 24 * 2; // giữ 2 ngày phòng lệch timezo
 
 export async function getCachedQr(env: CacheEnv, slug: string): Promise<CachedQr | null> {
   const raw = await env.QR_CACHE.get(slug);
-  if (raw) return JSON.parse(raw) as CachedQr;
+  if (raw) {
+    try {
+      return JSON.parse(raw) as CachedQr;
+    } catch {
+      await env.QR_CACHE.delete(slug);
+    }
+  }
   const warmed = await warmFromOrigin(env, slug);
   if (warmed) await putQr(env, slug, warmed);
   return warmed;

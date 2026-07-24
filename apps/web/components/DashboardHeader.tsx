@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Calendar, Download, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,26 +10,53 @@ interface DashboardHeaderProps {
   greeting: string;
   userName: string;
   workspaceId: string;
+  period: "1" | "7" | "30" | "all" | "custom";
+  from?: string;
+  to?: string;
 }
 
-export default function DashboardHeader({ greeting, userName, workspaceId }: DashboardHeaderProps) {
-  const [period, setPeriod] = useState("30");
-  const [showPeriodMenu, setShowPeriodMenu] = useState(false);
+const periods = [
+  { label: "30 ngày qua", value: "30" },
+  { label: "7 ngày qua", value: "7" },
+  { label: "Hôm qua", value: "1" },
+  { label: "Toàn bộ thời gian", value: "all" },
+  { label: "Tuỳ chỉnh ngày", value: "custom" },
+] as const;
 
-  const periods = [
-    { label: "30 ngày qua", value: "30" },
-    { label: "7 ngày qua", value: "7" },
-    { label: "Hôm qua", value: "1" },
-    { label: "Toàn bộ thời gian", value: "all" },
-    { label: "Tuỳ chỉnh ngày", value: "custom" },
-  ];
+function defaultCustomDates() {
+  const today = new Date();
+  return {
+    from: new Date(today.getTime() - 29 * 86400_000).toISOString().slice(0, 10),
+    to: today.toISOString().slice(0, 10),
+  };
+}
+
+export default function DashboardHeader({ greeting, userName, workspaceId, period, from, to }: DashboardHeaderProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [, startTransition] = useTransition();
+  const [showPeriodMenu, setShowPeriodMenu] = useState(false);
+  const defaults = defaultCustomDates();
+  const [showCustom, setShowCustom] = useState(period === "custom");
+  const [customError, setCustomError] = useState("");
+
+  function applyPeriod(next: DashboardHeaderProps["period"], nextFrom?: string, nextTo?: string) {
+    const params = new URLSearchParams({ period: next });
+    if (next === "custom" && nextFrom && nextTo) {
+      params.set("from", nextFrom);
+      params.set("to", nextTo);
+    }
+    setShowPeriodMenu(false);
+    setShowCustom(false);
+    startTransition(() => router.push(`${pathname}?${params.toString()}`));
+  }
 
   async function exportReport(format: "pdf" | "excel") {
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/reports/export`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ format, period }),
+        body: JSON.stringify({ format, period, from, to }),
       });
 
       if (!response.ok) throw new Error("Export failed");
@@ -37,7 +65,7 @@ export default function DashboardHeader({ greeting, userName, workspaceId }: Das
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `report-${period}days.${format === "pdf" ? "pdf" : "xlsx"}`;
+      a.download = `report-${period}.${format === "pdf" ? "pdf" : "xlsx"}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -59,7 +87,13 @@ export default function DashboardHeader({ greeting, userName, workspaceId }: Das
       <div className="ml-auto flex gap-2.5">
         <div className="relative">
           <button
-            onClick={() => setShowPeriodMenu(!showPeriodMenu)}
+            type="button"
+            aria-expanded={showPeriodMenu}
+            aria-haspopup="menu"
+            onClick={() => {
+              setShowPeriodMenu(!showPeriodMenu);
+              if (!showPeriodMenu && period === "custom") setShowCustom(true);
+            }}
             className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-[9px] text-[13px] font-medium text-foreground transition-colors hover:bg-accent"
           >
             <Calendar className="h-4 w-4" />
@@ -67,13 +101,14 @@ export default function DashboardHeader({ greeting, userName, workspaceId }: Das
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showPeriodMenu && "rotate-180")} />
           </button>
           {showPeriodMenu && (
-            <div className="absolute right-0 top-full mt-1 w-48 rounded-md border border-border bg-card shadow-lg z-10">
+            <div role="menu" className="absolute right-0 top-full z-10 mt-1 w-64 rounded-md border border-border bg-card p-1 shadow-lg">
               {periods.map((p) => (
                 <button
+                  type="button"
                   key={p.value}
                   onClick={() => {
-                    setPeriod(p.value);
-                    setShowPeriodMenu(false);
+                    if (p.value === "custom") setShowCustom(true);
+                    else applyPeriod(p.value);
                   }}
                   className={cn(
                     "block w-full px-4 py-2 text-left text-[13px] transition-colors",
@@ -83,6 +118,48 @@ export default function DashboardHeader({ greeting, userName, workspaceId }: Das
                   {p.label}
                 </button>
               ))}
+              {showCustom && (
+                <form
+                  className="mt-1 grid gap-2 border-t border-border p-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const data = new FormData(event.currentTarget);
+                    const nextFrom = String(data.get("from") ?? "");
+                    const nextTo = String(data.get("to") ?? "");
+                    if (!nextFrom || !nextTo || nextFrom > nextTo) {
+                      setCustomError("Khoảng ngày không hợp lệ");
+                      return;
+                    }
+                    setCustomError("");
+                    applyPeriod("custom", nextFrom, nextTo);
+                  }}
+                >
+                  <label className="grid gap-1 text-[12px] text-muted-foreground">
+                    Từ ngày
+                    <input
+                      type="date"
+                      name="from"
+                      required
+                      defaultValue={from ?? defaults.from}
+                      className="h-9 rounded-md border border-input bg-background px-2 text-[13px] text-foreground"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-[12px] text-muted-foreground">
+                    Đến ngày
+                    <input
+                      type="date"
+                      name="to"
+                      required
+                      defaultValue={to ?? defaults.to}
+                      className="h-9 rounded-md border border-input bg-background px-2 text-[13px] text-foreground"
+                    />
+                  </label>
+                  {customError && <p role="alert" className="text-[12px] text-destructive">{customError}</p>}
+                  <Button type="submit" size="sm">
+                    Áp dụng
+                  </Button>
+                </form>
+              )}
             </div>
           )}
         </div>
@@ -93,7 +170,7 @@ export default function DashboardHeader({ greeting, userName, workspaceId }: Das
             <span>Báo cáo</span>
             <ChevronDown className="h-3.5 w-3.5 ml-1" />
           </Button>
-          <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-col gap-1 rounded-md border border-border bg-card shadow-lg p-1 z-10">
+          <div className="absolute right-0 top-full z-10 mt-1 hidden flex-col gap-1 rounded-md border border-border bg-card p-1 shadow-lg group-hover:flex group-focus-within:flex">
             <button
               onClick={() => exportReport("pdf")}
               className="px-3 py-2 text-left text-[12px] rounded hover:bg-accent transition-colors"

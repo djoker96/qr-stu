@@ -68,6 +68,29 @@ afterAll(async () => {
 });
 
 d("invite + accept (Task 5)", () => {
+  test("không cho user ngoài workspace tạo lời mời", async () => {
+    const [outsider] = await db
+      .insert(schema.users)
+      .values({ email: "outsider@x.vn" })
+      .returning();
+    const email = new SpyInviteEmail();
+
+    await expect(
+      inviteMember(db, wsId, outsider!.id, "guest@x.vn", "editor", { email }),
+    ).rejects.toThrow();
+    expect(email.sent).toHaveLength(0);
+  });
+
+  test("admin không thể mời owner hoặc admin mới", async () => {
+    await db.insert(schema.workspaceMembers).values({ workspaceId: wsId, userId: bob, role: "admin" });
+    const email = new SpyInviteEmail();
+
+    await expect(
+      inviteMember(db, wsId, bob, "elevated@x.vn", "owner", { email }),
+    ).rejects.toThrow(PrivilegeError);
+    expect(email.sent).toHaveLength(0);
+  });
+
   test("invite → accept → membership với role chỉ định", async () => {
     const email = new SpyInviteEmail();
     await inviteMember(db, wsId, owner, "Bob@X.vn", "editor", { email });

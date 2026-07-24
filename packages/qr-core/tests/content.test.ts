@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   encodeContent,
+  validateHostedContent,
   UnsupportedContentTypeError,
   ContentValidationError,
 } from "../src/content.ts";
@@ -62,5 +63,17 @@ describe("encodeContent (7 loại MVP)", () => {
     expect(encodeContent("file", { fileId: "abc-123", fileName: "doc.pdf" })).toBe(
       "/api/files/abc-123?name=doc.pdf",
     );
+  });
+});
+
+describe("validateHostedContent", () => {
+  test("từ chối ngày hết hạn coupon không tồn tại trên lịch", () => {
+    expect(() =>
+      validateHostedContent("coupon", {
+        title: "Ưu đãi tháng 2",
+        code: "FEB26",
+        validUntil: "2026-02-31",
+      }),
+    ).toThrow(ContentValidationError);
   });
 });

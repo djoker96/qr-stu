@@ -10,6 +10,7 @@
 import { eq, and } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema, getDb } from "@qr/db";
+import { safeFetch } from "@qr/security";
 import { createSession, type CreatedSession as SessionResult } from "./session.ts";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -203,7 +204,7 @@ export async function deleteSsoProvider(
 
 async function fetchOidcWellKnown(issuer: string): Promise<OidcWellKnown> {
   const baseUrl = issuer.replace(/\/+$/, "");
-  const response = await fetch(`${baseUrl}/.well-known/openid-configuration`, {
+  const response = await safeFetch(`${baseUrl}/.well-known/openid-configuration`, {
     signal: AbortSignal.timeout(10_000),
   });
 
@@ -211,7 +212,11 @@ async function fetchOidcWellKnown(issuer: string): Promise<OidcWellKnown> {
     throw new SsoConfigError(`Failed to fetch OIDC discovery from ${issuer}`);
   }
 
-  return response.json() as Promise<OidcWellKnown>;
+  const wellKnown = await response.json() as OidcWellKnown;
+  if (wellKnown.issuer.replace(/\/+$/, "") !== baseUrl) {
+    throw new SsoConfigError("OIDC discovery issuer mismatch");
+  }
+  return wellKnown;
 }
 
 // ─── OIDC Auth URL ──────────────────────────────────────────
@@ -245,7 +250,7 @@ export async function exchangeOidcCode(
   const wellKnown = await fetchOidcWellKnown(config.issuer);
 
   // Exchange code for tokens
-  const tokenRes = await fetch(wellKnown.token_endpoint, {
+  const tokenRes = await safeFetch(wellKnown.token_endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -266,7 +271,7 @@ export async function exchangeOidcCode(
   const tokens = (await tokenRes.json()) as OidcTokenResponse;
 
   // Fetch user info
-  const userRes = await fetch(wellKnown.userinfo_endpoint, {
+  const userRes = await safeFetch(wellKnown.userinfo_endpoint, {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
     signal: AbortSignal.timeout(10_000),
   });
@@ -299,10 +304,39 @@ export async function loginWithOidc(
 ): Promise<SsoLoginResult> {
   const ts = now ?? new Date();
   const provider = "oidc";
-  const providerUserId = profile.sub;
+  const subject = profile.sub?.trim();
+  if (!subject) {
+    throw new SsoConfigError("OIDC provider did not return subject");
+  }
+  const providerUserId = `${providerId}:${subject}`;
+  const email = profile.email?.trim().toLowerCase();
 
-  if (!profile.email) {
+  if (!email) {
     throw new SsoConfigError("OIDC provider did not return email");
+  }
+  if (profile.email_verified !== true) {
+    throw new SsoConfigError("OIDC provider did not verify email");
+  }
+
+  const [providerConfig] = await db
+    .select({
+      providerType: schema.ssoProviders.providerType,
+      status: schema.ssoProviders.status,
+      domains: schema.ssoProviders.domains,
+    })
+    .from(schema.ssoProviders)
+    .where(eq(schema.ssoProviders.id, providerId))
+    .limit(1);
+  if (!providerConfig || providerConfig.providerType !== "oidc" || providerConfig.status !== "active") {
+    throw new SsoConfigError("OIDC provider is not active");
+  }
+
+  const allowedDomains = (providerConfig.domains ?? [])
+    .map((domain) => domain.trim().toLowerCase())
+    .filter(Boolean);
+  const emailDomain = email.slice(email.lastIndexOf("@") + 1);
+  if (allowedDomains.length === 0 || !allowedDomains.includes(emailDomain)) {
+    throw new SsoConfigError("OIDC email domain is not allowed");
   }
 
   // 1) Lookup existing oauth_accounts link
@@ -335,32 +369,21 @@ export async function loginWithOidc(
   const [existingUser] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.email, profile.email))
+    .where(eq(schema.users.email, email))
     .limit(1);
 
   if (existingUser) {
-    // Link existing account
-    await db.insert(schema.oauthAccounts).values({
-      userId: existingUser.id,
-      provider: provider as any,
-      providerUserId,
-    });
-    const session = await createSession(db, existingUser.id, {}, ts);
-    await db.insert(schema.loginHistory).values({
-      userId: existingUser.id,
-      success: true,
-      method: `oauth_${provider}`,
-      createdAt: ts,
-    }).catch(() => {});
-    return { userId: existingUser.id, session, linked: true, created: false };
+    throw new SsoConfigError(
+      "An account with this email already exists; automatic SSO linking is disabled",
+    );
   }
 
   // 4) No user: create new
   const [newUser] = await db
     .insert(schema.users)
     .values({
-      email: profile.email,
-      name: profile.name ?? profile.preferred_username ?? profile.email.split("@")[0],
+      email,
+      name: profile.name ?? profile.preferred_username ?? email.split("@")[0],
       emailVerifiedAt: ts,
     })
     .returning({ id: schema.users.id });

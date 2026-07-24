@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./hosted-page": "./src/hosted-page.ts"
   },
   "scripts": {
     "test": "bun test",
@@ -16,10 +17,11 @@
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
     "@qr/billing-core": "workspace:*",
     "@qr/db": "workspace:*",
-    "@qr/qr": "workspace:*"
+    "@qr/qr": "workspace:*",
+    "@qr/security": "workspace:*"
   },
   "devDependencies": {
-    "drizzle-orm": "^0.38.3",
+    "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.5",
     "typescript": "^5.7.3"
   }

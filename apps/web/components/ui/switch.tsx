@@ -15,6 +15,7 @@ export function Switch({ checked, onChange, label, description, id }: SwitchProp
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         id={id}
         onClick={() => onChange(!checked)}
         className={[

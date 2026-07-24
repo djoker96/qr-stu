@@ -54,6 +54,16 @@ describe("KV cache", () => {
     expect(calls.length).toBe(1); // vẫn 1 -> lần 2 hit cache
   });
 
+  test("entry KV hỏng được warm lại từ origin thay vì làm lỗi lượt quét", async () => {
+    const { env, calls } = makeEnv({ abc: { status: 200, body: ACTIVE } });
+    await env.QR_CACHE.put("abc", "not-json");
+
+    expect(await getCachedQr(env, "abc")).toEqual(ACTIVE);
+    expect(calls).toHaveLength(1);
+    expect(await getCachedQr(env, "abc")).toEqual(ACTIVE);
+    expect(calls).toHaveLength(1);
+  });
+
   test("origin 404 -> null (không cache)", async () => {
     const { env } = makeEnv({});
     expect(await getCachedQr(env, "missing")).toBeNull();

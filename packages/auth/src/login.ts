@@ -5,6 +5,10 @@ import { hashPassword, verifyPassword } from "./password.ts";
 import { createSession, type CreatedSession, type SessionContext } from "./session.ts";
 import { verifyUserTotp } from "./totp.ts";
 import { checkRateLimit, rateLimitKey, type RateStore } from "./ratelimit.ts";
+import {
+  createTwoFactorChallenge,
+  verifyTwoFactorChallenge,
+} from "./two-factor-challenge.ts";
 
 export const LOGIN_MAX_ATTEMPTS = 5; // per email
 export const LOGIN_IP_MAX_ATTEMPTS = 30; // per IP (NAT-friendly, vẫn chặn flood)
@@ -27,12 +31,13 @@ export interface LoginInput {
 
 export interface LoginDeps {
   store: RateStore;
+  challengeSecret: string;
   now?: Date;
 }
 
 export type LoginResult =
   | { status: "ok"; session: CreatedSession }
-  | { status: "needs_2fa"; userId: string }
+  | { status: "needs_2fa"; challenge: string }
   | { status: "invalid"; attemptsRemaining: number }
   | { status: "rate_limited"; retryAfterMs: number };
 
@@ -101,7 +106,10 @@ export async function loginWithPassword(
 
   if (user.twoFactorEnabled) {
     // password đúng nhưng cần mã 2FA — chưa cấp session
-    return { status: "needs_2fa", userId: user.id };
+    return {
+      status: "needs_2fa",
+      challenge: createTwoFactorChallenge(user.id, deps.challengeSecret, now),
+    };
   }
 
   const session = await createSession(db, user.id, input.ctx ?? {}, now);
@@ -112,27 +120,39 @@ export async function loginWithPassword(
 // Bước 2 khi needs_2fa: verify TOTP / backup → cấp session.
 export async function complete2faLogin(
   db: Db,
-  userId: string,
+  challenge: string,
   code: string,
   input: { ctx?: SessionContext } = {},
-  deps: { now?: Date; store?: RateStore } = {},
+  deps: { now?: Date; store: RateStore; challengeSecret: string },
 ): Promise<LoginResult> {
   const now = deps.now ?? new Date();
+  const verifiedChallenge = verifyTwoFactorChallenge(challenge, deps.challengeSecret, now);
+  if (!verifiedChallenge) return { status: "invalid", attemptsRemaining: 0 };
+  const { userId, nonce, expiresAt } = verifiedChallenge;
 
   // Rate-limit số lần thử mã 2FA (chống brute-force 6-digit sau khi pass đúng).
-  if (deps.store) {
-    const rl = await checkRateLimit(deps.store, rateLimitKey("2fa", userId), {
-      max: TWOFA_MAX_ATTEMPTS,
-      windowMs: TWOFA_WINDOW_MS,
-    });
-    if (!rl.allowed) return { status: "rate_limited", retryAfterMs: rl.retryAfterMs };
-  }
+  const rl = await checkRateLimit(deps.store, rateLimitKey("2fa", userId), {
+    max: TWOFA_MAX_ATTEMPTS,
+    windowMs: TWOFA_WINDOW_MS,
+  });
+  if (!rl.allowed) return { status: "rate_limited", retryAfterMs: rl.retryAfterMs };
 
   const ok = await verifyUserTotp(db, userId, code, now);
   if (!ok) {
     await recordLogin(db, userId, false, "password+2fa", input.ctx);
     return { status: "invalid", attemptsRemaining: 0 };
   }
+
+  const useCount = await deps.store.incr(rateLimitKey("2fa:challenge", nonce));
+  if (useCount === 1) {
+    await deps.store.pexpire(
+      rateLimitKey("2fa:challenge", nonce),
+      Math.max(1, expiresAt - now.getTime()),
+    );
+  } else {
+    return { status: "invalid", attemptsRemaining: 0 };
+  }
+
   const session = await createSession(db, userId, input.ctx ?? {}, now);
   await recordLogin(db, userId, true, "password+2fa", input.ctx);
   return { status: "ok", session };

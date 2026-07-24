@@ -41,8 +41,9 @@ export async function resolveAdminFromToken(
     .where(eq(schema.users.id, session.userId))
     .limit(1);
 
-  if (!user || user.status !== "active" || !user.isAdmin) return null;
-  const { status: _s, ...rest } = user;
+  if (!user) return null;
+  const { status, ...rest } = user;
+  if (status !== "active" || !user.isAdmin) return null;
   return { ...rest, isAdmin: true, sessionId: session.sessionId };
 }
 

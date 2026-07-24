@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, schema } from "@qr/db";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
+import { buildCachePayload } from "@qr/qr-core";
 
 export const runtime = "nodejs";
 
@@ -21,12 +22,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     where: and(eq(schema.qrDestinations.qrId, qr.id), eq(schema.qrDestinations.isCurrent, true)),
   });
 
-  const design = qr.design as { fallback?: string };
+  const [scans] = await db
+    .select({ count: count() })
+    .from(schema.qrScanEvents)
+    .where(and(
+      eq(schema.qrScanEvents.qrId, qr.id),
+      eq(schema.qrScanEvents.isBot, false),
+    ));
+
   return NextResponse.json({
-    qrId: qr.id,
-    workspaceId: qr.workspaceId,
-    destination: dest?.url ?? "",
-    status: qr.status,
-    fallback: design.fallback,
+    ...buildCachePayload(qr, dest?.url ?? ""),
+    scanCount: scans?.count ?? 0,
   });
 }

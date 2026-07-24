@@ -10,6 +10,10 @@ dist/
 .env.*.local
 .DS_Store
 coverage/
+playwright-report/
+test-results/
+uploads/
+apps/web/uploads/
 .wrangler/
 drizzle/.snapshot
 

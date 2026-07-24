@@ -33,9 +33,24 @@ beforeAll(async () => {
   slug = `s${Date.now()}`;
   const [qr] = await db
     .insert(schema.qrCodes)
-    .values({ workspaceId: ws!.id, type: "dynamic", status: "active", name: "QR", slug, design: { fallback: "https://fb.vn" } })
+    .values({
+      workspaceId: ws!.id,
+      type: "dynamic",
+      status: "active",
+      name: "QR",
+      slug,
+      fallbackUrl: "https://fb.vn",
+      expiresAt: new Date("2030-12-31T00:00:00.000Z"),
+      scanLimit: 5,
+      passwordHash: "hash",
+      passwordSalt: "salt",
+    })
     .returning();
   await db.insert(schema.qrDestinations).values({ qrId: qr!.id, url: "https://dest.vn", isCurrent: true });
+  await db.insert(schema.qrScanEvents).values([
+    { qrId: qr!.id, visitorHash: "visitor-1" },
+    { qrId: qr!.id, visitorHash: "visitor-2" },
+  ]);
 });
 
 afterAll(async () => {
@@ -55,6 +70,11 @@ d("origin warm API /api/internal/qr/[slug]", () => {
     expect(body.destination).toBe("https://dest.vn");
     expect(body.status).toBe("active");
     expect(body.fallback).toBe("https://fb.vn");
+    expect(body.expiresAt).toBe("2030-12-31T00:00:00.000Z");
+    expect(body.scanLimit).toBe(5);
+    expect(body.scanCount).toBe(2);
+    expect(body.passwordHash).toBe("hash");
+    expect(body.passwordSalt).toBe("salt");
   });
 
   test("thiếu/sai secret -> 401", async () => {

@@ -1,4 +1,6 @@
 export * from "./content.ts";
+export * from "./design.ts";
+export * from "./hosted-page.ts";
 export * from "./slug.ts";
 export * from "./password.ts";
 export * from "./cache.ts";

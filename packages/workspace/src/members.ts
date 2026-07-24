@@ -8,6 +8,7 @@ import { recordAudit } from "./audit.ts";
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
 const DEFAULT_SEATS = 1;
+const ELEVATED: MemberRole[] = ["owner", "admin"];
 
 // Email gửi lời mời — inject fake khi test.
 export interface InviteEmailSender {
@@ -69,6 +70,11 @@ export async function inviteMember(
   deps: { email: InviteEmailSender; now?: Date },
 ) {
   const now = deps.now ?? new Date();
+  const inviterRole = await assertMember(db, workspaceId, inviterId);
+  requirePermission(inviterRole, "member:invite");
+  if (ELEVATED.includes(role) && inviterRole !== "owner") {
+    throw new PrivilegeError();
+  }
   const limit = await seatLimit(db, workspaceId);
   if ((await occupiedSeats(db, workspaceId, now)) >= limit) {
     throw new SeatLimitError(workspaceId, limit);
@@ -193,8 +199,6 @@ async function lockOwners(tx: Db, workspaceId: string): Promise<number> {
     .for("update");
   return rows.length;
 }
-
-const ELEVATED: MemberRole[] = ["owner", "admin"];
 
 // Đổi role 1 thành viên. actor cần member:role; chỉ owner đụng tới owner|admin; không hạ owner cuối.
 export async function changeRole(

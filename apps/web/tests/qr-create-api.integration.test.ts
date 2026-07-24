@@ -1,0 +1,898 @@
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { createSession } from "@qr/auth";
+import { schema } from "@qr/db";
+
+process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.PUBLIC_APP_URL = "https://app.example.test";
+process.env.REDIRECT_BASE_URL = "https://go.example.test";
+process.env.INTERNAL_SECRET = "qr-create-secret";
+
+let sessionToken = "";
+mock.module("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "qr_session" && sessionToken
+        ? { value: sessionToken }
+        : undefined,
+  }),
+}));
+
+const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+const db = drizzle(sql, { schema });
+
+async function reachable() {
+  try {
+    await sql`select 1`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const HAS_DB = await reachable();
+const d = HAS_DB ? describe : describe.skip;
+const { GET, POST } = await import("../app/api/workspaces/[id]/qr/route.ts");
+const { GET: GET_INTERNAL } = await import(
+  "../app/api/internal/qr/[slug]/route.ts"
+);
+const { POST: DUPLICATE } = await import(
+  "../app/api/workspaces/[id]/qr/[qrId]/duplicate/route.ts"
+);
+const { PUT: UPDATE_DESTINATION } = await import(
+  "../app/api/workspaces/[id]/qr/[qrId]/destination/route.ts"
+);
+
+let workspaceId: string;
+let folderId: string;
+let fileId: string;
+let imageFileId: string;
+
+beforeEach(async () => {
+  if (!HAS_DB) return;
+  await sql`TRUNCATE qr_destinations, qr_codes, folders, subscriptions, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ email: "qr-create@x.vn" })
+    .returning();
+  const [workspace] = await db
+    .insert(schema.workspaces)
+    .values({
+      name: "QR Create",
+      ownerId: user!.id,
+    })
+    .returning();
+  await db.insert(schema.workspaceMembers).values({
+    workspaceId: workspace!.id,
+    userId: user!.id,
+    role: "owner",
+  });
+  const [folder] = await db
+    .insert(schema.folders)
+    .values({
+      workspaceId: workspace!.id,
+      name: "Campaign",
+    })
+    .returning();
+  const [file] = await db
+    .insert(schema.files)
+    .values({
+      workspaceId: workspace!.id,
+      originalName: "catalog.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 128,
+      storageKey: `${workspace!.id}/catalog.pdf`,
+    })
+    .returning();
+  const [image] = await db
+    .insert(schema.files)
+    .values({
+      workspaceId: workspace!.id,
+      originalName: "cover.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 256,
+      storageKey: `${workspace!.id}/cover.jpg`,
+    })
+    .returning();
+
+  sessionToken = (await createSession(db, user!.id)).token;
+  workspaceId = workspace!.id;
+  folderId = folder!.id;
+  fileId = file!.id;
+  imageFileId = image!.id;
+});
+
+afterAll(async () => {
+  await sql.end();
+});
+
+d("QR create HTTP API", () => {
+  test("tạo QR website từ content contract và đọc lại thiết kế, thư mục", async () => {
+    const design = {
+      version: 1,
+      foreground: "#1d4ed8",
+      background: "#ffffff",
+      dots: "rounded",
+      cornerSquare: "extra-rounded",
+      cornerDot: "dot",
+      frame: "caption",
+      frameText: "Quét ngay",
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Website campaign",
+          contentType: "url",
+          content: { url: "https://example.com/offer" },
+          design,
+          folderId,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as {
+      id: string;
+      slug: string;
+      qrData: string;
+    };
+    expect(created.id).toBeTruthy();
+    expect(created.slug).toBeTruthy();
+    expect(created.qrData).toBe(`https://go.example.test/${created.slug}`);
+
+    const redirectResponse = await GET_INTERNAL(
+      new Request(`http://localhost/api/internal/qr/${created.slug}`, {
+        headers: { "x-internal-secret": "qr-create-secret" },
+      }),
+      { params: Promise.resolve({ slug: created.slug }) },
+    );
+    expect(redirectResponse.status).toBe(200);
+    expect(await redirectResponse.json()).toMatchObject({
+      qrId: created.id,
+      destination: "https://example.com/offer",
+      status: "active",
+    });
+
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        type: string;
+        contentType: string;
+        content: Record<string, unknown>;
+        design: Record<string, unknown>;
+        folderId: string | null;
+      }>;
+    };
+
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      type: "dynamic",
+      contentType: "url",
+      content: { url: "https://example.com/offer" },
+      design,
+      folderId,
+    });
+  });
+
+  test("tạo QR danh sách liên kết với trang đích do server quản lý", async () => {
+    const content = {
+      title: "Kết nối với chúng tôi",
+      description: "Các kênh chính thức",
+      links: [
+        { label: "Trang chủ", url: "https://example.com" },
+        { label: "Cửa hàng", url: "https://shop.example.com" },
+      ],
+      socials: [{ platform: "facebook", url: "https://facebook.com/example" }],
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Official links",
+          contentType: "links",
+          content,
+          design: { version: 1, foreground: "#111111", background: "#ffffff" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string; slug: string };
+
+    const redirectResponse = await GET_INTERNAL(
+      new Request(`http://localhost/api/internal/qr/${created.slug}`, {
+        headers: { "x-internal-secret": "qr-create-secret" },
+      }),
+      { params: Promise.resolve({ slug: created.slug }) },
+    );
+    expect(redirectResponse.status).toBe(200);
+    expect(await redirectResponse.json()).toMatchObject({
+      qrId: created.id,
+      destination: `https://app.example.test/p/${created.id}`,
+      status: "active",
+    });
+
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "links",
+      content,
+    });
+  });
+
+  test("nhân bản QR hosted giữ nội dung và tạo trang đích riêng", async () => {
+    const content = {
+      title: "Liên kết cần nhân bản",
+      links: [{ label: "Trang chủ", url: "https://example.com" }],
+      socials: [],
+    };
+    const createResponse = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Hosted original",
+          contentType: "links",
+          content,
+          folderId,
+          design: { version: 1, foreground: "#111111", background: "#ffffff" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const original = (await createResponse.json()) as { id: string };
+
+    const duplicateResponse = await DUPLICATE(
+      new Request(
+        `http://localhost/api/workspaces/${workspaceId}/qr/${original.id}/duplicate`,
+        { method: "POST" },
+      ),
+      { params: Promise.resolve({ id: workspaceId, qrId: original.id }) },
+    );
+    expect(duplicateResponse.status).toBe(200);
+    const duplicate = (await duplicateResponse.json()) as {
+      id: string;
+      slug: string;
+    };
+
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+        folderId: string | null;
+      }>;
+    };
+    expect(list.items.find((item) => item.id === duplicate.id)).toMatchObject({
+      contentType: "links",
+      content,
+      folderId,
+    });
+
+    const redirectResponse = await GET_INTERNAL(
+      new Request(`http://localhost/api/internal/qr/${duplicate.slug}`, {
+        headers: { "x-internal-secret": "qr-create-secret" },
+      }),
+      { params: Promise.resolve({ slug: duplicate.slug }) },
+    );
+    expect(await redirectResponse.json()).toMatchObject({
+      qrId: duplicate.id,
+      destination: `https://app.example.test/p/${duplicate.id}`,
+    });
+  });
+
+  test("không cho ghi đè trang đích tích hợp của QR hosted", async () => {
+    const createResponse = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Hosted protected",
+          contentType: "links",
+          content: {
+            title: "Acme",
+            links: [{ label: "Home", url: "https://example.com" }],
+            socials: [],
+          },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const created = (await createResponse.json()) as { id: string };
+
+    const response = await UPDATE_DESTINATION(
+      new Request(
+        `http://localhost/api/workspaces/${workspaceId}/qr/${created.id}/destination`,
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url: "https://attacker.example.com" }),
+        },
+      ),
+      { params: Promise.resolve({ id: workspaceId, qrId: created.id }) },
+    );
+
+    expect(response.status).toBe(400);
+  });
+
+  test("tạo QR PDF với tệp và thông tin trang đích", async () => {
+    const content = {
+      fileId,
+      company: "Acme",
+      title: "Báo cáo năm 2026",
+      description: "Báo cáo hoạt động",
+      websiteUrl: "https://example.com/reports",
+      buttonLabel: "Xem PDF",
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Annual report",
+          contentType: "pdf",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "pdf",
+      content,
+    });
+  });
+
+  test("tạo QR thư viện ảnh với danh sách ảnh có thứ tự", async () => {
+    const content = {
+      title: "Bộ sưu tập mùa hè",
+      description: "Hình ảnh mới nhất",
+      imageFileIds: [imageFileId],
+      websiteUrl: "https://example.com/gallery",
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Summer gallery",
+          contentType: "gallery",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "gallery",
+      content,
+    });
+  });
+
+  test("tạo QR vCard dạng danh thiếp số", async () => {
+    const content = {
+      firstName: "An",
+      lastName: "Nguyễn",
+      avatarFileId: imageFileId,
+      phones: [{ label: "Di động", value: "+84901234567" }],
+      emails: [{ label: "Công việc", value: "an@example.com" }],
+      websites: [{ label: "Website", value: "https://example.com" }],
+      address: "1 Nguyễn Huệ, TP.HCM",
+      company: "Acme",
+      jobTitle: "Design Lead",
+      summary: "Thiết kế sản phẩm số",
+      socials: [
+        { platform: "linkedin", url: "https://linkedin.com/in/example" },
+      ],
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "An contact",
+          contentType: "vcard",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        type: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      type: "dynamic",
+      contentType: "vcard",
+      content,
+    });
+  });
+
+  test("tạo QR thực đơn số với nhóm món và giờ mở cửa", async () => {
+    const content = {
+      restaurantName: "Bếp Việt",
+      description: "Món Việt theo mùa",
+      logoFileId: imageFileId,
+      sections: [
+        {
+          name: "Món chính",
+          description: "Phục vụ cả ngày",
+          items: [
+            {
+              name: "Phở bò",
+              translatedName: "Beef noodle soup",
+              description: "Nước dùng hầm 12 giờ",
+              price: "75.000 đ",
+              imageFileId,
+              allergens: ["gluten"],
+            },
+          ],
+        },
+      ],
+      openingHours: [
+        { day: "monday", from: "08:00", to: "22:00", closed: false },
+      ],
+      contacts: {
+        phone: "+84901234567",
+        email: "hello@example.com",
+        website: "https://example.com",
+      },
+      socials: [{ platform: "facebook", url: "https://facebook.com/example" }],
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Bếp Việt menu",
+          contentType: "menu",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "menu",
+      content,
+    });
+  });
+
+  test("tạo QR ứng dụng với nhiều cửa hàng", async () => {
+    const content = {
+      appName: "Acme Mobile",
+      developer: "Acme",
+      logoFileId: imageFileId,
+      description: "Ứng dụng khách hàng thân thiết",
+      websiteUrl: "https://example.com/app",
+      stores: [
+        { platform: "apple", url: "https://apps.apple.com/app/id123" },
+        {
+          platform: "google",
+          url: "https://play.google.com/store/apps/details?id=com.example",
+        },
+      ],
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Acme app", contentType: "app", content }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "app",
+      content,
+    });
+  });
+
+  test("tạo QR phiếu giảm giá có mã và điều kiện", async () => {
+    const content = {
+      imageFileId,
+      company: "Acme Store",
+      title: "Ưu đãi mùa hè",
+      description: "Áp dụng toàn bộ sản phẩm",
+      badge: "GIẢM 25%",
+      revealLabel: "Nhận mã",
+      code: "SUMMER25",
+      validUntil: "2026-12-31",
+      terms: "Mỗi khách hàng sử dụng một lần",
+      ctaLabel: "Mua ngay",
+      ctaUrl: "https://shop.example.com",
+      address: "1 Nguyễn Huệ, TP.HCM",
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Summer coupon",
+          contentType: "coupon",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "coupon",
+      content,
+    });
+  });
+
+  test("tạo QR social với ảnh và nhiều kênh", async () => {
+    const content = {
+      title: "Acme Social",
+      description: "Theo dõi các kênh chính thức",
+      imageFileIds: [imageFileId],
+      socials: [
+        { platform: "facebook", url: "https://facebook.com/example" },
+        { platform: "instagram", url: "https://instagram.com/example" },
+      ],
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Acme social",
+          contentType: "social",
+          content,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string };
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        contentType: string;
+        content: Record<string, unknown>;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      contentType: "social",
+      content,
+    });
+  });
+
+  test("tạo QR Wi-Fi tĩnh với WPA-EAP", async () => {
+    const content = {
+      ssid: "Acme Office",
+      auth: "WPA-EAP",
+      password: "secret",
+      hidden: true,
+      identity: "employee@acme.test",
+      anonymousIdentity: "anonymous@acme.test",
+      eapMethod: "PEAP",
+      phase2Method: "MSCHAPV2",
+    };
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Office Wi-Fi",
+          contentType: "wifi",
+          content,
+          folderId,
+          design: { version: 1, foreground: "#111111", background: "#ffffff" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as {
+      id: string;
+      slug?: string;
+      qrData: string;
+    };
+    expect(created.slug).toBeUndefined();
+    expect(created.qrData).toBe(
+      "WIFI:T:WPA-EAP;S:Acme Office;P:secret;E:PEAP;PH2:MSCHAPV2;I:employee@acme.test;A:anonymous@acme.test;H:true;;",
+    );
+    const listResponse = await GET(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+    const list = (await listResponse.json()) as {
+      items: Array<{
+        id: string;
+        type: string;
+        contentType: string;
+        content: Record<string, unknown>;
+        folderId: string | null;
+      }>;
+    };
+    expect(list.items[0]).toMatchObject({
+      id: created.id,
+      type: "static",
+      contentType: "wifi",
+      content,
+      folderId,
+    });
+  });
+
+  test("từ chối file thuộc workspace khác", async () => {
+    const [foreignUser] = await db
+      .insert(schema.users)
+      .values({ email: "foreign-file@x.vn" })
+      .returning();
+    const [foreignWorkspace] = await db
+      .insert(schema.workspaces)
+      .values({
+        name: "Foreign",
+        ownerId: foreignUser!.id,
+      })
+      .returning();
+    const [foreignFile] = await db
+      .insert(schema.files)
+      .values({
+        workspaceId: foreignWorkspace!.id,
+        originalName: "secret.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 32,
+        storageKey: `${foreignWorkspace!.id}/secret.pdf`,
+      })
+      .returning();
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Invalid PDF",
+          contentType: "pdf",
+          content: { fileId: foreignFile!.id, title: "Không hợp lệ" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "ContentValidationError" });
+  });
+
+  test("từ chối fileId sai định dạng trước khi truy vấn database", async () => {
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Invalid PDF id",
+          contentType: "pdf",
+          content: { fileId: "not-a-uuid", title: "Invalid" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(400);
+  });
+
+  test("từ chối thư mục thuộc workspace khác", async () => {
+    const [foreignUser] = await db
+      .insert(schema.users)
+      .values({ email: "foreign-folder@x.vn" })
+      .returning();
+    const [foreignWorkspace] = await db
+      .insert(schema.workspaces)
+      .values({
+        name: "Foreign Folder",
+        ownerId: foreignUser!.id,
+      })
+      .returning();
+    const [foreignFolder] = await db
+      .insert(schema.folders)
+      .values({
+        workspaceId: foreignWorkspace!.id,
+        name: "Private",
+      })
+      .returning();
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Invalid folder",
+          contentType: "url",
+          content: { url: "https://example.com" },
+          folderId: foreignFolder!.id,
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "ContentValidationError" });
+  });
+
+  test("từ chối cấu hình thiết kế không hợp lệ", async () => {
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Invalid design",
+          contentType: "url",
+          content: { url: "https://example.com" },
+          design: {
+            version: 1,
+            foreground: "red; background-image: url(javascript:alert(1))",
+            background: "#ffffff",
+            dots: "unknown-pattern",
+          },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "ContentValidationError" });
+  });
+
+  test("từ chối logo thiết kế thuộc workspace khác", async () => {
+    const [foreignUser] = await db
+      .insert(schema.users)
+      .values({ email: "foreign-logo@x.vn" })
+      .returning();
+    const [foreignWorkspace] = await db
+      .insert(schema.workspaces)
+      .values({
+        name: "Foreign Logo",
+        ownerId: foreignUser!.id,
+      })
+      .returning();
+    const [foreignLogo] = await db
+      .insert(schema.files)
+      .values({
+        workspaceId: foreignWorkspace!.id,
+        originalName: "logo.png",
+        mimeType: "image/png",
+        sizeBytes: 64,
+        storageKey: `${foreignWorkspace!.id}/logo.png`,
+      })
+      .returning();
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Invalid logo",
+          contentType: "url",
+          content: { url: "https://example.com" },
+          design: {
+            version: 1,
+            foreground: "#111111",
+            background: "#ffffff",
+            logoFileId: foreignLogo!.id,
+          },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "ContentValidationError" });
+  });
+});

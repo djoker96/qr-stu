@@ -35,12 +35,17 @@ function setup(seed: Record<string, CachedQr>, origin: Record<string, { status: 
   return { env, ctx, sent, flush, originCalls: () => originCalls };
 }
 
-function req(slug: string, opts: { method?: string; ua?: string } = {}) {
+function req(slug: string, opts: { method?: string; ua?: string; password?: string } = {}) {
   const h = new Headers();
   h.set("user-agent", opts.ua ?? REAL_UA);
   h.set("cf-connecting-ip", "1.2.3.4");
   h.set("cf-ipcountry", "VN");
-  return new Request(`https://q.vn/${slug}`, { method: opts.method ?? "GET", headers: h });
+  if (opts.password !== undefined) h.set("content-type", "application/x-www-form-urlencoded");
+  return new Request(`https://q.vn/${slug}`, {
+    method: opts.method ?? "GET",
+    headers: h,
+    body: opts.password === undefined ? undefined : new URLSearchParams({ password: opts.password }),
+  });
 }
 
 describe("redirect hot path (Task 5)", () => {
@@ -84,6 +89,98 @@ describe("redirect hot path (Task 5)", () => {
     const res = await handler.fetch(req("e"), env, ctx);
     expect(res.status).toBe(410);
     expect(res.headers.get("content-type")).toContain("text/html");
+  });
+
+  test("active QR có expiresAt trong quá khứ không redirect destination", async () => {
+    const expired = {
+      qrId: "q-expired",
+      destination: "https://main.vn",
+      status: "active",
+      expiresAt: "2020-01-01T00:00:00.000Z",
+    } as CachedQr & { expiresAt: string };
+    const { env, ctx, sent, flush } = setup({ expired });
+
+    const res = await handler.fetch(req("expired"), env, ctx);
+
+    expect(res.status).toBe(410);
+    await flush();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("QR đã đạt scanLimit không redirect destination", async () => {
+    const { env, ctx, sent, flush } = setup({
+      limited: {
+        qrId: "q-limited",
+        destination: "https://main.vn",
+        status: "active",
+        scanLimit: 2,
+        scanCount: 2,
+      },
+    });
+
+    const res = await handler.fetch(req("limited"), env, ctx);
+
+    expect(res.status).toBe(410);
+    await flush();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("lượt quét hợp lệ cập nhật edge count trước lượt kế tiếp", async () => {
+    const { env, ctx } = setup({
+      once: {
+        qrId: "q-once",
+        destination: "https://main.vn",
+        status: "active",
+        scanLimit: 1,
+        scanCount: 0,
+      },
+    });
+
+    expect((await handler.fetch(req("once"), env, ctx)).status).toBe(302);
+    expect((await handler.fetch(req("once"), env, ctx)).status).toBe(410);
+  });
+
+  test("QR có password không redirect khi chưa nhập mật khẩu", async () => {
+    const { env, ctx, sent, flush } = setup({
+      protected: {
+        qrId: "q-protected",
+        destination: "https://main.vn",
+        status: "active",
+        passwordSalt: "salt",
+        passwordHash: "bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35",
+      },
+    });
+
+    const res = await handler.fetch(req("protected"), env, ctx);
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toContain("type=\"password\"");
+    await flush();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("chỉ password đúng mới mở redirect", async () => {
+    const { env, ctx } = setup({
+      protected: {
+        qrId: "q-protected",
+        destination: "https://main.vn",
+        status: "active",
+        passwordSalt: "salt",
+        passwordHash: "bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35",
+      },
+    });
+
+    expect((await handler.fetch(req("protected", {
+      method: "POST",
+      password: "wrong",
+    }), env, ctx)).status).toBe(401);
+    const accepted = await handler.fetch(req("protected", {
+      method: "POST",
+      password: "secret",
+    }), env, ctx);
+    expect(accepted.status).toBe(302);
+    expect(accepted.headers.get("location")).toBe("https://main.vn");
   });
 
   test("bot (HEAD) -> vẫn 302 nhưng scan is_bot=true", async () => {

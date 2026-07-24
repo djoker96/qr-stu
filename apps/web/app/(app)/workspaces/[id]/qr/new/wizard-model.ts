@@ -1,0 +1,621 @@
+import type { QrDesign } from "@qr/qr-core";
+import { DEFAULT_QR_DESIGN } from "@/lib/qr-renderer";
+
+export type QrContentType =
+  | "url"
+  | "pdf"
+  | "links"
+  | "vcard"
+  | "gallery"
+  | "menu"
+  | "app"
+  | "coupon"
+  | "wifi"
+  | "social";
+
+export interface UploadedAsset {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+}
+
+export interface LinkItem {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface SocialItem {
+  id: string;
+  platform: string;
+  url: string;
+}
+
+export interface ContactItem {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  translatedName: string;
+  description: string;
+  price: string;
+  image?: UploadedAsset;
+  allergens: string;
+}
+
+export interface MenuSection {
+  id: string;
+  name: string;
+  description: string;
+  items: MenuItem[];
+}
+
+export interface OpeningHours {
+  day: string;
+  from: string;
+  to: string;
+  closed: boolean;
+}
+
+export interface WizardContents {
+  url: { url: string };
+  pdf: {
+    file?: UploadedAsset;
+    company: string;
+    title: string;
+    description: string;
+    websiteUrl: string;
+    buttonLabel: string;
+  };
+  gallery: {
+    title: string;
+    description: string;
+    websiteUrl: string;
+    images: UploadedAsset[];
+  };
+  links: {
+    avatar?: UploadedAsset;
+    title: string;
+    description: string;
+    links: LinkItem[];
+    socials: SocialItem[];
+  };
+  vcard: {
+    avatar?: UploadedAsset;
+    firstName: string;
+    lastName: string;
+    phones: ContactItem[];
+    emails: ContactItem[];
+    websites: ContactItem[];
+    address: string;
+    company: string;
+    jobTitle: string;
+    summary: string;
+    socials: SocialItem[];
+  };
+  menu: {
+    logo?: UploadedAsset;
+    restaurantName: string;
+    description: string;
+    sections: MenuSection[];
+    openingHours: OpeningHours[];
+    phone: string;
+    email: string;
+    website: string;
+    socials: SocialItem[];
+  };
+  app: {
+    logo?: UploadedAsset;
+    appName: string;
+    developer: string;
+    description: string;
+    websiteUrl: string;
+    appleUrl: string;
+    googleUrl: string;
+    amazonUrl: string;
+  };
+  coupon: {
+    image?: UploadedAsset;
+    barcode?: UploadedAsset;
+    company: string;
+    title: string;
+    description: string;
+    badge: string;
+    revealLabel: string;
+    code: string;
+    validUntil: string;
+    terms: string;
+    ctaLabel: string;
+    ctaUrl: string;
+    address: string;
+  };
+  wifi: {
+    ssid: string;
+    auth: "WPA" | "WEP" | "WPA-EAP" | "nopass";
+    password: string;
+    hidden: boolean;
+    identity: string;
+    anonymousIdentity: string;
+    eapMethod: string;
+    phase2Method: string;
+  };
+  social: {
+    title: string;
+    description: string;
+    images: UploadedAsset[];
+    socials: SocialItem[];
+  };
+}
+
+export interface WizardAdvanced {
+  folderId: string;
+  tags: string;
+  passwordEnabled: boolean;
+  password: string;
+  expiryEnabled: boolean;
+  expiresAt: string;
+  scanLimitEnabled: boolean;
+  scanLimit: number;
+  fallbackUrl: string;
+}
+
+export interface WizardState {
+  type: QrContentType;
+  name: string;
+  contents: WizardContents;
+  design: QrDesign;
+  advanced: WizardAdvanced;
+}
+
+export function newItemId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const openingHours: OpeningHours[] = [
+  ["monday", false],
+  ["tuesday", false],
+  ["wednesday", false],
+  ["thursday", false],
+  ["friday", false],
+  ["saturday", true],
+  ["sunday", true],
+].map(([day, closed]) => ({
+  day: String(day),
+  from: "08:00",
+  to: "18:00",
+  closed: Boolean(closed),
+}));
+
+export function createInitialWizardState(): WizardState {
+  return {
+    type: "url",
+    name: "",
+    contents: {
+      url: { url: "https://" },
+      pdf: {
+        company: "",
+        title: "",
+        description: "",
+        websiteUrl: "",
+        buttonLabel: "Xem PDF",
+      },
+      gallery: { title: "", description: "", websiteUrl: "", images: [] },
+      links: {
+        title: "",
+        description: "",
+        avatar: undefined,
+        links: [{ id: "link-1", label: "Trang chủ", url: "https://" }],
+        socials: [],
+      },
+      vcard: {
+        firstName: "",
+        lastName: "",
+        avatar: undefined,
+        phones: [{ id: "phone-1", label: "Di động", value: "" }],
+        emails: [{ id: "email-1", label: "Công việc", value: "" }],
+        websites: [{ id: "website-1", label: "Website", value: "https://" }],
+        address: "",
+        company: "",
+        jobTitle: "",
+        summary: "",
+        socials: [],
+      },
+      menu: {
+        restaurantName: "",
+        description: "",
+        logo: undefined,
+        sections: [
+          {
+            id: "section-1",
+            name: "Món chính",
+            description: "",
+            items: [
+              {
+                id: "dish-1",
+                name: "",
+                translatedName: "",
+                description: "",
+                price: "",
+                allergens: "",
+              },
+            ],
+          },
+        ],
+        openingHours,
+        phone: "",
+        email: "",
+        website: "",
+        socials: [],
+      },
+      app: {
+        appName: "",
+        developer: "",
+        description: "",
+        websiteUrl: "",
+        appleUrl: "",
+        googleUrl: "",
+        amazonUrl: "",
+        logo: undefined,
+      },
+      coupon: {
+        company: "",
+        title: "",
+        description: "",
+        badge: "",
+        revealLabel: "Nhận mã",
+        code: "",
+        validUntil: "",
+        terms: "",
+        ctaLabel: "Sử dụng ưu đãi",
+        ctaUrl: "",
+        address: "",
+        image: undefined,
+        barcode: undefined,
+      },
+      wifi: {
+        ssid: "",
+        auth: "WPA",
+        password: "",
+        hidden: false,
+        identity: "",
+        anonymousIdentity: "",
+        eapMethod: "PEAP",
+        phase2Method: "MSCHAPV2",
+      },
+      social: {
+        title: "",
+        description: "",
+        images: [],
+        socials: [
+          {
+            id: "social-1",
+            platform: "Instagram",
+            url: "https://instagram.com/",
+          },
+        ],
+      },
+    },
+    design: { ...DEFAULT_QR_DESIGN },
+    advanced: {
+      folderId: "",
+      tags: "",
+      passwordEnabled: false,
+      password: "",
+      expiryEnabled: false,
+      expiresAt: "",
+      scanLimitEnabled: false,
+      scanLimit: 1000,
+      fallbackUrl: "",
+    },
+  };
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function invalidOptionalUrl(value: string): boolean {
+  return Boolean(value.trim()) && !isHttpUrl(value);
+}
+
+export function validateWizardContent(
+  type: QrContentType,
+  contents: WizardContents,
+): string[] {
+  const errors: string[] = [];
+  if (type === "url" && !isHttpUrl(contents.url.url))
+    errors.push("Nhập URL website hợp lệ bắt đầu bằng http:// hoặc https://.");
+  if (type === "pdf") {
+    if (!contents.pdf.file) errors.push("Tải lên một tệp PDF.");
+    if (invalidOptionalUrl(contents.pdf.websiteUrl))
+      errors.push("Website của tài liệu chưa hợp lệ.");
+  }
+  if (type === "gallery") {
+    if (!contents.gallery.title.trim()) errors.push("Nhập tiêu đề bộ sưu tập.");
+    if (contents.gallery.images.length === 0)
+      errors.push("Tải lên ít nhất một ảnh.");
+    if (invalidOptionalUrl(contents.gallery.websiteUrl))
+      errors.push("Website bộ sưu tập chưa hợp lệ.");
+  }
+  if (type === "links") {
+    if (!contents.links.title.trim())
+      errors.push("Nhập tiêu đề trang liên kết.");
+    if (contents.links.links.length === 0)
+      errors.push("Thêm ít nhất một liên kết.");
+    if (
+      contents.links.links.some(
+        (item) => !item.label.trim() || !isHttpUrl(item.url),
+      )
+    )
+      errors.push("Mỗi liên kết cần nhãn và URL HTTP/HTTPS hợp lệ.");
+    if (
+      contents.links.socials.some(
+        (item) => !item.platform.trim() || !isHttpUrl(item.url),
+      )
+    )
+      errors.push("Kiểm tra lại các liên kết mạng xã hội.");
+  }
+  if (type === "vcard") {
+    if (!contents.vcard.firstName.trim()) errors.push("Nhập tên liên hệ.");
+    if (
+      contents.vcard.emails.some(
+        (item) => item.value && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(item.value),
+      )
+    )
+      errors.push("Email liên hệ chưa hợp lệ.");
+    if (
+      contents.vcard.websites.some(
+        (item) => item.value && !isHttpUrl(item.value),
+      )
+    )
+      errors.push("Website liên hệ chưa hợp lệ.");
+  }
+  if (type === "menu") {
+    if (!contents.menu.restaurantName.trim()) errors.push("Nhập tên nhà hàng.");
+    if (
+      contents.menu.sections.length === 0 ||
+      contents.menu.sections.some(
+        (section) =>
+          !section.name.trim() ||
+          section.items.length === 0 ||
+          section.items.some((item) => !item.name.trim()),
+      )
+    ) {
+      errors.push("Mỗi nhóm món cần tên và ít nhất một món có tên.");
+    }
+    if (invalidOptionalUrl(contents.menu.website))
+      errors.push("Website nhà hàng chưa hợp lệ.");
+  }
+  if (type === "app") {
+    if (!contents.app.appName.trim()) errors.push("Nhập tên ứng dụng.");
+    const stores = [
+      contents.app.appleUrl,
+      contents.app.googleUrl,
+      contents.app.amazonUrl,
+    ].filter(Boolean);
+    if (stores.length === 0)
+      errors.push("Thêm ít nhất một liên kết cửa hàng ứng dụng.");
+    if (stores.some((url) => !isHttpUrl(url)))
+      errors.push("Liên kết cửa hàng ứng dụng chưa hợp lệ.");
+    if (invalidOptionalUrl(contents.app.websiteUrl))
+      errors.push("Website ứng dụng chưa hợp lệ.");
+  }
+  if (type === "coupon") {
+    if (!contents.coupon.title.trim()) errors.push("Nhập tiêu đề ưu đãi.");
+    if (!contents.coupon.code.trim() && !contents.coupon.barcode)
+      errors.push("Nhập mã giảm giá hoặc tải lên mã vạch.");
+    if (invalidOptionalUrl(contents.coupon.ctaUrl))
+      errors.push("URL CTA chưa hợp lệ.");
+  }
+  if (type === "wifi") {
+    if (!contents.wifi.ssid.trim()) errors.push("Nhập tên mạng Wi‑Fi (SSID).");
+    if (
+      !["nopass", "WPA-EAP"].includes(contents.wifi.auth) &&
+      !contents.wifi.password
+    )
+      errors.push("Nhập mật khẩu Wi‑Fi.");
+    if (contents.wifi.auth === "WPA-EAP" && !contents.wifi.identity.trim())
+      errors.push("Nhập danh tính cho mạng WPA‑EAP.");
+  }
+  if (type === "social") {
+    if (!contents.social.title.trim())
+      errors.push("Nhập tiêu đề trang social.");
+    if (contents.social.socials.length === 0)
+      errors.push("Thêm ít nhất một mạng xã hội.");
+    if (
+      contents.social.socials.some(
+        (item) => !item.platform.trim() || !isHttpUrl(item.url),
+      )
+    )
+      errors.push("Kiểm tra lại các liên kết mạng xã hội.");
+  }
+  return errors;
+}
+
+function nonEmptyContacts(items: ContactItem[]) {
+  return items
+    .filter((item) => item.value.trim())
+    .map(({ label, value }) => ({ label: label.trim(), value: value.trim() }));
+}
+
+function socialPayload(items: SocialItem[]) {
+  return items
+    .filter((item) => item.platform.trim() && item.url.trim())
+    .map(({ platform, url }) => ({
+      platform: platform.trim(),
+      url: url.trim(),
+    }));
+}
+
+export function buildContentPayload(
+  type: QrContentType,
+  contents: WizardContents,
+): Record<string, unknown> {
+  if (type === "url") return { url: contents.url.url.trim() };
+  if (type === "pdf")
+    return {
+      fileId: contents.pdf.file?.id,
+      company: contents.pdf.company.trim(),
+      title: contents.pdf.title.trim(),
+      description: contents.pdf.description.trim(),
+      websiteUrl: contents.pdf.websiteUrl.trim(),
+      buttonLabel: contents.pdf.buttonLabel.trim(),
+    };
+  if (type === "gallery")
+    return {
+      title: contents.gallery.title.trim(),
+      description: contents.gallery.description.trim(),
+      websiteUrl: contents.gallery.websiteUrl.trim(),
+      imageFileIds: contents.gallery.images.map((image) => image.id),
+    };
+  if (type === "links")
+    return {
+      avatarFileId: contents.links.avatar?.id,
+      title: contents.links.title.trim(),
+      description: contents.links.description.trim(),
+      links: contents.links.links.map(({ label, url }) => ({
+        label: label.trim(),
+        url: url.trim(),
+      })),
+      socials: socialPayload(contents.links.socials),
+    };
+  if (type === "vcard")
+    return {
+      avatarFileId: contents.vcard.avatar?.id,
+      firstName: contents.vcard.firstName.trim(),
+      lastName: contents.vcard.lastName.trim(),
+      phones: nonEmptyContacts(contents.vcard.phones),
+      emails: nonEmptyContacts(contents.vcard.emails),
+      websites: nonEmptyContacts(contents.vcard.websites),
+      address: contents.vcard.address.trim(),
+      company: contents.vcard.company.trim(),
+      jobTitle: contents.vcard.jobTitle.trim(),
+      summary: contents.vcard.summary.trim(),
+      socials: socialPayload(contents.vcard.socials),
+    };
+  if (type === "menu")
+    return {
+      logoFileId: contents.menu.logo?.id,
+      restaurantName: contents.menu.restaurantName.trim(),
+      description: contents.menu.description.trim(),
+      sections: contents.menu.sections.map((section) => ({
+        name: section.name.trim(),
+        description: section.description.trim(),
+        items: section.items.map((item) => ({
+          name: item.name.trim(),
+          translatedName: item.translatedName.trim(),
+          description: item.description.trim(),
+          price: item.price.trim(),
+          imageFileId: item.image?.id,
+          allergens: item.allergens
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean),
+        })),
+      })),
+      openingHours: contents.menu.openingHours.map((hours) =>
+        hours.closed
+          ? { day: hours.day, closed: true }
+          : { day: hours.day, from: hours.from, to: hours.to, closed: false },
+      ),
+      contacts: {
+        phone: contents.menu.phone.trim(),
+        email: contents.menu.email.trim(),
+        website: contents.menu.website.trim(),
+      },
+      socials: socialPayload(contents.menu.socials),
+    };
+  if (type === "app")
+    return {
+      logoFileId: contents.app.logo?.id,
+      appName: contents.app.appName.trim(),
+      developer: contents.app.developer.trim(),
+      description: contents.app.description.trim(),
+      websiteUrl: contents.app.websiteUrl.trim(),
+      stores: [
+        { platform: "apple", url: contents.app.appleUrl.trim() },
+        { platform: "google", url: contents.app.googleUrl.trim() },
+        { platform: "amazon", url: contents.app.amazonUrl.trim() },
+      ].filter((store) => store.url),
+    };
+  if (type === "coupon")
+    return {
+      imageFileId: contents.coupon.image?.id,
+      barcodeFileId: contents.coupon.barcode?.id,
+      company: contents.coupon.company.trim(),
+      title: contents.coupon.title.trim(),
+      description: contents.coupon.description.trim(),
+      badge: contents.coupon.badge.trim(),
+      revealLabel: contents.coupon.revealLabel.trim(),
+      code: contents.coupon.code.trim(),
+      validUntil: contents.coupon.validUntil,
+      terms: contents.coupon.terms.trim(),
+      ctaLabel: contents.coupon.ctaLabel.trim(),
+      ctaUrl: contents.coupon.ctaUrl.trim(),
+      address: contents.coupon.address.trim(),
+    };
+  if (type === "wifi") return { ...contents.wifi };
+  return {
+    title: contents.social.title.trim(),
+    description: contents.social.description.trim(),
+    imageFileIds: contents.social.images.map((image) => image.id),
+    socials: socialPayload(contents.social.socials),
+  };
+}
+
+function escapeWifi(value: string): string {
+  return value.replace(/([\\;,:"])/g, "\\$1");
+}
+
+export function getPreviewQrData(
+  type: QrContentType,
+  contents: WizardContents,
+  appOrigin: string,
+): string {
+  if (type === "url") return contents.url.url || "https://example.com";
+  if (type === "wifi") {
+    const wifi = contents.wifi;
+    const auth = wifi.auth === "nopass" ? "nopass" : wifi.auth;
+    const fields = [
+      `T:${auth}`,
+      `S:${escapeWifi(wifi.ssid || "WiFi")}`,
+      `P:${escapeWifi(wifi.auth === "nopass" ? "" : wifi.password)}`,
+    ];
+    if (wifi.auth === "WPA-EAP") {
+      fields.push(
+        `E:${escapeWifi(wifi.eapMethod)}`,
+        `PH2:${escapeWifi(wifi.phase2Method)}`,
+        `I:${escapeWifi(wifi.identity)}`,
+      );
+      if (wifi.anonymousIdentity)
+        fields.push(`A:${escapeWifi(wifi.anonymousIdentity)}`);
+    }
+    fields.push(`H:${wifi.hidden ? "true" : "false"}`);
+    return `WIFI:${fields.join(";")};;`;
+  }
+  return `${appOrigin.replace(/\/$/, "")}/p/preview`;
+}
+
+export const TYPE_LABELS: Record<QrContentType, string> = {
+  url: "Trang web",
+  pdf: "PDF",
+  links: "Danh sách liên kết",
+  vcard: "vCard",
+  gallery: "Hình ảnh",
+  menu: "Thực đơn",
+  app: "Ứng dụng",
+  coupon: "Phiếu giảm giá",
+  wifi: "Wi‑Fi",
+  social: "Social",
+};

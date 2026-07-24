@@ -347,7 +347,7 @@ function ColorField({
   );
 }
 
-function DesignStep({
+export function DesignStep({
   workspaceId,
   design,
   designLogo,
@@ -457,7 +457,9 @@ function DesignStep({
               </select>
               {design.gradient.type === "linear" && (
                 <>
-                  <Label>Góc: {design.gradient.rotation}°</Label>
+                  <Label className="tabular-nums">
+                    Góc: {design.gradient.rotation}°
+                  </Label>
                   <input
                     type="range"
                     min="0"
@@ -601,7 +603,7 @@ function DesignStep({
         />
         {designLogo && (
           <div className="grid gap-2">
-            <Label>
+            <Label className="tabular-nums">
               Kích thước logo: {Math.round((design.logoSize ?? 0.22) * 100)}%
             </Label>
             <input
@@ -664,7 +666,7 @@ function DesignStep({
           </div>
         )}
         <div className="grid gap-2">
-          <Label>Lề an toàn: {design.margin ?? 8}</Label>
+          <Label className="tabular-nums">Lề an toàn: {design.margin ?? 8}</Label>
           <input
             type="range"
             min="0"

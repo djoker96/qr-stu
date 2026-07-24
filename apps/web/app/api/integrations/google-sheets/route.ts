@@ -1,5 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { requireMembership } from "@/lib/workspace-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -11,12 +14,21 @@ export const runtime = "nodejs";
  * Stores workspace/conn in state cookie, redirects to Google.
  */
 export async function GET(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const url = new URL(req.url);
   const workspaceId = url.searchParams.get("workspaceId");
   const connId = url.searchParams.get("connId");
 
   if (!workspaceId || !connId) {
     return new Response("Missing workspaceId and connId", { status: 400 });
+  }
+
+  try {
+    await requireMembership(user.id, workspaceId, "qr:write");
+  } catch {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -33,7 +45,13 @@ export async function GET(req: Request) {
 
   // Store connect info in state cookie
   const jar = await cookies();
-  jar.set("qr_gsheets_state", JSON.stringify({ state, workspaceId, connId }), {
+  jar.set("qr_gsheets_state", JSON.stringify({
+    state,
+    workspaceId,
+    connId,
+    userId: user.id,
+    sessionId: user.sessionId,
+  }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -52,5 +70,5 @@ export async function GET(req: Request) {
     state,
   });
 
-  redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  return redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
 }

@@ -18,7 +18,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   try {
     const db = getDb();
-    const patch: any = {};
+    const patch: { label?: string; config?: Record<string, unknown>; status?: string } = {};
     if (body.label) patch.label = body.label;
     if (body.webhookUrl) patch.config = { webhookUrl: body.webhookUrl };
     if (body.status) patch.status = body.status;

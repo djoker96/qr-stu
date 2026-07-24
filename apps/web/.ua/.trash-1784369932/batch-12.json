@@ -1,0 +1,59 @@
+{
+  "nodes": [
+    {
+      "id": "file:playwright.config.ts",
+      "type": "file",
+      "name": "playwright.config.ts",
+      "filePath": "playwright.config.ts",
+      "summary": "Cấu hình Playwright cho bộ kiểm thử e2e: chỉ định thư mục test (./e2e), baseURL mặc định, trình duyệt Chrome và chế độ lưu vết (trace) khi test thất bại.",
+      "tags": ["test", "e2e", "configuration", "playwright"],
+      "complexity": "simple",
+      "languageNotes": "Dùng defineConfig của Playwright để có type-safety khi khai báo cấu hình test."
+    },
+    {
+      "id": "file:postcss.config.mjs",
+      "type": "file",
+      "name": "postcss.config.mjs",
+      "filePath": "postcss.config.mjs",
+      "summary": "Cấu hình PostCSS bật plugin @tailwindcss/postcss để xử lý và biên dịch stylesheet Tailwind của ứng dụng.",
+      "tags": ["configuration", "css", "build-system", "tailwind"],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:proxy.ts",
+      "type": "file",
+      "name": "proxy.ts",
+      "filePath": "proxy.ts",
+      "summary": "Hàm middleware xử lý request cấp ứng dụng: chặn các request API không an toàn (non-GET/HEAD/OPTIONS) có origin không hợp lệ để chống tấn công cross-site, đồng thời gắn header x-pathname vào mọi request trước khi chuyển tiếp.",
+      "tags": ["middleware", "security", "api-handler", "validation"],
+      "complexity": "simple",
+      "languageNotes": "Kiểm tra origin dựa trên cả header sec-fetch-site lẫn danh sách allowedOrigins suy ra từ NEXT_PUBLIC_APP_URL/PUBLIC_APP_URL, giúp middleware.ts tái sử dụng logic này (được import trong middleware.test.ts)."
+    },
+    {
+      "id": "function:proxy.ts:proxy",
+      "type": "function",
+      "name": "proxy",
+      "filePath": "proxy.ts",
+      "lineRange": [4, 25],
+      "summary": "Xác thực origin của các request API có method không an toàn để ngăn chặn cross-site request, sau đó gắn header x-pathname vào request gốc trước khi cho phép đi tiếp qua NextResponse.next().",
+      "tags": ["middleware", "security", "validation", "api-handler"],
+      "complexity": "moderate"
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:proxy.ts",
+      "target": "function:proxy.ts:proxy",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1.0
+    },
+    {
+      "source": "file:proxy.ts",
+      "target": "function:proxy.ts:proxy",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    }
+  ]
+}

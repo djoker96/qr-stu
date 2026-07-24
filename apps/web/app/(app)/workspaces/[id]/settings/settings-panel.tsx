@@ -19,7 +19,6 @@ import {
   ChevronRight,
   Upload,
   X,
-  Key as KeyIcon,
   AlertCircle,
   Palette,
   Globe,
@@ -56,13 +55,6 @@ interface Props {
   workspaceName: string;
   workspaceLogoUrl: string | null;
   isOwner: boolean;
-  myRole: string;
-  user: {
-    id: string;
-    email: string;
-    name: string | null;
-    emailVerifiedAt: string | null;
-  };
   sessions: Session[];
 }
 
@@ -86,10 +78,6 @@ function guessDevice(ua: string | null): { icon: typeof Monitor; label: string }
   if (u.includes("iphone") || u.includes("android") || u.includes("mobile"))
     return { icon: Smartphone, label: ua.slice(0, 60) };
   return { icon: Monitor, label: ua.slice(0, 60) };
-}
-
-function maskKey(key: string) {
-  return key.slice(0, 8) + "•".repeat(24) + key.slice(-4);
 }
 
 /* ─── toggle switch ─── */
@@ -408,11 +396,9 @@ function WorkspaceSection({
 function SecuritySection({
   sessions: initSessions,
   onToast,
-  workspaceId,
 }: {
   sessions: Session[];
   onToast: (m: string) => void;
-  workspaceId: string;
 }) {
   const [sessions, setSessions] = useState(initSessions);
 
@@ -1557,8 +1543,6 @@ export default function SettingsPanel({
   workspaceName,
   workspaceLogoUrl,
   isOwner,
-  myRole: _myRole,
-  user,
   sessions,
 }: Props) {
   const [tab, setTab] = useState<Tab>("workspace");
@@ -1631,7 +1615,6 @@ export default function SettingsPanel({
             <SecuritySection
               sessions={sessions}
               onToast={toast.show}
-              workspaceId={workspaceId}
             />
             <SsoSection workspaceId={workspaceId} onToast={toast.show} />
           </div>

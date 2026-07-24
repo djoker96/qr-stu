@@ -68,10 +68,8 @@ function keyFrom(workspaceId: string, fileId: string, ext: string): string {
 
 // ─── Local filesystem implementation ─────────────────────────
 
-const UPLOADS_ROOT = process.env.UPLOADS_PATH ?? join(process.cwd(), "uploads");
-
 function localPath(storageKey: string): string {
-  return join(UPLOADS_ROOT, storageKey);
+  return join(process.cwd(), "uploads", storageKey);
 }
 
 export function createLocalStorage(): FileStorage {
@@ -83,7 +81,7 @@ export function createLocalStorage(): FileStorage {
       const fullPath = localPath(storageKey);
 
       // Ensure directory exists
-      await mkdir(join(UPLOADS_ROOT, workspaceId), { recursive: true });
+      await mkdir(join(process.cwd(), "uploads", workspaceId), { recursive: true });
       await writeFile(fullPath, buffer);
 
       return {
@@ -315,6 +313,8 @@ export function getStorage(): FileStorage {
   const s3Config = getS3ConfigFromEnv();
   if (s3Config) {
     _storage = createS3Storage(s3Config);
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error("S3-compatible storage required in production");
   } else {
     _storage = createLocalStorage();
   }

@@ -1,9 +1,7 @@
-import { NoopCacheSync, type CacheSync } from "@qr/qr-core";
+import { createCacheSyncFromEnv, type CacheSync } from "@qr/qr-core";
 
-// Cache edge: Noop ở MVP (KV thật = 8F deploy concern, như CacheSync redirect).
-// TODO: impl CfKvCacheSync gọi CF KV REST API khi nối edge thật.
 export function getQrCache(): CacheSync {
-  return new NoopCacheSync();
+  return createCacheSyncFromEnv();
 }
 
 // Map lỗi domain qr-core → HTTP status.

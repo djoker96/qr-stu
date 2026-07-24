@@ -51,6 +51,7 @@ function fakeStore(): RateStore {
 
 let userId: string;
 const PASS = "longenough-pass";
+const CHALLENGE_SECRET = "test-auth-secret-that-is-long-enough";
 
 beforeEach(async () => {
   if (!HAS_DB) return;
@@ -98,8 +99,8 @@ d("profile + session mgmt + login history (Task 12)", () => {
   });
 
   test("getLoginHistory trả lịch sử mới nhất trước", async () => {
-    await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore() });
-    await loginWithPassword(db, { email: "u@x.vn", password: "sai" }, { store: fakeStore() });
+    await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
+    await loginWithPassword(db, { email: "u@x.vn", password: "sai" }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     const hist = await getLoginHistory(db, userId);
     expect(hist.length).toBe(2);
   });
@@ -130,13 +131,13 @@ d("delete account (soft + export, Task 13)", () => {
 
   test("user đã deleted → login bị chặn", async () => {
     await deleteAccount(db, userId, PASS);
-    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore() });
+    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("invalid");
   });
 
   test("exportAccountData gồm history + đếm session", async () => {
     await createSession(db, userId);
-    await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore() });
+    await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     const exp = await exportAccountData(db, userId);
     expect(exp.sessions).toBeGreaterThanOrEqual(1);
     expect(exp.loginHistory.length).toBeGreaterThanOrEqual(1);

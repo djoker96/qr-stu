@@ -11,10 +11,6 @@ import {
   CalendarClock,
   Check,
   Download,
-  Plus,
-  MoreHorizontal,
-  CreditCard,
-  Wallet,
   X,
   AlertTriangle,
   Zap,
@@ -311,13 +307,6 @@ function PlanCard({
   );
 }
 
-/* ─── main component ─── */
-const GATEWAY_OPTIONS = [
-  { id: "vnpay", label: "VNPay", icon: <CreditCard className="size-4" /> },
-  { id: "momo", label: "MoMo", icon: <Wallet className="size-4" /> },
-  { id: "bank", label: "Chuyển khoản", icon: <CreditCard className="size-4" /> },
-];
-
 export default function BillingPanel({
   workspaceId,
   tier,
@@ -376,7 +365,7 @@ export default function BillingPanel({
       }
     }, 3000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [checkout?.checkoutResult?.sessionId]);
+  }, [checkout?.checkoutResult?.sessionId, router]);
 
   // Tạo checkout session qua /api/checkout
   async function createCheckoutSession(newTier: Tier) {

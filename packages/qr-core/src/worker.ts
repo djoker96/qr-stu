@@ -14,7 +14,7 @@
  */
 
 import { getDb } from "@qr/db";
-import { NoopCacheSync } from "./cache.ts";
+import { createCacheSyncFromEnv, type CacheSync } from "./cache.ts";
 import { pickJob, processJob } from "./job.ts";
 
 const POLL_INTERVAL = parseInt(process.env.WORKER_POLL_INTERVAL_MS ?? "2000", 10);
@@ -36,7 +36,7 @@ export async function startWorker(): Promise<void> {
   console.log(`[worker] started (poll=${POLL_INTERVAL}ms, concurrency=${CONCURRENCY})`);
 
   const db = getDb();
-  const cache = new NoopCacheSync();
+  const cache = createCacheSyncFromEnv();
 
   while (running) {
     try {
@@ -64,7 +64,7 @@ export function stopWorker(): void {
  */
 async function tick(
   db: ReturnType<typeof getDb>,
-  cache: NoopCacheSync,
+  cache: CacheSync,
 ): Promise<void> {
   const job = await pickJob(db);
   if (!job) return; // no pending jobs

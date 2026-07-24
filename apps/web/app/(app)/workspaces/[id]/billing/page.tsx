@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { and, count, desc, eq, lt, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { getLimits, PLANS, getGateway, ingestWebhook, type Tier, type WebhookEvent } from "@qr/billing-core";
+import { getLimits, PLANS, type Tier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import dynamicImport from "next/dynamic";
 
@@ -33,7 +33,7 @@ export default async function BillingPage({
   const now = new Date();
   const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-  const [sub, ws, usage, qrCounts, memberCount, recentSessions, invoiceRows] =
+  const [sub, usage, qrCounts, memberCount, recentSessions, invoiceRows] =
     await Promise.all([
       db
         .select({
@@ -44,12 +44,6 @@ export default async function BillingPage({
         })
         .from(schema.subscriptions)
         .where(eq(schema.subscriptions.workspaceId, id))
-        .limit(1),
-
-      db
-        .select({ name: schema.workspaces.name })
-        .from(schema.workspaces)
-        .where(eq(schema.workspaces.id, id))
         .limit(1),
 
       db
@@ -173,45 +167,6 @@ export default async function BillingPage({
     planName: r.planTier ? TIER_NAMES[r.planTier as Tier] : "—",
     paid: r.payStatus === "success",
   }));
-
-  // Lazy reconciliation: check pending sessions expired (có thể đã paid nhưng webhook chậm/tắc)
-  // Fire-and-forget, không block render.
-  (async () => {
-    try {
-      const stale = await db
-        .select({ id: schema.paymentSessions.id, gateway: schema.paymentSessions.gateway, amount: schema.paymentSessions.amount })
-        .from(schema.paymentSessions)
-        .where(
-          and(
-            eq(schema.paymentSessions.workspaceId, id),
-            eq(schema.paymentSessions.status, "pending"),
-            lt(schema.paymentSessions.expiresAt, now),
-          ),
-        );
-      for (const s of stale) {
-        try {
-          const adapter = getGateway(s.gateway);
-          const result = await adapter.checkStatus(s.id);
-          if (result.status === "paid") {
-            // Tạo webhook event giả để ingest (chạy cùng logic webhook thật)
-            const event: WebhookEvent = {
-              gateway: s.gateway,
-              eventId: `lazy-${s.id}-${Date.now()}`,
-              orderId: s.id,
-              amount: s.amount,
-              success: true,
-              raw: { lazy: true },
-            };
-            await ingestWebhook(db, event);
-          }
-        } catch {
-          // skip individual failures
-        }
-      }
-    } catch {
-      // fire-and-forget — không block render
-    }
-  })();
 
   return (
     <div className="flex flex-col gap-5 p-6 max-w-275 w-full">

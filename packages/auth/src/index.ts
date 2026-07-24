@@ -6,6 +6,7 @@ export * from "./email.ts";
 export * from "./turnstile.ts";
 export * from "./register.ts";
 export * from "./login.ts";
+export * from "./two-factor-challenge.ts";
 export * from "./reset.ts";
 export * from "./magic-link.ts";
 export * from "./totp.ts";

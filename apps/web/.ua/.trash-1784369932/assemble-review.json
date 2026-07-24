@@ -1,0 +1,17 @@
+{
+  "fixedSectionOk": true,
+  "nodesRecovered": 0,
+  "edgesRestored": 0,
+  "crossBatchEdgesAdded": 0,
+  "typesRemapped": 0,
+  "complexityRemapped": 0,
+  "notes": [
+    "Merge was lossless: input 563 nodes / 1379 edges == output 563 nodes / 1379 edges, so no drops occurred.",
+    "No nodes with missing id, no unknown node types (only function/file/class/config, all valid), no unknown complexity values (only simple/moderate/complex) — nothing for step 2 to recover or remap.",
+    "All 563 node ids unique, all 1379 edges unique on (source,target,type), no dangling edges, no self-loops, no empty required fields (id/type/filePath/summary/tags/complexity).",
+    "Cross-checked all 359 importMap entries against assembled-graph.json: every (source file, target file) pair already has a corresponding imports edge, and the graph's 359 imports edges match the importMap 1:1 with zero missing and zero extra — the reported '0 recovered' from the merge script is correct, not a gap.",
+    "The two known incidental metadata nodes (file:.ua/.understandignore, config:.ua/config.json) are present and well-formed as noted in the dispatch — no action taken per instructions.",
+    "Complexity distribution (306 simple / 201 moderate / 56 complex) is not skewed toward a single value — no flag needed.",
+    "No ID-correction volume data was present in the report to sanity-check for the >30% threshold, but direct inspection shows all ids already match a valid <type>:<filePath>[:<name>] convention with correct prefixes."
+  ]
+}

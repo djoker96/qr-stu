@@ -18,6 +18,7 @@ import { hasFeature, getLimits } from "@qr/billing-core";
 // ─── Constants ──────────────────────────────────────────────
 
 const VERIFICATION_TOKEN_PREFIX = "qr-domain-verify=";
+const DEV_VERIFICATION_SECRET = "domain-verify-dev-secret";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -59,7 +60,15 @@ export class DomainNotConfiguredError extends Error {
  * Format: qr-domain-verify=<sha256(workspaceId + secret)[:16]>
  */
 export function generateVerificationToken(workspaceId: string): string {
-  const secret = process.env.DOMAIN_VERIFICATION_SECRET ?? "domain-verify-dev-secret";
+  const configured = process.env.DOMAIN_VERIFICATION_SECRET;
+  const valid = configured && configured.length >= 32 &&
+    configured !== DEV_VERIFICATION_SECRET && configured !== "change-me";
+  if (!valid && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "DOMAIN_VERIFICATION_SECRET must be a non-default value of at least 32 characters in production",
+    );
+  }
+  const secret = valid ? configured : DEV_VERIFICATION_SECRET;
   const hash = createHash("sha256")
     .update(`${workspaceId}:${secret}`)
     .digest("hex")

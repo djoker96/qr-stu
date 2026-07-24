@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { eq, and } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { and, eq, count } from "drizzle-orm";
+import { getDb, schema, type RuleCondition } from "@qr/db";
 import {
   createRule,
   listRules,
@@ -33,7 +33,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   try {
     const db = getDb();
-    const rules = await listRules(db, qrId);
+    const rules = await listRules(db, id, qrId);
     return NextResponse.json({ rules });
   } catch (e) {
     const m = ruleErrorStatus(e);
@@ -76,15 +76,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   try {
     const db = getDb();
-    const rule = await createRule(db, {
+    const rule = await createRule(db, id, {
       qrId,
-      conditions: body.conditions as any,
+      conditions: body.conditions as RuleCondition,
       destination: body.destination,
       priority: body.priority,
     });
 
     // Rebuild KV cache with updated rules
-    await refreshRulesInCache(db, qrId);
+    await refreshRulesInCache(db, id, qrId);
 
     return NextResponse.json({ rule }, { status: 201 });
   } catch (e) {
@@ -99,6 +99,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
  */
 async function refreshRulesInCache(
   db: ReturnType<typeof getDb>,
+  workspaceId: string,
   qrId: string,
 ): Promise<void> {
   try {
@@ -112,13 +113,20 @@ async function refreshRulesInCache(
     const dest = await currentDestination(db, qrId);
     if (!dest) return;
 
-    const rules = await listRules(db, qrId);
+    const rules = await listRules(db, workspaceId, qrId);
     const cachedRules = rulesToCached(rules);
+    const [scans] = await db
+      .select({ count: count() })
+      .from(schema.qrScanEvents)
+      .where(and(
+        eq(schema.qrScanEvents.qrId, qrId),
+        eq(schema.qrScanEvents.isBot, false),
+      ));
 
     const cache = getQrCache();
     await cache.put(
       qr.slug,
-      buildCachePayload(qr, dest, cachedRules),
+      buildCachePayload({ ...qr, scanCount: scans?.count ?? 0 }, dest, cachedRules),
     );
   } catch {
     // Silent fail — cache refresh is best-effort

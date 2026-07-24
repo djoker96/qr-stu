@@ -42,7 +42,7 @@ export default function AppSidebar(props: SidebarProps) {
     { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
     { href: ws ? `/workspaces/${ws}/qr` : "/workspaces", label: "Mã QR", icon: QrCode },
     { href: ws ? `/workspaces/${ws}/campaigns` : "#", label: "Chiến dịch", icon: Flag },
-    { href: "#", label: "Tạo hàng loạt", icon: Layers },
+    { href: ws ? `/workspaces/${ws}/qr/bulk` : "#", label: "Tạo hàng loạt", icon: Layers },
     { href: ws ? `/workspaces/${ws}/analytics` : "#", label: "Phân tích", icon: BarChart3 },
   ];
   const account = [

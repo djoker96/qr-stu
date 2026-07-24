@@ -14,6 +14,7 @@ export interface CachedQrPayload {
   fallback?: string;
   expiresAt?: string; // ISO
   scanLimit?: number;
+  scanCount?: number;
   passwordHash?: string;
   passwordSalt?: string;
   rules?: Array<{
@@ -30,7 +31,7 @@ export interface CacheSync {
 
 // Build payload từ qr row + destination hiện hành.
 export function buildCachePayload(
-  qr: QrRow,
+  qr: QrRow & { scanCount?: number },
   destination: string,
   rules?: Array<{ conditions: RuleCondition; destination: string }>,
 ): CachedQrPayload {
@@ -43,6 +44,7 @@ export function buildCachePayload(
   if (qr.fallbackUrl) payload.fallback = qr.fallbackUrl;
   if (qr.expiresAt) payload.expiresAt = qr.expiresAt.toISOString();
   if (qr.scanLimit != null) payload.scanLimit = qr.scanLimit;
+  if (qr.scanCount != null) payload.scanCount = qr.scanCount;
   if (qr.passwordHash && qr.passwordSalt) {
     payload.passwordHash = qr.passwordHash;
     payload.passwordSalt = qr.passwordSalt;
@@ -55,4 +57,55 @@ export function buildCachePayload(
 export class NoopCacheSync implements CacheSync {
   async put(): Promise<void> {}
   async invalidate(): Promise<void> {}
+}
+
+export class CloudflareKvCacheSync implements CacheSync {
+  constructor(
+    private readonly accountId: string,
+    private readonly namespaceId: string,
+    private readonly apiToken: string,
+    private readonly fetcher: typeof fetch = fetch,
+  ) {}
+
+  async put(slug: string, qr: CachedQrPayload): Promise<void> {
+    await this.request("PUT", slug, JSON.stringify(qr));
+  }
+
+  async invalidate(slug: string): Promise<void> {
+    await this.request("DELETE", slug);
+  }
+
+  private async request(method: "PUT" | "DELETE", slug: string, body?: string): Promise<void> {
+    const response = await this.fetcher(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.accountId)}/storage/kv/namespaces/${encodeURIComponent(this.namespaceId)}/values/${encodeURIComponent(slug)}`,
+      {
+        method,
+        headers: {
+          authorization: `Bearer ${this.apiToken}`,
+          ...(body ? { "content-type": "application/json" } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Cloudflare KV request failed (${response.status})`);
+    }
+  }
+}
+
+export function createCacheSyncFromEnv(
+  env: Record<string, string | undefined> = process.env,
+  fetcher: typeof fetch = fetch,
+): CacheSync {
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+  const namespaceId = env.CLOUDFLARE_KV_NAMESPACE_ID;
+  const apiToken = env.CLOUDFLARE_API_TOKEN;
+  if (accountId && namespaceId && apiToken) {
+    return new CloudflareKvCacheSync(accountId, namespaceId, apiToken, fetcher);
+  }
+  if (env.NODE_ENV === "production" || accountId || namespaceId || apiToken) {
+    throw new Error("Cloudflare KV cache credentials are incomplete");
+  }
+  return new NoopCacheSync();
 }

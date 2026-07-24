@@ -1,0 +1,283 @@
+{
+  "nodes": [
+    {
+      "id": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "type": "file",
+      "name": "analytics-view.tsx",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "summary": "Client Component hiển thị dashboard phân tích (analytics) chi tiết cho workspace: biểu đồ theo thời gian, phân bố hệ điều hành, bản đồ địa lý, bảng dữ liệu theo quốc gia và danh sách QR liên quan.",
+      "tags": ["analytics", "client-component", "dashboard", "charts"],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:Trend",
+      "type": "function",
+      "name": "Trend",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [34, 51],
+      "summary": "Component hiển thị xu hướng tăng/giảm của một chỉ số phân tích kèm icon mũi tên.",
+      "tags": ["component", "utility", "analytics"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:StatCard",
+      "type": "function",
+      "name": "StatCard",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [64, 92],
+      "summary": "Component thẻ hiển thị một chỉ số thống kê phân tích kèm xu hướng thay đổi.",
+      "tags": ["component", "analytics", "ui"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AreaChart",
+      "type": "function",
+      "name": "AreaChart",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [103, 183],
+      "summary": "Component vẽ biểu đồ vùng (area chart) SVG tùy chỉnh hiển thị lượt quét theo thời gian.",
+      "tags": ["chart", "component", "analytics", "svg"],
+      "complexity": "moderate",
+      "languageNotes": "Đây là component nội bộ tự vẽ SVG, khác với component components/AreaChart.tsx dùng chung trong dự án — trùng tên nhưng không liên quan."
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:DonutChart",
+      "type": "function",
+      "name": "DonutChart",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [186, 239],
+      "summary": "Component vẽ biểu đồ donut SVG hiển thị tỷ lệ phân bổ dữ liệu, ví dụ loại thiết bị.",
+      "tags": ["chart", "component", "analytics", "svg"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:OsRows",
+      "type": "function",
+      "name": "OsRows",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [242, 266],
+      "summary": "Component hiển thị danh sách hàng thống kê theo hệ điều hành của lượt quét.",
+      "tags": ["component", "analytics", "table"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:HourChart",
+      "type": "function",
+      "name": "HourChart",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [269, 298],
+      "summary": "Component biểu đồ cột hiển thị lượt quét theo giờ trong ngày.",
+      "tags": ["chart", "component", "analytics"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:GeoTable",
+      "type": "function",
+      "name": "GeoTable",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [301, 335],
+      "summary": "Component bảng hiển thị số liệu phân tích theo quốc gia/khu vực địa lý.",
+      "tags": ["component", "analytics", "table"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:MapBox",
+      "type": "function",
+      "name": "MapBox",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [338, 390],
+      "summary": "Component hiển thị bản đồ trực quan hóa vị trí địa lý của các lượt quét.",
+      "tags": ["component", "analytics", "map"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:QrChip",
+      "type": "function",
+      "name": "QrChip",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [393, 415],
+      "summary": "Component chip hiển thị thông tin ngắn gọn của một mã QR trong danh sách phân tích.",
+      "tags": ["component", "analytics", "qr-code", "ui"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AnalyticsView",
+      "type": "function",
+      "name": "AnalyticsView",
+      "filePath": "app/(app)/workspaces/[id]/analytics/analytics-view.tsx",
+      "lineRange": [418, 745],
+      "summary": "Component chính tổng hợp toàn bộ giao diện phân tích của workspace, lấy dữ liệu phân tích và render các biểu đồ, bảng con.",
+      "tags": ["component", "analytics", "dashboard", "client-component"],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx",
+      "type": "file",
+      "name": "billing-panel.tsx",
+      "filePath": "app/(app)/workspaces/[id]/billing/billing-panel.tsx",
+      "summary": "Client Component quản lý billing của một workspace cụ thể: hiển thị gói cước hiện tại, mức sử dụng và cho phép nâng cấp/hạ cấp/hủy gói.",
+      "tags": ["billing", "client-component", "workspace", "usage"],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:UsageBar",
+      "type": "function",
+      "name": "UsageBar",
+      "filePath": "app/(app)/workspaces/[id]/billing/billing-panel.tsx",
+      "lineRange": [157, 201],
+      "summary": "Component thanh hiển thị mức sử dụng (usage) so với hạn mức của gói cước.",
+      "tags": ["component", "billing", "ui"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:PlanCard",
+      "type": "function",
+      "name": "PlanCard",
+      "filePath": "app/(app)/workspaces/[id]/billing/billing-panel.tsx",
+      "lineRange": [204, 308],
+      "summary": "Component thẻ hiển thị thông tin một gói cước (plan) kèm nút chọn/nâng cấp.",
+      "tags": ["component", "billing", "plan"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:BillingPanel",
+      "type": "function",
+      "name": "BillingPanel",
+      "filePath": "app/(app)/workspaces/[id]/billing/billing-panel.tsx",
+      "lineRange": [310, 1085],
+      "summary": "Component chính quản lý toàn bộ giao diện billing của workspace, gồm gói hiện tại, mức sử dụng, danh sách gói và xử lý nâng cấp/hạ cấp/hủy gói.",
+      "tags": ["component", "billing", "workspace", "client-component"],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx",
+      "type": "file",
+      "name": "detail-client.tsx",
+      "filePath": "app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx",
+      "summary": "Client Component hiển thị chi tiết một chiến dịch (campaign) A/B testing, gồm biểu đồ mini và các chỉ số hiệu suất theo biến thể.",
+      "tags": ["campaigns", "client-component", "ab-testing", "analytics"],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx:MiniChart",
+      "type": "function",
+      "name": "MiniChart",
+      "filePath": "app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx",
+      "lineRange": [52, 163],
+      "summary": "Component biểu đồ nhỏ (mini chart) hiển thị dữ liệu theo thời gian cho một biến thể chiến dịch.",
+      "tags": ["chart", "component", "campaigns"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx:CampaignDetailClient",
+      "type": "function",
+      "name": "CampaignDetailClient",
+      "filePath": "app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx",
+      "lineRange": [174, 749],
+      "summary": "Component chính hiển thị chi tiết chiến dịch A/B testing, gồm thông tin biến thể, thống kê hiệu suất và biểu đồ so sánh.",
+      "tags": ["component", "campaigns", "ab-testing", "client-component"],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx",
+      "type": "file",
+      "name": "campaigns-client.tsx",
+      "filePath": "app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx",
+      "summary": "Client Component hiển thị danh sách chiến dịch (campaign) của workspace dạng bảng.",
+      "tags": ["campaigns", "client-component", "table"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx:CampaignsClient",
+      "type": "function",
+      "name": "CampaignsClient",
+      "filePath": "app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx",
+      "lineRange": [22, 135],
+      "summary": "Component chính hiển thị và quản lý danh sách chiến dịch của workspace.",
+      "tags": ["component", "campaigns"],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/(app)/workspaces/[id]/members.tsx",
+      "type": "file",
+      "name": "members.tsx",
+      "filePath": "app/(app)/workspaces/[id]/members.tsx",
+      "summary": "Client Component quản lý thành viên (members) của workspace: mời, đổi vai trò, xóa thành viên và hiển thị trạng thái lời mời.",
+      "tags": ["members", "client-component", "workspace", "roles"],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/members.tsx:fmtDatetime",
+      "type": "function",
+      "name": "fmtDatetime",
+      "filePath": "app/(app)/workspaces/[id]/members.tsx",
+      "lineRange": [104, 113],
+      "summary": "Hàm định dạng ngày giờ hiển thị cho danh sách thành viên.",
+      "tags": ["utility", "formatting"],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/(app)/workspaces/[id]/members.tsx:MembersPanel",
+      "type": "function",
+      "name": "MembersPanel",
+      "filePath": "app/(app)/workspaces/[id]/members.tsx",
+      "lineRange": [133, 669],
+      "summary": "Component chính quản lý danh sách thành viên workspace, hỗ trợ mời thành viên mới, đổi vai trò, xóa thành viên và hiển thị trạng thái lời mời.",
+      "tags": ["component", "members", "workspace", "client-component"],
+      "complexity": "complex"
+    }
+  ],
+  "edges": [
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:Trend", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:StatCard", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AreaChart", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:DonutChart", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:OsRows", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:HourChart", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:GeoTable", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:MapBox", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:QrChip", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AnalyticsView", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AnalyticsView", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "file:components/ui/table.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "file:lib/analytics.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/analytics/analytics-view.tsx", "target": "file:lib/utils.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "function:app/(app)/workspaces/[id]/analytics/analytics-view.tsx:AnalyticsView", "target": "function:lib/analytics.ts:getWorkspaceAnalytics", "type": "calls", "direction": "forward", "weight": 0.8 },
+
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:UsageBar", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:PlanCard", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:BillingPanel", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "function:app/(app)/workspaces/[id]/billing/billing-panel.tsx:BillingPanel", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "file:components/ui/badge.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "file:components/ui/table.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/billing/billing-panel.tsx", "target": "file:lib/utils.ts", "type": "imports", "direction": "forward", "weight": 0.7 },
+
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "function:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx:MiniChart", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "function:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx:CampaignDetailClient", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "function:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx:CampaignDetailClient", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "file:components/ui/badge.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/[campaignId]/detail-client.tsx", "target": "file:components/ui/table.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "function:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx:CampaignsClient", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "function:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx:CampaignsClient", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "file:components/ui/badge.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/campaigns/campaigns-client.tsx", "target": "file:components/ui/table.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "function:app/(app)/workspaces/[id]/members.tsx:fmtDatetime", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "function:app/(app)/workspaces/[id]/members.tsx:MembersPanel", "type": "contains", "direction": "forward", "weight": 1.0 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "function:app/(app)/workspaces/[id]/members.tsx:MembersPanel", "type": "exports", "direction": "forward", "weight": 0.8 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:components/ui/badge.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:components/ui/button.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:components/ui/card.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:components/ui/input.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:components/ui/table.tsx", "type": "imports", "direction": "forward", "weight": 0.7 },
+    { "source": "file:app/(app)/workspaces/[id]/members.tsx", "target": "file:lib/utils.ts", "type": "imports", "direction": "forward", "weight": 0.7 }
+  ]
+}

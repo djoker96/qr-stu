@@ -49,14 +49,13 @@ afterAll(async () => {
 });
 
 d("bulk actions (Task 8)", () => {
-  test("bulkDelete: dynamic active→archive, static→hard-delete", async () => {
+  test("bulkDelete xoá vĩnh viễn cả dynamic và static", async () => {
     const cache = new SpyCache();
     const dyn = await createDynamic(db, cache, { workspaceId: wsA, name: "D", destination: "https://x.vn" });
     const stat = await createStatic(db, { workspaceId: wsA, name: "S", contentType: "text", content: { text: "x" } });
     const r = await bulkDelete(db, cache, wsA, [dyn.id, stat.id]);
     expect(r.affected).toBe(2);
-    // dynamic vẫn còn (archived), static bị xóa
-    expect((await getQr(db, wsA, dyn.id)).status).toBe("archived");
+    expect(getQr(db, wsA, dyn.id)).rejects.toThrow(QrNotFoundError);
     expect(getQr(db, wsA, stat.id)).rejects.toThrow(QrNotFoundError);
   });
 

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDb } from "@qr/db";
 import { updateConnection } from "@qr/qr-core";
+import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { requireMembership } from "@/lib/workspace-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -12,6 +14,9 @@ export const runtime = "nodejs";
  * Exchanges code for tokens, stores in integration config.
  */
 export async function GET(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
@@ -27,7 +32,13 @@ export async function GET(req: Request) {
 
   // Validate CSRF state
   const jar = await cookies();
-  let connectInfo: { state: string; workspaceId: string; connId: string } | null = null;
+  let connectInfo: {
+    state: string;
+    workspaceId: string;
+    connId: string;
+    userId: string;
+    sessionId: string;
+  } | null = null;
   try {
     connectInfo = JSON.parse(jar.get("qr_gsheets_state")?.value ?? "null");
   } catch {}
@@ -35,6 +46,14 @@ export async function GET(req: Request) {
 
   if (!connectInfo || connectInfo.state !== state) {
     return new Response("Invalid state (CSRF)", { status: 400 });
+  }
+  if (connectInfo.userId !== user.id || connectInfo.sessionId !== user.sessionId) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  try {
+    await requireMembership(user.id, connectInfo.workspaceId, "qr:write");
+  } catch {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID;

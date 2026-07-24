@@ -77,17 +77,36 @@ describe("rowsToXlsx", () => {
 });
 
 describe("periodToDates", () => {
-  it("period=7 → 7 ngày trước đến hôm nay", () => {
+  it("period=7 → gồm hôm nay và 6 ngày trước", () => {
     const now = new Date("2026-06-18T00:00:00Z");
     const { from, to } = periodToDates("7", now);
-    expect(from?.toISOString().slice(0, 10)).toBe("2026-06-11");
-    expect(to).toBeUndefined();
+    expect(from?.toISOString().slice(0, 10)).toBe("2026-06-12");
+    expect(to?.toISOString().slice(0, 10)).toBe("2026-06-19");
   });
 
-  it("period=30 → 30 ngày trước", () => {
+  it("period=30 → gồm hôm nay và 29 ngày trước", () => {
     const now = new Date("2026-06-18T00:00:00Z");
-    const { from } = periodToDates("30", now);
-    expect(from?.toISOString().slice(0, 10)).toBe("2026-05-19");
+    const { from, to } = periodToDates("30", now);
+    expect(from?.toISOString().slice(0, 10)).toBe("2026-05-20");
+    expect(to?.toISOString().slice(0, 10)).toBe("2026-06-19");
+  });
+
+  it("period=1 → chỉ lấy trọn ngày hôm qua", () => {
+    const now = new Date("2026-06-18T15:30:00Z");
+    const { from, to } = periodToDates("1", now);
+    expect(from?.toISOString()).toBe("2026-06-17T00:00:00.000Z");
+    expect(to?.toISOString()).toBe("2026-06-18T00:00:00.000Z");
+  });
+
+  it("period=custom → bao gồm cả ngày kết thúc", () => {
+    const { from, to } = periodToDates(
+      "custom",
+      new Date("2026-06-18T00:00:00Z"),
+      "2026-06-03",
+      "2026-06-09",
+    );
+    expect(from?.toISOString()).toBe("2026-06-03T00:00:00.000Z");
+    expect(to?.toISOString()).toBe("2026-06-10T00:00:00.000Z");
   });
 
   it("period=all → không có from/to", () => {

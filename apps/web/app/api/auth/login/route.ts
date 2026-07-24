@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import { loginWithPassword } from "@qr/auth";
-import { getRateStore, requestContext } from "@/lib/auth/deps.ts";
+import { getAuthSecret, getRateStore, requestContext } from "@/lib/auth/deps.ts";
 import { setSessionCookie } from "@/lib/auth/cookie.ts";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const r = await loginWithPassword(
     getDb(),
     { email: body.email, password: body.password, ctx },
-    { store: getRateStore() },
+    { store: getRateStore(), challengeSecret: getAuthSecret() },
   );
 
   if (r.status === "ok") {
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ status: "ok" });
   }
   if (r.status === "needs_2fa") {
-    return NextResponse.json({ status: "needs_2fa", userId: r.userId });
+    return NextResponse.json({ status: "needs_2fa", challenge: r.challenge });
   }
   if (r.status === "rate_limited") {
     return NextResponse.json({ status: "rate_limited", retryAfterMs: r.retryAfterMs }, { status: 429 });

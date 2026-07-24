@@ -50,6 +50,7 @@ function fakeStore(): RateStore {
 
 let userId: string;
 const PASS = "longenough-pass";
+const CHALLENGE_SECRET = "test-auth-secret-that-is-long-enough";
 
 beforeEach(async () => {
   if (!HAS_DB) return;
@@ -66,7 +67,7 @@ afterAll(async () => {
 
 d("login (password) + 2FA gate", () => {
   test("correct password → session + history success", async () => {
-    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore() });
+    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("ok");
     if (r.status === "ok") {
       expect(await validateSession(db, r.session.token)).not.toBeNull();
@@ -76,14 +77,14 @@ d("login (password) + 2FA gate", () => {
   });
 
   test("wrong password → invalid + history failure", async () => {
-    const r = await loginWithPassword(db, { email: "u@x.vn", password: "nope" }, { store: fakeStore() });
+    const r = await loginWithPassword(db, { email: "u@x.vn", password: "nope" }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("invalid");
     const hist = await db.select().from(schema.loginHistory);
     expect(hist.some((h) => !h.success)).toBe(true);
   });
 
   test("unknown email → invalid (uniform, no history leak)", async () => {
-    const r = await loginWithPassword(db, { email: "ghost@x.vn", password: "whatever" }, { store: fakeStore() });
+    const r = await loginWithPassword(db, { email: "ghost@x.vn", password: "whatever" }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("invalid");
   });
 
@@ -91,7 +92,7 @@ d("login (password) + 2FA gate", () => {
     const store = fakeStore();
     let last;
     for (let i = 0; i < LOGIN_MAX_ATTEMPTS + 1; i++) {
-      last = await loginWithPassword(db, { email: "u@x.vn", password: "bad" }, { store });
+      last = await loginWithPassword(db, { email: "u@x.vn", password: "bad" }, { store, challengeSecret: CHALLENGE_SECRET });
     }
     expect(last!.status).toBe("rate_limited");
   });
@@ -101,19 +102,87 @@ d("login (password) + 2FA gate", () => {
     const s = await setupTotp(db, userId, "u@x.vn");
     await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
 
-    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store: fakeStore(), now });
+    const store = fakeStore();
+    const r = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { store, now, challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("needs_2fa");
 
-    const r2 = await complete2faLogin(db, userId, generateTOTP(s.secret, now), {}, { now });
+    if (r.status !== "needs_2fa") throw new Error("expected 2FA challenge");
+    const r2 = await complete2faLogin(
+      db,
+      r.challenge,
+      generateTOTP(s.secret, now),
+      {},
+      { now, store, challengeSecret: CHALLENGE_SECRET },
+    );
     expect(r2.status).toBe("ok");
     if (r2.status === "ok") expect(await validateSession(db, r2.session.token, now)).not.toBeNull();
+  });
+
+  test("2FA không cấp session từ userId nếu thiếu challenge first-factor đã ký", async () => {
+    const now = new Date(1_700_000_000_000);
+    const s = await setupTotp(db, userId, "u@x.vn");
+    await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
+
+    const r = await complete2faLogin(
+      db,
+      userId,
+      generateTOTP(s.secret, now),
+      {},
+      { now, store: fakeStore(), challengeSecret: CHALLENGE_SECRET },
+    );
+
+    expect(r.status).toBe("invalid");
+  });
+
+  test("2FA challenge chỉ cấp được một session", async () => {
+    const now = new Date(1_700_000_000_000);
+    const s = await setupTotp(db, userId, "u@x.vn");
+    await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
+    const store = fakeStore();
+    const login = await loginWithPassword(
+      db,
+      { email: "u@x.vn", password: PASS },
+      { store, now, challengeSecret: CHALLENGE_SECRET },
+    );
+    if (login.status !== "needs_2fa") throw new Error("expected 2FA challenge");
+
+    const first = await complete2faLogin(
+      db,
+      login.challenge,
+      generateTOTP(s.secret, now),
+      {},
+      { now, store, challengeSecret: CHALLENGE_SECRET },
+    );
+    const replay = await complete2faLogin(
+      db,
+      login.challenge,
+      generateTOTP(s.secret, now),
+      {},
+      { now, store, challengeSecret: CHALLENGE_SECRET },
+    );
+
+    expect(first.status).toBe("ok");
+    expect(replay.status).toBe("invalid");
   });
 
   test("2FA wrong code → invalid", async () => {
     const now = new Date(1_700_000_000_000);
     const s = await setupTotp(db, userId, "u@x.vn");
     await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
-    const r = await complete2faLogin(db, userId, "000000", {}, { now });
+    const store = fakeStore();
+    const login = await loginWithPassword(
+      db,
+      { email: "u@x.vn", password: PASS },
+      { store, now, challengeSecret: CHALLENGE_SECRET },
+    );
+    if (login.status !== "needs_2fa") throw new Error("expected 2FA challenge");
+    const r = await complete2faLogin(
+      db,
+      login.challenge,
+      "000000",
+      {},
+      { now, store, challengeSecret: CHALLENGE_SECRET },
+    );
     expect(r.status).toBe("invalid");
   });
 
@@ -122,9 +191,21 @@ d("login (password) + 2FA gate", () => {
     const s = await setupTotp(db, userId, "u@x.vn");
     await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
     const store = fakeStore();
+    const login = await loginWithPassword(
+      db,
+      { email: "u@x.vn", password: PASS },
+      { store, now, challengeSecret: CHALLENGE_SECRET },
+    );
+    if (login.status !== "needs_2fa") throw new Error("expected 2FA challenge");
     let last;
     for (let i = 0; i < 6; i++) {
-      last = await complete2faLogin(db, userId, "000000", {}, { now, store });
+      last = await complete2faLogin(
+        db,
+        login.challenge,
+        "000000",
+        {},
+        { now, store, challengeSecret: CHALLENGE_SECRET },
+      );
     }
     expect(last!.status).toBe("rate_limited");
   });
@@ -137,7 +218,7 @@ d("login (password) + 2FA gate", () => {
       last = await loginWithPassword(
         db,
         { email: `who${i}@x.vn`, password: "bad", ctx: { ipAddress: "1.2.3.4" } },
-        { store },
+        { store, challengeSecret: CHALLENGE_SECRET },
       );
     }
     expect(last!.status).toBe("rate_limited");

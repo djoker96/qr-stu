@@ -1,0 +1,32 @@
+{
+  "issues": [],
+  "warnings": [
+    "Node 'config:components.json' has no edges (orphan)",
+    "Node 'config:package.json' has no edges (orphan)",
+    "Node 'config:tsconfig.json' has no edges (orphan)",
+    "Node 'file:.ua/.understandignore' has no edges (orphan)",
+    "Node 'config:.ua/config.json' has no edges (orphan)",
+    "Node 'file:eslint.config.mjs' has no edges (orphan)",
+    "Node 'file:next.config.ts' has no edges (orphan)",
+    "Node 'file:playwright.config.ts' has no edges (orphan)",
+    "Node 'file:postcss.config.mjs' has no edges (orphan)"
+  ],
+  "stats": {
+    "totalNodes": 563,
+    "totalEdges": 1379,
+    "totalLayers": 5,
+    "tourSteps": 15,
+    "nodeTypes": {
+      "file": 186,
+      "function": 367,
+      "class": 6,
+      "config": 4
+    },
+    "edgeTypes": {
+      "contains": 373,
+      "exports": 288,
+      "imports": 359,
+      "calls": 359
+    }
+  }
+}

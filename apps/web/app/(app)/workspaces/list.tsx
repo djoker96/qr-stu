@@ -17,7 +17,7 @@ interface Ws {
 
 export default function WorkspaceList({ initial }: { initial: Ws[] }) {
   const router = useRouter();
-  const [list, setList] = useState(initial);
+  const list = initial;
   const [name, setName] = useState("");
 
   async function create(e: React.FormEvent) {

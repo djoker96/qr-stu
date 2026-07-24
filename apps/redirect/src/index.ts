@@ -1,5 +1,5 @@
 // Edge redirect — hot path KV-only, scan fire-and-forget. NFR <500ms p95 (ADR 0002).
-import { getCachedQr, getDailySalt, type CacheEnv, type CachedRule } from "./cache.ts";
+import { getCachedQr, getDailySalt, putQr, type CacheEnv, type CachedRule } from "./cache.ts";
 import { isBot } from "./bot.ts";
 import { visitorHash, ymdUtc } from "./visitor.ts";
 import { expiredPage, type BrandParams } from "./status-page.ts";
@@ -32,7 +32,11 @@ export default {
     if (!qr) return new Response("QR không tồn tại", { status: 404 });
 
     // QR không active -> fallback URL nếu có, else trang brand 410 (KHÔNG link chính, PRD §12.1).
-    if (qr.status !== "active") {
+    const expiredByTime = qr.expiresAt !== undefined
+      && Date.parse(qr.expiresAt) <= Date.now();
+    const scanLimitReached = qr.scanLimit !== undefined
+      && (qr.scanCount ?? 0) >= qr.scanLimit;
+    if (qr.status !== "active" || expiredByTime || scanLimitReached) {
       if (qr.fallback) return Response.redirect(qr.fallback, 302);
 
       // Custom domain: lookup workspace branding for the status page
@@ -48,7 +52,20 @@ export default {
           };
         }
       }
-      return expiredPage(qr.status, brand);
+      const reason = expiredByTime || scanLimitReached || qr.status === "active"
+        ? "expired"
+        : qr.status;
+      return expiredPage(reason, brand);
+    }
+
+    if (qr.passwordHash && qr.passwordSalt) {
+      if (req.method !== "POST") return passwordPage();
+      const encoded = await req.text();
+      if (encoded.length > 4096) return passwordPage("Mật khẩu không hợp lệ");
+      const password = new URLSearchParams(encoded).get("password") ?? "";
+      if (!await verifyPassword(password, qr.passwordHash, qr.passwordSalt)) {
+        return passwordPage("Mật khẩu không đúng");
+      }
     }
 
     const bot = isBot(req);
@@ -56,6 +73,11 @@ export default {
     const ip = req.headers.get("cf-connecting-ip") ?? "0.0.0.0";
     const country = req.headers.get("cf-ipcountry");
     const qrId = qr.qrId;
+
+    if (!bot && qr.scanLimit !== undefined) {
+      qr.scanCount = (qr.scanCount ?? 0) + 1;
+      await putQr(cacheEnv, slug, qr);
+    }
 
     // Geo/Device targeting: evaluate rules if present
     let destination = qr.destination;
@@ -122,3 +144,31 @@ export default {
 	  }
 	  return true;
 	}
+
+function passwordPage(message = "Nhập mật khẩu để tiếp tục"): Response {
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR được bảo vệ</title></head><body><main><h1>QR được bảo vệ</h1>
+<p>${message}</p><form method="post"><input name="password" type="password" required autocomplete="current-password">
+<button type="submit">Tiếp tục</button></form></main></body></html>`;
+  return new Response(html, {
+    status: 401,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+async function verifyPassword(raw: string, expectedHash: string, salt: string): Promise<boolean> {
+  if (!raw || expectedHash.length !== 64) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + raw));
+  const actual = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  let difference = actual.length ^ expectedHash.length;
+  for (let i = 0; i < actual.length; i++) {
+    difference |= actual.charCodeAt(i) ^ (expectedHash.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}

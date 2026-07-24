@@ -12,10 +12,11 @@
   },
   "dependencies": {
     "@qr/db": "workspace:*",
+    "@qr/security": "workspace:*",
     "@node-rs/argon2": "^2.0.2"
   },
   "devDependencies": {
-    "drizzle-orm": "^0.38.3",
+    "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.5",
     "typescript": "^5.7.3"
   }

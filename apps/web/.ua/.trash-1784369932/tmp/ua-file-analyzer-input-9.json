@@ -1,0 +1,23 @@
+{
+  "projectRoot": "/Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web",
+  "batchFiles": [
+    {"path": "app/api/workspaces/[id]/reports/export/route.ts", "language": "typescript", "sizeLines": 101, "fileCategory": "code"},
+    {"path": "components/report-pdf.tsx", "language": "typescript", "sizeLines": 51, "fileCategory": "code"},
+    {"path": "lib/dashboard.ts", "language": "typescript", "sizeLines": 161, "fileCategory": "code"},
+    {"path": "lib/report-export.ts", "language": "typescript", "sizeLines": 132, "fileCategory": "code"}
+  ],
+  "batchImportData": {
+    "app/api/workspaces/[id]/reports/export/route.ts": [
+      "components/report-pdf.tsx",
+      "lib/auth-guard.ts",
+      "lib/report-export.ts"
+    ],
+    "components/report-pdf.tsx": [
+      "lib/report-export.ts"
+    ],
+    "lib/dashboard.ts": [
+      "lib/report-export.ts"
+    ],
+    "lib/report-export.ts": []
+  }
+}

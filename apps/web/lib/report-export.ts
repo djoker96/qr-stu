@@ -13,18 +13,48 @@ export interface ExportRow {
   isBot: boolean;
 }
 
+export type ReportPeriod = "1" | "7" | "30" | "all" | "custom";
+
+export function isReportPeriod(value: unknown): value is ReportPeriod {
+  return value === "1" || value === "7" || value === "30" || value === "all" || value === "custom";
+}
+
+function parseDate(value: string | undefined): Date | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? undefined : date;
+}
+
 export function periodToDates(
-  period: string,
+  period: ReportPeriod,
   now = new Date(),
+  customFrom?: string,
+  customTo?: string,
 ): { from?: Date; to?: Date } {
   const today = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
-  const days = Number(period);
-  if (!isNaN(days) && days > 0) {
-    return { from: new Date(today.getTime() - days * 86400_000) };
+  if (period === "all") return {};
+
+  if (period === "custom") {
+    const from = parseDate(customFrom);
+    const end = parseDate(customTo);
+    if (!from || !end || from > end) throw new RangeError("Invalid custom date range");
+    return { from, to: new Date(end.getTime() + 86400_000) };
   }
-  return {};
+
+  if (period === "1") {
+    return {
+      from: new Date(today.getTime() - 86400_000),
+      to: today,
+    };
+  }
+
+  const days = Number(period);
+  return {
+    from: new Date(today.getTime() - (days - 1) * 86400_000),
+    to: new Date(today.getTime() + 86400_000),
+  };
 }
 
 export async function getExportRows(

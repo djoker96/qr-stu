@@ -12,6 +12,21 @@ import { createFileAccessToken, verifyFileAccessToken, getFileAccessTokenFromUrl
 const TEST_SECRET = "test-secret-for-unit-tests";
 
 describe("file access token", () => {
+  test("production không dùng secret mặc định", () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousSecret = process.env.FILE_ACCESS_SECRET;
+    process.env.NODE_ENV = "production";
+    delete process.env.FILE_ACCESS_SECRET;
+    try {
+      expect(() => createFileAccessToken("file-prod")).toThrow("FILE_ACCESS_SECRET");
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousSecret === undefined) delete process.env.FILE_ACCESS_SECRET;
+      else process.env.FILE_ACCESS_SECRET = previousSecret;
+    }
+  });
+
   test("creates and verifies a valid token", () => {
     const token = createFileAccessToken("file-abc-123", TEST_SECRET);
     expect(token).toBeTruthy();

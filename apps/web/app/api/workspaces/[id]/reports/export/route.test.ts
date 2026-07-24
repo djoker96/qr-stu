@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { Readable } from "node:stream";
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be declared before any import of the mocked modules.
@@ -32,6 +33,16 @@ mock.module("@/lib/report-export", () => ({
   rowsToCsv: mockRowsToCsv,
   rowsToXlsx: mockRowsToXlsx,
   periodToDates: mockPeriodToDates,
+}));
+
+const mockRenderToStream = mock(() =>
+  Promise.resolve(Readable.from([Buffer.from("%PDF-1.4 test")])),
+);
+mock.module("@react-pdf/renderer", () => ({
+  renderToStream: mockRenderToStream,
+}));
+mock.module("@/components/report-pdf", () => ({
+  ReportDocument: () => null,
 }));
 
 // ---------------------------------------------------------------------------
@@ -123,5 +134,25 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("spreadsheetml");
     expect(res.headers.get("content-disposition")).toContain(".xlsx");
+  });
+
+  it("200 PDF với content-type đúng khi format=pdf", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
+    mockGetMembership.mockResolvedValue("member" as any);
+    mockPeriodToDates.mockReturnValue({});
+    mockGetExportRows.mockResolvedValue([]);
+
+    const res = await POST(
+      new Request("http://x", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ format: "pdf", period: "all" }),
+      }),
+      { params: Promise.resolve({ id: "ws1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toContain(".pdf");
   });
 });

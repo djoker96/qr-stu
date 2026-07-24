@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
@@ -53,7 +53,7 @@ export default function LoginPage() {
     });
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = "/dashboard");
-    if (data.status === "needs_2fa") return setUserId(data.userId);
+    if (data.status === "needs_2fa") return setChallenge(data.challenge);
     if (data.status === "rate_limited") {
       const secs = Math.ceil((data.retryAfterMs ?? 60000) / 1000);
       setRetryAfterSec(secs);
@@ -98,7 +98,7 @@ export default function LoginPage() {
     const res = await fetch("/api/auth/login/2fa", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId, code }),
+      body: JSON.stringify({ challenge, code }),
     });
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = "/dashboard");
@@ -112,7 +112,7 @@ export default function LoginPage() {
           <span className="mb-1 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
             <QrCode className="size-5" />
           </span>
-          <CardTitle className="text-xl">{userId ? "Xác thực 2 lớp" : "Đăng nhập QRStudio"}</CardTitle>
+          <CardTitle className="text-xl">{challenge ? "Xác thực 2 lớp" : "Đăng nhập QRStudio"}</CardTitle>
         </CardHeader>
         <CardContent>
           {error && (
@@ -133,7 +133,7 @@ export default function LoginPage() {
               )}
             </div>
           )}
-          {!userId ? (
+          {!challenge ? (
             <form onSubmit={submit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="email">Email</Label>

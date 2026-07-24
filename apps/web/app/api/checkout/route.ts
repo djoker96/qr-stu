@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import { prepareCheckout, NotCheckoutableError, GatewayNotConfiguredError, isGatewayName, type Tier, type BillingCycle } from "@qr/billing-core";
 import { renderPngDataUrl } from "@qr/qr";
+import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { requireMembership } from "@/lib/workspace-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -16,11 +18,20 @@ interface Body {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const body = (await req.json().catch(() => ({}))) as Body;
   const { workspaceId, planTier, billingCycle, gateway, couponCode, subscriptionId, returnUrl } = body;
 
   if (!workspaceId || !planTier || !billingCycle || !gateway || !isGatewayName(gateway)) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
+
+  try {
+    await requireMembership(user.id, workspaceId, "billing:write");
+  } catch {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   try {

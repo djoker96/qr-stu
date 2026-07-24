@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getStorage, getFileAccessTokenFromUrl } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { requireMembership } from "@/lib/workspace-guard.ts";
+import { fileResponseHeaders } from "@/lib/file-response.ts";
 
 export const runtime = "nodejs";
 
@@ -33,6 +35,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ fileId: 
     .limit(1);
 
   if (!fileRecord) {
+    return NextResponse.json({ error: "file not found" }, { status: 404 });
+  }
+  try {
+    await requireMembership(user.id, fileRecord.workspaceId, "qr:read");
+  } catch {
     return NextResponse.json({ error: "file not found" }, { status: 404 });
   }
 
@@ -75,17 +82,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ fileId: 
   });
 
   return new NextResponse(readableStream, {
-    headers: {
-      "Content-Type": fileRecord.mimeType,
-      "Content-Length": String(fileRecord.sizeBytes),
-      ...(isDownload
-        ? {
-            "Content-Disposition": `attachment; filename="${encodeURIComponent(fileRecord.originalName)}"`,
-          }
-        : {
-            "Content-Disposition": `inline; filename="${encodeURIComponent(fileRecord.originalName)}"`,
-          }),
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
+    headers: fileResponseHeaders({
+      mimeType: fileRecord.mimeType,
+      originalName: fileRecord.originalName,
+      sizeBytes: fileRecord.sizeBytes,
+      forceDownload: isDownload,
+      cacheControl: "private, no-store",
+    }),
   });
 }

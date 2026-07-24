@@ -10,13 +10,17 @@ export class TurnstileVerifier implements CaptchaVerifier {
   async verify(token: string, remoteIp?: string | null): Promise<boolean> {
     const body = new URLSearchParams({ secret: this.secretKey, response: token });
     if (remoteIp) body.set("remoteip", remoteIp);
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    const data = (await res.json()) as { success: boolean };
-    return data.success === true;
+    try {
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const data = (await res.json()) as { success: boolean };
+      return data.success === true;
+    } catch {
+      return false;
+    }
   }
 }
 

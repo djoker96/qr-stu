@@ -47,7 +47,7 @@ mock.module("@react-pdf/renderer", () => ({
 
 // Mock InvoiceDocument component — just a symbol, renderToStream is mocked anyway
 mock.module("@/components/invoice-pdf", () => ({
-  InvoiceDocument: (_props: any) => null,
+  InvoiceDocument: () => null,
 }));
 
 // ---------------------------------------------------------------------------

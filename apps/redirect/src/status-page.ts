@@ -17,10 +17,13 @@ export interface BrandParams {
 
 export function expiredPage(reason: Reason = "expired", brand?: BrandParams | null): Response {
   const c = COPY[reason];
-  const color = brand?.brandColor ?? "#2563eb";
-  const logoHtml = brand?.brandLogo
-    ? `<img src="${brand.brandLogo}" alt="Logo" style="max-height:40px;margin-bottom:16px"/>`
-    : `<div class="logo">${brand?.brandName ?? "xQRcode"}</div>`;
+  const color = brand?.brandColor && /^#[0-9a-f]{6}$/i.test(brand.brandColor)
+    ? brand.brandColor
+    : "#2563eb";
+  const logoUrl = safeImageUrl(brand?.brandLogo);
+  const logoHtml = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="max-height:40px;margin-bottom:16px"/>`
+    : `<div class="logo">${escapeHtml(brand?.brandName ?? "xQRcode")}</div>`;
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${c.title}</title>
@@ -33,6 +36,30 @@ box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{color:#6
 <h1>${c.title}</h1><p>${c.msg}</p></div></body></html>`;
   return new Response(html, {
     status: 410,
-    headers: { "content-type": "text/html; charset=utf-8" },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+    },
   });
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeImageUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
