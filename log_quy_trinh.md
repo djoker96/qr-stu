@@ -515,3 +515,24 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - ✅ ESLint: color-picker.tsx + wizard.tsx pass
 - ✅ Tests: qr-core 191/191 pass (sau khi apply migration vào DB test); color-math unit test 4/4 pass
 - ⚠️ Migration `0010` mới — cần chạy trên DB dev/prod trước khi deploy (`ALTER TABLE workspaces ADD COLUMN brand_colors jsonb DEFAULT '[]' NOT NULL`).
+
+---
+
+## Reset DB → 1 tài khoản demo dữ liệu thật (2026-07-24)
+
+**Task:** Xoá tất cả account hiện có, tạo 1 tài khoản demo có dữ liệu thật.
+
+**Thao tác (DB dev local `qr_saas`):**
+- `TRUNCATE TABLE users, workspaces CASCADE` — xoá 2 user cũ (`o@x.vn`, `datjoker96` cũ) + toàn bộ dữ liệu phụ thuộc. Giữ `plans`/`coupons` (reference data). Lý do dùng TRUNCATE: `workspaces.owner_id` FK **không** cascade → `DELETE FROM users` sẽ fail.
+- `bun scripts/seed-demo-account.ts` (DEMO_PASSWORD=Demo@2026) → user `datjoker96@gmail.com` (argon2 pw) + collaborator `an.nguyen@demo.local` (no pw) + workspace "9chum Demo" (business) + QR `9chum-tet26` + scan events.
+- `bun scripts/seed-demo-campaigns.ts` → campaign "Tet 2026" + coupon `WELCOME50K` + scan events 30 ngày.
+
+**Kết quả:** 2 dòng users (1 login), 1 workspace, 1 QR, 5329 scan events, 1 campaign.
+
+**Bug fix trong seed-demo-campaigns.ts:**
+- Hardcoded `wsId`/`qrId` (UUID cũ) → fail mọi lần reseed vì UUID random. Đổi sang dynamic lookup (workspace theo owner email + QR theo slug) + guard idempotent.
+- Import `postgres` sai (`"postgres"` không resolve từ scripts/) → `../packages/db/node_modules/postgres/src/index.js`.
+
+**Login demo:** `datjoker96@gmail.com` / `Demo@2026`
+
+**Verification:** ✅ counts xác nhận qua psql (users=2, ws=1, qr=1, scans=5329, campaigns=1).

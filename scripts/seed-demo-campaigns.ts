@@ -1,11 +1,34 @@
-import postgres from "postgres";
+import postgres from "../packages/db/node_modules/postgres/src/index.js";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
 const sql = postgres(DATABASE_URL);
 
 async function main() {
-  const wsId = "0e17bff2-a5a7-4936-9eb8-5d95db7e4a40";
-  const qrId = "39d8c808-cd66-4a4f-ba2c-1c0313c70b2c";
+  // Resolve IDs dynamically — workspace owned by demo user + its Tet QR by slug.
+  // (Was hardcoded; broke on every reseed because UUIDs are random.)
+  const [ws] = await sql`
+    select w.id from workspaces w
+    join users u on u.id = w.owner_id
+    where u.email = 'datjoker96@gmail.com'
+    order by w.created_at limit 1
+  `;
+  if (!ws) throw new Error("Demo workspace not found — run seed-demo-account.ts first");
+  const wsId = ws.id as string;
+
+  const [qr] = await sql`
+    select id from qr_codes where workspace_id = ${wsId} and slug = '9chum-tet26' limit 1
+  `;
+  if (!qr) throw new Error("Demo QR not found — run seed-demo-account.ts first");
+  const qrId = qr.id as string;
+
+  const existing = await sql`
+    select id from campaigns where workspace_id = ${wsId} and name = 'Tet 2026' limit 1
+  `;
+  if (existing.length > 0) {
+    console.log("→ Campaign 'Tet 2026' already exists — skipping");
+    await sql.end();
+    return;
+  }
 
   const [campaign] = await sql`
     insert into campaigns (workspace_id, name, description, status, start_date, end_date)
@@ -44,9 +67,10 @@ async function main() {
   const [coupon] = await sql`
     insert into coupons (code, discount_type, discount_value, max_uses, expires_at)
     values ('WELCOME50K', 'fixed', 50000, 100, '2026-12-31')
+    on conflict (code) do nothing
     returning id
   `;
-  console.log("Coupon:", coupon.id);
+  console.log("Coupon:", coupon?.id ?? "already exists");
 
   await sql.end();
 }
