@@ -536,3 +536,28 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 **Login demo:** `datjoker96@gmail.com` / `Demo@2026`
 
 **Verification:** ✅ counts xác nhận qua psql (users=2, ws=1, qr=1, scans=5329, campaigns=1).
+
+---
+
+## Map Bubble — Bản đồ lượt quét (Analytics) (2026-07-24)
+
+**Task:** Sửa UI "Bản đồ lượt quét" trang phân tích → Map Bubble kiểu Highcharts `mapbubble-series`.
+
+| Commit | Nội dung |
+|---|---|
+| `1146422` | `MapBox` heat-dot → map bubble SVG zero-dep |
+
+**Quyết định:** KHÔNG cài Highcharts Maps (dep ~400KB + cần license thương mại, ngược convention — cả trang analytics tự vẽ SVG). Restyle component sẵn có thay vì thêm lib.
+
+**Chi tiết** (`apps/web/app/(app)/workspaces/[id]/analytics/analytics-view.tsx`):
+- Equirectangular projection (`x=lon+180, y=90-lat`, viewBox 360×180) → bubble đặt đúng lon/lat thật; thay bảng toạ độ pixel bịa cũ bằng `GEO_LL` lon/lat.
+- Scale theo **diện tích** `r = minR + (maxR-minR)·√(v/maxV)` — khớp Highcharts `sizeBy:'area'` (trước là scale radius tuyến tính, sai tỉ lệ thị giác).
+- Backdrop: 6 continent silhouette + graticule (`fill/stroke-muted-foreground`), thay 7 ellipse blob.
+- Tooltip hover custom (name + value), dim bubble không hover; legend đổi gradient-nhiệt → 2 vòng size.
+- Dùng token/util sẵn (`fill-primary`, `bg-popover`, `cn`, `fmt`). Không thêm import ngoài.
+
+**Verification:**
+- ✅ Typecheck `tsc --noEmit -p apps/web/tsconfig.json`: 0 lỗi ở file.
+- ⚠️ Chưa render dev thực tế (chỉ typecheck). Bubble chỉ hiện cho country có trong `GEO_LL` (15 nước phổ biến) — country ngoài danh sách không có toạ độ → ẩn (như bản cũ).
+
+**Nợ:** country map `GEO_LL` hardcode 15 nước; muốn full cần dataset lon/lat theo ISO code.

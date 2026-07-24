@@ -133,6 +133,12 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 6. ~~**Nợ UI: Integrations connect UI**~~ ✅ — đã nối API thật từ phiên trước.
 7. Bonus fix: `rowsToXlsx` trả `Uint8Array` thật (trước đó cast sai `ArrayBuffer`).
 
+### Đã xong (2026-07-24)
+
+1. **Color picker QR wizard** (`2139752`) — popover HSV + brand colors persist (migration `0010_brand_colors` cần apply DB).
+2. **Reset DB → 1 demo account** (`datjoker96@gmail.com` / `Demo@2026`) — 1 ws, 1 QR, 5329 scans, 1 campaign.
+3. **Map Bubble — Bản đồ lượt quét** (`1146422`) — `MapBox` heat-dot → map bubble SVG zero-dep (equirectangular, scale diện tích √value, tooltip/legend). KHÔNG cài Highcharts (dep nặng + license). Chỉ typecheck, chưa render dev. Nợ: `GEO_LL` hardcode 15 nước.
+
 ### Ngay (không cần creds)
 - (trống — chờ creds/hạ tầng)
 
