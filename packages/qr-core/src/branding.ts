@@ -14,12 +14,14 @@ import { getDb, schema } from "@qr/db";
 export interface BrandConfig {
   workspaceName: string;
   brandColor: string | null;
+  brandColors: string[];
   logoUrl: string | null;
   whiteLabelEnabled: boolean;
 }
 
 export interface BrandUpdate {
   brandColor?: string;
+  brandColors?: string[];
   logoUrl?: string | null;
   whiteLabelEnabled?: boolean;
 }
@@ -37,6 +39,7 @@ export async function getWorkspaceBranding(
     .select({
       workspaceName: schema.workspaces.name,
       brandColor: schema.workspaces.brandColor,
+      brandColors: schema.workspaces.brandColors,
       logoUrl: schema.workspaces.logoUrl,
       whiteLabelEnabled: schema.workspaces.whiteLabelEnabled,
     })
@@ -49,6 +52,7 @@ export async function getWorkspaceBranding(
   return {
     workspaceName: ws.workspaceName,
     brandColor: ws.brandColor,
+    brandColors: ws.brandColors ?? [],
     logoUrl: ws.logoUrl,
     whiteLabelEnabled: ws.whiteLabelEnabled,
   };
@@ -64,6 +68,7 @@ export async function updateBranding(
 ): Promise<BrandConfig> {
   const setFields: Record<string, unknown> = {};
   if (update.brandColor !== undefined) setFields.brandColor = update.brandColor;
+  if (update.brandColors !== undefined) setFields.brandColors = update.brandColors;
   if (update.logoUrl !== undefined) setFields.logoUrl = update.logoUrl;
   if (update.whiteLabelEnabled !== undefined) setFields.whiteLabelEnabled = update.whiteLabelEnabled;
 
@@ -83,11 +88,12 @@ export async function updateBranding(
  * Convert workspace row to BrandConfig for edge consumption.
  */
 export function brandingToEdgePayload(
-  ws: { name: string; brandColor: string | null; logoUrl: string | null; whiteLabelEnabled: boolean },
+  ws: { name: string; brandColor: string | null; brandColors?: string[] | null; logoUrl: string | null; whiteLabelEnabled: boolean },
 ): BrandConfig {
   return {
     workspaceName: ws.name,
     brandColor: ws.brandColor,
+    brandColors: ws.brandColors ?? [],
     logoUrl: ws.logoUrl,
     whiteLabelEnabled: ws.whiteLabelEnabled,
   };

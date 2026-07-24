@@ -179,6 +179,7 @@ export const workspaces = pgTable("workspaces", {
   domainVerifiedAt: timestamp("domain_verified_at", { withTimezone: true }),
   domainVerificationToken: text("domain_verification_token"),
   brandColor: text("brand_color").default("#2563eb"),
+  brandColors: jsonb("brand_colors").$type<string[]>().notNull().default([]),
   whiteLabelEnabled: boolean("white_label_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

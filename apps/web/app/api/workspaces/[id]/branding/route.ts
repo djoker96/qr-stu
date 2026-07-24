@@ -23,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
 /**
  * PATCH /api/workspaces/:id/branding — update brand config
- * Body: { brandColor?: string, logoUrl?: string | null, whiteLabelEnabled?: boolean }
+ * Body: { brandColor?: string, brandColors?: string[], logoUrl?: string | null, whiteLabelEnabled?: boolean }
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -33,6 +33,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const body = (await req.json().catch(() => ({}))) as {
     brandColor?: string;
+    brandColors?: string[];
     logoUrl?: string | null;
     whiteLabelEnabled?: boolean;
   };
