@@ -494,3 +494,24 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 | QR core 8D xong | 205 |
 | Design system + Dashboard | 205 |
 | Campaigns 8H + Plan Change + Coupon xong | ~213+ |
+
+---
+
+## Color picker — QR create wizard step 3 (2026-07-24)
+
+**Task:** Sửa bộ chọn màu ở Bước 3 (Thiết kế) của "Tạo mã QR mới" cho giống ảnh thiết kế (saturation square + hue slider + hex/format/reset + Brand colors + màu gần đây).
+
+| Commit | Nội dung |
+|---|---|
+| `2139752` | Popover HSV color picker (zero-dep) thay `<input type=color>`; brand colors persist workspace |
+
+**Chi tiết:**
+- Component mới `apps/web/components/ui/color-picker.tsx`: HSV↔hex, kéo pointer trên ô saturation/value + thanh hue dọc, ô nhập hex + tag HEX (tĩnh) + nút reset về màu ban đầu, mục "Màu thương hiệu" (lưu/xoá) + "Màu đã dùng gần đây".
+- Wizard: `ColorControl` → `ColorField` bọc `ColorPicker`; `DesignStep` fetch/lưu brand colors qua `PATCH /api/workspaces/[id]/branding`.
+- Backend: thêm cột `workspaces.brand_colors` jsonb (migration `0010_brand_colors.sql`), thread `brandColors` qua `BrandConfig`/`BrandUpdate` + route branding.
+
+**Verification:**
+- ✅ Typecheck: qr-core + apps/web pass
+- ✅ ESLint: color-picker.tsx + wizard.tsx pass
+- ✅ Tests: qr-core 191/191 pass (sau khi apply migration vào DB test); color-math unit test 4/4 pass
+- ⚠️ Migration `0010` mới — cần chạy trên DB dev/prod trước khi deploy (`ALTER TABLE workspaces ADD COLUMN brand_colors jsonb DEFAULT '[]' NOT NULL`).

@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-06-27. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-07-24. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -206,3 +206,4 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **Webhook signing:** HMAC-SHA256, header `X-Webhook-Signature`. Secret format: `whsec_<hex>`.
 - **SSO OIDC:** provider cần endpoint `/.well-known/openid-configuration` discovery.
 - **Integration Google Sheets:** cần `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` env vars với scope `https://www.googleapis.com/auth/spreadsheets`.
+- **Migration `0010_brand_colors`:** cột `workspaces.brand_colors` (jsonb `[]`) cho bộ chọn màu QR wizard step 3. **Phải apply lên DB dev/prod trước deploy** (drizzle insert/select luôn kèm cột này → thiếu cột = lỗi `42703`). Brand colors lưu qua `PATCH /api/workspaces/[id]/branding` body `{ brandColors: string[] }`.
