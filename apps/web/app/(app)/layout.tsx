@@ -64,6 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppTopbar
           userInitial={(user.name ?? user.email).charAt(0).toUpperCase()}
           createHref={workspaces[0] ? `/workspaces/${workspaces[0].id}/qr/new` : "/workspaces"}
+          defaultWorkspaceId={workspaces[0]?.id}
         />
         {children}
       </div>

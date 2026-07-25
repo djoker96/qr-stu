@@ -643,3 +643,28 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - 404 favicon toàn site chưa xử lý (ngoài scope).
 - `analytics-view.tsx` vẫn dùng AreaChart cục bộ không tooltip — nếu muốn đồng bộ thì gộp về component chung, phải mở rộng cho 2 series (Tổng/Duy nhất) + granularity tuần/tháng.
 - Chưa có gridline dọc như ảnh tham khảo (chỉ có crosshair khi hover).
+
+---
+
+## Thanh tìm kiếm header không hoạt động (2026-07-25)
+
+**Task:** Kiểm tra tại sao thanh tìm kiếm trên header không hoạt động → fix.
+
+**Nguyên nhân:** không phải bug logic — chưa bao giờ implement. `components/AppTopbar.tsx` render search bar bằng `<div>` + `<span>Tìm QR, chiến dịch, link…</span>` (markup tĩnh, mockup UI). Không có `<input>`, không handler submit, không listener `⌘K`, không command palette (`cmdk`/`CommandDialog`) trong repo, không có `/api/search` toàn cục. `<kbd>⌘K</kbd>` chỉ là hình vẽ.
+
+**Quyết định:** dùng lại param `search` đã có ở `/api/workspaces/[id]/qr` và server page `qr/page.tsx:31` (`sp.search` → `listQr`). Không thêm dependency, không thêm API, không dựng command palette đa nguồn.
+
+**Thay đổi:**
+- `apps/web/components/AppTopbar.tsx` — `div` → `<form role="search">` + `<input type="search" name="search">` (uncontrolled, `useRef`). Submit → `router.push(searchHref(wsId, query))`. Export helper `searchHref(workspaceId, query)` = `/workspaces/{id}/qr?search={encodeURIComponent(q)}` để test được. Thêm `useEffect` listener `⌘K`/`Ctrl+K` → `input.select()` (chỉ `preventDefault` khi có workspace, tránh chặn shortcut trình duyệt vô ích). Màu `text-muted-foreground` chuyển từ wrapper sang icon + `<kbd>` + placeholder để chữ người dùng gõ dùng màu `foreground`.
+- `apps/web/app/(app)/layout.tsx` — truyền prop mới `defaultWorkspaceId={workspaces[0]?.id}`. Cần vì `wsId` parse từ pathname là `null` ở các trang ngoài `/workspaces/:id/...` (vd `/settings`, `/workspaces`) → không có fallback thì search lại chết ở đúng những trang đó. Không có workspace nào → input `disabled`.
+
+**Verification:**
+- ✅ Unit `apps/web/components/AppTopbar.test.tsx` 3/3: render ra `<input type="search">` thật (regression guard chống quay lại text tĩnh); `disabled` khi user chưa có workspace; `searchHref` encode đúng query tiếng Việt + `&`.
+- ✅ `eslint` trên 3 file thay đổi: 0 lỗi.
+- ⚠️ `tsc --noEmit` toàn app còn 1 lỗi **có sẵn, không liên quan**: `analytics-view.tsx(773,14): Cannot find name 'AreaChart'` — đến từ thay đổi chưa commit trong `analytics-view.tsx` + `lib/analytics.ts` (không do task này, không đụng tới).
+- ⏭️ Chưa test browser thật (dev server + login demo) — luồng đã được chứng minh bằng code: page `qr/page.tsx` đọc `sp.search` sẵn.
+
+**Nợ / lưu ý:**
+- Search chỉ nhắm trang QR, dù placeholder nói "QR, chiến dịch, link". Muốn đúng placeholder thì cần command palette đa nguồn (QR + campaign + link) hoặc `/api/search` chung.
+- Không prefill giá trị search hiện tại vào input (trang QR đã có ô search riêng qua `currentSearch`).
+- Không debounce/dropdown gợi ý — submit-để-tìm.
