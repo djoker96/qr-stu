@@ -1,6 +1,7 @@
-import { eq, and, like, sql, desc, asc, count, inArray, isNull, gte, lte } from "drizzle-orm";
+import { eq, and, ilike, sql, desc, asc, count, inArray, isNull, gte, lte } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import { escapeLike } from "./search.ts";
 
 export type CampaignStatus = "draft" | "active" | "ended";
 
@@ -88,8 +89,7 @@ export async function listCampaigns(
   const { search, status, sort = "createdAt", order = "desc", limit = 20, offset = 0 } = opts;
   const conditions = [eq(schema.campaigns.workspaceId, workspaceId)];
   if (search) {
-    const escaped = search.replace(/[%_\\]/g, "\\$&");
-    conditions.push(like(schema.campaigns.name, `%${escaped}%`));
+    conditions.push(ilike(schema.campaigns.name, `%${escapeLike(search)}%`));
   }
   if (status) conditions.push(eq(schema.campaigns.status, status));
 

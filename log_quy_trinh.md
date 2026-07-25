@@ -713,3 +713,36 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 - Tooltip donut/giờ có thể tràn ra ngoài card khi mục nằm sát mép — chưa clamp vào biên.
 - `byCity` vẫn rỗng (DB không lưu city) — tab "Thành phố" luôn trống.
 - Chart Phân tích và `components/AreaChart.tsx` (Tổng quan) vẫn là 2 component riêng, chỉ share `niceTicks`.
+
+---
+
+## Dropdown gợi ý cho thanh tìm kiếm header (2026-07-25)
+
+**Task:** gõ đúng ký tự của QR / chiến dịch / link → hiện dropdown listing gợi ý.
+
+**Hiện trạng trước khi sửa:** header search chỉ submit-để-tìm (task trước), và chỉ tìm được QR theo tên. Không có API nào trả gợi ý đa nguồn. Không có bảng `links` — "link" trong repo = `qr_codes.slug` (short link) + `qr_destinations.url` (URL đích hiện tại).
+
+**Quyết định:** thêm 1 query chuyên cho gợi ý thay vì mở rộng `listQr` — shape khác hẳn (3 loại entity, limit nhỏ, không phân trang) và nếu nhét `qrDestinations` join vào `listQr` thì mọi caller phải trả giá join đó. Không dùng lib combobox (`cmdk` không có trong repo), tự dựng theo pattern dropdown + debounce đã có ở `list-client.tsx`.
+
+**Thay đổi:**
+- `packages/qr-core/src/search.ts` (mới) — `searchWorkspace(db, wsId, query, limitPerGroup=5)` chạy 3 query song song: QR theo `name`, campaign theo `name`, link theo `slug` HOẶC `qr_destinations.url` (join `is_current`). Bỏ QR `archived`. QR trùng cả 2 nhóm chỉ hiện ở nhóm QR (nhóm link `limit*2` rồi lọc → không bị rỗng oan khi trùng). Export `escapeLike()`.
+- `packages/qr-core/src/qr.ts` — **bug có sẵn**: `listQr` build `ilike` pattern **không escape** `%`/`_`/`\` → gõ `%` match mọi thứ. Fix bằng `escapeLike`. Đây là đúng đường đi của header search (submit → `/qr?search=`) nên fix tại gốc.
+- `packages/qr-core/src/campaign.ts` — **bug có sẵn**: `listCampaigns` dùng `like` (Postgres phân biệt hoa thường) → search "tet" không ra "Tet 2026". Đổi sang `ilike` + dùng `escapeLike` chung (bỏ bản escape copy-paste).
+- `apps/web/app/api/workspaces/[id]/search/route.ts` (mới) — `GET ?q=`, auth `getCurrentUser` + `requireMembership(qr:read)` như các route workspace khác. `q` < 2 ký tự → trả rỗng, không query. Cắt `q` ở 100 ký tự.
+- `apps/web/components/TopbarSearch.tsx` (mới) — tách phần search ra khỏi `AppTopbar` (giờ nó tự giữ fetch + debounce + keyboard nav + state combobox). Debounce 250ms + `AbortController` abort request cũ (chặn response cũ ghi đè response mới). Combobox a11y: `role="combobox"`/`aria-expanded`/`aria-controls`/`aria-activedescendant`, panel `role="listbox"`, item `role="option"` + `aria-selected`. ArrowDown/Up quay vòng qua hàm thuần `nextActive()`, Enter → mở item đang chọn, Enter khi chưa chọn → trang danh sách QR `?search=`, Escape → đóng, blur ra ngoài → đóng. Item dùng `onMouseDown` + `preventDefault` (click sau blur sẽ mất). Nhóm hiển thị Mã QR → Chiến dịch → Link kèm icon, status campaign dịch tiếng Việt, spinner thay `⌘K` khi đang tải, dòng cuối "Xem tất cả QR khớp …".
+- `apps/web/components/AppTopbar.tsx` — thay khối form bằng `<TopbarSearch workspaceId={searchWsId} />`. `searchHref` chuyển sang `TopbarSearch.tsx`.
+
+**Verification:**
+- ✅ `packages/qr-core/tests/search.integration.test.ts` (mới) 9/9 với Postgres thật: khớp tên QR / tên campaign / URL đích; khớp theo slug; dedupe QR-trùng-link; **không rò rỉ workspace khác**; bỏ QR archived; case-insensitive; `%` người dùng gõ không match tất cả; regression `listCampaigns` "tet" → "Tet 2026" và `%` → 0.
+- ✅ `apps/web/components/AppTopbar.test.tsx` 9/9: thêm test `toSuggestions` (thứ tự nhóm, href từng loại, label slug, fallback tên khi không slug, dịch status) + `nextActive` (quay vòng 2 đầu, danh sách rỗng).
+- ✅ `bun run test` toàn repo: **570 pass / 0 fail**. (Chạy `bun test` trần thì 30 fail — do thiếu `--isolate --max-concurrency=1`, các integration test đạp DB của nhau. Luôn dùng `bun run test`.)
+- ✅ `tsc --noEmit` (apps/web + qr-core) và `eslint`: 0 lỗi.
+- ✅ Playwright thật trên dev server 4000 (tài khoản demo): panel hiện "Không tìm thấy kết quả" khi gõ rác; gõ `tet` → `MÃ QR | 9chum.vn — Tet 2026 | Dynamic | CHIẾN DỊCH | Tet 2026 | Đang chạy` (2 option, chứng minh ilike hoạt động); `⌘K` focus input; ArrowDown + Enter → `/workspaces/{ws}/qr/{id}`; Enter khi chưa chọn → `/qr?search=menu`. Console chỉ có 1 lỗi 404 favicon đã biết có sẵn toàn site.
+
+**Nợ / lưu ý:**
+- Integration test `TRUNCATE` DB dev → chạy xong đã reseed lại demo (`seed-demo-account.ts` + `seed-demo-campaigns.ts`).
+- DB dev còn workspace rác `A`/`B` + QR `D0..D4` của user test `o@x.vn` (do test file chạy cuối không dọn — hành vi sẵn có của repo, không phải task này).
+- Nhóm "Link" chưa được nhìn thấy trên browser vì QR duy nhất trong data demo khớp cả tên → bị dedupe; nhóm này chỉ được cover bằng integration test.
+- Gợi ý không tìm folder, tag, file, thành viên.
+- Không cache client-side: mỗi lần gõ (sau debounce) là 1 request.
+- Chưa highlight (bold) đoạn ký tự khớp trong kết quả.

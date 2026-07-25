@@ -7,6 +7,7 @@ import { encodeContent, isHostedContentType, type ContentFields } from "./conten
 import { ensureUniqueSlug } from "./slug.ts";
 import { hashQrPassword } from "./password.ts";
 import { buildCachePayload, type CacheSync } from "./cache.ts";
+import { escapeLike } from "./search.ts";
 
 type QrRow = typeof schema.qrCodes.$inferSelect;
 
@@ -189,7 +190,7 @@ export interface ListOptions {
 // List scope workspace + search/filter/sort/paginate.
 export async function listQr(db: Db, workspaceId: string, opts: ListOptions = {}) {
   const conds = [eq(schema.qrCodes.workspaceId, workspaceId)];
-  if (opts.search) conds.push(ilike(schema.qrCodes.name, `%${opts.search}%`));
+  if (opts.search) conds.push(ilike(schema.qrCodes.name, `%${escapeLike(opts.search)}%`));
   if (opts.type) conds.push(eq(schema.qrCodes.type, opts.type));
   if (opts.status) conds.push(eq(schema.qrCodes.status, opts.status));
   else conds.push(ne(schema.qrCodes.status, "archived"));

@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { Search, Plus, Bell, Settings, LogOut } from "lucide-react";
+import { Plus, Bell, Settings, LogOut } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -14,10 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import ThemeToggle from "./ThemeToggle.tsx";
-
-export function searchHref(workspaceId: string, query: string) {
-  return `/workspaces/${workspaceId}/qr?search=${encodeURIComponent(query)}`;
-}
+import TopbarSearch from "./TopbarSearch.tsx";
 
 export default function AppTopbar({
   userInitial,
@@ -33,19 +29,6 @@ export default function AppTopbar({
   const wsId = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
   // ponytail: tìm kiếm luôn nhắm vào 1 workspace — workspace đang xem, hoặc workspace đầu tiên
   const searchWsId = wsId ?? defaultWorkspaceId ?? null;
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!searchWsId) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.select();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchWsId]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -54,28 +37,7 @@ export default function AppTopbar({
 
   return (
     <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3.5 border-b bg-background/80 px-6 backdrop-blur">
-      <form
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const query = searchRef.current?.value.trim();
-          if (!query || !searchWsId) return;
-          router.push(searchHref(searchWsId, query));
-        }}
-        className="flex h-9 max-w-[380px] flex-1 items-center gap-2 overflow-hidden rounded-lg border bg-card px-3 text-[13px] focus-within:ring-1 focus-within:ring-ring"
-      >
-        <Search className="size-[15px] shrink-0 text-muted-foreground" />
-        <input
-          ref={searchRef}
-          type="search"
-          name="search"
-          disabled={!searchWsId}
-          aria-label="Tìm QR, chiến dịch, link"
-          placeholder="Tìm QR, chiến dịch, link…"
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-        />
-        <kbd className="mono rounded border px-1.5 py-px text-[10.5px] text-muted-foreground">⌘K</kbd>
-      </form>
+      <TopbarSearch workspaceId={searchWsId} />
       <div className="ml-auto flex items-center gap-2.5">
         <Link href={createHref} className={buttonVariants()}>
           <Plus />
