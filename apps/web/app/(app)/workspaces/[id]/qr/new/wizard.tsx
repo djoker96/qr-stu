@@ -230,7 +230,13 @@ function ProBadge() {
 
 function QrModeExplainer() {
   return (
-    <div className="mb-5">
+    <section className="mt-8 border-t pt-6">
+      <h3 className="text-sm font-semibold">QR động và QR tĩnh khác gì nhau?</h3>
+      <p className="mb-4 mt-1.5 text-xs leading-relaxed text-muted-foreground">
+        Loại nội dung quyết định luôn kiểu mã: chỉ <strong>Wi‑Fi</strong> tạo ra
+        QR tĩnh, 9 loại còn lại đều là QR động. Cả hai kiểu đều dùng được ở gói
+        hiện tại của bạn.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {QR_MODE_FACTS.map((mode) => {
           const Icon = mode.icon;
@@ -269,12 +275,7 @@ function QrModeExplainer() {
           );
         })}
       </div>
-      <p className="mt-2.5 text-xs text-muted-foreground">
-        Loại nội dung quyết định luôn kiểu mã: chỉ <strong>Wi‑Fi</strong> tạo ra
-        QR tĩnh, 9 loại còn lại đều là QR động. Cả hai kiểu đều dùng được ở gói
-        hiện tại của bạn.
-      </p>
-    </div>
+    </section>
   );
 }
 
@@ -386,14 +387,18 @@ function TypeSelector({
   onChange,
   workspaceId,
   allowedTypes,
+  lockedPeek,
+  onLockedPeek,
 }: {
   value: QrContentType;
   onChange: (type: QrContentType) => void;
   workspaceId: string;
   /** Loại QR gói cho phép; "all" = đủ 10 loại. Ngoài danh sách vẫn xem được nhưng không chọn được. */
   allowedTypes: readonly string[] | "all";
+  /** Loại ngoài gói đang được xem thử — state nằm ở wizard vì panel xem trước cũng dùng. */
+  lockedPeek: QrContentType | null;
+  onLockedPeek: (type: QrContentType) => void;
 }) {
-  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
   const isLocked = (id: QrContentType) => allowedTypes !== "all" && !allowedTypes.includes(id);
   const peeked = lockedPeek ? QR_TYPES.find((t) => t.id === lockedPeek) : null;
 
@@ -411,7 +416,6 @@ function TypeSelector({
           loại trước khi tạo.
         </p>
       </div>
-      <QrModeExplainer />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {QR_TYPES.map((item) => {
           const Icon = item.icon;
@@ -423,8 +427,12 @@ function TypeSelector({
               type="button"
               aria-pressed={selected}
               aria-disabled={locked}
-              title={locked ? "Nâng lên gói Pro để dùng loại mã QR này" : undefined}
-              onClick={() => (locked ? setLockedPeek(item.id) : onChange(item.id))}
+              title={
+                locked
+                  ? "Xem thử nội dung sau khi quét — cần gói Pro để dùng loại mã QR này"
+                  : undefined
+              }
+              onClick={() => (locked ? onLockedPeek(item.id) : onChange(item.id))}
               className={cn(
                 "group relative min-h-32 overflow-hidden rounded-2xl border bg-card p-4 text-left transition duration-200",
                 locked
@@ -473,10 +481,12 @@ function TypeSelector({
       </div>
       {peeked && (
         <UpgradeCallout workspaceId={workspaceId}>
-          <strong>{peeked.label}</strong> — {peeked.description}. Loại mã này
-          thuộc gói Pro trở lên.
+          <strong>{peeked.label}</strong> — {peeked.description}. Đang xem thử
+          trang sau khi quét ở khung bên phải; cần gói Pro trở lên để tạo loại
+          mã này.
         </UpgradeCallout>
       )}
+      <QrModeExplainer />
     </div>
   );
 }
@@ -1203,6 +1213,7 @@ function PreviewPanel({
   created,
   mode,
   scanPreview,
+  locked,
   onMode,
 }: {
   type: QrContentType;
@@ -1213,6 +1224,8 @@ function PreviewPanel({
   created: boolean;
   mode: PreviewMode;
   scanPreview: PreviewContent;
+  /** Đang xem thử loại QR ngoài gói — nội dung chỉ để tham khảo, chưa chọn được. */
+  locked?: boolean;
   onMode: (mode: PreviewMode) => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -1277,6 +1290,13 @@ function PreviewPanel({
             {type === "wifi" ? "Tĩnh" : "Động"}
           </span>
         </div>
+
+        {locked && (
+          <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-primary/8 px-2.5 py-1.5 text-[11px] font-medium text-foreground/80">
+            <Lock className="size-3.5 shrink-0 text-primary" />
+            Xem thử loại {TYPE_LABELS[type]} — cần gói Pro để tạo
+          </p>
+        )}
 
         <div
           role="tablist"
@@ -1420,6 +1440,7 @@ export default function QrWizard({
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("qr");
+  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
   const [appOrigin, setAppOrigin] = useState("http://localhost:4000");
   const [errors, setErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -1453,21 +1474,33 @@ export default function QrWizard({
   const updateContents = (contents: WizardContents) =>
     setState((current) => ({ ...current, contents }));
 
+  // Loại ngoài gói chỉ đổi khung xem trước, không ghi vào state.type nên
+  // validate và submit vẫn chạy trên loại thật đang chọn.
+  const previewType = lockedPeek ?? state.type;
   const previewData =
-    created?.qrData ?? getPreviewQrData(state.type, state.contents, appOrigin);
+    created?.qrData ?? getPreviewQrData(previewType, state.contents, appOrigin);
   const deferredData = useDeferredValue(previewData);
   const deferredDesign = useDeferredValue(state.design);
   const deferredContents = useDeferredValue(state.contents);
-  const scanPreview = buildPreviewContent(state.type, deferredContents);
+  const scanPreview = buildPreviewContent(previewType, deferredContents);
 
   function selectType(type: QrContentType) {
     updateState({ type });
+    setLockedPeek(null);
     setCreated(null);
     setErrors([]);
   }
 
+  function peekLockedType(type: QrContentType) {
+    setLockedPeek(type);
+    // Giá trị của việc xem thử nằm ở trang sau khi quét, không phải ảnh mã.
+    setPreviewMode("scan");
+    setPreviewOpen(true);
+  }
+
   function goTo(next: Step) {
     if (next > maxStep || created) return;
+    setLockedPeek(null);
     setErrors([]);
     startTransition(() => setStep(next));
   }
@@ -1481,6 +1514,7 @@ export default function QrWizard({
       }
     }
     const next = Math.min(4, step + 1) as Step;
+    setLockedPeek(null);
     if (next === 4 && !state.name.trim())
       updateState({ name: TYPE_LABELS[state.type] });
     setErrors([]);
@@ -1646,6 +1680,8 @@ export default function QrWizard({
               onChange={selectType}
               workspaceId={workspaceId}
               allowedTypes={limits.qrContentTypes}
+              lockedPeek={lockedPeek}
+              onLockedPeek={peekLockedType}
             />
           )}
           {step === 2 && (
@@ -1748,14 +1784,15 @@ export default function QrWizard({
           )}
         >
           <PreviewPanel
-            type={state.type}
-            name={state.name}
+            type={previewType}
+            name={lockedPeek ? "" : state.name}
             data={deferredData}
             design={deferredDesign}
             logoUrl={designLogo?.url}
             created={Boolean(created)}
             mode={previewMode}
             scanPreview={scanPreview}
+            locked={Boolean(lockedPeek)}
             onMode={setPreviewMode}
           />
         </aside>

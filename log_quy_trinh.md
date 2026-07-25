@@ -1187,3 +1187,29 @@ Phạm vi hẹp hơn tưởng: Pro/Business/Enterprise vốn có `dynamicQrLimit
 - Nhãn `PRO` hardcode: Free là tier duy nhất bị giới hạn export, Pro trở lên đã `exportFormats: "all"` + `exportMaxSize: -1`. Thêm tier trung gian giới hạn export thì phải suy nhãn từ `PLANS` (đã có sẵn pattern `minTierWithContentType`).
 - `downloadStyledQr()` vẫn giữ default `size = 1024`; caller nào quên truyền size trên gói Free sẽ **throw** thay vì âm thầm hạ size. Cố ý fail to.
 - Commit này mang theo 1 dòng của luồng song song còn sót trong `wizard.tsx`: message 402 `"Workspace đã đạt giới hạn QR động"` → `"Tài khoản đã đạt giới hạn số mã QR"`. Entry trước cố ý để lại ở working tree; nay khớp với hành vi đã commit nên gộp vào.
+
+---
+
+## Wizard bước 1: loại QR bị khoá vẫn xem được "Sau khi quét" + gom card Động/Tĩnh xuống cuối (2026-07-26)
+
+### Vấn đề
+Bấm một loại QR ngoài gói ở bước 1 chỉ hiện callout "cần gói Pro" — khung xem trước vẫn đứng ở loại đang chọn, nên user **không thấy được trang sau khi quét** của thứ mình đang cân nhắc mua. Ngoài ra 2 thẻ so sánh Động/Tĩnh nằm ngay dưới tiêu đề, đẩy lưới 10 loại xuống dưới màn hình đầu.
+
+### Thay đổi (`qr/new/wizard.tsx`, chỉ 1 file)
+- `lockedPeek` **lift** từ `TypeSelector` lên `QrWizard` (`TypeSelector` giờ nhận `lockedPeek` + `onLockedPeek`) — panel xem trước cũng cần biết. Thêm `previewType = lockedPeek ?? state.type`; `getPreviewQrData` và `buildPreviewContent` chạy trên `previewType`.
+- **Cố ý KHÔNG ghi loại bị khoá vào `state.type`.** Đây là điểm mấu chốt: `validateWizardContent`, `buildContentPayload`, `submit()` và cả `goTo`/stepper vẫn chạy trên loại thật, nên không phải rào thêm guard nào ở bước 2–4 (viết vào `state.type` rồi chặn "Tiếp tục" sẽ hở đường stepper nhảy tới khi `maxStep` đã là 4).
+- `peekLockedType()` đặt `previewMode = "scan"` + `previewOpen = true` — giá trị của việc xem thử nằm ở trang đích, không phải ảnh mã; mở luôn panel cho mobile (`lg:hidden` toggle).
+- Xoá peek khi `selectType`, `goTo`, `nextStep` → rời bước 1 là preview quay về loại thật.
+- `PreviewPanel` thêm prop `locked` → dải nhắc "Xem thử loại X — cần gói Pro để tạo"; `name` truyền `""` khi peek để tiêu đề rơi về `TYPE_LABELS[previewType]` thay vì tên QR user đang soạn cho loại khác.
+- Dữ liệu preview: `buildPreviewContent` đã tự trộn `SAMPLE_CONTENT[type]` cho **mọi** loại, nên loại bị khoá hiện đủ bản mẫu (badge "Đang hiển thị dữ liệu mẫu" ăn theo). Không phải thêm sample nào.
+- `QrModeExplainer` chuyển xuống **cuối** bước 1 (sau lưới loại + callout), đổi `<div className="mb-5">` → `<section className="mt-8 border-t pt-6">` có tiêu đề "QR động và QR tĩnh khác gì nhau?"; đoạn chốt "chỉ Wi‑Fi tạo QR tĩnh" đưa lên làm mô tả section thay vì nằm dưới 2 thẻ.
+
+### Verification
+- ✅ `bun run typecheck`: 9/9 package code 0.
+- ✅ `bun run lint`: 0 phát hiện mới ở `wizard.tsx` (5 lỗi còn lại vẫn là `.ua/.trash-*/tmp/*.cjs` có sẵn).
+- ✅ `bun test packages/qr-core/tests/wizard-folder.test.ts`: 3 pass.
+- ⚠️ **Chưa chạy app thật / chưa Playwright** — chưa xem tận mắt bằng tài khoản Free. `e2e/qr-wizard.spec.ts` seed Pro nên không có loại nào bị khoá, kịch bản này không phủ đường peek.
+
+### Nợ / lưu ý
+- Không có test tự động nào phủ luồng peek (cần e2e chạy tài khoản Free — cùng khoảng trống đã ghi ở entry trước).
+- Rời bước 1 rồi quay lại thì `previewMode` vẫn giữ `"scan"` do peek đặt. Cố ý không khôi phục: user vừa chủ động xem trang đích thì giữ nguyên tab hợp lý hơn là bật lại "Mã QR".
