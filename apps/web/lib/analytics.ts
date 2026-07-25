@@ -82,22 +82,115 @@ export async function getWorkspaceAnalytics(
     return and(...conds);
   }
 
-  const [totalRow] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base());
-  const [uniqueRow] = await db.select({ c: countDistinct(schema.qrScanEvents.visitorHash) }).from(schema.qrScanEvents).where(base());
-  const [last30Row] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(d30));
-  const [prev30Row] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(d60, d30));
-  const [todayRow] = await db.select({ c: count() }).from(schema.qrScanEvents).where(base(today));
+  // 12-week weekly — mốc phải là thứ Hai để khớp key `date_trunc('week')` của Postgres.
+  const w12 = new Date(startOfWeek(today).getTime() - 11 * 7 * DAY_MS);
+  // 12-month monthly — cửa sổ phải phủ đủ 12 tháng render (trước đây query 90 ngày → 8 tháng luôn 0).
+  const m12 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
 
-  // 30-day daily
-  const dailyRows = await db
-    .select({
-      day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
-      total: count(),
-      unique: countDistinct(schema.qrScanEvents.visitorHash),
-    })
-    .from(schema.qrScanEvents)
-    .where(base(d30))
-    .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`);
+  // 13 query độc lập nhau — chạy song song, tuần tự thì trả giá 13 × RTT mỗi lần mở trang.
+  const [
+    [totalRow],
+    [uniqueRow],
+    [last30Row],
+    [prev30Row],
+    [todayRow],
+    dailyRows,
+    weeklyRows,
+    monthlyRows,
+    deviceRows,
+    osRows,
+    countryRows,
+    hourRows,
+    recentRows,
+  ] = await Promise.all([
+    db.select({ c: count() }).from(schema.qrScanEvents).where(base()),
+    db.select({ c: countDistinct(schema.qrScanEvents.visitorHash) }).from(schema.qrScanEvents).where(base()),
+    db.select({ c: count() }).from(schema.qrScanEvents).where(base(d30)),
+    db.select({ c: count() }).from(schema.qrScanEvents).where(base(d60, d30)),
+    db.select({ c: count() }).from(schema.qrScanEvents).where(base(today)),
+
+    // 30-day daily
+    db
+      .select({
+        day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
+        total: count(),
+        unique: countDistinct(schema.qrScanEvents.visitorHash),
+      })
+      .from(schema.qrScanEvents)
+      .where(base(d30))
+      .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`),
+
+    db
+      .select({
+        week: sql<string>`to_char(date_trunc('week', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
+        total: count(),
+        unique: countDistinct(schema.qrScanEvents.visitorHash),
+      })
+      .from(schema.qrScanEvents)
+      .where(base(w12))
+      .groupBy(sql`date_trunc('week', ${schema.qrScanEvents.scannedAt})`),
+
+    db
+      .select({
+        mon: sql<string>`to_char(date_trunc('month', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM')`,
+        total: count(),
+        unique: countDistinct(schema.qrScanEvents.visitorHash),
+      })
+      .from(schema.qrScanEvents)
+      .where(base(m12))
+      .groupBy(sql`date_trunc('month', ${schema.qrScanEvents.scannedAt})`),
+
+    // device breakdown
+    db
+      .select({ name: schema.qrScanEvents.device, c: count() })
+      .from(schema.qrScanEvents)
+      .where(base(d30))
+      .groupBy(schema.qrScanEvents.device)
+      .orderBy(desc(count()))
+      .limit(6),
+
+    // os breakdown
+    db
+      .select({ name: schema.qrScanEvents.os, c: count() })
+      .from(schema.qrScanEvents)
+      .where(base(d30))
+      .groupBy(schema.qrScanEvents.os)
+      .orderBy(desc(count()))
+      .limit(8),
+
+    // country breakdown
+    db
+      .select({ name: schema.qrScanEvents.country, c: count() })
+      .from(schema.qrScanEvents)
+      .where(base(d30))
+      .groupBy(schema.qrScanEvents.country)
+      .orderBy(desc(count()))
+      .limit(10),
+
+    // by-hour (0–23)
+    db
+      .select({
+        hour: sql<number>`extract(hour from ${schema.qrScanEvents.scannedAt})::int`,
+        c: count(),
+      })
+      .from(schema.qrScanEvents)
+      .where(base(d30))
+      .groupBy(sql`extract(hour from ${schema.qrScanEvents.scannedAt})`),
+
+    // recent 20
+    db
+      .select({
+        id: schema.qrScanEvents.id,
+        scannedAt: schema.qrScanEvents.scannedAt,
+        country: schema.qrScanEvents.country,
+        device: schema.qrScanEvents.device,
+        browser: schema.qrScanEvents.browser,
+      })
+      .from(schema.qrScanEvents)
+      .where(base())
+      .orderBy(desc(schema.qrScanEvents.scannedAt))
+      .limit(20),
+  ]);
 
   const dailyMap = new Map(dailyRows.map((r) => [r.day, r]));
   const daily: { label: string; total: number; unique: number }[] = [];
@@ -110,18 +203,6 @@ export async function getWorkspaceAnalytics(
       unique: row?.unique ?? 0,
     });
   }
-
-  // 12-week weekly — mốc phải là thứ Hai để khớp key `date_trunc('week')` của Postgres.
-  const w12 = new Date(startOfWeek(today).getTime() - 11 * 7 * DAY_MS);
-  const weeklyRows = await db
-    .select({
-      week: sql<string>`to_char(date_trunc('week', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
-      total: count(),
-      unique: countDistinct(schema.qrScanEvents.visitorHash),
-    })
-    .from(schema.qrScanEvents)
-    .where(base(w12))
-    .groupBy(sql`date_trunc('week', ${schema.qrScanEvents.scannedAt})`);
 
   const weeklyMap = new Map(weeklyRows.map((r) => [r.week, r]));
   const weekly: { label: string; total: number; unique: number }[] = [];
@@ -136,18 +217,6 @@ export async function getWorkspaceAnalytics(
     });
   }
 
-  // 12-month monthly — cửa sổ phải phủ đủ 12 tháng render (trước đây query 90 ngày → 8 tháng luôn 0).
-  const m12 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
-  const monthlyRows = await db
-    .select({
-      mon: sql<string>`to_char(date_trunc('month', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM')`,
-      total: count(),
-      unique: countDistinct(schema.qrScanEvents.visitorHash),
-    })
-    .from(schema.qrScanEvents)
-    .where(base(m12))
-    .groupBy(sql`date_trunc('month', ${schema.qrScanEvents.scannedAt})`);
-
   const monthlyMap = new Map(monthlyRows.map((r) => [r.mon, r]));
   const monthly: { label: string; total: number; unique: number }[] = [];
   for (let i = 0; i < 12; i++) {
@@ -157,68 +226,14 @@ export async function getWorkspaceAnalytics(
     monthly.push({ label: `T${mon}/${d.getUTCFullYear()}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
   }
 
-  // device breakdown
-  const deviceRows = await db
-    .select({ name: schema.qrScanEvents.device, c: count() })
-    .from(schema.qrScanEvents)
-    .where(base(d30))
-    .groupBy(schema.qrScanEvents.device)
-    .orderBy(desc(count()))
-    .limit(6);
-
   const byDevice = deviceRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
-
-  // os breakdown
-  const osRows = await db
-    .select({ name: schema.qrScanEvents.os, c: count() })
-    .from(schema.qrScanEvents)
-    .where(base(d30))
-    .groupBy(schema.qrScanEvents.os)
-    .orderBy(desc(count()))
-    .limit(8);
-
   const byOs = osRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
-
-  // country breakdown
-  const countryRows = await db
-    .select({ name: schema.qrScanEvents.country, c: count() })
-    .from(schema.qrScanEvents)
-    .where(base(d30))
-    .groupBy(schema.qrScanEvents.country)
-    .orderBy(desc(count()))
-    .limit(10);
-
   const byCountry = countryRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
-
   // city — not stored, return empty for now
   const byCity: { name: string; value: number }[] = [];
 
-  // by-hour (0–23)
-  const hourRows = await db
-    .select({
-      hour: sql<number>`extract(hour from ${schema.qrScanEvents.scannedAt})::int`,
-      c: count(),
-    })
-    .from(schema.qrScanEvents)
-    .where(base(d30))
-    .groupBy(sql`extract(hour from ${schema.qrScanEvents.scannedAt})`);
-
   const hourMap = new Map(hourRows.map((r) => [r.hour, r.c]));
   const byHour = Array.from({ length: 24 }, (_, h) => ({ hour: h, value: hourMap.get(h) ?? 0 }));
-
-  // recent 20
-  const recentRows = await db
-    .select({
-      id: schema.qrScanEvents.id,
-      scannedAt: schema.qrScanEvents.scannedAt,
-      country: schema.qrScanEvents.country,
-      device: schema.qrScanEvents.device,
-      browser: schema.qrScanEvents.browser,
-    })
-    .from(schema.qrScanEvents)
-    .where(base())
-    .orderBy(desc(schema.qrScanEvents.scannedAt))
-    .limit(20);
 
   return {
     qrs,

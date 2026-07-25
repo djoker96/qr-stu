@@ -18,17 +18,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const qr = await db.query.qrCodes.findFirst({ where: eq(schema.qrCodes.slug, slug) });
   if (!qr) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const dest = await db.query.qrDestinations.findFirst({
-    where: and(eq(schema.qrDestinations.qrId, qr.id), eq(schema.qrDestinations.isCurrent, true)),
-  });
-
-  const [scans] = await db
-    .select({ count: count() })
-    .from(schema.qrScanEvents)
-    .where(and(
-      eq(schema.qrScanEvents.qrId, qr.id),
-      eq(schema.qrScanEvents.isBot, false),
-    ));
+  // Path này là cache warm khi KV miss — 2 query độc lập, không xếp hàng.
+  const [dest, [scans]] = await Promise.all([
+    db.query.qrDestinations.findFirst({
+      where: and(eq(schema.qrDestinations.qrId, qr.id), eq(schema.qrDestinations.isCurrent, true)),
+    }),
+    db
+      .select({ count: count() })
+      .from(schema.qrScanEvents)
+      .where(and(
+        eq(schema.qrScanEvents.qrId, qr.id),
+        eq(schema.qrScanEvents.isBot, false),
+      )),
+  ]);
 
   return NextResponse.json({
     ...buildCachePayload(qr, dest?.url ?? ""),

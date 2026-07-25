@@ -238,11 +238,6 @@ export async function getCampaignReport(
   const toFilter = period?.to ? lte(schema.qrScanEvents.scannedAt, period.to) : undefined;
   const scanWhere = and(qrFilter, notBot, fromFilter, toFilter);
 
-  const [{ total }] = await db
-    .select({ total: count() })
-    .from(schema.qrScanEvents)
-    .where(scanWhere) as [{ total: number }];
-
   const uniqueSubquery = db
     .selectDistinct({
       qrId: schema.qrScanEvents.qrId,
@@ -251,26 +246,6 @@ export async function getCampaignReport(
     .from(schema.qrScanEvents)
     .where(scanWhere)
     .as("u");
-  const [{ unique }] = await db
-    .select({ unique: count() })
-    .from(uniqueSubquery) as [{ unique: number }];
-
-  const topQrs = await db
-    .select({
-      qrId: schema.qrScanEvents.qrId,
-      scanCount: count(),
-    })
-    .from(schema.qrScanEvents)
-    .where(scanWhere)
-    .groupBy(schema.qrScanEvents.qrId)
-    .orderBy(desc(count()))
-    .limit(10);
-
-  const topQrsWithNames = topQrs.map(t => ({
-    qrId: t.qrId,
-    qrName: campaignQrs.find(q => q.id === t.qrId)?.name ?? "Unknown",
-    scanCount: t.scanCount,
-  }));
 
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -281,20 +256,44 @@ export async function getCampaignReport(
     period?.to ? lte(schema.qrScanEvents.scannedAt, period.to) : undefined,
   );
 
-  const dailyRows = await db
-    .select({
-      date: sql<string>`DATE(${schema.qrScanEvents.scannedAt})`,
-      scanCount: count(),
-      uniqueCount: sql<number>`count(DISTINCT ${schema.qrScanEvents.visitorHash})`,
-    })
-    .from(schema.qrScanEvents)
-    .where(trendWhere)
-    .groupBy(sql`DATE(${schema.qrScanEvents.scannedAt})`)
-    .orderBy(sql`DATE(${schema.qrScanEvents.scannedAt})`);
+  // 4 query độc lập nhau — song song thay vì 4 × RTT.
+  const [[totalRow], [uniqueRow], topQrs, dailyRows] = await Promise.all([
+    db.select({ total: count() }).from(schema.qrScanEvents).where(scanWhere),
+
+    db.select({ unique: count() }).from(uniqueSubquery),
+
+    db
+      .select({
+        qrId: schema.qrScanEvents.qrId,
+        scanCount: count(),
+      })
+      .from(schema.qrScanEvents)
+      .where(scanWhere)
+      .groupBy(schema.qrScanEvents.qrId)
+      .orderBy(desc(count()))
+      .limit(10),
+
+    db
+      .select({
+        date: sql<string>`DATE(${schema.qrScanEvents.scannedAt})`,
+        scanCount: count(),
+        uniqueCount: sql<number>`count(DISTINCT ${schema.qrScanEvents.visitorHash})`,
+      })
+      .from(schema.qrScanEvents)
+      .where(trendWhere)
+      .groupBy(sql`DATE(${schema.qrScanEvents.scannedAt})`)
+      .orderBy(sql`DATE(${schema.qrScanEvents.scannedAt})`),
+  ]);
+
+  const topQrsWithNames = topQrs.map(t => ({
+    qrId: t.qrId,
+    qrName: campaignQrs.find(q => q.id === t.qrId)?.name ?? "Unknown",
+    scanCount: t.scanCount,
+  }));
 
   return {
-    totalScans: total,
-    uniqueScans: unique,
+    totalScans: totalRow?.total ?? 0,
+    uniqueScans: uniqueRow?.unique ?? 0,
     topQrs: topQrsWithNames,
     dailyTrend: dailyRows.map(r => ({ date: r.date, scanCount: r.scanCount, uniqueCount: r.uniqueCount })),
   };

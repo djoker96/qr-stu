@@ -746,3 +746,43 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 - Gợi ý không tìm folder, tag, file, thành viên.
 - Không cache client-side: mỗi lần gõ (sau debounce) là 1 request.
 - Chưa highlight (bold) đoạn ký tự khớp trong kết quả.
+
+---
+
+## Perf: index `qr_destinations` + song song hoá query đọc (2026-07-25)
+
+**Task:** phân tích perf codebase, rồi làm 2 hạng mục đầu của danh sách đề xuất — (1) index còn thiếu, (2) `Promise.all` cho các query độc lập.
+
+**Hiện trạng trước khi sửa:**
+- `qr_destinations` **chỉ có PRIMARY KEY**, không index nào khác. Mọi lookup destination là seq scan: `currentDestination()`, `qr.ts` cache put sau update, `GET /api/internal/qr/[slug]` (path warm KV khi miss — hot path redirect), và join `is_current` của `searchWorkspace()`. Bảng còn phình theo số lần đổi destination (giữ history).
+- `scan_qr_time_idx (qr_id, scanned_at)` có sẵn, nhưng **mọi** query analytics còn lọc `is_bot = false` → phải vào heap từng row chỉ để đọc cờ đó.
+- 4 hàm đọc chạy query **tuần tự** dù các query độc lập nhau. `lib/dashboard.ts` vốn đã dùng `Promise.all` (77, 85) — 4 chỗ này bị bỏ sót: `lib/analytics.ts` (13 query), `lib/qr-detail.ts` (11), `getCampaignReport` (4), `api/internal/qr/[slug]` (2).
+
+**Quyết định:**
+- Unique **partial** index `(qr_id) WHERE is_current` thay vì index thường: verify `0 dupe` trên DB dev trước khi tạo, nên vừa phục vụ 100% read (mọi read đều lọc `is_current = true`) vừa chốt luôn invariant "1 destination current / QR". Không phá `updateDestination()` — nó hạ cờ row cũ rồi mới insert trong cùng transaction.
+- Thêm index thường `(qr_id)` nữa vì row history (`is_current = false`) nằm ngoài partial index → FK `ON DELETE cascade` khi xoá QR sẽ seq scan nếu chỉ có partial.
+- Partial index cho scan thay vì đổi `scan_qr_time_idx`: `listQr` đếm scan **không** lọc `is_bot` nên index cũ vẫn cần → thêm, không thay.
+- Migration viết tay `0011_perf_indexes.sql` theo lối `0008_campaign_create_fields` / `0010_brand_colors` (journal drizzle-kit dừng ở `0009`). Đã đối chiếu: `drizzle-kit generate` render DDL **giống hệt** file viết tay → lần `db:generate` sau không sinh migration trùng.
+- Chưa làm mục 3–5 của báo cáo (bỏ join fanout trong `listQr`, batch `scan-consumer`, trgm index) — tách task riêng.
+
+**Thay đổi:**
+- `packages/db/src/schema.ts` — `qrDestinations` thêm config callback: `uniqueIndex("qr_dest_current_idx").on(qrId).where(sql\`is_current\`)` + `index("qr_dest_qr_idx").on(qrId)`. `qrScanEvents` thêm `index("scan_qr_time_human_idx").on(qrId, scannedAt).where(sql\`is_bot = false\`)`. Import `sql` từ `drizzle-orm` (file trước đó chỉ import từ `drizzle-orm/pg-core`).
+- `packages/db/drizzle/0011_perf_indexes.sql` (mới) — 3 `CREATE INDEX IF NOT EXISTS`. **Đã apply lên DB dev.**
+- `apps/web/lib/analytics.ts` — 13 query gom vào 1 `Promise.all`; `w12`/`m12` (mốc tuần/tháng) tính trước khối query; phần map/label giữ nguyên.
+- `apps/web/lib/qr-detail.ts` — 11 query gom vào 1 `Promise.all`. `total`/`pctOf` tính sau khi await (trước đây `mobileRow`/`iosRow`/`topCountryRow` await sau `total` nhưng không phụ thuộc `total`).
+- `packages/qr-core/src/campaign.ts` — `getCampaignReport` 4 query song song; bỏ 2 cast `as [{...}]` (không hợp với `Promise.all`), đổi sang `totalRow?.total ?? 0` / `uniqueRow?.unique ?? 0`.
+- `apps/web/app/api/internal/qr/[slug]/route.ts` — destination + scan count song song (2 query độc lập sau khi có `qr`).
+
+**Verification:**
+- ✅ `EXPLAIN (analyze, buffers)` trên DB dev: query scan 1 QR + range 7 ngày → **`Index Only Scan using scan_qr_time_human_idx`, `Heap Fetches: 0`** (trước là seq scan + filter). `qr_destinations` vẫn seq scan vì bảng có **5 row / 1 page** — planner đúng ở kích thước này, index ăn khi bảng lớn.
+- ✅ **Đối chiếu output HEAD vs bản mới** trên data demo thật (`getQrDetail` 5 QR, `getWorkspaceAnalytics` 2 workspace; QR nóng 5366 scan / 2262 unique / daily30 = 2100 / mobile 76% / top VN): JSON **identical** mọi trường.
+- ✅ Bench (DB local, RTT ~0, nên đây là chặn dưới của mức lợi): `getWorkspaceAnalytics` median **31.2ms → 8.8ms**; `getQrDetail` **12.6ms → 4.8ms**.
+- ✅ `bun run typecheck` toàn repo: 0 lỗi. `eslint` trên 3 file web đã sửa: 0 lỗi (5 lỗi `no-require-imports` của `bun run lint` nằm ở `apps/web/.ua/.trash-*/**.cjs`, có sẵn, không liên quan).
+- ✅ `bun run test`: **570 pass / 0 fail** (chạy lại 3 lần: 0 / 1 / 1 fail — lần fail luôn là `qr-bulk-create-api` với `PostgresError: deadlock detected (40P01)`, oid trong detail = `TRUNCATE audit_logs` chờ lock vs process giữ `RowShareLock` trên `workspaces`; file đó chạy riêng thì 4/4 pass. Flake của test harness, không liên quan diff này — không có `23505`/`unique_violation` nào trong log 3 lần chạy).
+- ✅ Test bao phủ 3/4 hàm đã sửa: `tests/analytics-buckets.integration.test.ts`, `tests/internal-qr.integration.test.ts`, `packages/qr-core/tests/campaign.integration.test.ts` — 45 pass trên 5 file liên quan. `qr-detail.ts` không có test → dùng cách đối chiếu output ở trên.
+- ✅ Reseed demo sau test (`seed-demo-account.ts` + `seed-demo-campaigns.ts`): 5 QR / 5366 scan / 1 campaign.
+
+**Nợ / lưu ý:**
+- **DB dev cạn connection lúc đang làm:** `sorry, too many clients already` (`53300`), kín cả 100 slot lẫn slot reserved của superuser → phải `docker restart xqrcode-postgres`. Nguyên nhân: `getDb()` gọi `postgres(connectionString)` **không set `max`** (default 10/instance) × 2 next-server + workerd + script. Nên set `{ max: 5, idle_timeout: 20 }` ở `packages/db/src/index.ts` — chưa làm, ngoài scope task này.
+- Còn 3 mục chưa làm trong báo cáo perf: `listQr` leftJoin + groupBy khiến `LIMIT` chỉ áp **sau** khi aggregate toàn bộ scan của workspace (nên đổi sang correlated subquery, và `analytics.ts` đang gọi `listQr(pageSize: 100)` chỉ để lấy 4 cột cho chip row); `scan-consumer` N+1 (~5 query/event, tuần tự) nên batch; `ILIKE '%x%'` không dùng được btree → cần `pg_trgm` GIN khi workspace lớn.
+- Unique index mới đổi hành vi khi có bug: 2 row `is_current` cùng QR giờ ra lỗi `23505` thay vì âm thầm sai. Đó là ý định, nhưng nếu prod đang có dupe thì migration sẽ **fail** — verify `select qr_id from qr_destinations where is_current group by 1 having count(*) > 1` trước khi apply lên prod.

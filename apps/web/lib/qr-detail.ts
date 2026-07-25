@@ -57,42 +57,94 @@ export async function getQrDetail(
     return and(...conds);
   };
 
-  const [totalRow] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(scanCond());
+  // 11 query độc lập nhau — chạy song song thay vì trả giá 11 × RTT mỗi lần mở trang.
+  const [
+    [totalRow],
+    [uniqueRow],
+    [todayRow],
+    [last7Row],
+    [prev7Row],
+    [destRow],
+    rows30,
+    [mobileRow],
+    [iosRow],
+    [topCountryRow],
+    recentScans,
+  ] = await Promise.all([
+    db.select({ c: count() }).from(schema.qrScanEvents).where(scanCond()),
 
-  const [uniqueRow] = await db
-    .select({ c: countDistinct(schema.qrScanEvents.visitorHash) })
-    .from(schema.qrScanEvents)
-    .where(scanCond());
+    db
+      .select({ c: countDistinct(schema.qrScanEvents.visitorHash) })
+      .from(schema.qrScanEvents)
+      .where(scanCond()),
 
-  const [todayRow] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(scanCond(today));
+    db.select({ c: count() }).from(schema.qrScanEvents).where(scanCond(today)),
+    db.select({ c: count() }).from(schema.qrScanEvents).where(scanCond(d7)),
+    db.select({ c: count() }).from(schema.qrScanEvents).where(scanCond(d14Ago, d7)),
 
-  const [last7Row] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(scanCond(d7));
+    // destination hiện tại (dynamic QR)
+    db
+      .select({ url: schema.qrDestinations.url })
+      .from(schema.qrDestinations)
+      .where(
+        and(
+          eq(schema.qrDestinations.qrId, qrId),
+          eq(schema.qrDestinations.isCurrent, true),
+        ),
+      )
+      .limit(1),
 
-  const [prev7Row] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(scanCond(d14Ago, d7));
+    // 30-day daily chart
+    db
+      .select({
+        day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
+        c: count(),
+      })
+      .from(schema.qrScanEvents)
+      .where(
+        and(
+          eq(schema.qrScanEvents.qrId, qrId),
+          eq(schema.qrScanEvents.isBot, false),
+          gte(schema.qrScanEvents.scannedAt, d30),
+        ),
+      )
+      .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`),
 
-  // destination hiện tại (dynamic QR)
-  const [destRow] = await db
-    .select({ url: schema.qrDestinations.url })
-    .from(schema.qrDestinations)
-    .where(
-      and(
-        eq(schema.qrDestinations.qrId, qrId),
-        eq(schema.qrDestinations.isCurrent, true),
-      ),
-    )
-    .limit(1);
+    // breakdown: device mobile %, iOS %, top country % (non-bot, all-time)
+    db
+      .select({ c: count() })
+      .from(schema.qrScanEvents)
+      .where(and(scanCond(), sql`lower(${schema.qrScanEvents.device}) like '%mobile%'`)),
+
+    db
+      .select({ c: count() })
+      .from(schema.qrScanEvents)
+      .where(and(scanCond(), sql`lower(${schema.qrScanEvents.os}) like '%ios%'`)),
+
+    db
+      .select({ name: schema.qrScanEvents.country, c: count() })
+      .from(schema.qrScanEvents)
+      .where(and(scanCond(), sql`${schema.qrScanEvents.country} is not null`))
+      .groupBy(schema.qrScanEvents.country)
+      .orderBy(desc(count()))
+      .limit(1),
+
+    // recent scans (20 dòng)
+    db
+      .select({
+        id: schema.qrScanEvents.id,
+        scannedAt: schema.qrScanEvents.scannedAt,
+        country: schema.qrScanEvents.country,
+        device: schema.qrScanEvents.device,
+        os: schema.qrScanEvents.os,
+        browser: schema.qrScanEvents.browser,
+        isBot: schema.qrScanEvents.isBot,
+      })
+      .from(schema.qrScanEvents)
+      .where(eq(schema.qrScanEvents.qrId, qrId))
+      .orderBy(desc(schema.qrScanEvents.scannedAt))
+      .limit(20),
+  ]);
 
   const redirectBaseUrl = (process.env.REDIRECT_BASE_URL ?? "http://localhost:8787").replace(/\/$/, "");
   let qrData = "";
@@ -107,21 +159,6 @@ export async function getQrDetail(
     }
   }
 
-  // 30-day daily chart
-  const rows30 = await db
-    .select({
-      day: sql<string>`to_char(date_trunc('day', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
-      c: count(),
-    })
-    .from(schema.qrScanEvents)
-    .where(
-      and(
-        eq(schema.qrScanEvents.qrId, qrId),
-        eq(schema.qrScanEvents.isBot, false),
-        gte(schema.qrScanEvents.scannedAt, d30),
-      ),
-    )
-    .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`);
   const byDay30 = new Map(rows30.map((r) => [r.day, r.c]));
   const daily30: { label: string; value: number }[] = [];
   for (let i = 0; i < 30; i++) {
@@ -130,40 +167,8 @@ export async function getQrDetail(
     daily30.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, value: byDay30.get(key) ?? 0 });
   }
 
-  // breakdown: device mobile %, top country %, iOS % (non-bot, all-time)
   const total = totalRow?.c ?? 0;
   const pctOf = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
-  const [mobileRow] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(and(scanCond(), sql`lower(${schema.qrScanEvents.device}) like '%mobile%'`));
-  const [iosRow] = await db
-    .select({ c: count() })
-    .from(schema.qrScanEvents)
-    .where(and(scanCond(), sql`lower(${schema.qrScanEvents.os}) like '%ios%'`));
-  const [topCountryRow] = await db
-    .select({ name: schema.qrScanEvents.country, c: count() })
-    .from(schema.qrScanEvents)
-    .where(and(scanCond(), sql`${schema.qrScanEvents.country} is not null`))
-    .groupBy(schema.qrScanEvents.country)
-    .orderBy(desc(count()))
-    .limit(1);
-
-  // recent scans (20 dòng)
-  const recentScans = await db
-    .select({
-      id: schema.qrScanEvents.id,
-      scannedAt: schema.qrScanEvents.scannedAt,
-      country: schema.qrScanEvents.country,
-      device: schema.qrScanEvents.device,
-      os: schema.qrScanEvents.os,
-      browser: schema.qrScanEvents.browser,
-      isBot: schema.qrScanEvents.isBot,
-    })
-    .from(schema.qrScanEvents)
-    .where(eq(schema.qrScanEvents.qrId, qrId))
-    .orderBy(desc(schema.qrScanEvents.scannedAt))
-    .limit(20);
 
   return {
     qr,

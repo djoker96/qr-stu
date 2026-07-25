@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   uuid,
@@ -477,15 +478,25 @@ export const qrCodes = pgTable(
 );
 
 // dynamic QR đổi destination — bản ghi current + history
-export const qrDestinations = pgTable("qr_destinations", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  qrId: uuid("qr_id")
-    .notNull()
-    .references(() => qrCodes.id, { onDelete: "cascade" }),
-  url: text("url").notNull(),
-  isCurrent: boolean("is_current").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const qrDestinations = pgTable(
+  "qr_destinations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    qrId: uuid("qr_id")
+      .notNull()
+      .references(() => qrCodes.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    isCurrent: boolean("is_current").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Mọi read đều là (qr_id, is_current=true) — redirect warm, cache put, search.
+    // Unique vì đúng 1 destination current / QR (updateDestination hạ cờ cũ rồi mới insert).
+    uniqueIndex("qr_dest_current_idx").on(t.qrId).where(sql`is_current`),
+    // Row history (is_current=false) nằm ngoài index trên → cascade delete cần index này.
+    index("qr_dest_qr_idx").on(t.qrId),
+  ],
+);
 
 export const qrScanEvents = pgTable(
   "qr_scan_events",
@@ -502,7 +513,12 @@ export const qrScanEvents = pgTable(
     browser: text("browser"),
     scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("scan_qr_time_idx").on(t.qrId, t.scannedAt)],
+  (t) => [
+    index("scan_qr_time_idx").on(t.qrId, t.scannedAt),
+    // Analytics/dashboard/redirect luôn lọc is_bot = false; index đầy đủ ở trên phải
+    // vào heap để check cờ đó. Partial index bỏ luôn row bot khỏi index.
+    index("scan_qr_time_human_idx").on(t.qrId, t.scannedAt).where(sql`is_bot = false`),
+  ],
 );
 
 // ---------- Files (Phase 2, 8L) ----------
