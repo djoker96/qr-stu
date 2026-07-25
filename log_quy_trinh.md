@@ -1253,3 +1253,35 @@ Bấm một loại QR ngoài gói ở bước 1 chỉ hiện callout "cần gói
 - Giờ trên thanh trạng thái là hằng `MOCK_CLOCK = "10:24"`. **Đừng đổi sang giờ thật** — `Date` lúc render sẽ lệch hydration server/client.
 - Chrome thiết bị `aria-hidden` toàn bộ; nội dung thật vẫn nằm trong iframe có `title`. Nếu sau này thêm chữ có nghĩa vào chrome thì phải bỏ `aria-hidden` ở đúng node đó.
 - Loại `url` và các loại hosted khi nội dung ngắn vẫn để lại nhiều khoảng trắng trong khung — đó là do doc bên trong `place-content:center` trên `100vh`, không phải do khung. Muốn sửa phải đụng `lib/qr-scan-preview.ts`, nằm ngoài phạm vi lần này.
+
+---
+
+## Bỏ canh giữa 100vh trong 2 doc preview + vá selector `.url` của e2e (2026-07-26)
+
+### Vấn đề
+Nối tiếp entry trên. Hai doc preview vẫn viết cho viewport điện thoại thật (`min-height:100vh` + canh giữa) trong khi khung xem trước chỉ cao ~470px:
+- **Wi‑Fi tràn đáy.** Icon `.signal` 112px + `place-content:center` đẩy thẻ mạng ra ngoài khung; screenshot cho thấy hàng "MẠNG ẨN" và dòng "Mật khẩu được bảo vệ" bị cắt.
+- **Website rỗng giữa khung.** Canh giữa 100vh để "Đang mở trang web…" trôi vào chính giữa, trên dưới trắng trơn.
+- **Bonus, phát hiện khi rà scope:** `e2e/qr-wizard.spec.ts:367` dùng `frame.locator(".url")` cho loại `url`, nhưng `websiteRedirectDocument` render `<p>` **không có class** — class `.url` chỉ tồn tại ở nhánh non-wifi (bất khả đạt) của `outcomeDocument`. Test này hỏng sẵn, e2e bị `test.skip` nên không ai thấy.
+
+### Thay đổi (`apps/web/lib/qr-scan-preview.ts`)
+Xác nhận trước khi sửa: `websiteRedirectDocument` + `outcomeDocument` **chỉ** được `buildQrScanPreviewDocument` dùng, không route nào khác import → tự do thiết kế cho khung preview. `renderHostedQrPage` (8 loại hosted) **không đụng** — đó là trang public thật.
+
+- **Neo nội dung từ trên** thay canh giữa: `main{padding:72px 24px 32px}` ở doc redirect, `.outcome{align-content:start;justify-content:center}` ở doc Wi‑Fi. Đây là fix gốc: sửa một kiểu bố cục cho cả hai doc thay vì chỉnh magic number từng chỗ.
+- `.signal` 112px → 72px (inset/border của 2 pseudo-element scale theo: 28/48 → 18/31, border 8/7 → 5/4), shadow `0 22px 50px` → `0 14px 32px`.
+- Siết nhịp dọc doc Wi‑Fi: padding `36px 22px` → `22px 22px 18px`, lede margin `14/25` → `10/16`, card margin-bottom 18 → 14, và `.secret{margin:2px 0 0}` — margin `1em` mặc định của `<p>` là thứ đẩy dòng cuối rơi khỏi khung.
+- **Thanh tải trình duyệt** ở doc redirect: 3px, màu lấy `design.foreground`, chạy `transform` (không phải width), tắt dưới `prefers-reduced-motion`. Chỉ hiện khi URL hợp lệ — không có gì đang tải thì không vờ hiện thanh tải.
+- **`<p class="url">`** cho đích đến ở doc redirect → e2e `.url` khớp thật.
+- **Font**: `"Inter","Noto Sans","Segoe UI"` → `-apple-system,BlinkMacSystemFont,…`. Không phải đổi gu: srcDoc **không có `@font-face` hay link nào nạp Inter**, khai báo đó xưa nay chỉ rơi fallback. Doc mô phỏng trình duyệt trên máy nên stack hệ thống mới là đúng.
+
+### Verification
+- ✅ `bun test` 3 file liên quan (`qr-scan-preview`, `hosted-page`, `svg-upload`): 23 pass.
+- ✅ `typecheck` code 0; lint vẫn đúng 10 vấn đề cũ, 0 cái mới.
+- ✅ Test mới: thanh tải chỉ có khi URL hợp lệ + có khối `prefers-reduced-motion`; `<p class="url">` (khoá hợp đồng với e2e); `align-content:start` và `not.toContain("place-content:center")`.
+- ✅ **Đo thật bằng Chromium** (`getBoundingClientRect` trong iframe), không đoán qua ảnh: doc Wi‑Fi từ `scrollHeight` 473px → **439px**, dưới trần thật 470px (`min(52dvh,470px)`) → dòng "Mật khẩu được bảo vệ" nằm trọn trong khung. Cửa sổ test 800px cho iframe 416px nên ảnh chụp vẫn cắt dòng cuối — đó là giới hạn của harness, không phải của layout.
+- ⚠️ Vẫn **chưa chạy e2e** (lý do y hệt entry trước: cần DB `qr_saas_test`, dev server đang chiếm cổng dùng `qr_saas`).
+
+### Nợ / lưu ý
+- Sửa comment trong CSS cũng phải né chuỗi bị assert: comment đầu tiên tôi viết có literal `place-content:center` làm đỏ chính assertion `not.toContain` vừa thêm. Assertion đúng, comment sai — đã đổi lời comment chứ không nới assertion.
+- Loại hosted (`links`, `menu`, …) nội dung ngắn **vẫn** nhiều khoảng trắng. Cố ý không đụng: đó là `packages/qr-core/src/hosted-page.ts`, trang public thật — một trang chỉ có 1 link thì trên máy thật cũng trông đúng như vậy. Sửa nó là đổi sản phẩm, không phải đổi preview.
+- Nhánh non-wifi của `outcomeDocument` hiện **bất khả đạt** (`url` đã tách ra, còn lại chỉ `wifi`). Giữ làm fallback phòng khi thêm loại non-hosted mới — bỏ đi thì loại mới sẽ rơi thẳng vào `renderHostedQrPage`.

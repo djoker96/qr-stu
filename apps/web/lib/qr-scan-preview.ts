@@ -63,6 +63,7 @@ function websiteRedirectDocument(options: ScanPreviewOptions): string {
   const message = destination
     ? "Đang mở trang web…"
     : "Nhập URL hợp lệ để mô phỏng.";
+  const accent = color(options.design?.foreground, "#0f766e");
 
   return `<!doctype html>
 <html lang="vi">
@@ -71,14 +72,24 @@ function websiteRedirectDocument(options: ScanPreviewOptions): string {
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>${message}</title>
   <style>
+    :root{color-scheme:light;--accent:${accent};--ink:#17202a;--muted:#657078}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#fff;color:#657078;font-family:"Inter","Noto Sans","Segoe UI",sans-serif;font-size:15px;font-weight:500;text-align:center}
-    main{display:grid;gap:12px;max-width:520px}
-    h1{margin:0;font-size:24px;font-weight:500;line-height:1.25}
-    p{margin:0;overflow-wrap:anywhere;font-size:15px;font-weight:500;line-height:1.5}
+    /* Stack hệ thống đứng trước: doc này mô phỏng trình duyệt trên máy, mà
+       "Inter" thì không có @font-face nào nạp nên trước giờ vẫn rơi fallback. */
+    body{margin:0;min-height:100vh;background:#fff;color:#657078;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-size:15px;font-weight:500;text-align:center}
+    /* Neo nội dung ở phần trên thay vì canh giữa 100vh: khung xem trước thấp
+       hơn màn hình thật nhiều, canh giữa để lại một mảng trắng rỗng giữa khung. */
+    main{max-width:520px;margin:0 auto;padding:72px 24px 32px}
+    h1{margin:0;color:var(--ink);font-size:24px;font-weight:500;line-height:1.25;letter-spacing:-.01em}
+    .url{margin:12px 0 0;overflow-wrap:anywhere;font-size:15px;font-weight:500;line-height:1.5}
+    /* Thanh tải của trình duyệt: nằm ngay dưới thanh địa chỉ của khung máy. */
+    .bar{position:fixed;top:0;left:0;right:0;height:3px;overflow:hidden;background:color-mix(in srgb,var(--accent) 16%,transparent)}
+    .bar:after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;border-radius:0 3px 3px 0;background:var(--accent);animation:load 1.15s cubic-bezier(.45,.05,.35,1) infinite}
+    @keyframes load{from{transform:translateX(-100%)}to{transform:translateX(365%)}}
+    @media (prefers-reduced-motion:reduce){.bar:after{width:62%;animation:none}}
   </style>
 </head>
-<body data-preview="true" data-redirect="direct"><main><h1>${message}</h1>${destination ? `<p>${escapeHtml(destination)}</p>` : ""}</main></body>
+<body data-preview="true" data-redirect="direct">${destination ? '<div class="bar" aria-hidden="true"></div>' : ""}<main><h1>${message}</h1>${destination ? `<p class="url">${escapeHtml(destination)}</p>` : ""}</main></body>
 </html>`;
 }
 
@@ -112,15 +123,17 @@ function outcomeDocument(options: ScanPreviewOptions): string {
   <style>
     :root{color-scheme:light;--accent:${foreground};--paper:${background};--ink:#17202a;--muted:#657078}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:linear-gradient(155deg,var(--paper),#fff 72%);color:var(--ink);font-family:"Inter","Noto Sans","Segoe UI",sans-serif;font-size:15px;font-weight:500}
-    .outcome{display:grid;min-height:100vh;place-content:center;padding:36px 22px;text-align:center}
-    .signal{position:relative;width:112px;height:112px;margin:0 auto 24px;border-radius:32px;background:var(--accent);box-shadow:0 22px 50px color-mix(in srgb,var(--accent) 30%,transparent)}
-    .signal:before,.signal:after{content:"";position:absolute;inset:28px;border:8px solid #fff;border-left-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:50%}
-    .signal:after{inset:48px;border-width:7px}
-    .eyebrow{margin:0 0 12px;color:var(--accent);font-size:11px;font-weight:900;letter-spacing:.16em}
+    body{margin:0;min-height:100vh;background:linear-gradient(155deg,var(--paper),#fff 72%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-size:15px;font-weight:500}
+    /* Neo nội dung từ trên xuống. Canh giữa theo 100vh trong khung xem trước
+       (thấp hơn màn hình thật nhiều) đẩy thẻ mạng tràn khỏi đáy khung. */
+    .outcome{display:grid;align-content:start;justify-content:center;min-height:100vh;padding:22px 22px 18px;text-align:center}
+    .signal{position:relative;width:72px;height:72px;margin:0 auto 14px;border-radius:21px;background:var(--accent);box-shadow:0 14px 32px color-mix(in srgb,var(--accent) 30%,transparent)}
+    .signal:before,.signal:after{content:"";position:absolute;inset:18px;border:5px solid #fff;border-left-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:50%}
+    .signal:after{inset:31px;border-width:4px}
+    .eyebrow{margin:0 0 10px;color:var(--accent);font-size:11px;font-weight:900;letter-spacing:.16em}
     h1{max-width:420px;margin:0 auto;font-size:24px;font-weight:500;line-height:1.2;letter-spacing:-.02em}
-    .lede{max-width:420px;margin:14px auto 25px;color:var(--muted);font-size:15px;line-height:1.6}
-    .url,.network-card{width:min(100%,480px);margin:0 auto 18px;border:1px solid rgba(23,32,42,.09);border-radius:18px;background:rgba(255,255,255,.9);box-shadow:0 16px 38px rgba(23,32,42,.08)}
+    .lede{max-width:420px;margin:10px auto 16px;color:var(--muted);font-size:15px;line-height:1.6}
+    .url,.network-card{width:min(100%,480px);margin:0 auto 14px;border:1px solid rgba(23,32,42,.09);border-radius:18px;background:rgba(255,255,255,.9);box-shadow:0 16px 38px rgba(23,32,42,.08)}
     .url{padding:17px;overflow-wrap:anywhere;font-size:14px;font-weight:700}
     .network-card{display:grid;text-align:left}
     .network-card div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 17px}
@@ -128,7 +141,8 @@ function outcomeDocument(options: ScanPreviewOptions): string {
     .network-card small{color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
     .network-card strong{max-width:58%;overflow-wrap:anywhere;text-align:right;font-size:14px}
     .action{display:block;width:min(100%,480px);margin:0 auto;border-radius:15px;background:var(--accent);padding:15px 20px;color:#fff;font-weight:800}
-    .secret{color:var(--muted);font-size:12px;font-weight:700}
+    /* margin:0 — margin 1em mặc định của <p> đẩy dòng này rơi khỏi đáy khung. */
+    .secret{margin:2px 0 0;color:var(--muted);font-size:12px;font-weight:700}
     body[data-preview="true"] .outcome,body[data-preview="true"] .outcome *{font-size:15px!important;font-weight:500!important}
     body[data-preview="true"] .outcome h1{font-size:24px!important}
   </style>
