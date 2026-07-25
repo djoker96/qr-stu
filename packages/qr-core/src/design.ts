@@ -26,7 +26,15 @@ export interface QrDesign {
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-function color(value: unknown, field: string): void {
+/** Sentinel cho nền trong suốt, lưu thẳng trong design.background. */
+export const TRANSPARENT_BACKGROUND = "transparent";
+
+/**
+ * Chỉ design.background được phép trong suốt: foreground trong suốt = QR không
+ * quét được, gradient stop trong suốt = vô nghĩa.
+ */
+function color(value: unknown, field: string, allowTransparent = false): void {
+  if (allowTransparent && value === TRANSPARENT_BACKGROUND) return;
   if (typeof value !== "string" || !HEX_COLOR.test(value)) {
     throw new ContentValidationError(`field '${field}' phải là màu hex`);
   }
@@ -41,7 +49,7 @@ function enumValue(value: unknown, field: string, allowed: readonly string[]): v
 export function validateQrDesign(value: Record<string, unknown>): asserts value is Record<string, unknown> & QrDesign {
   if (value.version !== 1) throw new ContentValidationError("design.version phải bằng 1");
   color(value.foreground, "design.foreground");
-  color(value.background, "design.background");
+  color(value.background, "design.background", true);
   enumValue(value.dots, "design.dots", ["square", "rounded", "dots", "classy", "classy-rounded", "extra-rounded"]);
   enumValue(value.cornerSquare, "design.cornerSquare", ["square", "dot", "extra-rounded"]);
   enumValue(value.cornerDot, "design.cornerDot", ["square", "dot"]);

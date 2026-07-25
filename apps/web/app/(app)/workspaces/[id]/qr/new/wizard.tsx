@@ -42,13 +42,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ColorPicker } from "@/components/ui/color-picker";
-import { QrCodeRenderer } from "@/components/qr-code-renderer";
+import { CHECKERBOARD, QrCodeRenderer } from "@/components/qr-code-renderer";
 import { QrScanPreview } from "@/components/qr-scan-preview";
 import { cn } from "@/lib/utils";
 import {
   downloadStyledQr,
   QR_DOWNLOAD_FORMATS,
   QR_DOWNLOAD_SIZES,
+  TRANSPARENT_BACKGROUND,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
 import { ContentForm, SingleAssetField } from "./content-forms";
@@ -364,6 +365,11 @@ export function DesignStep({
   onLogo: (asset?: UploadedAsset) => void;
 }) {
   const [brandColors, setBrandColors] = useState<string[]>([]);
+  const transparentBackground = design.background === TRANSPARENT_BACKGROUND;
+  // Nhớ hex tại lúc bật "nền trong suốt" để tắt đi không làm mất màu đã chọn.
+  const [lastBackground, setLastBackground] = useState(
+    transparentBackground ? "#ffffff" : design.background,
+  );
   useEffect(() => {
     fetch(`/api/workspaces/${workspaceId}/branding`)
       .then((r) => r.json())
@@ -408,15 +414,43 @@ export function DesignStep({
             brandColors={brandColors}
             onSaveBrandColors={saveBrandColors}
           />
-          <ColorField
-            label="Màu nền"
-            value={design.background}
-            colors={BACKGROUND_COLORS}
-            onChange={(background) => onDesign({ background })}
-            brandColors={brandColors}
-            onSaveBrandColors={saveBrandColors}
-          />
+          {/* ColorPicker chỉ hiểu hex nên khi trong suốt thay bằng tile ô caro tĩnh. */}
+          {transparentBackground ? (
+            <div className="grid gap-2">
+              <Label>Màu nền</Label>
+              <div className="flex h-10 items-center gap-2.5 rounded-lg border bg-background px-3 text-sm text-muted-foreground">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-5 shrink-0 rounded-md border border-black/10",
+                    CHECKERBOARD,
+                  )}
+                />
+                Trong suốt
+              </div>
+            </div>
+          ) : (
+            <ColorField
+              label="Màu nền"
+              value={design.background}
+              colors={BACKGROUND_COLORS}
+              onChange={(background) => onDesign({ background })}
+              brandColors={brandColors}
+              onSaveBrandColors={saveBrandColors}
+            />
+          )}
         </div>
+        <Switch
+          checked={transparentBackground}
+          onChange={(enabled) => {
+            if (enabled) setLastBackground(design.background);
+            onDesign({
+              background: enabled ? TRANSPARENT_BACKGROUND : lastBackground,
+            });
+          }}
+          label="Nền trong suốt"
+          description="PNG, SVG và EPS giữ nền trong suốt. JPEG, PDF và bản in dùng nền trắng."
+        />
         <Switch
           checked={Boolean(design.gradient)}
           onChange={(enabled) =>
@@ -580,7 +614,8 @@ export function DesignStep({
         <div>
           <h3 className="text-sm font-semibold">Logo</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Logo được upload vào storage và design chỉ lưu fileId.
+            Nhận PNG, JPG, WebP và SVG. Logo SVG được giữ nguyên vector khi tải file
+            SVG. Logo lưu trong storage, design chỉ giữ fileId.
           </p>
         </div>
         <SingleAssetField
@@ -1046,10 +1081,16 @@ function PreviewPanel({
             aria-labelledby="preview-tab-qr"
             className="mt-4"
           >
-            {/* Nền tile lấy đúng màu nền người dùng chọn: thấy được tương phản thật. */}
+            {/* Nền tile lấy đúng màu nền người dùng chọn: thấy được tương phản thật.
+                Khi trong suốt phải bỏ hẳn inline style — shorthand `background`
+                sẽ reset background-image và xoá ô caro của QrCodeRenderer. */}
             <div
               className="grid place-items-center rounded-2xl p-5 shadow-md ring-1 ring-foreground/10"
-              style={{ background: design.background }}
+              style={
+                design.background === TRANSPARENT_BACKGROUND
+                  ? undefined
+                  : { background: design.background }
+              }
             >
               <QrCodeRenderer
                 data={data}

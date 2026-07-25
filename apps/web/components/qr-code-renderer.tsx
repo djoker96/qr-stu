@@ -4,7 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import type { QrDesign } from "@qr/qr-core";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { createStyledQrRenderer } from "@/lib/qr-renderer";
+import {
+  TRANSPARENT_BACKGROUND,
+  createStyledQrRenderer,
+} from "@/lib/qr-renderer";
+
+/**
+ * Ô caro báo nền trong suốt — dùng idiom color-mix như lưới điểm ở wizard nên
+ * tự đúng cả light lẫn dark mode.
+ */
+export const CHECKERBOARD =
+  "bg-[repeating-conic-gradient(color-mix(in_oklab,var(--foreground)_12%,transparent)_0%_25%,transparent_0%_50%)] bg-size-[16px_16px]";
 
 export function QrCodeRenderer({
   data,
@@ -47,6 +57,8 @@ export function QrCodeRenderer({
     };
   }, [data, design, logoUrl, size]);
 
+  const transparentBackground = design?.background === TRANSPARENT_BACKGROUND;
+
   return (
     <div
       className={cn(
@@ -57,6 +69,16 @@ export function QrCodeRenderer({
       data-status={status}
       aria-label="Xem trước mã QR"
     >
+      {/* Đứng trước container trong DOM nên luôn nằm dưới mã QR trong cùng ô grid. */}
+      {transparentBackground && (
+        <span
+          aria-hidden
+          className={cn(
+            "col-start-1 row-start-1 aspect-square w-full rounded-xl",
+            CHECKERBOARD,
+          )}
+        />
+      )}
       {/* Skeleton chiếm đúng ô grid của mã QR nên không có nhảy layout khi render xong. */}
       {status !== "ready" && (
         <div className="col-start-1 row-start-1 grid aspect-square w-full place-items-center">

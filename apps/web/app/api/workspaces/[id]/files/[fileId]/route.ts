@@ -9,6 +9,7 @@ import {
   isFileTooLarge,
   isRequestBodyTooLarge,
 } from "@/lib/upload-limits.ts";
+import { checkSvgUpload } from "@/lib/svg-upload.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -59,6 +60,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: `file exceeds 10MB limit (${(buffer.length / 1024 / 1024).toFixed(1)}MB)` }, { status: 413 });
   }
 
+  // file.type do client khai — chỉ tin sau khi sniff nội dung.
+  const svgCheck = checkSvgUpload(buffer, file.name, file.type || "application/octet-stream");
+  if (!svgCheck.ok) {
+    return NextResponse.json({ error: svgCheck.error }, { status: 400 });
+  }
+  const mimeType = svgCheck.mimeType;
+
   const db = getDb();
 
   // Verify file exists and belongs to this workspace
@@ -80,14 +88,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const storage = getStorage();
   await storage.delete(existing.storageKey).catch(() => {});
 
-  const stored = await storage.upload(id, buffer, file.name, file.type || "application/octet-stream");
+  const stored = await storage.upload(id, buffer, file.name, mimeType);
 
   // Update DB record
   const [updated] = await db
     .update(schema.files)
     .set({
       originalName: file.name,
-      mimeType: file.type || "application/octet-stream",
+      mimeType,
       sizeBytes: buffer.length,
       storageKey: stored.storageKey,
     })

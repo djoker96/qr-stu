@@ -8,6 +8,7 @@ import {
   isFileTooLarge,
   isRequestBodyTooLarge,
 } from "@/lib/upload-limits.ts";
+import { checkSvgUpload } from "@/lib/svg-upload.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -116,6 +117,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (buffer.length > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: `file exceeds 10MB limit (${(buffer.length / 1024 / 1024).toFixed(1)}MB)` }, { status: 413 });
   }
+
+  // mimeType tới đây vẫn là chuỗi client tự khai — chỉ tin sau khi sniff nội dung.
+  const svgCheck = checkSvgUpload(buffer, originalName, mimeType);
+  if (!svgCheck.ok) {
+    return NextResponse.json({ error: svgCheck.error }, { status: 400 });
+  }
+  mimeType = svgCheck.mimeType;
 
   const storage = getStorage();
   const stored = await storage.upload(id, buffer, originalName, mimeType);

@@ -3,7 +3,9 @@ import {
   createQrDownloadFileName,
   createJpegPdf,
   createVectorQrEps,
+  namespaceSvgIds,
   normalizeQrSvgSize,
+  sizeSvgLogo,
 } from "./qr-renderer.ts";
 
 const JPEG_FIXTURE = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -53,5 +55,91 @@ describe("QR print exports", () => {
     expect(text).toContain("rectfill");
     expect(text).not.toContain("DCTDecode");
     expect(text).not.toContain("/ImageType");
+  });
+
+  test("EPS nền trong suốt không tô nền toàn khổ", async () => {
+    const opaque = await (
+      await createVectorQrEps({
+        data: "https://example.com",
+        design: { foreground: "#17202a", background: "#ffffff" },
+        size: 512,
+      })
+    ).text();
+    const transparent = await (
+      await createVectorQrEps({
+        data: "https://example.com",
+        design: { foreground: "#17202a", background: "transparent" },
+        size: 512,
+      })
+    ).text();
+
+    expect(opaque).toContain("\n0 0 512 512 rectfill\n");
+    // Nếu không bỏ hẳn, postscriptColor() sẽ fallback về đen → nền EPS đen.
+    expect(transparent).not.toContain("\n0 0 512 512 rectfill\n");
+    expect(transparent).toContain("rectfill"); // các module vẫn được vẽ
+  });
+});
+
+describe("sizeSvgLogo", () => {
+  test("SVG chỉ có viewBox được ép width/height (nếu không <img> đo ra 0)", () => {
+    const svg = sizeSvgLogo('<svg viewBox="0 0 48 24"><path d="M0 0h48v24H0z"/></svg>', 512);
+
+    expect(svg).toContain('width="512"');
+    expect(svg).toContain('height="512"');
+    expect(svg).toContain('viewBox="0 -12 48 48"'); // pad thành vuông, giữ nội dung
+    expect(svg).toContain('<path d="M0 0h48v24H0z"/>');
+  });
+
+  test("SVG có width/height nhưng không viewBox bị ghi đè đúng", () => {
+    const svg = sizeSvgLogo('<svg width="80" height="20"><rect/></svg>', 512);
+
+    expect(svg).toContain('width="512"');
+    expect(svg).toContain('height="512"');
+    expect(svg).not.toContain('width="80"');
+    expect(svg).toContain("<rect/>");
+  });
+
+  test("chuỗi không phải SVG thì throw", () => {
+    expect(() => sizeSvgLogo("<html/>", 512)).toThrow("qr_logo_invalid");
+  });
+});
+
+describe("namespaceSvgIds", () => {
+  test("đổi id cùng mọi tham chiếu url(#) và href=#", () => {
+    const out = namespaceSvgIds(
+      '<svg><linearGradient id="a"/><path fill="url(#a)"/><use xlink:href="#a"/></svg>',
+      "p-",
+    );
+
+    expect(out).toContain('id="p-a"');
+    expect(out).toContain('fill="url(#p-a)"');
+    expect(out).toContain('xlink:href="#p-a"');
+    expect(out).not.toMatch(/#a["')]/);
+  });
+
+  test("đổi class cùng selector trong <style> (convention .cls-N của Illustrator)", () => {
+    const out = namespaceSvgIds(
+      '<svg><style>.cls-1{fill:red}</style><path class="cls-1 cls-2"/></svg>',
+      "p-",
+    );
+
+    expect(out).toContain(".p-cls-1{fill:red}");
+    expect(out).toContain('class="p-cls-1 p-cls-2"');
+  });
+
+  test("id chứa metachar regex không làm vỡ pattern", () => {
+    const out = namespaceSvgIds(
+      '<svg><clipPath id="a.b(c)"/><g clip-path="url(#a.b(c))"/></svg>',
+      "p-",
+    );
+
+    expect(out).toContain('id="p-a.b(c)"');
+    expect(out).toContain('clip-path="url(#p-a.b(c))"');
+  });
+
+  test("id không được tham chiếu vẫn đổi (tránh đè id của mã QR)", () => {
+    expect(namespaceSvgIds('<svg><g id="Layer_1"/></svg>', "p-")).toContain(
+      'id="p-Layer_1"',
+    );
   });
 });

@@ -24,6 +24,12 @@ export const QR_DOWNLOAD_FORMATS = [
 
 export const QR_DOWNLOAD_SIZES = [512, 1024, 2048, 4096] as const;
 
+/**
+ * Sentinel nền trong suốt. Lặp literal thay vì value-import từ @qr/qr-core: import
+ * giá trị sẽ kéo index.ts → storage.ts → @aws-sdk/client-s3 vào client bundle.
+ */
+export const TRANSPARENT_BACKGROUND = "transparent";
+
 export const DEFAULT_QR_DESIGN: QrDesign = {
   version: 1,
   foreground: "#17202a",
@@ -194,6 +200,13 @@ export async function createVectorQrEps({
     }
   }
 
+  // Nền trong suốt = không paint gì: EPS chưa tô vẫn trong suốt khi đặt vào
+  // InDesign/Illustrator. postscriptColor() sẽ trả về đen cho "transparent".
+  const backgroundFill =
+    design.background === TRANSPARENT_BACKGROUND
+      ? ""
+      : `${postscriptColor(design.background)} setrgbcolor\n0 0 ${size} ${size} rectfill\n`;
+
   const eps = `%!PS-Adobe-3.0 EPSF-3.0
 %%Creator: xQRcode
 %%DocumentData: Clean7Bit
@@ -203,9 +216,7 @@ export async function createVectorQrEps({
 %%Pages: 1
 %%EndComments
 gsave
-${postscriptColor(design.background)} setrgbcolor
-0 0 ${size} ${size} rectfill
-${postscriptColor(design.foreground)} setrgbcolor
+${backgroundFill}${postscriptColor(design.foreground)} setrgbcolor
 ${vectorShapes.join("\n")}
 grestore
 showpage
@@ -274,11 +285,168 @@ export function normalizeQrDesign(
   };
 }
 
+/**
+ * qr-code-styling đo logo bằng `<img>`, và `<img>` trả naturalWidth = 0 cho SVG
+ * chỉ có viewBox → drawQR() sẽ cấp ô logo kích thước 0. Ép width/height tường minh.
+ */
+export function sizeSvgLogo(source: string, px: number): string {
+  try {
+    // Có viewBox: pad thành vuông rồi set width/height — logo giữ tỉ lệ gốc nhờ
+    // preserveAspectRatio ở bước inline.
+    return normalizeQrSvgSize(source, px);
+  } catch {
+    const root = source.match(/<svg\b[^>]*>/)?.[0];
+    if (!root) throw new Error("qr_logo_invalid");
+    let next = setSvgAttribute(root, "width", String(px));
+    next = setSvgAttribute(next, "height", String(px));
+    return source.replace(root, next);
+  }
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * id và class trong SVG là document-global — `<svg>` lồng KHÔNG tạo scope mới. Logo
+ * dùng `id="a"` hoặc `.cls-1` (convention Illustrator) sẽ đè gradient/clipPath của
+ * mã QR. Prefix trên text trước khi parse nên bao được cả selector trong `<style>`.
+ *
+ * Giới hạn đã biết: `<style>` của logo dùng selector theo tên phần tử (`path{…}`)
+ * vẫn rò sang QR. Lối thoát là export lại logo không kèm `<style>`, hoặc dùng PNG.
+ */
+export function namespaceSvgIds(source: string, prefix: string): string {
+  const ids = new Set(
+    [...source.matchAll(/\sid\s*=\s*["']([^"']+)["']/g)].map((match) => match[1]!),
+  );
+  const classes = new Set(
+    [...source.matchAll(/\sclass\s*=\s*["']([^"']+)["']/g)].flatMap((match) =>
+      match[1]!.split(/\s+/).filter(Boolean),
+    ),
+  );
+
+  let output = source;
+  for (const id of ids) {
+    const escaped = escapeRegExp(id);
+    output = output
+      .replace(
+        new RegExp(`(\\sid\\s*=\\s*["'])${escaped}(["'])`, "g"),
+        `$1${prefix}${id}$2`,
+      )
+      .replace(
+        new RegExp(`url\\((["']?)#${escaped}\\1\\)`, "g"),
+        `url($1#${prefix}${id}$1)`,
+      )
+      .replace(
+        new RegExp(`((?:xlink:)?href\\s*=\\s*["'])#${escaped}(["'])`, "g"),
+        `$1#${prefix}${id}$2`,
+      );
+  }
+  for (const name of classes) {
+    const escaped = escapeRegExp(name);
+    output = output
+      .replace(
+        new RegExp(`(\\sclass\\s*=\\s*["'][^"']*?)\\b${escaped}\\b`, "g"),
+        `$1${prefix}${name}`,
+      )
+      .replace(new RegExp(`\\.${escaped}\\b`, "g"), `.${prefix}${name}`);
+  }
+  return output;
+}
+
+interface ResolvedLogo {
+  image: string;
+  saveAsBlob: boolean;
+  /** Chỉ có khi logo là SVG — nguồn để inline thành `<svg>` lồng giữ vector. */
+  svgSource?: string;
+}
+
+/** Đủ lớn để `<img>` đo chính xác; không ảnh hưởng chất lượng vì output là vector. */
+const LOGO_MEASURE_PX = 512;
+
+/**
+ * /api/files/:id trả `private, no-store` nên mỗi lần tinh chỉnh thiết kế sẽ tải lại
+ * logo. Memo một ô: hot path là chỉnh design với cùng một logoUrl, nên đủ, và không
+ * phình bộ nhớ như một Map không giới hạn.
+ */
+let logoCache: { url: string; logo: Promise<ResolvedLogo> } | undefined;
+
+function resolveLogoImage(logoUrl: string): Promise<ResolvedLogo> {
+  if (logoCache?.url === logoUrl) return logoCache.logo;
+  const logo = fetchLogoImage(logoUrl);
+  logoCache = { url: logoUrl, logo };
+  // Đừng cache lỗi: người dùng upload lại phải thử lại được.
+  logo.catch(() => {
+    if (logoCache?.logo === logo) logoCache = undefined;
+  });
+  return logo;
+}
+
+async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
+  const response = await fetch(logoUrl);
+  if (!response.ok) throw new Error("qr_logo_unavailable");
+  const blob = await response.blob();
+  const head = await blob.slice(0, 256).text();
+  // Ảnh raster: giữ nguyên đường cũ (saveAsBlob nhúng thành data URL để file SVG
+  // xuất ra tự chứa, không trỏ về /api/files/...).
+  if (!/^\s*(?:<\?xml|<!doctype\s+svg|<svg)/i.test(head))
+    return { image: logoUrl, saveAsBlob: true };
+
+  const sized = sizeSvgLogo(await blob.text(), LOGO_MEASURE_PX);
+  return {
+    // encodeURIComponent thay vì btoa: btoa vỡ với UTF-8 (logo có chữ tiếng Việt).
+    image: `data:image/svg+xml,${encodeURIComponent(sized)}`,
+    // QRSVG constructor set _imageUri = options.image, nên saveAsBlob: false giữ
+    // đúng data URI này thay vì XHR lại.
+    saveAsBlob: false,
+    svgSource: sized,
+  };
+}
+
+/** Đếm riêng từng lần render để hai mã QR trên cùng trang không đụng id nhau. */
+let logoSequence = 0;
+
+/**
+ * Thay `<image>` mà qr-code-styling sinh ra bằng `<svg>` lồng thật, giữ đúng
+ * x/y/width/height nó đã tính (kèm hideBackgroundDots). Nhờ vậy file SVG xuất ra là
+ * vector mở được trong Illustrator/Inkscape, còn PNG/JPEG/PDF/in vẫn rasterize được
+ * vì `<svg>` lồng không phải external resource.
+ */
+function inlineSvgLogoExtension(
+  svgSource: string,
+  prefix: string,
+): ExtensionFunction {
+  return (svg) => {
+    const placeholder = svg.querySelector("image");
+    if (!placeholder) return;
+    const attribute = (name: string) =>
+      Number.parseFloat(placeholder.getAttribute(name)?.replace("px", "") ?? "0");
+
+    const parsed = new DOMParser().parseFromString(
+      namespaceSvgIds(svgSource, prefix),
+      "image/svg+xml",
+    );
+    if (parsed.querySelector("parsererror")) throw new Error("qr_logo_invalid");
+
+    const logo = svg.ownerDocument.importNode(
+      parsed.documentElement,
+      true,
+    ) as unknown as SVGSVGElement;
+    logo.removeAttribute("id");
+    logo.setAttribute("x", svgNumber(attribute("x")));
+    logo.setAttribute("y", svgNumber(attribute("y")));
+    logo.setAttribute("width", svgNumber(attribute("width")));
+    logo.setAttribute("height", svgNumber(attribute("height")));
+    logo.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    placeholder.replaceWith(logo);
+  };
+}
+
 function qrOptions(
   data: string,
   design: QrDesign,
   size: number,
-  logoUrl?: string,
+  logo?: ResolvedLogo,
 ): Partial<Options> {
   const gradient = design.gradient
     ? {
@@ -298,10 +466,10 @@ function qrOptions(
     height: size,
     margin: ((design.margin ?? 8) / 300) * size,
     data: data.trim() || "https://example.com",
-    image: logoUrl || undefined,
+    image: logo?.image,
     qrOptions: { errorCorrectionLevel: "H" },
     imageOptions: {
-      saveAsBlob: true,
+      saveAsBlob: logo?.saveAsBlob ?? true,
       hideBackgroundDots: true,
       imageSize: design.logoSize ?? 0.22,
       margin: size * 0.012,
@@ -458,10 +626,25 @@ export async function createStyledQrRenderer({
   logoUrl?: string;
 }): Promise<QrRendererInstance> {
   const design = normalizeQrDesign(designValue);
+  // Logo lỗi/404 throw ở đây thay vì để qr-code-styling treo vĩnh viễn (loadImage()
+  // của nó không có onerror), nhờ vậy QrCodeRenderer hiện được trạng thái lỗi.
+  const logo = logoUrl ? await resolveLogoImage(logoUrl) : undefined;
   const { default: QRCodeStyling } = await import("qr-code-styling");
-  const renderer = new QRCodeStyling(qrOptions(data, design, size, logoUrl));
+  const renderer = new QRCodeStyling(qrOptions(data, design, size, logo));
+
+  // applyExtension chỉ có một slot nên phải gộp. Logo swap phải chạy trước
+  // frameExtension vì frame dồn toàn bộ child hiện có vào một <g>.
+  const extensions: ExtensionFunction[] = [];
+  if (logo?.svgSource)
+    extensions.push(
+      inlineSvgLogoExtension(logo.svgSource, `qrl${logoSequence++}-`),
+    );
   if (design.frame && design.frame !== "none")
-    renderer.applyExtension(frameExtension(design, size));
+    extensions.push(frameExtension(design, size));
+  if (extensions.length)
+    renderer.applyExtension((element, options) => {
+      for (const extension of extensions) extension(element, options);
+    });
   return renderer;
 }
 

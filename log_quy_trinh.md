@@ -951,3 +951,70 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 
 **Nợ / lưu ý:**
 - Empty state của **grid view** (`list-client.tsx`, `view === "grid"`) vẫn luôn in "Không có kết quả phù hợp." dù chưa có QR nào — chưa sửa vì user chỉ yêu cầu "trong bảng mã QR". Nếu muốn nhất quán thì tách khối empty state ra dùng chung cho cả 2 view.
+
+---
+
+## Nền trong suốt + logo SVG giữ vector cho mã QR (2026-07-25)
+
+**Task:** trang tạo mã QR — (1) thêm tính năng nền trong suốt, (2) logo dùng được ảnh SVG.
+
+**Hiện trạng trước khi sửa:**
+- `design.background` bị `HEX_COLOR = /^#[0-9a-f]{6}$/i` chặn ở `packages/qr-core/src/design.ts:27` → không có cách nào biểu diễn nền trong suốt.
+- Ô "Tải logo QR" dùng `accept="image/*"` nên **chọn được** file SVG, nhưng render **treo vĩnh viễn ở skeleton**: SVG serve ra `application/octet-stream` (không nằm trong `SAFE_INLINE_TYPES` của `lib/file-response.ts`), `<img>` load fail, và `qr-code-styling.loadImage()` **không có `onerror`** nên promise không bao giờ settle.
+
+**Đọc ngược `qr-code-styling@1.9.2` (`node_modules/.bun/.../lib/qr-code-styling.common.js`) — 4 phát hiện quyết định thiết kế:**
+1. `drawBackground()` chỉ vẽ rect khi `backgroundOptions.gradient || .color` truthy, và `_createColor()` nhánh phẳng làm `else color && rect.setAttribute("fill", color)` → truyền thẳng chuỗi `"transparent"` là chạy, `qrOptions()` **không cần sửa gì** cho nền trong suốt.
+2. **`QRSVG` constructor set `this._imageUri = options.image`** → với `saveAsBlob: false`, `_imageUri` giữ nguyên chuỗi ta truyền vào, nên inject được data URI trực tiếp mà không cần XHR.
+3. `drawQR()` tính ô logo từ `this._image.width/.height` (kích thước `<img>` đo được); `width <= 0` → trả `{width:0,height:0,hideXDots:0,hideYDots:0}`. SVG chỉ có `viewBox` cho `naturalWidth === 0` trên Chrome → **logo mất**. Bắt buộc ép width/height tường minh.
+4. `applyExtension(fn)` là **một slot duy nhất** (`this._extension = fn; this.update()`) và được gọi **sau** `drawQR()`.
+
+### F1 — Nền trong suốt
+
+Biểu diễn bằng **sentinel string `"transparent"` trong `design.background`**: `design` là jsonb blob (`schema.ts:462`) nên **không cần migration**, row cũ không đổi, không thêm field phải normalize/backfill.
+
+- `packages/qr-core/src/design.ts`: export `TRANSPARENT_BACKGROUND`; `color()` nhận cờ `allowTransparent`, chỉ `design.background` được bật (foreground trong suốt = QR không quét được, gradient stop trong suốt = vô nghĩa).
+- `apps/web/lib/qr-renderer.ts` — **chỉ một lỗi thật**: `createVectorQrEps()` luôn vẽ `postscriptColor(design.background)` + `0 0 size size rectfill`, và `postscriptColor()` fallback về `000000` cho mọi input không phải 6-hex → `"transparent"` sẽ ra **EPS nền ĐEN**. Sửa bằng `backgroundFill` rỗng khi trong suốt (EPS chưa tô vẫn trong suốt trong InDesign/Illustrator).
+- Các path còn lại xác minh là **đúng sẵn, không sửa**: `qrOptions` (`fill="transparent"`), `normalizeQrDesign` (pass-through), `rasterizeSvg` (canvas trong suốt sẵn, chỉ white-fill khi jpeg → PNG giữ alpha), `createJpegPdf`/`printSvg` (vốn không có alpha → nền trắng, đúng như UI hứa), `contrastText` (chỉ được gọi với foreground).
+- `components/qr-code-renderer.tsx`: export `CHECKERBOARD` + vẽ ô caro **bên trong** `QrCodeRenderer` (component đã nhận `design`) → wizard, detail và bulk có ngay, **0 call site phải sửa**. Layer đặt trước container trong DOM nên luôn nằm dưới mã QR trong cùng ô grid.
+- `wizard.tsx`: `Switch` "Nền trong suốt" + tile ô caro tĩnh thay `ColorField` khi bật (ColorPicker hex-only, `isValidHex("transparent")` false nên trigger sẽ hiện chữ `transparent` với swatch đen). Nhớ hex bằng `useState` capture lúc bật toggle — bản đầu dùng `useRef` ghi trong render, **eslint `react-hooks/refs` bắt đúng**, đã đổi.
+- `PreviewPanel`: bỏ hẳn `style={{ background }}` khi trong suốt — `background` là shorthand nên `background: transparent` sẽ **reset `background-image`** và xoá luôn ô caro.
+
+### F2 — Logo SVG giữ vector
+
+User chọn "vector thật" (không rasterize). Cách làm: truyền logo cho library dưới dạng **SVG data URI + `saveAsBlob: false`** để nó đo kích thước / tính ô logo / che dots đúng, rồi trong `applyExtension` **thay `<image>` nó sinh ra bằng `<svg>` lồng thật** với đúng `x/y/width/height`. Vì logo thành markup trong cùng document nên **mọi định dạng ăn theo**: SVG export là vector, PNG/JPEG/PDF/in rasterize được vì `<svg>` lồng không phải external resource.
+
+**Cố ý KHÔNG** thêm `image/svg+xml` vào `SAFE_INLINE_TYPES`: cách đó bật inline SVG cho cả route **không cần auth** `api/public/qr/[qrId]/files/[fileId]`, chỉ còn dựa vào header CSP `sandbox`; và nó không sửa được hazard `naturalWidth === 0`. Cách đang dùng không mở thêm bề mặt XSS nào (SVG trong `<img>`/canvas không chạy script) và chạy được ở trang detail nơi client **chỉ có `logoFileId`, không có mimeType**.
+
+- **Mới** `apps/web/lib/svg-upload.ts`: `looksLikeSvg`, `rejectUnsafeSvg`, `checkSvgUpload`. Reject (không strip — sanitizer tự viết luôn rò). 7 pattern: `<script>`, `<foreignObject>`, thẻ nhúng, `<!ENTITY>` (XXE/billion-laughs), `on*=`, `javascript:`/`data:text/html`, và **tham chiếu ra ngoài** — pattern cuối vừa là bảo mật vừa là chức năng: `<image href="https://…">` sẽ không render khi rasterize (SVG-as-image chặn external resource) nên logo hỏng âm thầm. Cap 512KB.
+- `api/workspaces/[id]/files/route.ts` + `.../files/[fileId]/route.ts`: gọi `checkSvgUpload` sau check size, **áp cho cả nhánh multipart và JSON+base64** (tại điểm đó cả hai đã gộp vào `buffer`/`mimeType`). Chuẩn hoá `mimeType = "image/svg+xml"` sau khi sniff xong — trước đây `mimeType` là chuỗi client tự khai, tin verbatim. **Không thêm allowlist MIME toàn cục** (route này còn phục vụ 10 field `image/*` + 1 field PDF); chỉ validate riêng nhánh SVG nên PNG/JPEG/PDF đi qua nguyên vẹn (magic byte không khớp `SVG_HEAD`).
+- `apps/web/lib/qr-renderer.ts` (giữ chung file — `sizeSvgLogo` cần `normalizeQrSvgSize` + `setSvgAttribute` sẵn ở đây, tách ra thành import vòng):
+  - `sizeSvgLogo()` — ép width/height tường minh; có viewBox thì reuse `normalizeQrSvgSize` (pad thành vuông), không có thì set thẳng bằng `setSvgAttribute`.
+  - `namespaceSvgIds()` — id và class trong SVG là **document-global**, `<svg>` lồng **KHÔNG tạo scope mới**, nên logo dùng `id="a"` hay `.cls-1` (convention Illustrator) sẽ đè gradient/clipPath của mã QR. Prefix trên text trước khi parse nên bao được cả selector trong `<style>`. Prefix từ counter module-level `logoSequence` (giống `instanceCount` của library) để 2 QR cùng trang không đụng nhau.
+  - `resolveLogoImage()` + memo **một ô** (`/api/files/:id` trả `private, no-store` nên mỗi lần kéo slider sẽ tải lại logo; hot path là cùng một `logoUrl` nên 1 ô là đủ và không phình bộ nhớ như Map không giới hạn; lỗi thì xoá cache để upload lại thử được).
+  - `inlineSvgLogoExtension()` — swap `<image>` → `<svg>` lồng.
+  - `qrOptions()` nhận object `ResolvedLogo` thay vì chuỗi để `saveAsBlob` đi kèm. **`saveAsBlob: true` phải giữ cho logo raster** — nó là thứ nhúng ảnh thành data URL để file SVG xuất ra tự chứa, không trỏ về `/api/files/…`.
+  - `createStyledQrRenderer()` compose 2 extension vào 1 hàm; **logo swap chạy trước `frameExtension`** vì frame dồn toàn bộ child hiện có vào một `<g>`.
+- **Phụ thu:** logo lỗi/404 giờ throw từ `resolveLogoImage` → rơi vào `.catch` của `QrCodeRenderer` → hiện "Không thể hiển thị mã QR", **hết bug skeleton treo vĩnh viễn** (đúng lựa chọn user: báo lỗi thay vì âm thầm bỏ logo).
+- Copy section Logo: nói rõ nhận SVG và SVG giữ vector. **`accept="image/*"` giữ nguyên** — `image/*` đã match `image/svg+xml`, liệt kê tường minh sẽ thu hẹp lại và mất gif/avif.
+
+**Verification:**
+- ✅ `bun run test`: **601 pass / 0 fail** (96 file). Trước task là 570 → +31 test mới.
+- ✅ `tsc --noEmit` apps/web + packages/qr-core: 0 lỗi. Bản đầu `checkSvgUpload` trả `{mimeType?, error?}` không narrow được → đổi sang discriminated union `{ok: true|false}`.
+- ✅ `eslint .` apps/web: 0 lỗi mới (5 lỗi còn lại đều trong `apps/web/.ua/.trash-1784369932/tmp/*.cjs` — trash của tool understand-anything, tracked ở HEAD, không nằm trong diff này).
+- ✅ **Chromium thật qua Playwright MCP, chạy đúng `qr-renderer.ts` đã bundle** (`bun build --format=iife --target=browser`, logo truyền bằng `data:` URL nên không cần server/auth/DB) — **15/15 assertion pass**:
+  - logo inline thành `<svg>` lồng, **không còn `<image>`** nào, không còn `<image href="data:`;
+  - `id="a"` → `id="qrl0-a"` cùng `url(#qrl0-a)`; `.cls-1` → `.qrl0-cls-1` cả trong `<style>` lẫn `class=`;
+  - **giả định then chốt được xác nhận**: `<svg>` lồng **có** render khi outer SVG load qua `<img>` rồi `drawImage` lên canvas — pixel giữa logo đọc ra `[255,0,0,255]` (đúng `.cls-1` đỏ từ `<style>`) và `[0,125,129,255]` (đúng gradient `url(#a)` sau khi namespace);
+  - logo SVG có width/height sẵn: `[255,0,255,255]`;
+  - nền trong suốt: SVG có `fill="transparent"`, PNG góc `[0,0,0,0]` (alpha = 0), JPEG góc trắng opaque, nền đặc vẫn `alpha = 255`;
+  - logo + frame `banner` cùng lúc: có `<svg>` lồng, có chữ CTA, không còn `<image>`.
+- ⚠️ **Chưa test trên app thật** (không dựng dev server + login cho task này): luồng upload SVG qua UI, thông báo lỗi khi SVG bị từ chối, và `<img>` của Firefox/Safari (harness chỉ chạy Chromium).
+
+**Nợ / lưu ý:**
+- `<style>` trong logo dùng **selector theo tên phần tử** (`path{…}`, `svg{…}`) vẫn rò sang mã QR — `namespaceSvgIds` chỉ prefix id và class. Rất ít gặp; lối thoát là export lại logo không kèm `<style>` hoặc dùng PNG. Đã ghi comment trong code.
+- Logo SVG chứa `<text>` trỏ **web font** sẽ không render khi rasterize sang PNG/JPEG/PDF (hạn chế của SVG-as-image). Chưa xử lý.
+- `createVectorQrEps` **chưa bao giờ vẽ logo** (chỉ module + nền) → EPS không có logo là hiện trạng cũ, không phải regression của task này.
+- Frame `badge`/`banner` + nền trong suốt: plate của frame biến mất (đúng nghĩa "trong suốt"), chữ CTA vẫn đọc được vì nằm trên thanh/pill màu `accent`.
+- `design-swatches.tsx` khi trong suốt cho `fill="transparent"` → lộ nền `bg-card` của button. Cố ý không sửa: dots vẫn tương phản, và đọc ra là "trong suốt" đúng như thực tế.
+- `PATCH /api/workspaces/[id]/qr/[qrId]` vẫn **không gọi `validateQrDesign`** (gap có sẵn, chưa UI nào dùng) — nghĩa là nền trong suốt chỉ được validate ở đường POST.
+- `settings-panel.tsx` (logo workspace) đi đường khác hoàn toàn (`readAsDataURL` → chuỗi thô vào `workspaces.logo_url`, không validate gì) — **ngoài scope**, gap có sẵn, copy ở đó vốn đã hứa "PNG, JPG hoặc SVG".
