@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Info,
   Link2,
+  Lock,
   Navigation,
   Pencil,
   ScanLine,
@@ -44,12 +45,13 @@ import {
 import type { QrDetailData } from "@/lib/qr-detail";
 import { QrCodeRenderer } from "@/components/qr-code-renderer";
 import {
-  allowedDownloadFormats,
-  allowedDownloadSizes,
+  defaultDownloadSize,
+  downloadFormatOptions,
+  downloadSizeOptions,
   downloadStyledQr,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
-import type { Tier } from "@/lib/plan-copy";
+import { PLANS, type Tier } from "@/lib/plan-copy";
 
 /* ─── helpers ─── */
 function fmt(n: number) {
@@ -111,29 +113,44 @@ function MiniChart({ data }: { data: { label: string; value: number }[] }) {
 }
 
 /* ─── Download buttons ─── */
+/** Nhãn gắn lên option ngoài gói — khớp wizard tạo QR. */
+const LOCKED_CLASS =
+  "cursor-not-allowed border-dashed opacity-60 hover:border-primary/40";
+
+function ProTag() {
+  return (
+    <Badge variant="outline" className="h-4 shrink-0 px-1 text-[8px] leading-none">
+      PRO
+    </Badge>
+  );
+}
+
 export function DownloadRow({
   data,
   design,
   logoUrl,
   name,
   tier,
+  workspaceId,
 }: {
   data: string;
   design: Record<string, unknown>;
   logoUrl?: string;
   name: string;
   tier: Tier;
+  workspaceId?: string;
 }) {
-  const formats = allowedDownloadFormats(tier);
-  const sizes = allowedDownloadSizes(tier);
+  // Hiện đủ mọi option; cái ngoài gói khoá lại kèm nhãn PRO thay vì ẩn đi.
+  const formats = downloadFormatOptions(tier);
+  const sizes = downloadSizeOptions(tier);
   const [loading, setLoading] = useState<QrDownloadFormat | null>(null);
-  // Mặc định 1024, nhưng gói giới hạn size thì lấy size lớn nhất còn được phép.
-  const [size, setSize] = useState<number>(sizes.includes(1024) ? 1024 : (sizes.at(-1) ?? 512));
+  const [size, setSize] = useState<number>(() => defaultDownloadSize(tier));
+  const hasLocked = sizes.some((s) => s.locked) || formats.some((f) => f.locked);
 
   async function download(format: QrDownloadFormat) {
     setLoading(format);
     try {
-      await downloadStyledQr({ data, design, logoUrl, name, format, size });
+      await downloadStyledQr({ data, design, logoUrl, name, format, size, tier });
     } finally {
       setLoading(null);
     }
@@ -146,22 +163,30 @@ export function DownloadRow({
         Kích thước
       </p>
       <div className="grid grid-cols-2 gap-2">
-        {sizes.map((downloadSize) => (
-          <button
-            key={downloadSize}
-            type="button"
-            onClick={() => setSize(downloadSize)}
-            className={cn(
-              "h-8 rounded-[var(--radius)] border text-[11px] font-medium transition-colors",
-              size === downloadSize
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
-            )}
-            aria-pressed={size === downloadSize}
-          >
-            {downloadSize}×{downloadSize}
-          </button>
-        ))}
+        {sizes.map((option) => {
+          const selected = !option.locked && size === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => !option.locked && setSize(option.value)}
+              aria-disabled={option.locked}
+              title={option.locked ? "Cần gói Pro trở lên" : undefined}
+              className={cn(
+                "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border text-[11px] font-medium transition-colors",
+                option.locked && LOCKED_CLASS,
+                selected
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
+              )}
+              aria-pressed={selected}
+            >
+              {option.locked && <Lock className="h-2.5 w-2.5" />}
+              {option.label}
+              {option.locked && <ProTag />}
+            </button>
+          );
+        })}
       </div>
       <p className="mb-2 mt-3 text-[12px] font-medium text-muted-foreground">
         Định dạng
@@ -171,15 +196,36 @@ export function DownloadRow({
           <button
             key={format.value}
             type="button"
-            onClick={() => void download(format.value)}
-            disabled={loading !== null}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius)] border border-border bg-card text-[12px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground disabled:cursor-wait disabled:opacity-50"
+            onClick={() => !format.locked && void download(format.value)}
+            aria-disabled={format.locked}
+            title={format.locked ? "Cần gói Pro trở lên" : undefined}
+            disabled={!format.locked && loading !== null}
+            className={cn(
+              "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border border-border bg-card text-[12px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground disabled:cursor-wait disabled:opacity-50",
+              format.locked && LOCKED_CLASS,
+            )}
           >
-            <Download className="h-3 w-3" />
+            {format.locked ? (
+              <Lock className="h-2.5 w-2.5" />
+            ) : (
+              <Download className="h-3 w-3" />
+            )}
             {format.label}
+            {format.locked && <ProTag />}
           </button>
         ))}
       </div>
+      {hasLocked && workspaceId && (
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          Gói hiện tại xuất tối đa {PLANS[tier].exportMaxSize}px.{" "}
+          <Link
+            href={`/workspaces/${workspaceId}/billing`}
+            className="font-medium text-primary underline"
+          >
+            Nâng cấp gói
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -948,7 +994,7 @@ export default function QrDetailView({
                 size={300}
                 className="mb-4 max-w-[220px]"
               />
-              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} tier={tier} />
+              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} tier={tier} workspaceId={workspaceId} />
               {isDynamic && <ShortLink url={qrData} />}
               <DangerZone
                 qrId={qr.id}

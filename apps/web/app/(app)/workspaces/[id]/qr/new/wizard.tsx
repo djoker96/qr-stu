@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentType,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import {
@@ -28,12 +29,14 @@ import {
   MonitorSmartphone,
   Palette,
   QrCode,
+  RefreshCw,
   Share2,
   ShieldCheck,
   Sparkle,
   TicketPercent,
   UtensilsCrossed,
   Wifi,
+  X,
 } from "lucide-react";
 import type { QrDesign } from "@qr/qr-core";
 import { Badge } from "@/components/ui/badge";
@@ -47,8 +50,9 @@ import { CHECKERBOARD, QrCodeRenderer } from "@/components/qr-code-renderer";
 import { QrScanPreview } from "@/components/qr-scan-preview";
 import { cn } from "@/lib/utils";
 import {
-  allowedDownloadFormats,
-  allowedDownloadSizes,
+  defaultDownloadSize,
+  downloadFormatOptions,
+  downloadSizeOptions,
   downloadStyledQr,
   TRANSPARENT_BACKGROUND,
   type QrDownloadFormat,
@@ -149,6 +153,130 @@ const QR_TYPES: Array<{
     icon: Share2,
   },
 ];
+
+/**
+ * Động vs tĩnh do route quyết định: mode = contentType === "wifi" ? "static" : "dynamic".
+ * Cả hai đều dùng được ở gói Free (docs/04_decisions.md, 2026-07-26) — không gắn nhãn Pro ở đây.
+ */
+const QR_MODE_FACTS: Array<{
+  key: "dynamic" | "static";
+  badge: string;
+  title: string;
+  scope: string;
+  icon: ComponentType<{ className?: string }>;
+  pros: string[];
+  cons: string[];
+}> = [
+  {
+    key: "dynamic",
+    badge: "Động",
+    title: "QR động",
+    scope: "9 / 10 loại",
+    icon: RefreshCw,
+    pros: [
+      "Đổi được đích đến sau khi in — ảnh mã giữ nguyên",
+      "Thống kê từng lượt quét: thời gian, thiết bị, vị trí",
+      "Có mật khẩu, ngày hết hạn, giới hạn quét, URL dự phòng",
+    ],
+    cons: ["Cần internet và dịch vụ chuyển hướng của QRStudio"],
+  },
+  {
+    key: "static",
+    badge: "Tĩnh",
+    title: "QR tĩnh",
+    scope: "Chỉ Wi‑Fi",
+    icon: Wifi,
+    pros: ["Dữ liệu nằm thẳng trong mã — chạy vĩnh viễn, không cần internet"],
+    cons: ["Không sửa được sau khi in", "Không đếm được lượt quét"],
+  },
+];
+
+/** Callout "cái này thuộc gói Pro" — bước 1 (loại QR) và bước 4 (size/định dạng) dùng chung. */
+function UpgradeCallout({
+  workspaceId,
+  children,
+}: {
+  workspaceId: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+    >
+      <Lock className="size-4 shrink-0 text-primary" />
+      <span className="text-sm">{children}</span>
+      <Link
+        href={`/workspaces/${workspaceId}/billing`}
+        className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
+      >
+        Nâng cấp gói
+      </Link>
+    </div>
+  );
+}
+
+/** Nhãn gắn lên option ngoài gói. Pro trở lên đã mở hết export nên nhãn cố định "PRO". */
+function ProBadge() {
+  return (
+    <Badge
+      variant="outline"
+      className="h-4 shrink-0 px-1 text-[8px] leading-none"
+    >
+      PRO
+    </Badge>
+  );
+}
+
+function QrModeExplainer() {
+  return (
+    <div className="mb-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {QR_MODE_FACTS.map((mode) => {
+          const Icon = mode.icon;
+          return (
+            <div key={mode.key} className="rounded-xl border bg-card p-4">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-foreground">
+                  <Icon className="size-4" />
+                </span>
+                <span className="text-sm font-semibold">{mode.title}</span>
+                <Badge variant="outline" className="h-5 px-1.5 text-[9px]">
+                  {mode.badge}
+                </Badge>
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  {mode.scope}
+                </span>
+              </div>
+              <ul className="mt-3 grid gap-1.5">
+                {mode.pros.map((line) => (
+                  <li key={line} className="flex gap-2 text-xs leading-relaxed">
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-success" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+                {mode.cons.map((line) => (
+                  <li
+                    key={line}
+                    className="flex gap-2 text-xs leading-relaxed text-muted-foreground"
+                  >
+                    <X className="mt-0.5 size-3.5 shrink-0" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-xs text-muted-foreground">
+        Loại nội dung quyết định luôn kiểu mã: chỉ <strong>Wi‑Fi</strong> tạo ra
+        QR tĩnh, 9 loại còn lại đều là QR động. Cả hai kiểu đều dùng được ở gói
+        hiện tại của bạn.
+      </p>
+    </div>
+  );
+}
 
 const DOT_STYLES: Array<{
   value: NonNullable<QrDesign["dots"]>;
@@ -283,6 +411,7 @@ function TypeSelector({
           loại trước khi tạo.
         </p>
       </div>
+      <QrModeExplainer />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {QR_TYPES.map((item) => {
           const Icon = item.icon;
@@ -343,21 +472,10 @@ function TypeSelector({
         })}
       </div>
       {peeked && (
-        <div
-          role="status"
-          className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
-        >
-          <Lock className="size-4 shrink-0 text-primary" />
-          <span className="text-sm">
-            <strong>{peeked.label}</strong> — {peeked.description}. Loại mã này thuộc gói Pro trở lên.
-          </span>
-          <Link
-            href={`/workspaces/${workspaceId}/billing`}
-            className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
-          >
-            Nâng cấp gói
-          </Link>
-        </div>
+        <UpgradeCallout workspaceId={workspaceId}>
+          <strong>{peeked.label}</strong> — {peeked.description}. Loại mã này
+          thuộc gói Pro trở lên.
+        </UpgradeCallout>
       )}
     </div>
   );
@@ -781,9 +899,12 @@ function ConfirmStep({
   onDownload: (format: QrDownloadFormat) => void;
 }) {
   const dynamic = state.type !== "wifi";
-  const exportFormats = allowedDownloadFormats(tier);
-  const exportSizes = allowedDownloadSizes(tier);
-  const exportLimited = PLANS[tier].exportFormats !== "all";
+  // Hiện đủ mọi option; cái ngoài gói khoá lại kèm nhãn PRO thay vì ẩn đi.
+  const exportFormats = downloadFormatOptions(tier);
+  const exportSizes = downloadSizeOptions(tier);
+  const exportLimited =
+    exportFormats.some((f) => f.locked) || exportSizes.some((s) => s.locked);
+  const [lockedPeek, setLockedPeek] = useState<string | null>(null);
   return (
     <div className="grid gap-4" data-testid="confirm-step">
       <div className="mb-1 max-w-2xl">
@@ -948,56 +1069,117 @@ function ConfirmStep({
         )}
       </fieldset>
       <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">Xuất file</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {created
-                ? "File dùng đúng QR data và design vừa lưu."
-                : "Các nút tải sẽ mở sau khi QR được tạo."}
-            </p>
-          </div>
-          <select
-            aria-label="Kích thước tải xuống"
-            className="h-8 rounded-lg border bg-background px-2 text-sm"
-            value={exportSize}
-            onChange={(event) => onExportSize(Number(event.target.value))}
-          >
-            {exportSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}×{size}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {exportFormats.map((format) => (
-            <Button
-              key={format.value}
-              type="button"
-              variant="outline"
-              className="justify-center"
-              disabled={!created || downloadLoading !== null}
-              onClick={() => onDownload(format.value)}
-            >
-              {downloadLoading === format.value ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Download />
-              )}
-              {format.label}
-            </Button>
-          ))}
-        </div>
-        {exportLimited && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5 shrink-0" />
-            Gói hiện tại chỉ xuất {exportFormats.map((f) => f.label).join(" / ")} tối đa{" "}
-            {PLANS[tier].exportMaxSize}px.{" "}
-            <Link href={`/workspaces/${workspaceId}/billing`} className="font-medium text-primary underline">
-              Nâng cấp
-            </Link>
+        <div>
+          <h3 className="text-sm font-semibold">Xuất file</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {created
+              ? "File dùng đúng QR data và design vừa lưu."
+              : "Các nút tải sẽ mở sau khi QR được tạo."}
           </p>
+        </div>
+
+        <div className="grid gap-2">
+          <p className="text-xs font-medium text-muted-foreground">
+            Kích thước
+          </p>
+          <div
+            role="group"
+            aria-label="Kích thước tải xuống"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          >
+            {exportSizes.map((option) => {
+              const selected = !option.locked && exportSize === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-disabled={option.locked}
+                  onClick={() => {
+                    if (option.locked)
+                      return setLockedPeek(`Kích thước ${option.label}`);
+                    setLockedPeek(null);
+                    onExportSize(option.value);
+                  }}
+                  className={cn(
+                    "flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition",
+                    option.locked
+                      ? "cursor-not-allowed border-dashed text-muted-foreground opacity-60 hover:border-primary/40"
+                      : "hover:border-ring hover:text-foreground",
+                    selected
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-card text-muted-foreground",
+                  )}
+                >
+                  {option.locked && <Lock className="size-3" />}
+                  {option.label}
+                  {option.locked && <ProBadge />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid gap-2">
+          <p className="text-xs font-medium text-muted-foreground">Định dạng</p>
+          <div
+            role="group"
+            aria-label="Định dạng tải xuống"
+            className="grid grid-cols-3 gap-2"
+          >
+            {exportFormats.map((format) => (
+              <Button
+                key={format.value}
+                type="button"
+                variant="outline"
+                className={cn(
+                  "justify-center gap-1.5",
+                  format.locked &&
+                    "cursor-not-allowed border-dashed text-muted-foreground opacity-60",
+                )}
+                aria-disabled={format.locked}
+                // Option bị khoá vẫn bấm được để hiện lý do; chỉ option hợp lệ mới bị chặn bởi trạng thái tải.
+                disabled={
+                  !format.locked && (!created || downloadLoading !== null)
+                }
+                onClick={() => {
+                  if (format.locked)
+                    return setLockedPeek(`Định dạng ${format.label}`);
+                  setLockedPeek(null);
+                  onDownload(format.value);
+                }}
+              >
+                {format.locked ? (
+                  <Lock className="size-3.5" />
+                ) : downloadLoading === format.value ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Download />
+                )}
+                {format.label}
+                {format.locked && <ProBadge />}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {exportLimited && (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <Lock className="size-3.5 shrink-0" />
+            Gói {PLANS[tier].name} xuất được{" "}
+            {exportFormats
+              .filter((f) => !f.locked)
+              .map((f) => f.label)
+              .join(" / ")}{" "}
+            tối đa {PLANS[tier].exportMaxSize}px. Các lựa chọn còn lại cần gói
+            Pro trở lên.
+          </p>
+        )}
+        {lockedPeek && (
+          <UpgradeCallout workspaceId={workspaceId}>
+            <strong>{lockedPeek}</strong> chỉ có ở gói Pro trở lên. Gói{" "}
+            {PLANS[tier].name} xuất tối đa {PLANS[tier].exportMaxSize}px.
+          </UpgradeCallout>
         )}
         {created && (
           <Link
@@ -1242,7 +1424,7 @@ export default function QrWizard({
   const [errors, setErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<CreatedQr | null>(null);
-  const [exportSize, setExportSize] = useState(1024);
+  const [exportSize, setExportSize] = useState(() => defaultDownloadSize(tier));
   const [downloadLoading, setDownloadLoading] =
     useState<QrDownloadFormat | null>(null);
 
@@ -1389,7 +1571,7 @@ export default function QrWizard({
       if (!response.ok) {
         const message =
           result.error === "QuotaExceededError"
-            ? "Workspace đã đạt giới hạn QR động của gói hiện tại."
+            ? "Tài khoản đã đạt giới hạn số mã QR của gói hiện tại."
             : "Không thể tạo mã QR. Kiểm tra lại nội dung và thử lại.";
         throw new Error(message);
       }
@@ -1414,6 +1596,7 @@ export default function QrWizard({
         name: state.name,
         format,
         size: exportSize,
+        tier,
       });
     } catch {
       setErrors(["Không thể xuất file QR. Vui lòng thử lại."]);

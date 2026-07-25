@@ -26,6 +26,30 @@ describe("DownloadRow", () => {
       expect(html).toContain(`>${size}×${size}<`);
     expect(html).toContain('aria-pressed="true">1024×1024</button>');
     expect(html.indexOf("Kích thước")).toBeLessThan(html.indexOf(">PNG<"));
+    expect(html).not.toContain("PRO");
+  });
+
+  test("gói Free vẫn hiện đủ option, cái ngoài gói bị khoá kèm nhãn PRO", () => {
+    const html = renderToStaticMarkup(
+      createElement(DownloadRow, {
+        data: "https://example.com",
+        design: {},
+        name: "QR test",
+        tier: "free" as const,
+        workspaceId: "ws-1",
+      }),
+    );
+
+    // Không ẩn option nào — user phải thấy được mình đang thiếu gì.
+    for (const label of ["PNG", "JPEG", "SVG", "PDF", "EPS", "IN ẤN"])
+      expect(html).toContain(`${label}<`);
+    for (const size of [512, 1024, 2048, 4096])
+      expect(html).toContain(`${size}×${size}`);
+
+    // Free: exportMaxSize 512, exportFormats png/jpeg → 3 size + 4 định dạng bị khoá.
+    expect(html.match(/>PRO</g)).toHaveLength(7);
+    expect(html).toContain('aria-pressed="true">512×512');
+    expect(html).toContain("/workspaces/ws-1/billing");
   });
 });
 

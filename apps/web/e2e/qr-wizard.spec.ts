@@ -34,6 +34,11 @@ test.beforeAll(async () => {
     await db
       .insert(schema.workspaceMembers)
       .values({ workspaceId: workspace!.id, userId: user!.id, role: "owner" });
+    // Gói Pro: kịch bản này kiểm tra ĐỦ 10 loại QR và mọi định dạng/kích thước xuất file.
+    // Ranh giới khoá của gói Free được phủ ở detail.test.ts.
+    await db
+      .insert(schema.subscriptions)
+      .values({ workspaceId: workspace!.id, planTier: "pro" });
     userId = user!.id;
     workspaceId = workspace!.id;
   } finally {
@@ -123,14 +128,18 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
     await expect(
       wizardExport.getByRole("button", { name: format, exact: true }),
     ).toBeVisible();
-  const wizardSize = wizardExport.getByLabel("Kích thước tải xuống");
-  await expect(wizardSize).toHaveValue("1024");
-  expect(await wizardSize.locator("option").allTextContents()).toEqual([
+  const wizardSize = wizardExport.getByRole("group", {
+    name: "Kích thước tải xuống",
+  });
+  expect(await wizardSize.getByRole("button").allTextContents()).toEqual([
     "512×512",
     "1024×1024",
     "2048×2048",
     "4096×4096",
   ]);
+  await expect(
+    wizardSize.getByRole("button", { name: "1024×1024", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   const responsePromise = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&

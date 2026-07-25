@@ -1,5 +1,5 @@
 import type { QrDesign } from "@qr/qr-core";
-import { PLANS, type Tier } from "@qr/billing-core/plans";
+import { allowsValue, PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
 
 export type QrDownloadFormat =
@@ -25,18 +25,43 @@ export const QR_DOWNLOAD_FORMATS = [
 
 export const QR_DOWNLOAD_SIZES = [512, 1024, 2048, 4096] as const;
 
-/**
- * Định dạng / kích thước xuất file theo gói. Tải chạy hoàn toàn client-side nên
- * đây là điểm chặn duy nhất — không có endpoint server để gate.
- */
-export function allowedDownloadFormats(tier: Tier): ReadonlyArray<{ value: QrDownloadFormat; label: string }> {
-  const allow = PLANS[tier].exportFormats;
-  return allow === "all" ? QR_DOWNLOAD_FORMATS : QR_DOWNLOAD_FORMATS.filter((f) => allow.includes(f.value));
+export interface DownloadOption<T> {
+  value: T;
+  label: string;
+  locked: boolean;
 }
 
-export function allowedDownloadSizes(tier: Tier): readonly number[] {
-  const max = PLANS[tier].exportMaxSize;
-  return max < 0 ? QR_DOWNLOAD_SIZES : QR_DOWNLOAD_SIZES.filter((s) => s <= max);
+/**
+ * Định dạng / kích thước xuất file theo gói. UI hiện ĐỦ mọi option — cái ngoài gói
+ * trả `locked: true` để khoá kèm nhãn PRO, thay vì ẩn đi (user không biết còn gì phía trên).
+ * Tải chạy hoàn toàn client-side nên đây là điểm chặn duy nhất — không có endpoint server để gate.
+ */
+export function downloadFormatOptions(tier: Tier): Array<DownloadOption<QrDownloadFormat>> {
+  const allow = PLANS[tier].exportFormats;
+  return QR_DOWNLOAD_FORMATS.map((f) => ({ ...f, locked: !allowsValue(allow, f.value) }));
+}
+
+export function downloadSizeOptions(tier: Tier): Array<DownloadOption<number>> {
+  const max = PLANS[tier].exportMaxSize; // -1 = mọi size
+  return QR_DOWNLOAD_SIZES.map((s) => ({
+    value: s,
+    label: `${s}×${s}`,
+    locked: max >= 0 && s > max,
+  }));
+}
+
+/** Size mặc định: option lớn nhất còn được phép và ≤ 1024. */
+export function defaultDownloadSize(tier: Tier): number {
+  const allowed = downloadSizeOptions(tier).filter((o) => !o.locked && o.value <= 1024);
+  return allowed.at(-1)?.value ?? QR_DOWNLOAD_SIZES[0];
+}
+
+/** Chặn lệch state (UI hiện 512 nhưng state còn 1024) trước khi render file. */
+function assertDownloadAllowed(tier: Tier, format: QrDownloadFormat, size: number): void {
+  if (downloadFormatOptions(tier).some((o) => o.value === format && o.locked))
+    throw new Error("download_format_locked");
+  if (PLANS[tier].exportMaxSize >= 0 && size > PLANS[tier].exportMaxSize)
+    throw new Error("download_size_locked");
 }
 
 /**
@@ -759,6 +784,7 @@ export async function downloadStyledQr({
   name,
   format,
   size = 1024,
+  tier,
 }: {
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
@@ -766,7 +792,9 @@ export async function downloadStyledQr({
   name: string;
   format: QrDownloadFormat;
   size?: number;
+  tier: Tier;
 }) {
+  assertDownloadAllowed(tier, format, size);
   const printWindow = format === "print" ? window.open("", "_blank") : null;
   if (format === "eps") {
     const eps = await createVectorQrEps({ data, design, size });
