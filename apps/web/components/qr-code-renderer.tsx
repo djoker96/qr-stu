@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { QrDesign } from "@qr/qr-core";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { createStyledQrRenderer } from "@/lib/qr-renderer";
 
@@ -49,20 +50,32 @@ export function QrCodeRenderer({
   return (
     <div
       className={cn(
-        "relative grid w-full place-items-center overflow-hidden transition-opacity [&_svg]:block [&_svg]:h-auto [&_svg]:max-h-full [&_svg]:w-full",
-        status === "loading" && "opacity-35",
+        "grid w-full place-items-center overflow-hidden [&_svg]:block [&_svg]:h-auto [&_svg]:max-h-full [&_svg]:w-full",
         className,
       )}
       data-qr-renderer="qr-code-styling"
       data-status={status}
       aria-label="Xem trước mã QR"
     >
-      <div ref={containerRef} className="w-full" />
-      {status === "error" && (
-        <p className="absolute inset-x-4 text-center text-xs text-destructive">
-          Không thể hiển thị mã QR
-        </p>
+      {/* Skeleton chiếm đúng ô grid của mã QR nên không có nhảy layout khi render xong. */}
+      {status !== "ready" && (
+        <div className="col-start-1 row-start-1 grid aspect-square w-full place-items-center">
+          {status === "error" ? (
+            <p className="px-4 text-center text-xs text-destructive">
+              Không thể hiển thị mã QR
+            </p>
+          ) : (
+            <Skeleton className="size-full rounded-xl" />
+          )}
+        </div>
       )}
+      <div
+        ref={containerRef}
+        className={cn(
+          "col-start-1 row-start-1 w-full transition-opacity duration-200",
+          status !== "ready" && "invisible opacity-0",
+        )}
+      />
     </div>
   );
 }

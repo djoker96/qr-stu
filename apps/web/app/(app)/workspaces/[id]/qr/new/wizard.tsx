@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ClipboardCopy,
   ContactRound,
   Download,
   Eye,
@@ -28,6 +29,7 @@ import {
   QrCode,
   Share2,
   ShieldCheck,
+  Sparkle,
   TicketPercent,
   UtensilsCrossed,
   Wifi,
@@ -50,6 +52,7 @@ import {
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
 import { ContentForm, SingleAssetField } from "./content-forms";
+import { DotsSwatch, EyeSwatch, FrameSwatch } from "./design-swatches";
 import { buildPreviewContent, type PreviewContent } from "./preview-content";
 import {
   buildContentPayload,
@@ -497,33 +500,18 @@ export function DesignStep({
               aria-pressed={design.dots === style.value}
               onClick={() => onDesign({ dots: style.value })}
               className={cn(
-                "flex h-16 items-center gap-3 rounded-xl border px-3 text-left text-xs font-medium transition",
+                "flex h-16 items-center gap-3 rounded-xl border px-3 text-left text-xs font-medium transition duration-200 active:scale-[0.98]",
                 design.dots === style.value
                   ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                  : "hover:border-primary/40",
+                  : "hover:border-primary/40 hover:bg-secondary/40",
               )}
             >
-              <span
-                className={cn(
-                  "grid size-9 grid-cols-3 gap-0.5",
-                  style.value.includes("rounded") && "rounded-lg",
-                )}
-              >
-                {Array.from({ length: 9 }).map((_, index) => (
-                  <i
-                    key={index}
-                    className={cn(
-                      "bg-foreground",
-                      style.value === "dots" && "rounded-full",
-                      style.value === "rounded" && "rounded-sm",
-                      style.value === "extra-rounded" && "rounded-md",
-                      style.value.startsWith("classy") &&
-                        index % 2 === 0 &&
-                        "rounded-full",
-                    )}
-                  />
-                ))}
-              </span>
+              <DotsSwatch
+                style={style.value}
+                foreground={design.foreground}
+                background={design.background}
+                className="ring-1 ring-foreground/10"
+              />
               {style.label}
             </button>
           ))}
@@ -537,19 +525,21 @@ export function DesignStep({
                   key={value}
                   type="button"
                   aria-label={`Mắt ngoài ${value}`}
+                  aria-pressed={design.cornerSquare === value}
                   onClick={() => onDesign({ cornerSquare: value })}
                   className={cn(
-                    "grid h-14 place-items-center rounded-xl border",
-                    design.cornerSquare === value &&
-                      "border-primary bg-primary/7 ring-2 ring-primary/15",
+                    "grid h-14 place-items-center rounded-xl border transition duration-200 active:scale-[0.98]",
+                    design.cornerSquare === value
+                      ? "border-primary bg-primary/7 ring-2 ring-primary/15"
+                      : "hover:border-primary/40 hover:bg-secondary/40",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "size-7 border-[5px] border-foreground",
-                      value === "dot" && "rounded-full",
-                      value === "extra-rounded" && "rounded-lg",
-                    )}
+                  <EyeSwatch
+                    cornerSquare={value}
+                    cornerDot={design.cornerDot ?? "square"}
+                    foreground={design.foreground}
+                    background={design.background}
+                    className="ring-1 ring-foreground/10"
                   />
                 </button>
               ))}
@@ -563,18 +553,21 @@ export function DesignStep({
                   key={value}
                   type="button"
                   aria-label={`Mắt trong ${value}`}
+                  aria-pressed={design.cornerDot === value}
                   onClick={() => onDesign({ cornerDot: value })}
                   className={cn(
-                    "grid h-14 place-items-center rounded-xl border",
-                    design.cornerDot === value &&
-                      "border-primary bg-primary/7 ring-2 ring-primary/15",
+                    "grid h-14 place-items-center rounded-xl border transition duration-200 active:scale-[0.98]",
+                    design.cornerDot === value
+                      ? "border-primary bg-primary/7 ring-2 ring-primary/15"
+                      : "hover:border-primary/40 hover:bg-secondary/40",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "size-5 bg-foreground",
-                      value === "dot" && "rounded-full",
-                    )}
+                  <EyeSwatch
+                    cornerSquare={design.cornerSquare ?? "square"}
+                    cornerDot={value}
+                    foreground={design.foreground}
+                    background={design.background}
+                    className="ring-1 ring-foreground/10"
                   />
                 </button>
               ))}
@@ -634,23 +627,18 @@ export function DesignStep({
               aria-pressed={design.frame === frame.value}
               onClick={() => onDesign({ frame: frame.value })}
               className={cn(
-                "grid min-h-20 place-items-center rounded-xl border p-2 text-[11px] font-medium transition",
+                "grid min-h-24 place-items-center gap-1.5 rounded-xl border p-2 text-[11px] font-medium transition duration-200 active:scale-[0.98]",
                 design.frame === frame.value
                   ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                  : "hover:border-primary/40",
+                  : "hover:border-primary/40 hover:bg-secondary/40",
               )}
             >
-              <span
-                className={cn(
-                  "mb-1 grid size-9 place-items-center border-2 border-foreground text-[7px]",
-                  frame.value === "caption" && "rounded-md border-b-8",
-                  frame.value === "badge" && "rounded-full",
-                  frame.value === "speech" && "rounded-xl",
-                  frame.value === "banner" && "border-t-8",
-                )}
-              >
-                QR
-              </span>
+              <FrameSwatch
+                frame={frame.value}
+                dots={design.dots ?? "square"}
+                foreground={design.foreground}
+                background={design.background}
+              />
               {frame.label}
             </button>
           ))}
@@ -953,6 +941,18 @@ function PreviewPanel({
   scanPreview: PreviewContent;
   onMode: (mode: PreviewMode) => void;
 }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyData() {
+    try {
+      await navigator.clipboard.writeText(data);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   function movePreviewTab(
     event: KeyboardEvent<HTMLButtonElement>,
     current: PreviewMode,
@@ -973,110 +973,136 @@ function PreviewPanel({
       ?.focus();
   }
 
+  const tabs: Array<{
+    value: PreviewMode;
+    label: string;
+    icon: ComponentType<{ className?: string }>;
+  }> = [
+    { value: "qr", label: "Mã QR", icon: QrCode },
+    { value: "scan", label: "Sau khi quét", icon: MonitorSmartphone },
+  ];
+
   return (
-    <Card className="border-primary/15 bg-[radial-gradient(circle_at_top,_color-mix(in_srgb,var(--primary)_10%,transparent),_transparent_48%)]">
-      <CardContent className="flex flex-col items-center p-5">
-        <div className="mb-4 flex w-full items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <Card className="relative gap-0 overflow-hidden">
+      {/* Lưới điểm nhắc lại module của mã QR — thay cho glow gradient chung chung. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_10%,transparent)_1px,transparent_1px)] bg-size-[14px_14px] opacity-70"
+      />
+      <CardContent className="relative flex flex-col p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Xem trước trực tiếp
             </p>
-            <p className="mt-1 text-sm font-semibold">
+            <p className="mt-1 truncate font-heading text-[15px] font-semibold tracking-tight">
               {name || TYPE_LABELS[type]}
             </p>
           </div>
-          <Badge variant="outline">{type === "wifi" ? "Tĩnh" : "Động"}</Badge>
+          <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-secondary-foreground">
+            {type === "wifi" ? "Tĩnh" : "Động"}
+          </span>
         </div>
+
         <div
           role="tablist"
           aria-label="Chế độ xem trước"
-          className="mb-4 grid w-full grid-cols-2 gap-1 rounded-xl border bg-secondary/35 p-1"
+          className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary/50 p-1"
         >
-          <button
-            type="button"
-            role="tab"
-            id="preview-tab-qr"
-            aria-controls="preview-panel-qr"
-            aria-selected={mode === "qr"}
-            tabIndex={mode === "qr" ? 0 : -1}
-            data-preview-mode="qr"
-            onClick={() => onMode("qr")}
-            onKeyDown={(event) => movePreviewTab(event, "qr")}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition",
-              mode === "qr"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <QrCode className="size-3.5" /> Mã QR
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="preview-tab-scan"
-            aria-controls="preview-panel-scan"
-            aria-selected={mode === "scan"}
-            tabIndex={mode === "scan" ? 0 : -1}
-            data-preview-mode="scan"
-            onClick={() => onMode("scan")}
-            onKeyDown={(event) => movePreviewTab(event, "scan")}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition",
-              mode === "scan"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <MonitorSmartphone className="size-3.5" /> Sau khi quét
-          </button>
+          {tabs.map((tab) => {
+            const TabIcon = tab.icon;
+            const selected = mode === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                id={`preview-tab-${tab.value}`}
+                aria-controls={`preview-panel-${tab.value}`}
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                data-preview-mode={tab.value}
+                onClick={() => onMode(tab.value)}
+                onKeyDown={(event) => movePreviewTab(event, tab.value)}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition duration-200 active:scale-[0.98]",
+                  // Nền primary nhạt thay vì bg-background: dark mode bg-background
+                  // tối hơn cả thanh chứa nên tab đang chọn trông như bị tắt.
+                  selected
+                    ? "bg-primary/15 text-foreground ring-1 ring-primary/30"
+                    : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                )}
+              >
+                <TabIcon className="size-3.5" /> {tab.label}
+              </button>
+            );
+          })}
         </div>
-        {mode === "scan" && scanPreview.hasSamples && (
-          <div
-            className="mb-3 flex w-full justify-end"
-            data-testid="preview-sample-badge"
-          >
-            <Badge
-              variant="outline"
-              className="border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-            >
-              Có dữ liệu mẫu
-            </Badge>
-          </div>
-        )}
+
         {mode === "qr" ? (
           <div
             role="tabpanel"
             id="preview-panel-qr"
             aria-labelledby="preview-tab-qr"
-            className="w-full"
+            className="mt-4"
           >
-            <div className="grid w-full place-items-center rounded-2xl border bg-background/85 p-5 shadow-sm">
+            {/* Nền tile lấy đúng màu nền người dùng chọn: thấy được tương phản thật. */}
+            <div
+              className="grid place-items-center rounded-2xl p-5 shadow-md ring-1 ring-foreground/10"
+              style={{ background: design.background }}
+            >
               <QrCodeRenderer
                 data={data}
                 design={design}
                 logoUrl={logoUrl}
                 size={300}
-                className="max-w-[260px]"
+                className="max-w-62"
               />
             </div>
-            <div className="mt-4 w-full rounded-xl border bg-background/70 p-3">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Eye className="size-3.5 text-primary" />
-                {created ? "Dữ liệu QR đã lưu" : "Bản xem trước"}
+            <div className="mt-3 flex items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                  <Eye className="size-3.5 text-primary" />
+                  {created ? "Dữ liệu QR đã lưu" : "Bản xem trước"}
+                </p>
+                <p className="mono mt-1 truncate text-[11px] text-foreground/75" title={data}>
+                  {data}
+                </p>
               </div>
-              <p className="mt-1.5 line-clamp-2 break-all font-mono text-[10px] leading-relaxed text-muted-foreground">
-                {data}
-              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Sao chép dữ liệu QR"
+                onClick={() => void copyData()}
+              >
+                {copied ? (
+                  <Check className="text-success" />
+                ) : (
+                  <ClipboardCopy />
+                )}
+              </Button>
             </div>
+            <p aria-live="polite" className="sr-only">
+              {copied ? "Đã sao chép dữ liệu QR" : ""}
+            </p>
           </div>
         ) : (
           <div
             role="tabpanel"
             id="preview-panel-scan"
             aria-labelledby="preview-tab-scan"
-            className="w-full"
+            className="mt-4"
           >
+            {scanPreview.hasSamples && (
+              <p
+                data-testid="preview-sample-badge"
+                className="mb-3 flex items-center gap-1.5 rounded-lg bg-warning/12 px-2.5 py-1.5 text-[11px] font-medium text-foreground/80"
+              >
+                <Sparkle className="size-3.5 shrink-0 text-warning" />
+                Đang hiển thị dữ liệu mẫu
+              </p>
+            )}
             <QrScanPreview
               type={type}
               content={scanPreview.content}
@@ -1085,10 +1111,10 @@ function PreviewPanel({
             />
           </div>
         )}
-        <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           {mode === "qr"
-            ? "Preview, trang chi tiết và file tải xuống dùng chung renderer QR."
-            : "Nội dung thật sẽ thay thế từng thành phần mẫu ngay khi bạn nhập."}
+            ? "File tải xuống dùng đúng bản vẽ này, không lệch một pixel."
+            : "Nội dung bạn nhập sẽ thay từng phần dữ liệu mẫu ngay lập tức."}
         </p>
       </CardContent>
     </Card>

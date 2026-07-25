@@ -327,7 +327,7 @@ function svgElement(
   return element;
 }
 
-function contrastText(hex: string): string {
+export function contrastText(hex: string): string {
   const value = hex.replace("#", "");
   const red = Number.parseInt(value.slice(0, 2), 16);
   const green = Number.parseInt(value.slice(2, 4), 16);
