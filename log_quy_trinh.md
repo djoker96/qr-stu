@@ -926,3 +926,28 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 - Swatch là hình vẽ mô phỏng (5×5 module), không phải QR thật — cố ý: dựng 16 instance `qr-code-styling` sẽ re-render mỗi lần kéo slider. Nếu sau này cần WYSIWYG 100% thì phải memo hoá renderer theo (dots, corner*, frame).
 - `wizard.tsx` đã 1400+ dòng; lần này mới tách được phần swatch ra file riêng, `PreviewPanel` + `ConfirmStep` + `DesignStep` vẫn nằm chung.
 - `min-h-90` (=360px) cho iframe scan: dưới 360px chiều cao thì nội dung trang đích bị cắt trong khung, chưa có fallback thu nhỏ.
+
+---
+
+## Nút "Tạo mã QR đầu tiên" ở empty state bảng QR (2026-07-25)
+
+**Task:** trang Mã QR — nếu chưa có mã QR nào, hiện nút "Tạo mã QR đầu tiên" dưới dòng mô tả "Chưa có mã QR nào. Tạo mã đầu tiên!".
+
+**Hiện trạng trước khi sửa:** `list-client.tsx:1255` render empty state của bảng chỉ là một dòng text — user không có đường vào wizard từ đó, phải nhìn lên nút "Tạo QR" ở header trang.
+
+**Đã làm (`apps/web/app/(app)/workspaces/[id]/qr/list-client.tsx`):**
+- Nhánh "chưa có QR nào" đổi từ string trần → `div.flex.flex-col.items-center.gap-2`: `<p>` giữ nguyên câu cũ + `Link` sang `/workspaces/{ws}/qr/new` với `buttonVariants({ size: "sm" })` + icon `Plus`.
+- Reuse pattern y hệt empty state bảng "Top QR" ở `dashboard/page.tsx:285` (Link + `cn(buttonVariants(...))`), không viết component mới. `Button` của repo là base-ui primitive nên **không có `asChild`** → dùng `buttonVariants` trên `Link` là cách duy nhất đang dùng trong repo.
+- Gate `canWrite` — trùng convention của header trang (`qr/page.tsx:68`) và các menu thao tác trong cùng file.
+- Nhánh có filter/search vẫn chỉ là "Không có kết quả phù hợp." (không mời tạo QR khi lỗi là do bộ lọc).
+- Import thêm: `Plus` từ lucide, `buttonVariants` từ `@/components/ui/button`.
+
+**Test (`list-client.test.tsx`):** export default `QrListClient` giờ được import trong test; thêm 3 case SSR (`renderToStaticMarkup`): có quyền ghi → thấy nút + href `/workspaces/ws-1/qr/new`; chỉ đọc → thấy text, không thấy nút; có `currentSearch` → "Không có kết quả phù hợp." và không có nút.
+
+**Verification:**
+- ✅ `npx tsc --noEmit` (apps/web): 0 lỗi.
+- ✅ `bun test apps/web/app/(app)/workspaces/[id]/qr/list-client.test.tsx`: **5 pass / 0 fail** (2 case cũ + 3 mới).
+- ⚠️ Chưa mở trình duyệt xác nhận (không chạy dev server cho task này) — verify bằng SSR snapshot trong test.
+
+**Nợ / lưu ý:**
+- Empty state của **grid view** (`list-client.tsx`, `view === "grid"`) vẫn luôn in "Không có kết quả phù hợp." dù chưa có QR nào — chưa sửa vì user chỉ yêu cầu "trong bảng mã QR". Nếu muốn nhất quán thì tách khối empty state ra dùng chung cho cả 2 view.

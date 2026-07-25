@@ -7,10 +7,10 @@ import {
   Search, List, LayoutGrid, Shapes, CircleDot, Folder,
   Tag, Calendar, ArrowDownNarrowWide, Check, Link2, Eye,
   MoreHorizontal, Trash2, Pause, Download, FolderInput,
-  ChevronLeft, ChevronRight, QrCode, X, FolderPlus, Archive,
+  ChevronLeft, ChevronRight, QrCode, X, FolderPlus, Archive, Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -1255,9 +1255,22 @@ export default function QrListClient({
                 {items.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
-                      {currentSearch || currentStatus
-                        ? "Không có kết quả phù hợp."
-                        : "Chưa có mã QR nào. Tạo mã đầu tiên!"}
+                      {currentSearch || currentStatus ? (
+                        "Không có kết quả phù hợp."
+                      ) : (
+                        <div className="flex flex-col items-center gap-2">
+                          <p>Chưa có mã QR nào. Tạo mã đầu tiên!</p>
+                          {canWrite && (
+                            <Link
+                              href={`/workspaces/${workspaceId}/qr/new`}
+                              className={cn(buttonVariants({ size: "sm" }))}
+                            >
+                              <Plus className="h-4 w-4" />
+                              Tạo mã QR đầu tiên
+                            </Link>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 )}
