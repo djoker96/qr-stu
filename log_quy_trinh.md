@@ -585,3 +585,30 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - ✅ Playwright trên dev server (port 4000): load trực tiếp + click sidebar → nhảy đúng `/qr/bulk`, render OK, **0 console/page error**.
 
 **Nợ:** chỉ hỗ trợ loại URL (chưa vcard/menu/gallery…); slug sinh tuần tự (đúng nhưng chậm với batch lớn) — nếu cần batch nghìn thì chuyển sang job queue (`job.ts`/`worker.ts` đã có, thêm `JobType "create"`).
+
+---
+
+## Tạo lại tài khoản demo (2026-07-25)
+
+**Task:** DB dev mất dữ liệu demo — tạo lại tài khoản + dataset demo.
+
+**Chẩn đoán trước khi xoá:** DB `qr_saas` còn 5 users (4 rác từ test: `qr-bulk@x.vn`, `repro-1784887421448@x.vn`, `pw-1784892061710@x.vn`, `pw-1784892130834@x.vn` + `datjoker96@gmail.com` mất `name`/`password_hash`), 6 workspaces rỗng, **0 qr_codes / 0 qr_scan_events / 0 campaigns**. Migration `0010_brand_colors` đã có trên DB (verify trước khi seed vì thiếu cột = lỗi `42703`).
+
+**Thực hiện** (theo quy trình reset ở `HANDOVER.md`):
+1. `TRUNCATE TABLE users, workspaces CASCADE` — cascade sang 33 bảng. Dùng TRUNCATE chứ không `DELETE FROM users` (FK `workspaces.owner_id` không cascade → fail).
+2. `DATABASE_URL=postgres://qr:qr@localhost:5432/qr_saas DEMO_PASSWORD=Demo@2026 bun scripts/seed-demo-account.ts`
+3. `DATABASE_URL=... bun scripts/seed-demo-campaigns.ts`
+
+**Kết quả (verify bằng psql):**
+- users: `datjoker96@gmail.com` (name `Dat Joker`, có password_hash argon2id, verified) + `an.nguyen@demo.local` (collaborator, không password).
+- workspace: `9chum Demo` `d6ed4168-3456-4c5f-9c8b-f6466bf502e4`, subscription tier `business`.
+- QR: slug `9chum-tet26`, status `active`, gắn campaign, **5235 scan events** (4621 từ seed-demo-qr trải 91 ngày + ~614 từ seed campaign trải 30 ngày).
+- campaign: `Tet 2026` active 2026-01-25 → 2026-02-15. Coupon `WELCOME50K` đã tồn tại (không bị TRUNCATE vì `coupons` không FK tới users/workspaces).
+
+**Login:** `datjoker96@gmail.com` / `Demo@2026` (dev server port 4000).
+
+**Nợ / lưu ý:**
+- Số scan **random mỗi lần reseed** — test không được assert con số cứng.
+- Cả 2 seed đều idempotent kiểu skip (có scan → bỏ qua sinh scan; có campaign `Tet 2026` → bỏ qua) nên chạy lại không làm sạch dữ liệu; muốn sạch phải TRUNCATE trước.
+- `seed-demo-qr.ts:111` chọn workspace của owner bằng `.limit(1)` **không có `orderBy`** — nếu owner có nhiều ws (như trạng thái rác vừa rồi) sẽ chọn ngẫu nhiên. Chưa sửa; TRUNCATE trước là đủ tránh.
+- `coupons` không bị cascade → reseed nhiều lần vẫn giữ coupon cũ.

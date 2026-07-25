@@ -139,6 +139,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 2. **Reset DB → 1 demo account** (`datjoker96@gmail.com` / `Demo@2026`) — 1 ws, 1 QR, 5329 scans, 1 campaign.
 3. **Map Bubble — Bản đồ lượt quét** (`1146422`) — `MapBox` heat-dot → map bubble SVG zero-dep (equirectangular, scale diện tích √value, tooltip/legend). KHÔNG cài Highcharts (dep nặng + license). Chỉ typecheck, chưa render dev. Nợ: `GEO_LL` hardcode 15 nước.
 
+### Đã xong (2026-07-25)
+
+1. **Tạo lại tài khoản demo** — DB dev bị test rác làm hỏng (5 user rác, 6 ws rỗng, 0 QR/scan/campaign). `TRUNCATE users, workspaces CASCADE` + chạy lại 2 seed. Kết quả: 2 user (`datjoker96@gmail.com` login được / `an.nguyen@demo.local` collaborator), 1 ws `9chum Demo` (business), 1 QR `9chum-tet26` **5235 scans**, 1 campaign `Tet 2026`. Số scan random mỗi lần reseed — đừng hardcode trong test.
+
 ### Ngay (không cần creds)
 - (trống — chờ creds/hạ tầng)
 
@@ -213,5 +217,5 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **SSO OIDC:** provider cần endpoint `/.well-known/openid-configuration` discovery.
 - **Integration Google Sheets:** cần `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` env vars với scope `https://www.googleapis.com/auth/spreadsheets`.
 - **Migration `0010_brand_colors`:** cột `workspaces.brand_colors` (jsonb `[]`) cho bộ chọn màu QR wizard step 3. **Phải apply lên DB dev/prod trước deploy** (drizzle insert/select luôn kèm cột này → thiếu cột = lỗi `42703`). Brand colors lưu qua `PATCH /api/workspaces/[id]/branding` body `{ brandColors: string[] }`.
-- **Reset DB demo:** `TRUNCATE TABLE users, workspaces CASCADE` rồi `bun scripts/seed-demo-account.ts` + `bun scripts/seed-demo-campaigns.ts`. KHÔNG `DELETE FROM users` (FK `workspaces.owner_id` không cascade → fail). Login demo: `datjoker96@gmail.com` / `Demo@2026`. Seed tạo 2 dòng users: chỉ `datjoker96` login được, `an.nguyen@demo.local` là collaborator không password.
+- **Reset DB demo:** `TRUNCATE TABLE users, workspaces CASCADE` rồi `bun scripts/seed-demo-account.ts` + `bun scripts/seed-demo-campaigns.ts`. KHÔNG `DELETE FROM users` (FK `workspaces.owner_id` không cascade → fail). Login demo: `datjoker96@gmail.com` / `Demo@2026`. Seed tạo 2 dòng users: chỉ `datjoker96` login được, `an.nguyen@demo.local` là collaborator không password. **Số scan random mỗi lần reseed** (~4.6k từ `seed-demo-qr` + ~600 từ `seed-demo-campaigns`) — đừng assert con số cứng. `seed-demo-qr` skip sinh scan nếu QR đã có scan; `seed-demo-campaigns` skip nếu campaign `Tet 2026` đã tồn tại → muốn dữ liệu sạch phải TRUNCATE trước.
 - **Bulk create QR:** trang `/workspaces/[id]/qr/bulk` + `POST /api/workspaces/[id]/qr/bulk-create` (chỉ loại URL, đồng bộ ≤200/lần, quota check upfront). `DesignStep` được export từ `qr/new/wizard.tsx` để reuse. Link vào: nút trang danh sách QR + item sidebar (`AppSidebar.tsx` — trước là `href="#"` chết, đã fix trỏ `/qr/bulk`). Sidebar item mới thêm phải set `href` scope theo `ws`, đừng để `"#"`.
