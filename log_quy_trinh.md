@@ -1145,3 +1145,45 @@ Phạm vi hẹp hơn tưởng: Pro/Business/Enterprise vốn có `dynamicQrLimit
 - `qr_codes.type` **vẫn** phân biệt static/dynamic về kỹ thuật (slug, redirect, cache, tab filter ở list QR) — chỉ *hạn mức* thôi là không phân biệt.
 - Không thêm row Workspace / Chiến dịch / Thành viên vào sidebar (billing page đã có đủ 6 row, CTA "Nâng cấp" trỏ sang đó).
 - `apps/web/lib/qr-renderer.ts` + `wizard.tsx` đang có **thay đổi chưa commit của một luồng làm việc song song** (đổi `allowedDownloadFormats` → `downloadFormatOptions`, thêm param `tier`). Đã **cố tình không commit 2 file này**; edit message 402 trong `wizard.tsx` nằm lại ở working tree.
+
+---
+
+## Wizard tạo QR: giải thích Động/Tĩnh + khoá kích thước & định dạng theo gói (2026-07-26)
+
+**Yêu cầu:** (1) thêm đoạn giải thích QR động vs QR tĩnh khác nhau ra sao; (2) chỗ chọn kích thước xuất file hiện **đủ** mọi size, size ngoài gói thì khoá / nhãn PRO; (3) chỗ chọn định dạng tương tự. UI/UX tự quyết.
+
+### Vấn đề gốc
+`allowedDownloadFormats`/`allowedDownloadSizes` **lọc bỏ** option ngoài gói → Free chỉ thấy 1 size (512) và 2 định dạng (PNG/JPEG), không biết còn gì phía trên, mất sạch tín hiệu nâng cấp. Bước 1 chỉ có badge "Tĩnh" trên thẻ Wi‑Fi mà không giải thích gì.
+
+**Bug thật phát hiện khi đọc code:** `wizard.tsx` khởi tạo `useState(1024)` cho `exportSize` trong khi Free chỉ render option 512 → `<select>` hiển thị 512 nhưng state vẫn 1024 → **Free tải được file 1024px**. `detail.tsx` đã clamp đúng, wizard thì không.
+
+### Thay đổi
+**`lib/qr-renderer.ts`** — đổi 2 hàm lọc thành 2 hàm gắn cờ (xoá hàm cũ, không tạo API song song):
+- `downloadFormatOptions(tier)` / `downloadSizeOptions(tier)` → trả **đủ** option kèm `locked: boolean`. Dùng lại `allowsValue()` của `plans.ts`, không viết lại logic allowlist.
+- `defaultDownloadSize(tier)` → option lớn nhất còn được phép và ≤ 1024. Cả wizard lẫn detail dùng chung → bug 1024 chết ở gốc.
+- `downloadStyledQr()` nhận thêm `tier` **bắt buộc**, gọi `assertDownloadAllowed()` throw `download_format_locked` / `download_size_locked`. Chỉ 2 caller. Đây là chốt chặn chống lệch state, **không** phải rào bảo mật — tải vẫn 100% client-side, comment trong file đã ghi rõ.
+
+**`qr/new/wizard.tsx`:**
+- Bước 1: thêm `QrModeExplainer` — 2 thẻ so sánh cạnh nhau (Động: 9/10 loại · Tĩnh: chỉ Wi‑Fi), mỗi thẻ 1–3 gạch đầu dòng ✓ và ✗, dưới là dòng chốt "chỉ Wi‑Fi tạo QR tĩnh". Nội dung bám route (`mode = contentType === "wifi" ? "static" : "dynamic"`) và **cố ý không gắn nhãn Pro** — theo `docs/04_decisions.md` (2026-07-26) Free dùng được QR động.
+- Bước 4: bỏ `<select>` size (thẻ `<option>` không render được icon khoá), đổi thành lưới nút 4 ô + lưới 6 nút định dạng. Option bị khoá: `aria-disabled` (không phải `disabled`, để còn bấm được mà hiện lý do) + viền đứt + `Lock` + `<ProBadge>PRO`. Bấm → callout + CTA "Nâng cấp gói".
+- Tách `UpgradeCallout` dùng chung cho bước 1 và bước 4 (trước đó markup callout nằm inline ở bước 1).
+- `exportLimited` suy từ `option.locked` thay vì `PLANS[tier].exportFormats !== "all"` — đúng cả khi một gói chỉ giới hạn size mà không giới hạn định dạng.
+- Lưới size/định dạng bọc `role="group" aria-label="Kích thước tải xuống"` / `"Định dạng tải xuống"` — giữ nhãn a11y cũ của `<select>` mà không để `<label>` mồ côi.
+
+**`qr/[qrId]/detail.tsx`:** đồng bộ y hệt (bắt buộc — đổi chữ ký helper). Prop `workspaceId` **optional** để không phá `detail.test.ts` sẵn có. Sidebar hẹp nên dùng dòng nâng cấp gọn thay callout.
+
+**`e2e/qr-wizard.spec.ts`:** kịch bản này khẳng định đủ 6 định dạng + 4 size + default 1024, nhưng `beforeAll` không seed subscription → user là **free** → test đã đỏ từ commit trước (`exportMaxSize: 512`). Seed `subscriptions.planTier = "pro"`, và đổi assert `<select>`/`option` sang `getByRole("group")` + `aria-pressed`.
+
+### Verification
+- ✅ `bun run typecheck`: 9/9 package code 0.
+- ✅ `bun run lint`: 0 lỗi/cảnh báo mới ở 5 file đã sửa. 5 lỗi còn lại vẫn là `apps/web/.ua/.trash-*/tmp/*.cjs`, 3 cảnh báo `<img>` có sẵn.
+- ✅ `bun run test`: **625–626 pass / 0 fail**. `QR bulk-create > từ chối chạy rỗng hoặc quá giới hạn` fail ~1/3 lần — chạy riêng 3 lần ra 0/1/0, log lỗi là deadlock Postgres `40P01` ngay trong `TRUNCATE` ở `beforeEach`, đúng flake đã ghi ở entry trước, không nằm trong diff.
+  - ⚠️ Có lúc thấy 25 fail: do **tự chạy 2 suite song song** cùng lúc trên một Postgres. Nhắc lại luật ở HANDOVER: chỉ chạy `bun run test` một lần, không song song.
+- ✅ Test mới: `detail.test.ts` thêm case gói Free — assert đủ 6 định dạng + 4 size vẫn render, đếm đúng **7 nhãn PRO** (3 size + 4 định dạng bị khoá), `512×512` được `aria-pressed`, có link `/workspaces/ws-1/billing`. Case Pro cũ thêm `expect(html).not.toContain("PRO")`.
+- ⚠️ **Chưa chạy app thật / chưa chạy Playwright** — chưa xem tận mắt khối giải thích và lưới khoá bằng tài khoản Free lẫn Pro.
+
+### Nợ / lưu ý
+- E2e đã seed Pro nên **không còn phủ** đường Free ở wizard; ranh giới khoá chỉ được phủ bằng unit test render `DownloadRow`. Muốn phủ e2e thì cần một spec riêng chạy tài khoản Free.
+- Nhãn `PRO` hardcode: Free là tier duy nhất bị giới hạn export, Pro trở lên đã `exportFormats: "all"` + `exportMaxSize: -1`. Thêm tier trung gian giới hạn export thì phải suy nhãn từ `PLANS` (đã có sẵn pattern `minTierWithContentType`).
+- `downloadStyledQr()` vẫn giữ default `size = 1024`; caller nào quên truyền size trên gói Free sẽ **throw** thay vì âm thầm hạ size. Cố ý fail to.
+- Commit này mang theo 1 dòng của luồng song song còn sót trong `wizard.tsx`: message 402 `"Workspace đã đạt giới hạn QR động"` → `"Tài khoản đã đạt giới hạn số mã QR"`. Entry trước cố ý để lại ở working tree; nay khớp với hành vi đã commit nên gộp vào.
