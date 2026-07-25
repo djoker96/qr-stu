@@ -8,10 +8,38 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { isNavItemActive, navGroups, type NavItem } from "@/lib/nav";
 
+export interface PlanUsage {
+  tier: string;
+  qrUsed: number;
+  qrLimit: number;
+  scansUsed: number;
+  scanLimit: number;
+}
+
 export interface SidebarProps {
   workspaces: { id: string; name: string; role: string; logoUrl: string | null }[];
-  planByWs: Record<string, { tier: string; qrUsed: number; qrLimit: number }>;
+  planByWs: Record<string, PlanUsage>;
   isAdmin: boolean;
+}
+
+const EMPTY_PLAN: PlanUsage = { tier: "free", qrUsed: 0, qrLimit: 0, scansUsed: 0, scanLimit: 0 };
+
+// limit < 0 = không giới hạn → bar rỗng, hiện "∞".
+function QuotaRow({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const pct = limit < 0 ? 0 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+  return (
+    <>
+      <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
+        <span>{label}</span>
+        <span className="mono">
+          {used.toLocaleString("vi-VN")} / {limit < 0 ? "∞" : limit.toLocaleString("vi-VN")}
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </div>
+    </>
+  );
 }
 
 export default function AppSidebar(props: SidebarProps) {
@@ -24,14 +52,10 @@ export default function AppSidebar(props: SidebarProps) {
   const ws = activeWs?.id ?? null;
   const wsName = activeWs?.name ?? "Chưa có workspace";
   const role = activeWs?.role ?? "";
-  const plan = (ws ? props.planByWs[ws] : null) ?? { tier: "free", qrUsed: 0, qrLimit: 0 };
-  const planTier = plan.tier;
-  const qrUsed = plan.qrUsed;
-  const qrLimit = plan.qrLimit;
+  const plan = (ws ? props.planByWs[ws] : null) ?? EMPTY_PLAN;
   const groups = navGroups(ws, props.isAdmin);
 
-  const pct = qrLimit < 0 ? 0 : Math.min(100, Math.round((qrUsed / Math.max(1, qrLimit)) * 100));
-  const planName = planTier.charAt(0).toUpperCase() + planTier.slice(1);
+  const planName = plan.tier.charAt(0).toUpperCase() + plan.tier.slice(1);
 
   const NavLink = ({ item }: { item: NavItem }) => {
     const active = isNavItemActive(path, item);
@@ -102,12 +126,9 @@ export default function AppSidebar(props: SidebarProps) {
           <span>Gói hiện tại</span>
         </div>
         <div className="my-1 text-[17px] font-semibold tracking-tight">{planName}</div>
-        <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-          <span>Dynamic QR</span>
-          <span className="mono">{qrUsed} / {qrLimit < 0 ? "∞" : qrLimit}</span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        <QuotaRow label="Mã QR" used={plan.qrUsed} limit={plan.qrLimit} />
+        <div className="mt-2.5">
+          <QuotaRow label="Lượt quét / tháng" used={plan.scansUsed} limit={plan.scanLimit} />
         </div>
         <Link
           href={ws ? `/workspaces/${ws}/billing` : "/workspaces"}

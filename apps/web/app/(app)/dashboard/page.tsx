@@ -134,7 +134,7 @@ export default async function DashboardPage({
 
   const scanTrend = d.scansPreviousRange === null ? null : pct(d.scansInRange, d.scansPreviousRange);
   const todayTrend = pct(d.scansToday, d.scansYesterday);
-  const dynPct = d.quota.dynamicLimit < 0 ? 0 : Math.min(100, Math.round((d.quota.dynamicUsed / Math.max(1, d.quota.dynamicLimit)) * 100));
+  const qrPct = d.quota.qrLimit < 0 ? 0 : Math.min(100, Math.round((d.quota.qrUsed / Math.max(1, d.quota.qrLimit)) * 100));
   const scanPct = d.quota.scanQuota < 0 ? 0 : Math.min(100, Math.round((d.quota.scansThisMonth / Math.max(1, d.quota.scanQuota)) * 100));
   const rangeLabel = period === "1"
     ? "hôm qua"
@@ -148,7 +148,7 @@ export default async function DashboardPage({
 
   const alerts: { kind: "warn" | "danger" | "primary"; text: string; tt: string }[] = [];
   if (scanPct >= 80) alerts.push({ kind: "warn", text: `Đã dùng ${scanPct}% hạn mức quét tháng này`, tt: "Cân nhắc nâng gói" });
-  if (dynPct >= 80) alerts.push({ kind: "primary", text: `Dynamic QR sắp đầy (${d.quota.dynamicUsed}/${d.quota.dynamicLimit})`, tt: "Nâng gói để tạo thêm" });
+  if (qrPct >= 80) alerts.push({ kind: "primary", text: `Mã QR sắp đầy (${d.quota.qrUsed}/${d.quota.qrLimit})`, tt: "Nâng gói để tạo thêm" });
   if (d.pausedQr > 0) alerts.push({ kind: "warn", text: `${d.pausedQr} QR đang tạm dừng`, tt: "Kiểm tra & kích hoạt lại" });
   if (d.totalQr === 0) alerts.push({ kind: "primary", text: "Chưa có QR nào — tạo QR đầu tiên", tt: "Bắt đầu ngay" });
   if (alerts.length === 0) alerts.push({ kind: "primary", text: "Mọi thứ đang chạy tốt 🎉", tt: "Không có cảnh báo" });
@@ -209,11 +209,11 @@ export default async function DashboardPage({
           <CardContent className="flex flex-col gap-4 px-[18px] pb-[18px]">
             <div>
               <div className="mb-1.5 flex justify-between text-[12.5px]">
-                <span>Dynamic QR</span>
-                <span className="mono text-muted-foreground">{d.quota.dynamicUsed} / {d.quota.dynamicLimit < 0 ? "∞" : d.quota.dynamicLimit}</span>
+                <span>Mã QR</span>
+                <span className="mono text-muted-foreground">{d.quota.qrUsed} / {d.quota.qrLimit < 0 ? "∞" : d.quota.qrLimit}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${dynPct}%` }} />
+                <div className="h-full rounded-full bg-primary" style={{ width: `${qrPct}%` }} />
               </div>
             </div>
             <div>

@@ -27,8 +27,7 @@ export interface PlanLimits {
   priceYearlyMonthly: number; // đồng/tháng khi trả cả năm (dùng để hiển thị)
   priceYearly: number; // đồng, trả một lần cho 12 tháng
   maxWorkspaces: number;
-  qrLimit: number; // tổng QR (tĩnh + động)
-  dynamicQrLimit: number; // 0 = không tạo được QR động
+  qrLimit: number; // tổng QR, không phân biệt tĩnh/động
   maxCampaigns: number;
   scanQuotaMonthly: number;
   teamSeats: number;
@@ -59,7 +58,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceYearly: 0,
     maxWorkspaces: 1,
     qrLimit: 3,
-    dynamicQrLimit: 0,
     maxCampaigns: 1,
     scanQuotaMonthly: 1_000,
     teamSeats: 1,
@@ -79,7 +77,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceYearly: 159_000 * 12,
     maxWorkspaces: 5,
     qrLimit: 50,
-    dynamicQrLimit: 50,
     maxCampaigns: 5,
     scanQuotaMonthly: 100_000,
     teamSeats: 5,
@@ -98,7 +95,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceYearly: 239_000 * 12,
     maxWorkspaces: 10,
     qrLimit: -1,
-    dynamicQrLimit: -1,
     maxCampaigns: 20,
     scanQuotaMonthly: -1,
     teamSeats: 20,
@@ -118,7 +114,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceYearly: -1,
     maxWorkspaces: -1,
     qrLimit: -1,
-    dynamicQrLimit: -1,
     maxCampaigns: -1,
     scanQuotaMonthly: -1,
     teamSeats: -1,

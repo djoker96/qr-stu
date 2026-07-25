@@ -3,10 +3,9 @@ import { eq, and, ne, count, ilike, gte, lt, isNull, asc, desc, sql, getTableCol
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import {
-  accountQrCounts,
+  accountQrCount,
   accountTier,
   allowsContentType,
-  canCreateDynamicQr,
   canCreateQr,
   getLimits,
   ownerOfWorkspace,
@@ -30,12 +29,8 @@ export function toPublicQr(qr: QrRow & { scanCount?: number }): PublicQr {
 }
 
 export class QuotaExceededError extends Error {
-  constructor(public limit: number, public resource: "qr" | "dynamic_qr" = "dynamic_qr") {
-    super(
-      resource === "qr"
-        ? `vượt giới hạn số mã QR của gói (${limit})`
-        : `vượt giới hạn Dynamic QR của gói (${limit})`,
-    );
+  constructor(public limit: number, public resource: "qr" = "qr") {
+    super(`vượt giới hạn số mã QR của gói (${limit})`);
     this.name = "QuotaExceededError";
   }
 }
@@ -59,24 +54,19 @@ interface AccountQrQuota {
   tier: Tier;
   limits: PlanLimits;
   qrTotal: number;
-  dynamicQr: number;
 }
 
 async function accountQrQuota(db: Db, workspaceId: string): Promise<AccountQrQuota> {
   const ownerId = await ownerOfWorkspace(db, workspaceId);
-  if (!ownerId) return { tier: "free", limits: getLimits("free"), qrTotal: 0, dynamicQr: 0 };
+  if (!ownerId) return { tier: "free", limits: getLimits("free"), qrTotal: 0 };
   const tier = await accountTier(db, ownerId);
-  const counts = await accountQrCounts(db, ownerId);
-  return { tier, limits: getLimits(tier), qrTotal: counts.total, dynamicQr: counts.dynamic };
+  return { tier, limits: getLimits(tier), qrTotal: await accountQrCount(db, ownerId) };
 }
 
-// Ném lỗi nếu tạo thêm QR sẽ vượt hạn mức tổng / hạn mức QR động.
-function assertQrQuota(q: AccountQrQuota, kind: "static" | "dynamic"): void {
+// Ném lỗi nếu tạo thêm QR sẽ vượt hạn mức — không phân biệt QR tĩnh/động.
+function assertQrQuota(q: AccountQrQuota): void {
   if (!canCreateQr(q.qrTotal, q.limits)) {
-    throw new QuotaExceededError(q.limits.qrLimit, "qr");
-  }
-  if (kind === "dynamic" && !canCreateDynamicQr({ dynamicQrCount: q.dynamicQr, scanCount: 0 }, q.limits)) {
-    throw new QuotaExceededError(q.limits.dynamicQrLimit, "dynamic_qr");
+    throw new QuotaExceededError(q.limits.qrLimit);
   }
 }
 
@@ -87,17 +77,8 @@ function assertContentType(q: AccountQrQuota, contentType: string | undefined): 
   }
 }
 
-// Quota Dynamic QR hiện tại của tài khoản (dùng cho check upfront khi tạo hàng loạt).
+// Quota số QR của tài khoản (dùng cho check upfront khi tạo hàng loạt).
 // limit < 0 = không giới hạn.
-export async function getDynamicQuota(
-  db: Db,
-  workspaceId: string,
-): Promise<{ used: number; limit: number }> {
-  const q = await accountQrQuota(db, workspaceId);
-  return { used: q.dynamicQr, limit: q.limits.dynamicQrLimit };
-}
-
-// Quota tổng số QR (tĩnh + động) của tài khoản.
 export async function getQrQuota(
   db: Db,
   workspaceId: string,
@@ -121,7 +102,7 @@ export interface CreateStaticInput {
 export async function createStatic(db: Db, input: CreateStaticInput): Promise<QrRow> {
   const quota = await accountQrQuota(db, input.workspaceId);
   assertContentType(quota, input.contentType);
-  assertQrQuota(quota, "static");
+  assertQrQuota(quota);
   encodeContent(input.contentType, input.content); // validate (throw nếu sai)
   const [qr] = await db
     .insert(schema.qrCodes)
@@ -168,7 +149,7 @@ export async function createDynamic(
 
   return db.transaction(async (tx) => {
     // Đếm lại trong transaction để tránh race khi tạo song song.
-    assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId), "dynamic");
+    assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId));
     const slug = await ensureUniqueSlug(tx as unknown as Db);
     const pw = input.password ? hashQrPassword(input.password) : null;
 

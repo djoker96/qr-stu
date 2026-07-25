@@ -5,15 +5,15 @@
 
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { gt, or } from "drizzle-orm";
+import { gt } from "drizzle-orm";
 import { getLimits } from "../plans.ts";
-import { accountQrCounts, ownerOfWorkspace } from "./account.ts";
+import { accountQrCount, ownerOfWorkspace } from "./account.ts";
 
 export interface QuotaAlert {
   workspaceId: string;
   tier: string;
-  usage: { dynamicQrCount: number; scanCount: number };
-  limits: { dynamicQrLimit: number; scanQuotaMonthly: number };
+  usage: { qrCount: number; scanCount: number };
+  limits: { qrLimit: number; scanQuotaMonthly: number };
   warnings: string[];
 }
 
@@ -30,16 +30,10 @@ export async function checkQuotaAlerts(
     .select({
       workspaceId: schema.usageCounters.workspaceId,
       period: schema.usageCounters.period,
-      dynamicQrCount: schema.usageCounters.dynamicQrCount,
       scanCount: schema.usageCounters.scanCount,
     })
     .from(schema.usageCounters)
-    .where(
-      or(
-        gt(schema.usageCounters.dynamicQrCount, 0),
-        gt(schema.usageCounters.scanCount, 0),
-      ),
-    );
+    .where(gt(schema.usageCounters.scanCount, 0));
 
   const alerts: QuotaAlert[] = [];
 
@@ -53,23 +47,21 @@ export async function checkQuotaAlerts(
     const tier = sub.planTier ?? "free";
     const limits = getLimits(tier);
 
-    // usage_counters.dynamic_qr_count không bao giờ được ghi → đếm QR động đang sống thay vì đọc cột.
+    // Hạn mức QR tính theo tài khoản chủ workspace, đếm QR đang sống.
     const ownerId = await ownerOfWorkspace(db, counter.workspaceId);
-    const dynamicQrCount = ownerId ? (await accountQrCounts(db, ownerId)).dynamic : 0;
+    const qrCount = ownerId ? await accountQrCount(db, ownerId) : 0;
 
     const scanRatio = limits.scanQuotaMonthly > 0
       ? counter.scanCount / limits.scanQuotaMonthly
       : 0;
-    const dynamicQrRatio = limits.dynamicQrLimit > 0
-      ? dynamicQrCount / limits.dynamicQrLimit
-      : 0;
+    const qrRatio = limits.qrLimit > 0 ? qrCount / limits.qrLimit : 0;
 
     const warnings: string[] = [];
 
     for (const threshold of THRESHOLDS) {
-      if (dynamicQrRatio >= threshold) {
+      if (qrRatio >= threshold) {
         const pct = Math.round(threshold * 100);
-        warnings.push(`Dynamic QR usage at ${pct}% (${dynamicQrCount}/${limits.dynamicQrLimit})`);
+        warnings.push(`QR usage at ${pct}% (${qrCount}/${limits.qrLimit})`);
       }
       if (scanRatio >= threshold) {
         const pct = Math.round(threshold * 100);
@@ -81,8 +73,8 @@ export async function checkQuotaAlerts(
       alerts.push({
         workspaceId: counter.workspaceId,
         tier,
-        usage: { dynamicQrCount, scanCount: counter.scanCount },
-        limits: { dynamicQrLimit: limits.dynamicQrLimit, scanQuotaMonthly: limits.scanQuotaMonthly },
+        usage: { qrCount, scanCount: counter.scanCount },
+        limits: { qrLimit: limits.qrLimit, scanQuotaMonthly: limits.scanQuotaMonthly },
         warnings,
       });
     }

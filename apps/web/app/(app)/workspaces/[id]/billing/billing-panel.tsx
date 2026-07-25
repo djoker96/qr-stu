@@ -40,8 +40,6 @@ import {
 interface UsageData {
   qrTotal: number;
   qrLimit: number;
-  dynamicQr: number;
-  dynamicQrLimit: number;
   scans: number;
   scansLimit: number;
   seats: number;
@@ -677,7 +675,6 @@ export default function BillingPanel({
           <CardContent className="mt-4 grid gap-3.5">
             <UsageBar label="Workspace" used={usage.workspaces} limit={usage.workspacesLimit} />
             <UsageBar label="Mã QR" used={usage.qrTotal} limit={usage.qrLimit} />
-            <UsageBar label="Dynamic QR" used={usage.dynamicQr} limit={usage.dynamicQrLimit} />
             <UsageBar label="Chiến dịch" used={usage.campaigns} limit={usage.campaignsLimit} />
             <UsageBar label="Lượt quét / tháng" used={usage.scans} limit={usage.scansLimit} />
             <UsageBar label="Thành viên" used={usage.seats} limit={usage.seatsLimit} />

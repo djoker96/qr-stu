@@ -107,22 +107,24 @@ d("qr core create/get/list/update/duplicate (Task 6)", () => {
     ).rejects.toThrow(QuotaExceededError);
   });
 
-  test("tài khoản Free: không tạo được QR động, tổng QR tối đa 3", async () => {
+  // Hạn mức không phân biệt tĩnh/động: Free = 3 QR bất kỳ loại (docs/04_decisions §1).
+  test("tài khoản Free: 3 QR bất kỳ loại (tĩnh lẫn động), cái thứ 4 bị chặn", async () => {
     const [u] = await db.insert(schema.users).values({ email: "free@x.vn" }).returning();
     const [ws] = await db.insert(schema.workspaces).values({ name: "F", ownerId: u!.id }).returning();
     await db.insert(schema.subscriptions).values({ workspaceId: ws!.id, planTier: "free", status: "active" });
     const wsF = ws!.id;
     const cache = new SpyCache();
 
-    expect(
-      createDynamic(db, cache, { workspaceId: wsF, name: "D1", destination: "https://x.vn" }),
-    ).rejects.toThrow(QuotaExceededError);
+    // 2 động + 1 tĩnh = 3 → đủ hạn mức, không cái nào bị chặn.
+    await createDynamic(db, cache, { workspaceId: wsF, name: "D1", destination: "https://x.vn" });
+    await createDynamic(db, cache, { workspaceId: wsF, name: "D2", destination: "https://x.vn" });
+    await createStatic(db, { workspaceId: wsF, name: "S1", contentType: "url", content: { url: "https://x.vn" } });
 
-    for (let i = 0; i < 3; i++) {
-      await createStatic(db, { workspaceId: wsF, name: `S${i}`, contentType: "url", content: { url: "https://x.vn" } });
-    }
     expect(
-      createStatic(db, { workspaceId: wsF, name: "S4", contentType: "url", content: { url: "https://x.vn" } }),
+      createStatic(db, { workspaceId: wsF, name: "S2", contentType: "url", content: { url: "https://x.vn" } }),
+    ).rejects.toThrow(QuotaExceededError);
+    expect(
+      createDynamic(db, cache, { workspaceId: wsF, name: "D3", destination: "https://x.vn" }),
     ).rejects.toThrow(QuotaExceededError);
   });
 

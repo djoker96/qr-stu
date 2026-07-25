@@ -46,6 +46,7 @@ export async function listForUser(db: Db, userId: string) {
       id: schema.workspaces.id,
       name: schema.workspaces.name,
       logoUrl: schema.workspaces.logoUrl,
+      ownerId: schema.workspaces.ownerId,
       role: schema.workspaceMembers.role,
     })
     .from(schema.workspaceMembers)

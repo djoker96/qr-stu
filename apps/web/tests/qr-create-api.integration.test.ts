@@ -926,27 +926,34 @@ d("QR create HTTP API", () => {
     expect(await response.json()).toEqual({ error: "ContentTypeNotAvailableError" });
   });
 
-  test("gói Free: không tạo được QR động trả 402", async () => {
+  // Hạn mức không phân biệt tĩnh/động → Free tạo được QR động, chặn từ cái thứ 4.
+  test("gói Free: tạo được 3 QR động, cái thứ 4 trả 402", async () => {
     await db
       .update(schema.subscriptions)
       .set({ planTier: "free" })
       .where(eq(schema.subscriptions.workspaceId, workspaceId));
 
-    const response = await POST(
-      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: "Động",
-          contentType: "url",
-          content: { url: "https://example.com" },
-          mode: "dynamic",
+    const createDynamicQr = (name: string) =>
+      POST(
+        new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name,
+            contentType: "url",
+            content: { url: "https://example.com" },
+            mode: "dynamic",
+          }),
         }),
-      }),
-      { params: Promise.resolve({ id: workspaceId }) },
-    );
+        { params: Promise.resolve({ id: workspaceId }) },
+      );
 
-    expect(response.status).toBe(402);
-    expect(await response.json()).toEqual({ error: "QuotaExceededError" });
+    for (const name of ["Động 1", "Động 2", "Động 3"]) {
+      expect((await createDynamicQr(name)).status).toBe(200);
+    }
+
+    const denied = await createDynamicQr("Động 4");
+    expect(denied.status).toBe(402);
+    expect(await denied.json()).toEqual({ error: "QuotaExceededError" });
   });
 });

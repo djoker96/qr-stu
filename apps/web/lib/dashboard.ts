@@ -1,7 +1,7 @@
 import { and, eq, gte, lt, count, desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import {
-  accountQrCounts,
+  accountQrCount,
   accountScanCount,
   getLimits,
   ownerOfWorkspace,
@@ -33,8 +33,6 @@ export interface DashboardData {
   quota: {
     qrUsed: number;
     qrLimit: number;
-    dynamicUsed: number;
-    dynamicLimit: number;
     scansThisMonth: number;
     scanQuota: number;
   };
@@ -100,7 +98,7 @@ export async function getDashboardData(
 
   // Quota theo TÀI KHOẢN, không theo workspace.
   const ownerId = await ownerOfWorkspace(db, workspaceId);
-  const accountQr = ownerId ? await accountQrCounts(db, ownerId) : { total: 0, dynamic: 0 };
+  const accountQr = ownerId ? await accountQrCount(db, ownerId) : 0;
   const scansThisMonth = ownerId ? await accountScanCount(db, ownerId, periodOf(now)) : 0;
 
   const dailyConds = [
@@ -165,10 +163,8 @@ export async function getDashboardData(
     scansYesterday,
     daily,
     quota: {
-      qrUsed: accountQr.total,
+      qrUsed: accountQr,
       qrLimit: limits.qrLimit,
-      dynamicUsed: accountQr.dynamic,
-      dynamicLimit: limits.dynamicQrLimit,
       scansThisMonth,
       scanQuota: limits.scanQuotaMonthly,
     },

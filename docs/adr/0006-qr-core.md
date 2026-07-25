@@ -7,7 +7,7 @@
 - **Package `@qr/qr-core`** (logic + DB) + route `apps/web/app/api/workspaces/[id]/qr/*`. Render `@qr/qr`.
 - **Static QR** = encode nội dung cố định (`encodeContent` 7 loại MVP: url/text/phone/sms/email/wifi/vcard), status=draft, không slug. Validate thủ công (repo không dùng zod).
 - **Dynamic QR** = slug base62 7-char unique + bản ghi `qr_destinations` (history `isCurrent`) + đẩy KV edge. Tạo trong **transaction**: quota gate → slug → insert qr (status=active) + destination + `cache.put`.
-- **Quota** = đếm Dynamic QR sống (status≠archived) so `dynamicQrLimit` (`canCreateDynamicQr` từ `@qr/billing-core`, tier từ subscription). Archive → giải phóng ghế.
+- **Quota** = đếm QR sống (status≠archived) của **tài khoản chủ workspace** so `qrLimit` (`canCreateQr` từ `@qr/billing-core`). Hạn mức **không phân biệt QR tĩnh/động** (cập nhật 2026-07-26). Archive → giải phóng ghế.
 - **Đổi destination** (`updateDestination`) giữ history + ghi đè KV ngay → quét sau trỏ link mới. **setStatus** (pause/resume/expire/archive) cập nhật + đẩy KV (edge 410/fallback theo status).
 - **Password QR** = sha256(salt+raw) + salt per-QR (link-protection, KHÔNG phải credential; edge so khớp nhanh, stateless). `toPublicQr()` redact passwordHash/passwordSalt khỏi mọi response (chỉ trả `hasPassword`).
 - **Delete:** dynamic non-draft → **archive** (link đã in còn sống dạng 410); static/draft → hard-delete (spec #5).

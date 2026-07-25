@@ -4,7 +4,6 @@ import {
   allowsExport,
   allowsPeriod,
   canCreateCampaign,
-  canCreateDynamicQr,
   canCreateQr,
   canCreateWorkspace,
   canInviteMember,
@@ -21,25 +20,19 @@ const business = getLimits("business");
 const ent = getLimits("enterprise");
 
 describe("quota enforce", () => {
-  test("Free không tạo được QR động (limit 0)", () => {
-    expect(canCreateDynamicQr({ dynamicQrCount: 0, scanCount: 0 }, free)).toBe(false);
-  });
-
-  test("Pro chặn tạo Dynamic QR khi đạt limit (50)", () => {
-    expect(canCreateDynamicQr({ dynamicQrCount: 49, scanCount: 0 }, pro)).toBe(true);
-    expect(canCreateDynamicQr({ dynamicQrCount: 50, scanCount: 0 }, pro)).toBe(false);
-  });
-
-  test("enterprise unlimited QR", () => {
-    expect(canCreateDynamicQr({ dynamicQrCount: 9_999, scanCount: 0 }, ent)).toBe(true);
-  });
-
-  test("tổng QR: Free 3, Pro 50, Business ∞", () => {
+  // Hạn mức QR không phân biệt tĩnh/động — Free tạo được đủ 3 QR bất kỳ loại.
+  test("Free tạo được 3 QR rồi mới bị chặn", () => {
+    expect(canCreateQr(0, free)).toBe(true);
+    expect(canCreateQr(1, free)).toBe(true);
     expect(canCreateQr(2, free)).toBe(true);
     expect(canCreateQr(3, free)).toBe(false);
+  });
+
+  test("tổng QR: Pro 50, Business ∞, Enterprise ∞", () => {
     expect(canCreateQr(49, pro)).toBe(true);
     expect(canCreateQr(50, pro)).toBe(false);
     expect(canCreateQr(100_000, business)).toBe(true);
+    expect(canCreateQr(100_000, ent)).toBe(true);
   });
 
   test("workspace: Free 1, Pro 5, Business 10, Enterprise tuỳ chỉnh", () => {
@@ -70,21 +63,21 @@ describe("quota enforce", () => {
   });
 
   test("scan vượt quota: không tính (nhưng redirect vẫn allow ở edge)", () => {
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 999 }, free)).toBe(true);
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 1_000 }, free)).toBe(false);
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 99_999 }, pro)).toBe(true);
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 100_000 }, pro)).toBe(false);
+    expect(shouldCountScan({ scanCount: 999 }, free)).toBe(true);
+    expect(shouldCountScan({ scanCount: 1_000 }, free)).toBe(false);
+    expect(shouldCountScan({ scanCount: 99_999 }, pro)).toBe(true);
+    expect(shouldCountScan({ scanCount: 100_000 }, pro)).toBe(false);
   });
 
   test("business + enterprise scan unlimited luôn tính", () => {
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 10_000_000 }, business)).toBe(true);
-    expect(shouldCountScan({ dynamicQrCount: 0, scanCount: 10_000_000 }, ent)).toBe(true);
+    expect(shouldCountScan({ scanCount: 10_000_000 }, business)).toBe(true);
+    expect(shouldCountScan({ scanCount: 10_000_000 }, ent)).toBe(true);
   });
 
   test("usage ratio cảnh báo upsell", () => {
-    expect(scanUsageRatio({ dynamicQrCount: 0, scanCount: 800 }, free)).toBeCloseTo(0.8);
-    expect(scanUsageRatio({ dynamicQrCount: 0, scanCount: 5_000 }, free)).toBe(1);
-    expect(scanUsageRatio({ dynamicQrCount: 0, scanCount: 1 }, ent)).toBe(0);
+    expect(scanUsageRatio({ scanCount: 800 }, free)).toBeCloseTo(0.8);
+    expect(scanUsageRatio({ scanCount: 5_000 }, free)).toBe(1);
+    expect(scanUsageRatio({ scanCount: 1 }, ent)).toBe(0);
   });
 });
 

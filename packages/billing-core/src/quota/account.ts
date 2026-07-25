@@ -1,7 +1,7 @@
 // Hạn mức tính theo TÀI KHOẢN, không theo workspace.
 // "Tài khoản" = chủ sở hữu workspace (workspaces.ownerId). Subscription vẫn gắn workspace,
 // nên tier của tài khoản = tier CAO NHẤT trong các workspace user đó sở hữu.
-import { and, eq, gt, inArray, isNull, ne, sum } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, ne, sum } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { getLimits, tierRank, type PlanLimits, type Tier } from "../plans.ts";
@@ -9,7 +9,6 @@ import { getLimits, tierRank, type PlanLimits, type Tier } from "../plans.ts";
 export interface AccountUsage {
   workspaces: number;
   qrTotal: number;
-  dynamicQr: number;
   campaigns: number;
   scans: number;
   seats: number;
@@ -74,21 +73,15 @@ export async function accountWorkspaceCount(db: Db, userId: string): Promise<num
   return (await accountWorkspaceIds(db, userId)).length;
 }
 
-// QR "sống" (không archived) — khớp semantics quota cũ của qr-core.
-export async function accountQrCounts(
-  db: Db,
-  userId: string,
-): Promise<{ total: number; dynamic: number }> {
+// QR "sống" (không archived), không phân biệt tĩnh/động.
+export async function accountQrCount(db: Db, userId: string): Promise<number> {
   const ids = await accountWorkspaceIds(db, userId);
-  if (ids.length === 0) return { total: 0, dynamic: 0 };
-  const rows = await db
-    .select({ type: schema.qrCodes.type })
+  if (ids.length === 0) return 0;
+  const [row] = await db
+    .select({ c: count() })
     .from(schema.qrCodes)
     .where(and(inArray(schema.qrCodes.workspaceId, ids), ne(schema.qrCodes.status, "archived")));
-  return {
-    total: rows.length,
-    dynamic: rows.filter((r) => r.type === "dynamic").length,
-  };
+  return row?.c ?? 0;
 }
 
 export async function accountCampaignCount(db: Db, userId: string): Promise<number> {
@@ -149,12 +142,12 @@ export async function accountUsage(
   userId: string,
   period: string = periodOf(),
 ): Promise<AccountUsage> {
-  const [workspaces, qr, campaigns, scans, seats] = await Promise.all([
+  const [workspaces, qrTotal, campaigns, scans, seats] = await Promise.all([
     accountWorkspaceCount(db, userId),
-    accountQrCounts(db, userId),
+    accountQrCount(db, userId),
     accountCampaignCount(db, userId),
     accountScanCount(db, userId, period),
     accountSeatCount(db, userId),
   ]);
-  return { workspaces, qrTotal: qr.total, dynamicQr: qr.dynamic, campaigns, scans, seats };
+  return { workspaces, qrTotal, campaigns, scans, seats };
 }

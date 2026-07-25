@@ -29,10 +29,7 @@ export function planBullets(tier: Tier): string[] {
   const custom = tier === "enterprise";
   const lines: string[] = [
     limitLine(p.maxWorkspaces, "workspace", custom ? "Workspace" : ""),
-    unlimitedOr(p.qrLimit, "mã QR"),
-    p.dynamicQrLimit === 0
-      ? "Chỉ QR tĩnh (không có QR động)"
-      : unlimitedOr(p.dynamicQrLimit, "QR động"),
+    unlimitedOr(p.qrLimit, "mã QR (tĩnh hoặc động)"),
     limitLine(p.maxCampaigns, "chiến dịch", custom ? "Chiến dịch" : ""),
     unlimitedOr(p.scanQuotaMonthly, "lượt quét/tháng"),
     limitLine(p.teamSeats, "thành viên", custom ? "Thành viên" : ""),

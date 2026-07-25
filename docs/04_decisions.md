@@ -2,18 +2,18 @@
 
 > Chốt ngày 2026-06-14. Số liệu là default khởi điểm, điều chỉnh được trước GA.
 
-## Gap #1 — Plan numbers (cập nhật 2026-07-25)
+## Gap #1 — Plan numbers (cập nhật 2026-07-26)
 
 > Nguồn duy nhất: `packages/billing-core/src/plans.ts`. Bảng dưới là bản chép để đọc, code mới là chuẩn.
 > **Mọi hạn mức tính theo TÀI KHOẢN** (chủ workspace — `workspaces.owner_id`), cộng dồn mọi workspace user đó sở hữu. Quota quét reset theo tháng.
+> **Hạn mức QR KHÔNG phân biệt tĩnh/động** (2026-07-26): chỉ còn một con số `qrLimit`. Trước đó Free có `dynamicQrLimit: 0` trong khi route `POST /qr` mặc định tạo dynamic cho mọi loại trừ wifi — Free thực tế không tạo được QR nào. Nay Free = 3 QR bất kỳ loại, dùng được QR động.
 
 | | Free | Pro (Phổ biến) | Business | Enterprise (sắp ra mắt) |
 |---|---|---|---|---|
 | Giá / tháng | 0đ | 199.000đ | 299.000đ | Liên hệ |
 | Giá / tháng khi trả năm | 0đ | 159.000đ | 239.000đ | Liên hệ |
 | Workspace | 1 | 5 | 10 | tuỳ chỉnh |
-| Tổng mã QR (tĩnh + động) | 3 | 50 | ∞ | ∞ |
-| QR động | 0 | 50 | ∞ | ∞ |
+| Mã QR (tĩnh hoặc động) | 3 | 50 | ∞ | ∞ |
 | Chiến dịch | 1 | 5 | 20 | tuỳ chỉnh |
 | Lượt quét / tháng | 1.000 | 100.000 | ∞ | ∞ |
 | Thành viên | 1 | 5 | 20 | tuỳ chỉnh |

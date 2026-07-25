@@ -30,8 +30,8 @@ afterAll(async () => {
 });
 
 d("quota alerts", () => {
-  // dynamic_qr_count trong usage_counters không bao giờ được ghi → alert đếm QR động đang sống.
-  test("cảnh báo khi Dynamic QR đạt giới hạn dù chưa có lượt scan", async () => {
+  // Hạn mức QR đếm theo tài khoản chủ workspace, không đọc cột usage_counters.
+  test("cảnh báo khi số mã QR đạt giới hạn dù mới có 1 lượt scan", async () => {
     const [user] = await db.insert(schema.users).values({ email: "quota@x.vn" }).returning();
     const [workspace] = await db
       .insert(schema.workspaces)
@@ -42,7 +42,7 @@ d("quota alerts", () => {
       planTier: "pro",
       status: "active",
     });
-    // Pro = 50 QR động → tạo đủ 50 để chạm 100%.
+    // Pro = 50 QR → tạo đủ 50 để chạm 100%.
     await db.insert(schema.qrCodes).values(
       Array.from({ length: 50 }, (_, i) => ({
         workspaceId: workspace!.id,
@@ -55,13 +55,12 @@ d("quota alerts", () => {
     await db.insert(schema.usageCounters).values({
       workspaceId: workspace!.id,
       period: "2026-07",
-      dynamicQrCount: 0,
       scanCount: 1,
     });
 
     const alerts = await checkQuotaAlerts(db);
 
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.warnings).toContain("Dynamic QR usage at 100% (50/50)");
+    expect(alerts[0]!.warnings).toContain("QR usage at 100% (50/50)");
   });
 });

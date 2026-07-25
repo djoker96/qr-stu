@@ -69,7 +69,7 @@ export async function processScanEvents(db: Db, events: ScanEvent[]): Promise<vo
     const ownerId = await ownerOfWorkspace(db, qr.workspaceId);
     const current = ownerId ? await accountScanCount(db, ownerId, period) : 0;
 
-    if (!shouldCountScan({ dynamicQrCount: 0, scanCount: current }, limits)) continue; // vượt quota -> không tính
+    if (!shouldCountScan({ scanCount: current }, limits)) continue; // vượt quota -> không tính
 
     await db
       .insert(schema.usageCounters)

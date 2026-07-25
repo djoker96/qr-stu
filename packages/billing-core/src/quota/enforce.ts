@@ -25,7 +25,6 @@ export function assertFeature(limits: PlanLimits, feature: keyof PlanFeatures): 
 }
 
 export interface Usage {
-  dynamicQrCount: number;
   scanCount: number;
   qrCount?: number;
   workspaceCount?: number;
@@ -36,12 +35,7 @@ const isUnlimited = (limit: number) => limit < 0;
 
 const withinLimit = (used: number, limit: number) => isUnlimited(limit) || used < limit;
 
-// Chặn tạo Dynamic QR khi vượt limit (docs/04_decisions §1). limit = 0 → Free không tạo được QR động.
-export function canCreateDynamicQr(usage: Usage, limits: PlanLimits): boolean {
-  return withinLimit(usage.dynamicQrCount, limits.dynamicQrLimit);
-}
-
-// Tổng QR (tĩnh + động) của tài khoản.
+// Tổng QR của tài khoản — hạn mức KHÔNG phân biệt tĩnh/động (docs/04_decisions §1).
 export function canCreateQr(qrCount: number, limits: PlanLimits): boolean {
   return withinLimit(qrCount, limits.qrLimit);
 }

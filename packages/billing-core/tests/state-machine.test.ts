@@ -33,8 +33,7 @@ describe("subscription state machine", () => {
 describe("plans", () => {
   test("free tier limits", () => {
     const f = getLimits("free");
-    expect(f.qrLimit).toBe(3);
-    expect(f.dynamicQrLimit).toBe(0); // Free không tạo được QR động
+    expect(f.qrLimit).toBe(3); // không phân biệt QR tĩnh/động
     expect(f.scanQuotaMonthly).toBe(1_000);
     expect(f.priceMonthly).toBe(0);
   });

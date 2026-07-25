@@ -1,7 +1,13 @@
-import { and, eq, ne, count, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { listForUser } from "@qr/workspace";
-import { getLimits, type Tier } from "@qr/billing-core";
+import {
+  accountQrCount,
+  accountScanCount,
+  accountTier,
+  getLimits,
+  periodOf,
+} from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import AppSidebar from "@/components/AppSidebar.tsx";
 import AppTopbar from "@/components/AppTopbar.tsx";
@@ -14,40 +20,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const db = getDb();
   const workspaces = await listForUser(db, user.id);
 
-  // Prefetch plan info for all workspaces in 2 batch queries (not N)
-  const wsIds = workspaces.map((w) => w.id);
-  const [subs, qrCounts, userRecord] = await Promise.all([
-    wsIds.length
-      ? db
-          .select({ workspaceId: schema.subscriptions.workspaceId, tier: schema.subscriptions.planTier })
-          .from(schema.subscriptions)
-          .where(inArray(schema.subscriptions.workspaceId, wsIds))
-      : Promise.resolve([]),
-    wsIds.length
-      ? db
-          .select({ workspaceId: schema.qrCodes.workspaceId, c: count() })
-          .from(schema.qrCodes)
-          .where(
-            and(
-              inArray(schema.qrCodes.workspaceId, wsIds),
-              eq(schema.qrCodes.type, "dynamic"),
-              ne(schema.qrCodes.status, "archived"),
-            ),
-          )
-          .groupBy(schema.qrCodes.workspaceId)
-      : Promise.resolve([]),
+  // Hạn mức tính theo TÀI KHOẢN (chủ workspace) — cùng nguồn số với billing/dashboard.
+  // Prefetch một lần cho mỗi owner khác nhau (thực tế gần như luôn là 1).
+  const ownerIds = [...new Set(workspaces.map((w) => w.ownerId))];
+  const period = periodOf();
+  const [ownerPlans, userRecord] = await Promise.all([
+    Promise.all(
+      ownerIds.map(async (ownerId) => {
+        const [tier, qrUsed, scansUsed] = await Promise.all([
+          accountTier(db, ownerId),
+          accountQrCount(db, ownerId),
+          accountScanCount(db, ownerId, period),
+        ]);
+        const limits = getLimits(tier);
+        return [
+          ownerId,
+          { tier, qrUsed, qrLimit: limits.qrLimit, scansUsed, scanLimit: limits.scanQuotaMonthly },
+        ] as const;
+      }),
+    ),
     db.select({ isAdmin: schema.users.isAdmin }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1),
   ]);
 
-  const subByWs = Object.fromEntries(subs.map((s) => [s.workspaceId, s.tier as Tier]));
-  const qrByWs = Object.fromEntries(qrCounts.map((r) => [r.workspaceId, r.c]));
-
+  const planByOwner = new Map(ownerPlans);
   const planByWs = Object.fromEntries(
-    workspaces.map((w) => {
-      const tier: Tier = subByWs[w.id] ?? "free";
-      const qrUsed = qrByWs[w.id] ?? 0;
-      const qrLimit = getLimits(tier).dynamicQrLimit;
-      return [w.id, { tier, qrUsed, qrLimit }];
+    workspaces.flatMap((w) => {
+      const plan = planByOwner.get(w.ownerId);
+      return plan ? [[w.id, plan] as const] : [];
     }),
   );
 

@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { schema } from "@qr/db";
 import {
   accountCampaignCount,
-  accountQrCounts,
+  accountQrCount,
   accountScanCount,
   accountTier,
   accountUsage,
@@ -84,8 +84,8 @@ d("hạn mức theo tài khoản", () => {
       { workspaceId: wsOther, type: "dynamic", status: "active", name: "o1", slug: "s4" },
     ]);
 
-    expect(await accountQrCounts(db, owner)).toEqual({ total: 3, dynamic: 2 });
-    expect(await accountQrCounts(db, other)).toEqual({ total: 1, dynamic: 1 });
+    expect(await accountQrCount(db, owner)).toBe(3);
+    expect(await accountQrCount(db, other)).toBe(1);
   });
 
   test("workspace + chiến dịch đếm theo tài khoản", async () => {
@@ -129,7 +129,6 @@ d("hạn mức theo tài khoản", () => {
     expect(await accountUsage(db, owner, PERIOD)).toEqual({
       workspaces: 2,
       qrTotal: 2,
-      dynamicQr: 1,
       campaigns: 1,
       scans: 12,
       seats: 1,

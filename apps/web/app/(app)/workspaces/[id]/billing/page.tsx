@@ -83,7 +83,7 @@ export default async function BillingPage({
   const limits = getLimits(tier);
   const usage = ownerId
     ? await accountUsage(db, ownerId, period)
-    : { workspaces: 0, qrTotal: 0, dynamicQr: 0, campaigns: 0, scans: 0, seats: 1 };
+    : { workspaces: 0, qrTotal: 0, campaigns: 0, scans: 0, seats: 1 };
 
   const billingCycle = (recentSessions[0]?.billingCycle ?? "monthly") as
     | "monthly"
@@ -129,8 +129,6 @@ export default async function BillingPage({
         usage={{
           qrTotal: usage.qrTotal,
           qrLimit: limits.qrLimit,
-          dynamicQr: usage.dynamicQr,
-          dynamicQrLimit: limits.dynamicQrLimit,
           scans: usage.scans,
           scansLimit: limits.scanQuotaMonthly,
           seats: usage.seats,

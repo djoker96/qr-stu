@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import dynamic from "next/dynamic";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { listFolders, getDynamicQuota } from "@qr/qr-core";
+import { listFolders, getQrQuota } from "@qr/qr-core";
 import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 
@@ -26,7 +26,7 @@ export default async function BulkCreatePage({ params }: { params: Promise<{ id:
 
   const [folders, quota] = await Promise.all([
     listFolders(getDb(), id),
-    getDynamicQuota(getDb(), id),
+    getQrQuota(getDb(), id),
   ]);
 
   return (

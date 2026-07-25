@@ -5,7 +5,6 @@ import {
   ContentValidationError,
   createDynamic,
   encodeContent,
-  getDynamicQuota,
   getQrQuota,
   getFolder,
   validateQrDesign,
@@ -65,15 +64,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await assertWorkspaceFiles(id, body.design.logoFileId ? [body.design.logoFileId as string] : []);
     }
 
-    // Quota upfront: chặn cả batch nếu vượt (không tạo dở dang). Kiểm cả tổng QR lẫn QR động.
-    for (const quota of [await getQrQuota(db, id), await getDynamicQuota(db, id)]) {
-      const { used, limit } = quota;
-      if (limit >= 0 && used + rows.length > limit) {
-        return NextResponse.json(
-          { error: "QuotaExceededError", limit, used, remaining: Math.max(0, limit - used) },
-          { status: 402 },
-        );
-      }
+    // Quota upfront: chặn cả batch nếu vượt (không tạo dở dang).
+    const { used, limit } = await getQrQuota(db, id);
+    if (limit >= 0 && used + rows.length > limit) {
+      return NextResponse.json(
+        { error: "QuotaExceededError", limit, used, remaining: Math.max(0, limit - used) },
+        { status: 402 },
+      );
     }
 
     const cache = getQrCache();
