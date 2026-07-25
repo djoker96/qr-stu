@@ -124,6 +124,11 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ## 7. Việc tiếp theo (ưu tiên)
 
+### Đã xong (2026-07-26)
+
+2. **Hạn mức QR không phân biệt tĩnh/động + card "Gói hiện tại" ở sidebar** (`e8e96c4`) — xoá hẳn `dynamicQrLimit`; chỉ còn `qrLimit`. Pro/Business/Enterprise vốn có `dynamicQrLimit == qrLimit` nên **chỉ Free đổi hành vi**, và đổi theo hướng sửa bug: `POST /qr` chọn `mode = contentType === "wifi" ? static : dynamic` nên với Free (`dynamicQrLimit: 0`, không được dùng wifi) **mọi lượt tạo QR đều bị chặn** dù bảng giá quảng cáo 3 mã. Nay Free = 3 QR bất kỳ loại, dùng được QR động — **cần thông báo khách trước khi deploy, đây là đổi giá trị sản phẩm.** Sidebar card chuyển sang số **theo tài khoản** (trước còn đọc tier + đếm QR theo từng workspace, lệch với enforce của `6901545`), 2 row: Mã QR + Lượt quét/tháng. `accountQrCounts → accountQrCount` dùng `count()` aggregate thay vì kéo một row mỗi QR về đếm trong JS (trả món nợ perf của entry #1). `listForUser` trả thêm `ownerId`. Verify: typecheck 9/9, `bun test` 625/0, lint 0 mới. **Chưa chạy app thật.** Chi tiết + nợ: `log_quy_trinh.md` entry cùng tên.
+1. **Cập nhật toàn bộ gói dịch vụ (Free / Pro / Business / Enterprise)** (`6901545`) — 4 gói + số mới, enforce hạn mức **theo tài khoản** (`workspaces.owner_id`, tier = max trong các ws user sở hữu), gate feature qua `apps/web/lib/plan-guard.ts`, copy bảng giá dùng chung `apps/web/lib/plan-copy.ts` cho landing + billing panel. Bảng `plans` trong DB thành dead schema (không reader). Chi tiết + nợ: `log_quy_trinh.md`.
+
 ### Đã xong (2026-07-04)
 1. ~~**Apply all DB migrations**~~ ✅ — 0008_jazzy_puff_adder được record vào `drizzle.__drizzle_migrations` (bảng đã tồn tại từ apply thủ công); generate + apply `0009_vengeful_black_panther` (ab_tests, ab_test_variants). Tổng 10 migrations applied.
 2. ~~**Commit seed scripts**~~ ✅ — đã commit từ phiên trước.
@@ -175,7 +180,8 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 
 ## 8. Quyết định quan trọng đã chốt (`docs/04_decisions.md` — đọc kỹ)
 - **Plans (cập nhật 2026-07-26 — nguồn duy nhất `packages/billing-core/src/plans.ts`):** hạn mức tính **theo tài khoản** (`workspaces.owner_id`), quota quét reset theo tháng, annual = 12 × giá-tháng-trả-năm (giảm 20%).
-  - Free 0đ: 1 ws / 3 QR (**0 QR động**) / 1 chiến dịch / 1k quét / 1 thành viên; chỉ url+pdf+links; xuất png+jpeg @512; thống kê 7 ngày; không bulk, không báo cáo, không analytics nâng cao.
+  - **Hạn mức QR KHÔNG phân biệt tĩnh/động (2026-07-26):** chỉ còn một `qrLimit`, field `dynamicQrLimit` đã bị **xoá**. Lý do: `POST /qr` chọn `mode = contentType === "wifi" ? static : dynamic`, mà Free `dynamicQrLimit: 0` + không được dùng wifi → **Free vốn không tạo được QR nào**. Cột DB `plans.dynamic_qr_limit` + `usage_counters.dynamic_qr_count` giờ không còn reader (dead schema, chờ migration dọn).
+  - Free 0đ: 1 ws / **3 QR bất kỳ loại (dùng được QR động)** / 1 chiến dịch / 1k quét / 1 thành viên; chỉ url+pdf+links; xuất png+jpeg @512; thống kê 7 ngày; không bulk, không báo cáo, không analytics nâng cao.
   - Pro 199k (159k trả năm) **= gói "Phổ biến"**: 5 ws / 50 QR / 5 chiến dịch / 100k quét / 5 thành viên; đủ loại QR + mọi định dạng xuất; bulk + analytics nâng cao + xuất báo cáo.
   - Business 299k (239k trả năm): 10 ws / QR ∞ / 20 chiến dịch / quét ∞ / 20 thành viên. **Không** có thương hiệu-tên miền, **không** có API/webhook.
   - Enterprise (**sắp ra mắt**, liên hệ): tuỳ chỉnh + thương hiệu/tên miền + API/webhook/SSO.

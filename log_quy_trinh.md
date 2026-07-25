@@ -1093,3 +1093,55 @@ Hiện trạng trước task: `PLANS` chỉ có 5 trường; **4 bản copy mâu
 - Retention raw scan event theo tier (`docs/04_decisions.md` §Gap #5) vẫn **chưa có cron dọn**.
 - `checkQuotaAlerts` vẫn admin-facing, **chưa gửi email** cho khách như §Gap #1 hứa.
 - Bảng `plans` trong DB giờ là **dead schema** — không reader, không seed. Để lại chờ migration dọn.
+
+---
+
+## Hạn mức QR không phân biệt tĩnh/động + card "Gói hiện tại" ở sidebar (2026-07-26)
+
+**Yêu cầu:** thêm row Static QR vào card *Gói hiện tại* ở sidebar (card đang chỉ có Dynamic QR); xem có nên hiện thêm hạn mức khác.
+
+**Truy vết lộ 3 vấn đề:**
+1. **Không có hạn mức Static riêng** — `PlanLimits` chỉ có `qrLimit` (tổng) và `dynamicQrLimit`. Row "Static n / X" không có mẫu số trung thực.
+2. **Gói Free thực tế không tạo được QR nào.** `POST /qr` chọn `mode = contentType === "wifi" ? "static" : "dynamic"` ([route.ts:85]), tức mọi loại trừ wifi đều là dynamic. Free có `dynamicQrLimit: 0` và `qrContentTypes: ["url","pdf","links"]` (không có wifi) → mọi lượt tạo đều bị `assertQrQuota` chặn, trong khi bảng giá quảng cáo "3 mã QR".
+3. **Sidebar lệch tầng dữ liệu.** Commit `6901545` chuyển enforce sang theo tài khoản; dashboard + billing đã theo account, riêng `layout.tsx` còn đọc tier từ `subscriptions` **theo từng workspace** và đếm QR **theo từng workspace** → số sidebar khác số thực tế chặn.
+
+**Quyết định của user:** bỏ hẳn phân biệt QR động / QR tĩnh trong hạn mức. Chỉ còn một `qrLimit`. Free = 3 QR bất kỳ loại, **được dùng QR động**. Sidebar thêm row Lượt quét/tháng.
+
+Phạm vi hẹp hơn tưởng: Pro/Business/Enterprise vốn có `dynamicQrLimit == qrLimit` (50/50, −1/−1, −1/−1) nên **chỉ gói Free đổi hành vi** — và đổi theo hướng sửa bug #2. Đánh đổi đã nêu rõ với user: Free có redirect + sửa nội dung sau khi in + analytics 7 ngày; động lực nâng Pro còn lại là 3→50 QR, 10 loại QR, analytics nâng cao, bulk create, export báo cáo.
+
+### billing-core
+- `plans.ts`: xoá field `dynamicQrLimit` khỏi `PlanLimits` + 4 tier.
+- `enforce.ts`: xoá `canCreateDynamicQr`, xoá `Usage.dynamicQrCount` (chỉ `shouldCountScan`/`scanUsageRatio` dùng `Usage`, cả hai chỉ cần `scanCount`). `canCreateQr` là gate duy nhất còn lại.
+- `quota/account.ts`: `accountQrCounts(): {total, dynamic}` → `accountQrCount(): number`. Vì không cần tách theo `type` nữa nên thay `select({type})` + `rows.filter()` bằng **`count()` aggregate** — trước đó kéo *một row mỗi QR* về app rồi đếm trong JS, mỗi lần load dashboard/billing (đúng món nợ đã ghi ở entry 2026-07-26 trước). Xoá `AccountUsage.dynamicQr`.
+- `quota/alerts.ts`: alert QR động → **alert tổng QR** so `qrLimit`. Bỏ `gt(usage_counters.dynamic_qr_count, 0)` trong `or(...)` — cột đó không bao giờ được ghi nên điều kiện luôn false, `where` còn lại `scanCount > 0`.
+
+### qr-core
+- `QuotaExceededError`: chỉ còn resource `"qr"`, bỏ nhánh message `"dynamic_qr"`. `error.name` không đổi → mapping ở `lib/qr/deps.ts` vẫn chạy.
+- `assertQrQuota`: **bỏ tham số `kind`**, chỉ check `canCreateQr`. Xoá `getDynamicQuota`; `getQrQuota` giữ.
+- `docs/adr/0006-qr-core.md` §Quota viết lại.
+
+### Sidebar (phần chính)
+- `packages/workspace`: `listForUser` trả thêm `ownerId` (additive).
+- `apps/web/app/(app)/layout.tsx`: thay 2 batch query per-workspace bằng vòng lặp theo **owner khác nhau** (thực tế gần như luôn = 1), dùng lại đúng `accountTier` / `accountQrCount` / `accountScanCount` mà billing/dashboard dùng — **không viết SQL mới** nên không có nguy cơ lệch semantics (`status != archived`, `period`). `planByWs[wsId]` giờ map sang usage của owner workspace đó, shape props không đổi.
+- `AppSidebar.tsx`: tách helper local `QuotaRow({label, used, limit})` (2 row dùng chung, `-1 → ∞`, `toLocaleString("vi-VN")`). Row `Dynamic QR` → `Mã QR` + `Lượt quét / tháng`.
+
+### Các chỗ còn hiển thị Dynamic QR
+`lib/dashboard.ts` (bỏ `dynamicUsed`/`dynamicLimit` khỏi `quota`), `dashboard/page.tsx` (`dynPct` → `qrPct`, alert + card đổi label), `billing/page.tsx` + `billing-panel.tsx` (bỏ `UsageBar "Dynamic QR"`, giữ "Mã QR"), `lib/plan-copy.ts` (bỏ bullet "Chỉ QR tĩnh…"/"N QR động", bullet tổng thành "N mã QR (tĩnh hoặc động)"), `qr/bulk/page.tsx` + `bulk-create/route.ts` (`getDynamicQuota` → `getQrQuota`, vòng lặp 2 quota → 1), `wizard.tsx` (message 402), `apps/redirect/src/scan-consumer.ts` (bỏ `dynamicQrCount: 0`).
+
+`docs/04_decisions.md` §Gap #1: xoá row "QR động", đổi row tổng thành "Mã QR (tĩnh hoặc động)", thêm ghi chú lý do + bug #2.
+
+**Verification:**
+- ✅ `bun run typecheck`: 9/9 package code 0.
+- ✅ `bun run test`: **625 pass / 0 fail** (97 file). Lần chạy trước đó 41 fail rải rác mọi file — nguyên nhân là **dev server đang chạy** (`next dev -p 4000` + wrangler) giữ connection nên `TRUNCATE` trong `beforeEach` deadlock; không phải regression. `QR bulk-create > từ chối chạy rỗng hoặc quá giới hạn` fail ~1/3 lần do cùng deadlock đó, file này không nằm trong diff (`git diff HEAD --` rỗng) — flake có sẵn.
+- ✅ `bun run lint`: 0 lỗi/cảnh báo mới. 5 lỗi còn lại đều trong `apps/web/.ua/.trash-*/tmp/*.cjs`, 3 cảnh báo `<img>` có sẵn (AppSidebar logo workspace).
+- ✅ `grep -rn "dynamicQrLimit\|canCreateDynamicQr\|getDynamicQuota\|dynamicUsed\|accountQrCounts"` trên `apps packages` → rỗng (trừ 2 cột DB dead + 1 dòng ghi chú docs).
+- ✅ Test đổi theo hành vi mới: `quota.test.ts` (bỏ 3 case `canCreateDynamicQr`, **thêm** "Free tạo được 3 QR rồi mới bị chặn"), `state-machine.test.ts` (bỏ assert `dynamicQrLimit === 0`), `account-quota.integration.test.ts` (`accountQrCount` trả number), `quota-alerts.integration.test.ts` (warning "QR usage at 100% (50/50)"), `qr.integration.test.ts` (test cũ "Free không tạo được QR động" → **"Free: 3 QR bất kỳ loại (2 động + 1 tĩnh), cái thứ 4 bị chặn"** — hồi quy end-to-end của bug #2), `qr-create-api.integration.test.ts` (HTTP: 3 lần POST mode dynamic trả 200, lần thứ 4 trả 402).
+- ⚠️ **Chưa chạy app thật** để xem card sidebar và thử tạo QR bằng tài khoản Free.
+
+**Nợ / lưu ý:**
+- **Cần thông báo trước khi deploy:** gói Free từ nay dùng được QR động. Đây là đổi giá trị sản phẩm, không chỉ đổi code.
+- Cột `plans.dynamic_qr_limit` và `usage_counters.dynamic_qr_count` giờ **không còn reader nào** (bảng `plans` vốn đã dead từ entry trước). Để lại, dọn ở lần migration khác.
+- `layout.tsx` chạy `force-dynamic` nên mỗi lần đổi trang là 3 query account + 1 query `isAdmin`. Trước là 2 + 1. `accountQrCount` giờ dùng `count()` nên rẻ hơn hẳn bản cũ, nhưng nếu cần thì batch cả 3 vào 1 query `GROUP BY workspaces.owner_id`.
+- `qr_codes.type` **vẫn** phân biệt static/dynamic về kỹ thuật (slug, redirect, cache, tab filter ở list QR) — chỉ *hạn mức* thôi là không phân biệt.
+- Không thêm row Workspace / Chiến dịch / Thành viên vào sidebar (billing page đã có đủ 6 row, CTA "Nâng cấp" trỏ sang đó).
+- `apps/web/lib/qr-renderer.ts` + `wizard.tsx` đang có **thay đổi chưa commit của một luồng làm việc song song** (đổi `allowedDownloadFormats` → `downloadFormatOptions`, thêm param `tier`). Đã **cố tình không commit 2 file này**; edit message 402 trong `wizard.tsx` nằm lại ở working tree.
