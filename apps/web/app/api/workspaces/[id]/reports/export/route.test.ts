@@ -23,6 +23,12 @@ mock.module("@qr/db", () => ({
   schema: {},
 }));
 
+// Gate gói: mặc định cho qua; test riêng sẽ đổi sang 402.
+const mockFeatureGate = mock(() => Promise.resolve(null as any));
+mock.module("@/lib/plan-guard", () => ({
+  featureGate: mockFeatureGate,
+}));
+
 const mockGetExportRows = mock(() => Promise.resolve([] as any[]));
 const mockRowsToCsv = mock(() => "QR Name,Scanned At,...\n");
 const mockRowsToXlsx = mock(() => Buffer.from("fake-xlsx"));
@@ -61,6 +67,27 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
     mockRowsToCsv.mockReset();
     mockRowsToXlsx.mockReset();
     mockPeriodToDates.mockReset();
+    mockFeatureGate.mockReset();
+    mockFeatureGate.mockResolvedValue(null);
+  });
+
+  it("402 khi gói không có tính năng xuất báo cáo", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
+    mockGetMembership.mockResolvedValue("member" as any);
+    mockFeatureGate.mockResolvedValue(
+      new Response(JSON.stringify({ error: "plan_feature_required" }), { status: 402 }) as any,
+    );
+
+    const res = await POST(
+      new Request("http://x", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ format: "csv", period: "30" }),
+      }),
+      { params: Promise.resolve({ id: "ws1" }) },
+    );
+
+    expect(res.status).toBe(402);
   });
 
   it("401 khi chưa login", async () => {

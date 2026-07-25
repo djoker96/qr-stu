@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getMembership, type MemberRole } from "@qr/workspace";
+import { getMembership, seatUsage, type MemberRole } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
 import MembersPanel from "./members.tsx";
 
@@ -22,7 +22,7 @@ export default async function WorkspaceMembersPage({
 
   const now = new Date();
 
-  const [members, pendingInvites, sub, auditRows] = await Promise.all([
+  const [members, pendingInvites, auditRows] = await Promise.all([
     db
       .select({
         userId: schema.workspaceMembers.userId,
@@ -55,12 +55,6 @@ export default async function WorkspaceMembersPage({
       .orderBy(schema.workspaceInvites.createdAt),
 
     db
-      .select({ tier: schema.subscriptions.planTier })
-      .from(schema.subscriptions)
-      .where(eq(schema.subscriptions.workspaceId, id))
-      .limit(1),
-
-    db
       .select({
         id: schema.auditLogs.id,
         actorUserId: schema.auditLogs.actorUserId,
@@ -75,13 +69,8 @@ export default async function WorkspaceMembersPage({
       .limit(20),
   ]);
 
-  const tier = sub[0]?.tier ?? "free";
-  const [plan] = await db
-    .select({ seats: schema.plans.teamSeats })
-    .from(schema.plans)
-    .where(eq(schema.plans.tier, tier))
-    .limit(1);
-  const seatLimit = plan?.seats ?? 1;
+  // Ghế tính theo tài khoản chủ workspace, không đọc bảng plans (bảng đó không được seed).
+  const { used: seatUsed, limit: seatLimit } = await seatUsage(db, id, now);
 
   const actorIds = [...new Set(auditRows.map((r) => r.actorUserId))];
   const actorEmails =
@@ -110,7 +99,7 @@ export default async function WorkspaceMembersPage({
         myUserId={user.id}
         members={members.map((m) => ({ ...m, role: m.role as MemberRole }))}
         pendingInvites={pendingInvites.map((i) => ({ ...i, role: i.role as MemberRole }))}
-        seatUsed={members.length + pendingInvites.length}
+        seatUsed={seatUsed}
         seatLimit={seatLimit}
         auditLog={auditLog}
       />

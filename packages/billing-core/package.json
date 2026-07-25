@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./plans": "./src/plans.ts",
+    "./enforce": "./src/quota/enforce.ts"
   },
   "scripts": {
     "test": "bun test",

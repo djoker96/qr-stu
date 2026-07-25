@@ -1,6 +1,6 @@
 # HANDOVER — xQRcode (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-07-25. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-07-26. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -174,7 +174,12 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 ---
 
 ## 8. Quyết định quan trọng đã chốt (`docs/04_decisions.md` — đọc kỹ)
-- **Plans:** Free(3 QR/1k scan) / Pro 199k(50/50k) / Business 599k(500/500k) / Enterprise custom. Annual = 10 tháng.
+- **Plans (cập nhật 2026-07-26 — nguồn duy nhất `packages/billing-core/src/plans.ts`):** hạn mức tính **theo tài khoản** (`workspaces.owner_id`), quota quét reset theo tháng, annual = 12 × giá-tháng-trả-năm (giảm 20%).
+  - Free 0đ: 1 ws / 3 QR (**0 QR động**) / 1 chiến dịch / 1k quét / 1 thành viên; chỉ url+pdf+links; xuất png+jpeg @512; thống kê 7 ngày; không bulk, không báo cáo, không analytics nâng cao.
+  - Pro 199k (159k trả năm) **= gói "Phổ biến"**: 5 ws / 50 QR / 5 chiến dịch / 100k quét / 5 thành viên; đủ loại QR + mọi định dạng xuất; bulk + analytics nâng cao + xuất báo cáo.
+  - Business 299k (239k trả năm): 10 ws / QR ∞ / 20 chiến dịch / quét ∞ / 20 thành viên. **Không** có thương hiệu-tên miền, **không** có API/webhook.
+  - Enterprise (**sắp ra mắt**, liên hệ): tuỳ chỉnh + thương hiệu/tên miền + API/webhook/SSO.
+  - `accountTier` = tier **CAO NHẤT** trong các workspace user sở hữu (subscription vẫn per-workspace, không migrate schema).
 - **unique scan** = `(qr_id, visitor_hash, ngày)`; `visitor_hash`=hash(IP+UA+daily salt), KHÔNG lưu IP thô.
 - **Bot filter** must-have: redirect vẫn chạy, flag is_bot, không tính quota.
 - **Webhook idempotency** = unique `(gateway,event_id)` insert-first.
@@ -222,6 +227,9 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **SSO OIDC:** provider cần endpoint `/.well-known/openid-configuration` discovery.
 - **Integration Google Sheets:** cần `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` env vars với scope `https://www.googleapis.com/auth/spreadsheets`.
 - **Migration `0010_brand_colors`:** cột `workspaces.brand_colors` (jsonb `[]`) cho bộ chọn màu QR wizard step 3. **Phải apply lên DB dev/prod trước deploy** (drizzle insert/select luôn kèm cột này → thiếu cột = lỗi `42703`). Brand colors lưu qua `PATCH /api/workspaces/[id]/branding` body `{ brandColors: string[] }`.
+- **Gating theo gói (2026-07-26):** mọi gate đọc `PLANS` qua `apps/web/lib/plan-guard.ts` (`featureGate` → 402) hoặc `packages/billing-core/src/quota/account.ts`. Copy bảng giá sinh từ `apps/web/lib/plan-copy.ts` — **landing và billing panel dùng chung**, đừng hardcode lại. Client component import `@qr/billing-core/plans` (subpath) chứ **không** import `@qr/billing-core` (index kéo `@qr/db` vào bundle).
+- **Bảng `plans` trong DB là dead schema** — không còn reader, không có seed. Seat/limit đọc từ `PLANS`. Đừng thêm reader mới.
+- **Tải QR chạy hoàn toàn client-side** → không có endpoint để gate export; giới hạn định dạng/kích thước nằm ở `allowedDownloadFormats`/`allowedDownloadSizes` trong `apps/web/lib/qr-renderer.ts`.
 - **Migration `0011_perf_indexes`:** 3 index (viết tay như `0008`/`0010`, journal drizzle-kit vẫn dừng ở `0009`). **Apply lên prod phải verify trước:** `select qr_id from qr_destinations where is_current group by 1 having count(*) > 1` — có dupe thì `qr_dest_current_idx` (UNIQUE partial) sẽ fail. Sau khi có index, 2 row `is_current` cùng QR ra lỗi `23505` thay vì âm thầm sai — đúng ý định, `updateDestination()` hạ cờ cũ rồi mới insert nên không đụng.
 - **DB dev cạn connection:** `getDb()` gọi `postgres(url)` **không set `max`** (default 10/instance). 2 next-server + workerd + script là đủ kín 100 slot → `FATAL: sorry, too many clients already (53300)`, kể cả slot reserved của superuser, chỉ `docker restart xqrcode-postgres` mới cứu. Nên set `{ max: 5, idle_timeout: 20 }` ở `packages/db/src/index.ts` (chưa làm).
 - **Reset DB demo:** `TRUNCATE TABLE users, workspaces CASCADE` rồi `bun scripts/seed-demo-account.ts` + `bun scripts/seed-demo-campaigns.ts`. KHÔNG `DELETE FROM users` (FK `workspaces.owner_id` không cascade → fail). Login demo: `datjoker96@gmail.com` / `Demo@2026`. Seed tạo 2 dòng users: chỉ `datjoker96` login được, `an.nguyen@demo.local` là collaborator không password. **Số scan random mỗi lần reseed** (~4.6k từ `seed-demo-qr` + ~600 từ `seed-demo-campaigns`) — đừng assert con số cứng. `seed-demo-qr` skip sinh scan nếu QR đã có scan; `seed-demo-campaigns` skip nếu campaign `Tet 2026` đã tồn tại → muốn dữ liệu sạch phải TRUNCATE trước.

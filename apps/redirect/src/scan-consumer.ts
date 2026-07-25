@@ -3,7 +3,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { getLimits, shouldCountScan, type Tier } from "@qr/billing-core";
+import {
+  accountScanCount,
+  getLimits,
+  ownerOfWorkspace,
+  shouldCountScan,
+  workspaceAccountTier,
+} from "@qr/billing-core";
 import type { ScanEvent } from "./index.ts";
 
 function periodOf(ts: string): string {
@@ -56,24 +62,14 @@ export async function processScanEvents(db: Db, events: ScanEvent[]): Promise<vo
 
     if (ev.isBot) continue; // bot: không tính quota
 
-    // 2) Tăng usage_counters nếu còn quota.
+    // 2) Tăng usage_counters nếu còn quota. Quota tính theo TÀI KHOẢN: cộng scan của
+    //    mọi workspace cùng chủ sở hữu trong kỳ.
     const period = periodOf(ev.ts);
-    const sub = await db.query.subscriptions.findFirst({
-      where: eq(schema.subscriptions.workspaceId, qr.workspaceId),
-    });
-    const tier: Tier = (sub?.planTier as Tier) ?? "free";
-    const limits = getLimits(tier);
+    const limits = getLimits(await workspaceAccountTier(db, qr.workspaceId));
+    const ownerId = await ownerOfWorkspace(db, qr.workspaceId);
+    const current = ownerId ? await accountScanCount(db, ownerId, period) : 0;
 
-    const counter = await db.query.usageCounters.findFirst({
-      where: and(
-        eq(schema.usageCounters.workspaceId, qr.workspaceId),
-        eq(schema.usageCounters.period, period),
-      ),
-    });
-    const current = counter?.scanCount ?? 0;
-    const dynamicQrCount = counter?.dynamicQrCount ?? 0;
-
-    if (!shouldCountScan({ dynamicQrCount, scanCount: current }, limits)) continue; // vượt quota -> không tính
+    if (!shouldCountScan({ dynamicQrCount: 0, scanCount: current }, limits)) continue; // vượt quota -> không tính
 
     await db
       .insert(schema.usageCounters)

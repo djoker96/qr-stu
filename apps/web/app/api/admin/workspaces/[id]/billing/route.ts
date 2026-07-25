@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
+import { TIERS, type Tier } from "@qr/billing-core";
 import { resolveAdminFromToken } from "@/lib/admin-guard.ts";
 
 export const runtime = "nodejs";
 
-const VALID_TIERS = ["free", "pro", "business", "enterprise"] as const;
-type Tier = (typeof VALID_TIERS)[number];
+const VALID_TIERS: readonly Tier[] = TIERS;
 
 function tokenFromRequest(req: Request): string | null {
   const cookieHeader = req.headers.get("cookie") ?? "";

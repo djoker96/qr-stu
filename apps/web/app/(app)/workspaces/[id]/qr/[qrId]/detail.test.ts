@@ -15,6 +15,7 @@ describe("DownloadRow", () => {
         data: "https://example.com",
         design: {},
         name: "QR test",
+        tier: "pro" as const,
       }),
     );
 

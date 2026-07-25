@@ -10,7 +10,14 @@ import {
   ArrowRight,
   Check,
 } from "lucide-react";
-import { PLANS, type Tier } from "@qr/billing-core";
+import {
+  MAX_YEARLY_DISCOUNT,
+  PLANS,
+  TIER_LIST,
+  formatVnd,
+  planBullets,
+  planPricing,
+} from "@/lib/plan-copy";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -26,33 +33,6 @@ export const metadata: Metadata = {
   openGraph: { title: pageTitle, description: pageDescription, url: "/" },
   twitter: { title: pageTitle, description: pageDescription },
 };
-
-const TIERS: Tier[] = ["free", "pro", "business", "enterprise"];
-
-const TIER_COPY: Record<Tier, { name: string; blurb: string; cta: string }> = {
-  free: { name: "Free", blurb: "Đủ để thử một chiến dịch nhỏ.", cta: "Bắt đầu miễn phí" },
-  pro: { name: "Pro", blurb: "Cho người làm marketing một mình.", cta: "Dùng thử Pro" },
-  business: { name: "Business", blurb: "Cho đội có nhiều khách hàng.", cta: "Chọn Business" },
-  enterprise: { name: "Enterprise", blurb: "SLA, SSO và triển khai riêng.", cta: "Liên hệ kinh doanh" },
-};
-
-const TIER_EXTRAS: Record<Tier, string[]> = {
-  free: ["QR tĩnh không giới hạn", "Thống kê 7 ngày gần nhất"],
-  pro: ["Tuỳ biến màu, logo, khung", "Xuất báo cáo PDF & Excel", "Lịch sử đích đến"],
-  business: ["Tên miền riêng", "Gỡ thương hiệu QRStudio", "API & webhook"],
-  enterprise: ["SSO / SAML", "Cam kết SLA 99,9%", "Quản lý tài khoản riêng"],
-};
-
-function formatVnd(v: number): string {
-  if (v < 0) return "Liên hệ";
-  if (v === 0) return "0đ";
-  return v.toLocaleString("vi-VN") + "đ";
-}
-
-function planLine(n: number, unit: string, plural: string): string {
-  if (n < 0) return `${plural} tuỳ chỉnh`;
-  return `${n.toLocaleString("vi-VN")} ${unit}`;
-}
 
 const FEATURES = [
   {
@@ -104,7 +84,7 @@ const FAQ = [
   },
   {
     q: "Dữ liệu quét lưu ở đâu?",
-    a: "Máy chủ đặt tại Singapore, sao lưu hằng ngày. Bạn xuất toàn bộ dữ liệu ra CSV bất cứ lúc nào, kể cả khi đang dùng gói Free.",
+    a: "Máy chủ đặt tại Singapore, sao lưu hằng ngày. Từ gói Pro bạn xuất toàn bộ dữ liệu ra CSV, Excel hoặc PDF bất cứ lúc nào.",
   },
   {
     q: "Có tính phí theo lượt quét vượt hạn mức không?",
@@ -190,7 +170,7 @@ export default function Home() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-md bg-secondary px-2.5 py-1 text-[12.5px] font-medium text-secondary-foreground">
               <span className="size-1.5 rounded-full bg-primary" />
-              Tên miền riêng vừa mở cho gói Business
+              QR động và tạo hàng loạt đã mở từ gói Pro
             </span>
             <h1 className="mt-6 text-[58px] font-semibold leading-[1.02] tracking-[-0.035em] max-md:text-[40px]">
               QR động, đổi đích đến mà không cần in lại.
@@ -271,51 +251,59 @@ export default function Home() {
             <div className="max-w-xl">
               <h2 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Bảng giá</h2>
               <p className="measure mt-4 text-muted-foreground">
-                Trả theo tháng, huỷ lúc nào cũng được. Trả theo năm rẻ hơn hai tháng.
+                Trả theo tháng, huỷ lúc nào cũng được. Trả theo năm rẻ hơn {MAX_YEARLY_DISCOUNT}%.
               </p>
             </div>
 
             <div className="mt-12 grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
-              {TIERS.map((tier) => {
+              {TIER_LIST.map((tier) => {
                 const p = PLANS[tier];
-                const copy = TIER_COPY[tier];
-                const featured = tier === "business";
+                const featured = p.popular === true;
+                const pricing = planPricing(tier);
                 return (
                   <div
                     key={tier}
                     className={cn(
                       "flex flex-col rounded-xl bg-card p-6 ring-1 ring-foreground/10",
                       featured && "bg-primary/8 ring-2 ring-primary",
+                      p.comingSoon && "opacity-95",
                     )}
                   >
                     {/* fixed-height head keeps every feature list starting at the same Y */}
                     <div className="flex h-[132px] flex-col">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-[15px] font-semibold tracking-tight">{copy.name}</h3>
+                        <h3 className="text-[15px] font-semibold tracking-tight">{p.name}</h3>
                         {featured && (
                           <span className="rounded bg-primary px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary-foreground">
                             Phổ biến
                           </span>
                         )}
+                        {p.comingSoon && (
+                          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Sắp ra mắt
+                          </span>
+                        )}
                       </div>
-                      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{copy.blurb}</p>
-                      <div className="mt-auto flex items-baseline gap-1">
-                        <span className="mono text-[30px] font-semibold leading-none tracking-tight">
-                          {formatVnd(p.priceMonthly)}
-                        </span>
-                        {p.priceMonthly >= 0 && (
-                          <span className="text-[13px] text-muted-foreground">/tháng</span>
+                      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{p.blurb}</p>
+                      <div className="mt-auto">
+                        <div className="flex items-baseline gap-1">
+                          <span className="mono text-[30px] font-semibold leading-none tracking-tight">
+                            {formatVnd(p.priceMonthly)}
+                          </span>
+                          {p.priceMonthly >= 0 && (
+                            <span className="text-[13px] text-muted-foreground">/tháng</span>
+                          )}
+                        </div>
+                        {pricing.discountPercent > 0 && (
+                          <p className="mt-1 text-[12px] text-muted-foreground">
+                            hoặc {pricing.yearlyMonthly}/tháng khi trả năm
+                          </p>
                         )}
                       </div>
                     </div>
 
                     <ul className="mt-6 flex flex-col gap-2.5 text-[13.5px]">
-                      {[
-                        planLine(p.dynamicQrLimit, "QR động", "Số QR động"),
-                        planLine(p.scanQuotaMonthly, "lượt quét/tháng", "Lượt quét"),
-                        planLine(p.teamSeats, "thành viên", "Số thành viên"),
-                        ...TIER_EXTRAS[tier],
-                      ].map((line) => (
+                      {planBullets(tier).map((line) => (
                         <li key={line} className="flex items-start gap-2">
                           <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />
                           <span className="leading-snug">{line}</span>
@@ -324,15 +312,27 @@ export default function Home() {
                     </ul>
 
                     {/* pinned to the bottom so every CTA lands on one line */}
-                    <Link
-                      href={tier === "enterprise" ? "/register?plan=enterprise" : "/register"}
-                      className={cn(
-                        buttonVariants({ variant: featured ? "default" : "outline", size: "lg" }),
-                        "mt-8 w-full",
-                      )}
-                    >
-                      {copy.cta}
-                    </Link>
+                    {p.comingSoon ? (
+                      <span
+                        aria-disabled
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "lg" }),
+                          "mt-8 w-full cursor-not-allowed opacity-60",
+                        )}
+                      >
+                        {p.cta}
+                      </span>
+                    ) : (
+                      <Link
+                        href="/register"
+                        className={cn(
+                          buttonVariants({ variant: featured ? "default" : "outline", size: "lg" }),
+                          "mt-8 w-full",
+                        )}
+                      >
+                        {p.cta}
+                      </Link>
+                    )}
                   </div>
                 );
               })}

@@ -28,7 +28,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Tier } from "@qr/billing-core";
+import {
+  MAX_YEARLY_DISCOUNT,
+  PLANS,
+  TIER_LIST,
+  planBulletsShort,
+  type Tier,
+} from "@/lib/plan-copy";
 
 /* ─── types ─── */
 interface UsageData {
@@ -40,6 +46,10 @@ interface UsageData {
   scansLimit: number;
   seats: number;
   seatsLimit: number;
+  workspaces: number;
+  workspacesLimit: number;
+  campaigns: number;
+  campaignsLimit: number;
 }
 
 interface InvoiceRow {
@@ -112,33 +122,8 @@ function fmtNum(n: number): string {
   return n.toString();
 }
 
-/* ─── plan definitions ─── */
-const PLAN_TIERS: Tier[] = ["free", "pro", "business", "enterprise"];
-const PLAN_DISPLAY: Record<
-  Tier,
-  { name: string; feats: string[]; tag: "current" | "popular" | null }
-> = {
-  free: {
-    name: "Free",
-    feats: ["3 QR tĩnh", "Xuất PNG", "1 thành viên", "Có watermark"],
-    tag: null,
-  },
-  pro: {
-    name: "Pro",
-    feats: ["Dynamic QR", "Analytics cơ bản", "SVG / PDF", "1 thành viên"],
-    tag: null,
-  },
-  business: {
-    name: "Business",
-    feats: ["Team & phân quyền", "Bulk & chiến dịch", "API & báo cáo", "10 thành viên"],
-    tag: null,
-  },
-  enterprise: {
-    name: "Enterprise",
-    feats: ["White-label", "Tên miền riêng", "SLA & hỗ trợ 24/7", "Không giới hạn"],
-    tag: "popular",
-  },
-};
+/* ─── plan definitions — sinh từ PLANS, dùng chung với bảng giá landing ─── */
+const PLAN_TIERS = TIER_LIST;
 
 const GATEWAY_LABEL: Record<string, string> = {
   vnpay: "VNPay",
@@ -214,15 +199,17 @@ function PlanCard({
   prices: PlanPrice;
   onSelect?: (tier: Tier) => void;
 }) {
-  const info = PLAN_DISPLAY[tier];
+  const plan = PLANS[tier];
+  const feats = planBulletsShort(tier);
   const isCurrent = tier === currentTier;
-  const isEnterprise = tier === "enterprise";
-  const isFree = tier === "free";
-  const isDowngrade = !isCurrent && !isEnterprise &&
+  const isComingSoon = plan.comingSoon === true;
+  const isContactOnly = plan.priceMonthly < 0;
+  const isFree = plan.priceMonthly === 0;
+  const isDowngrade = !isCurrent && !isContactOnly &&
     PLAN_TIERS.indexOf(tier) < PLAN_TIERS.indexOf(currentTier);
 
   const displayPrice =
-    isEnterprise
+    isContactOnly
       ? "Liên hệ"
       : isFree
         ? "0đ"
@@ -254,7 +241,7 @@ function PlanCard({
           Hiện tại
         </span>
       )}
-      {info.tag === "popular" && !isCurrent && (
+      {plan.popular && !isCurrent && (
         <span
           className="absolute -top-[10px] left-4 rounded-full px-2.5 py-[2px] text-[10.5px] font-bold tracking-wide"
           style={{
@@ -262,20 +249,31 @@ function PlanCard({
             color: "var(--primary-foreground)",
           }}
         >
-          Đề xuất
+          Phổ biến
         </span>
       )}
-      <div className="text-[15px] font-bold">{info.name}</div>
+      {isComingSoon && !isCurrent && (
+        <span
+          className="absolute -top-[10px] left-4 rounded-full px-2.5 py-[2px] text-[10.5px] font-bold tracking-wide"
+          style={{
+            background: "var(--secondary)",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          Sắp ra mắt
+        </span>
+      )}
+      <div className="text-[15px] font-bold">{plan.name}</div>
       <div className="font-mono text-[20px] font-semibold my-1">
         {displayPrice}
-        {!isEnterprise && !isFree && (
+        {!isContactOnly && !isFree && (
           <small className="text-[11px] font-medium text-muted-foreground">
             {" "}/ tháng
           </small>
         )}
       </div>
       <div className="flex flex-col gap-1.5 my-3">
-        {info.feats.map((f) => (
+        {feats.map((f) => (
           <div key={f} className="flex items-start gap-1.5 text-[12px] text-muted-foreground leading-[1.35]">
             <Check
               className="size-3 flex-none mt-[1px]"
@@ -289,7 +287,11 @@ function PlanCard({
         <Button variant="outline" size="sm" className="w-full justify-center" disabled>
           Gói hiện tại
         </Button>
-      ) : isEnterprise ? (
+      ) : isComingSoon ? (
+        <Button variant="outline" size="sm" className="w-full justify-center" disabled>
+          Sắp ra mắt
+        </Button>
+      ) : isContactOnly ? (
         <Button size="sm" className="w-full justify-center">
           Liên hệ Sales
         </Button>
@@ -472,7 +474,7 @@ export default function BillingPanel({
         return;
       }
       if ("type" in data && data.type === "scheduled") {
-        showToast(`Đã đổi sang gói ${PLAN_DISPLAY[newTier].name}. Credit ${(data.creditApplied ?? 0).toLocaleString("vi-VN")}đ áp dụng kỳ sau.`);
+        showToast(`Đã đổi sang gói ${PLANS[newTier].name}. Credit ${(data.creditApplied ?? 0).toLocaleString("vi-VN")}đ áp dụng kỳ sau.`);
         return;
       }
       showToast("Đã đổi gói.");
@@ -673,8 +675,10 @@ export default function BillingPanel({
             </span>
           </CardHeader>
           <CardContent className="mt-4 grid gap-3.5">
+            <UsageBar label="Workspace" used={usage.workspaces} limit={usage.workspacesLimit} />
             <UsageBar label="Mã QR" used={usage.qrTotal} limit={usage.qrLimit} />
             <UsageBar label="Dynamic QR" used={usage.dynamicQr} limit={usage.dynamicQrLimit} />
+            <UsageBar label="Chiến dịch" used={usage.campaigns} limit={usage.campaignsLimit} />
             <UsageBar label="Lượt quét / tháng" used={usage.scans} limit={usage.scansLimit} />
             <UsageBar label="Thành viên" used={usage.seats} limit={usage.seatsLimit} />
           </CardContent>
@@ -720,7 +724,7 @@ export default function BillingPanel({
                       color: "var(--success)",
                     }}
                   >
-                    -17%
+                    -{MAX_YEARLY_DISCOUNT}%
                   </span>
                 )}
               </button>
@@ -944,7 +948,7 @@ export default function BillingPanel({
             {!checkout.checkoutResult ? (
               <>
                 <div className="mb-5">
-                  <div className="text-[15px] font-bold mb-1">Nâng lên gói {PLAN_DISPLAY[checkout.tier].name}</div>
+                  <div className="text-[15px] font-bold mb-1">Nâng lên gói {PLANS[checkout.tier].name}</div>
                   <div className="text-[13px] text-muted-foreground">
                     Số tiền cần thanh toán:{" "}
                     <span className="font-mono font-semibold text-foreground">
@@ -990,7 +994,7 @@ export default function BillingPanel({
                 <div className="mb-4">
                   <div className="text-[15px] font-bold mb-1">Hoàn tất thanh toán</div>
                   <div className="text-[13px] text-muted-foreground">
-                    Gói: <strong>{PLAN_DISPLAY[checkout.tier].name}</strong> ·{" "}
+                    Gói: <strong>{PLANS[checkout.tier].name}</strong> ·{" "}
                     <span className="font-mono">{checkout.checkoutResult.amount.toLocaleString("vi-VN")}đ</span>
                   </div>
                 </div>

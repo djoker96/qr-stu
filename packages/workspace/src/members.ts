@@ -1,6 +1,14 @@
-import { eq, and, isNull, gt, count } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import {
+  accountSeatCount,
+  canInviteMember,
+  getLimits,
+  ownerOfWorkspace,
+  workspaceAccountTier,
+  type PlanLimits,
+} from "@qr/billing-core";
 import { generateToken, hashToken, checkToken, type StoredToken } from "@qr/auth";
 import { requirePermission, type MemberRole } from "./permissions.ts";
 import { assertMember } from "./workspace.ts";
@@ -26,39 +34,17 @@ export type AcceptResult =
   | { status: "ok"; workspaceId: string; role: MemberRole }
   | { status: "invalid" | "expired" | "consumed" | "email_mismatch" };
 
-// teamSeats hiệu lực của workspace = plan của subscription (mặc định free).
-async function seatLimit(db: Db, workspaceId: string): Promise<number> {
-  const [sub] = await db
-    .select({ tier: schema.subscriptions.planTier })
-    .from(schema.subscriptions)
-    .where(eq(schema.subscriptions.workspaceId, workspaceId))
-    .limit(1);
-  const tier = sub?.tier ?? "free";
-  const [plan] = await db
-    .select({ seats: schema.plans.teamSeats })
-    .from(schema.plans)
-    .where(eq(schema.plans.tier, tier))
-    .limit(1);
-  return plan?.seats ?? DEFAULT_SEATS;
-}
-
-// Đếm member + invite pending (chưa consume, chưa hết hạn).
-async function occupiedSeats(db: Db, workspaceId: string, now: Date): Promise<number> {
-  const [m] = await db
-    .select({ c: count() })
-    .from(schema.workspaceMembers)
-    .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
-  const [i] = await db
-    .select({ c: count() })
-    .from(schema.workspaceInvites)
-    .where(
-      and(
-        eq(schema.workspaceInvites.workspaceId, workspaceId),
-        isNull(schema.workspaceInvites.consumedAt),
-        gt(schema.workspaceInvites.expiresAt, now),
-      ),
-    );
-  return (m?.c ?? 0) + (i?.c ?? 0);
+// teamSeats hiệu lực = gói của TÀI KHOẢN chủ workspace (mặc định free).
+// Ghế đã dùng cũng tính theo tài khoản: member + invite pending trên mọi workspace user đó sở hữu.
+export async function seatUsage(
+  db: Db,
+  workspaceId: string,
+  now: Date = new Date(),
+): Promise<{ used: number; limit: number; limits: PlanLimits }> {
+  const limits = getLimits(await workspaceAccountTier(db, workspaceId));
+  const ownerId = await ownerOfWorkspace(db, workspaceId);
+  const used = ownerId ? await accountSeatCount(db, ownerId, now) : DEFAULT_SEATS;
+  return { used, limit: limits.teamSeats, limits };
 }
 
 export async function inviteMember(
@@ -75,8 +61,8 @@ export async function inviteMember(
   if (ELEVATED.includes(role) && inviterRole !== "owner") {
     throw new PrivilegeError();
   }
-  const limit = await seatLimit(db, workspaceId);
-  if ((await occupiedSeats(db, workspaceId, now)) >= limit) {
+  const { used, limit, limits } = await seatUsage(db, workspaceId, now);
+  if (!canInviteMember(used, limits)) {
     throw new SeatLimitError(workspaceId, limit);
   }
 

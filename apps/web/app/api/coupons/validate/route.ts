@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { validateCoupon, priceFor, type Tier, type BillingCycle } from "@qr/billing-core";
+import { validateCoupon, priceFor, TIERS, type Tier, type BillingCycle } from "@qr/billing-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 
 export const runtime = "nodejs";
 
-const VALID_TIERS: Tier[] = ["free", "pro", "business", "enterprise"];
+const VALID_TIERS: Tier[] = TIERS;
 const VALID_CYCLES: BillingCycle[] = ["monthly", "yearly"];
 
 export async function GET(req: Request): Promise<Response> {

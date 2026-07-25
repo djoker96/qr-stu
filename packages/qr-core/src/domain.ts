@@ -13,7 +13,7 @@ import { eq, and } from "drizzle-orm";
 import { resolveTxt } from "node:dns/promises";
 import type { Db } from "@qr/db";
 import { getDb, schema } from "@qr/db";
-import { hasFeature, getLimits } from "@qr/billing-core";
+import { hasFeature, getLimits, workspaceAccountTier } from "@qr/billing-core";
 
 // ─── Constants ──────────────────────────────────────────────
 
@@ -100,18 +100,10 @@ export async function setCustomDomain(
   workspaceId: string,
   domain: string,
 ): Promise<DomainStatus> {
-  // Check plan feature
-  const [sub] = await db
-    .select()
-    .from(schema.subscriptions)
-    .where(eq(schema.subscriptions.workspaceId, workspaceId))
-    .limit(1);
-
-  if (sub) {
-    const limits = getLimits(sub.planTier);
-    if (!hasFeature(limits, "custom_domain")) {
-      throw new DomainFeatureNotAvailableError();
-    }
+  // Check plan feature — default-deny khi workspace chưa có subscription row.
+  const limits = getLimits(await workspaceAccountTier(db, workspaceId));
+  if (!hasFeature(limits, "custom_domain")) {
+    throw new DomainFeatureNotAvailableError();
   }
 
   // Normalize domain: lowercase, remove protocol, trailing slash

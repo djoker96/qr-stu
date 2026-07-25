@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMembership } from "@qr/workspace";
 import { getDb } from "@qr/db";
+import { workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getQrDetail } from "@/lib/qr-detail";
 import QrDetailView from "./detail";
@@ -20,6 +21,7 @@ export default async function QrDetailPage({
 
   const data = await getQrDetail(id, qrId);
   const canWrite = role === "owner" || role === "admin" || role === "editor";
+  const tier = await workspaceAccountTier(getDb(), id);
 
-  return <QrDetailView data={data} workspaceId={id} canWrite={canWrite} />;
+  return <QrDetailView data={data} workspaceId={id} canWrite={canWrite} tier={tier} />;
 }

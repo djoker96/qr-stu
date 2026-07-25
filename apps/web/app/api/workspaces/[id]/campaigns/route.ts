@@ -4,6 +4,8 @@ import { getDb, schema } from "@qr/db";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { createCampaign, listCampaigns, attachQrToCampaign } from "@qr/qr-core";
+import { accountCampaignCount, canCreateCampaign } from "@qr/billing-core";
+import { planForWorkspace, quotaExceededResponse } from "@/lib/plan-guard.ts";
 
 const VALID_CHANNELS = ["print", "pos", "social", "email", "pack", "event"] as const;
 
@@ -66,6 +68,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { name, description, status, startDate, endDate, objective, channels, kpiMetric, kpiTarget, ownerIds, attachQrIds } = body;
 
   if (!name?.trim()) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+
+  const { limits, ownerId } = await planForWorkspace(id);
+  if (ownerId) {
+    const used = await accountCampaignCount(getDb(), ownerId);
+    if (!canCreateCampaign(used, limits)) {
+      return quotaExceededResponse("campaign", used, limits.maxCampaigns);
+    }
+  }
 
   // Only "draft" or "active" are valid at creation time; "ended" is reached via later transition.
   const CREATABLE_STATUSES = ["draft", "active"] as const;

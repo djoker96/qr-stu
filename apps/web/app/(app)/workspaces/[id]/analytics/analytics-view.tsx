@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   QrCode, TrendingUp, TrendingDown, Users, ScanLine, CalendarDays, Clock,
-  Smartphone, Monitor, Globe, Download, RefreshCw, ChevronDown, ChevronUp,
+  Smartphone, Monitor, Globe, Download, RefreshCw, ChevronDown, ChevronUp, Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { niceTicks } from "@/components/AreaChart";
@@ -567,15 +567,45 @@ function QrChip({
   );
 }
 
+/* ─── Khoá theo gói ─── */
+function PlanLocked({
+  locked,
+  title,
+  children,
+}: {
+  locked: boolean;
+  title: string;
+  children: ReactNode;
+}) {
+  if (!locked) return <>{children}</>;
+  return (
+    <div className="relative">
+      <div aria-hidden className="pointer-events-none select-none opacity-35 blur-[3px]">
+        {children}
+      </div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] bg-card/70 p-4 text-center">
+        <Lock className="h-5 w-5 text-muted-foreground" />
+        <p className="text-[13px] font-semibold">{title}</p>
+        <p className="text-[12px] text-muted-foreground">Nâng lên gói Pro để mở tính năng này.</p>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Main ─── */
 export default function AnalyticsView({
   workspaceId,
   data,
   activeQrIds,
+  advancedAnalytics = true,
+  canExportReport = true,
 }: {
   workspaceId: string;
   data: AnalyticsData;
   activeQrIds: string[];
+  /** Realtime + quốc gia/thành phố + bản đồ — chỉ có từ gói Pro. */
+  advancedAnalytics?: boolean;
+  canExportReport?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -653,22 +683,22 @@ export default function AnalyticsView({
           </button>
           <button
             type="button"
-            disabled={exporting}
+            disabled={exporting || !canExportReport}
             onClick={() => exportReport("csv")}
             className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title="Xuất CSV"
+            title={canExportReport ? "Xuất CSV" : "Nâng lên Pro để xuất báo cáo"}
           >
-            <Download className="h-3.5 w-3.5" />
+            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
             {exporting ? "Đang xuất..." : "CSV"}
           </button>
           <button
             type="button"
-            disabled={exporting}
+            disabled={exporting || !canExportReport}
             onClick={() => exportReport("excel")}
             className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title="Xuất Excel"
+            title={canExportReport ? "Xuất Excel" : "Nâng lên Pro để xuất báo cáo"}
           >
-            <Download className="h-3.5 w-3.5" />
+            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
             Excel
           </button>
         </div>
@@ -774,6 +804,7 @@ export default function AnalyticsView({
         </Card>
 
         {/* realtime feed */}
+        <PlanLocked locked={!advancedAnalytics} title="Realtime">
         <Card>
           <CardHeader className="pb-1 pt-4">
             <div className="flex items-center gap-2 font-semibold">
@@ -827,6 +858,7 @@ export default function AnalyticsView({
             )}
           </CardContent>
         </Card>
+        </PlanLocked>
       </div>
 
       {/* device + os + hour */}
@@ -862,6 +894,7 @@ export default function AnalyticsView({
 
       {/* geo */}
       <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
+        <PlanLocked locked={!advancedAnalytics} title="Quốc gia / Thành phố">
         <Card>
           <CardHeader className="flex-row items-center pb-2 pt-4">
             <div className="font-semibold">Quốc gia / Thành phố</div>
@@ -898,7 +931,9 @@ export default function AnalyticsView({
             </Table>
           </CardContent>
         </Card>
+        </PlanLocked>
 
+        <PlanLocked locked={!advancedAnalytics} title="Bản đồ lượt quét">
         <Card>
           <CardContent className="p-[18px]">
             <div className="mb-3 flex items-center gap-2 text-[13.5px] font-semibold">
@@ -908,6 +943,7 @@ export default function AnalyticsView({
             <MapBox data={data.byCountry} />
           </CardContent>
         </Card>
+        </PlanLocked>
       </div>
     </div>
   );

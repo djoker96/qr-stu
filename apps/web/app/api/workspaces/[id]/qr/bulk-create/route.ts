@@ -6,6 +6,7 @@ import {
   createDynamic,
   encodeContent,
   getDynamicQuota,
+  getQrQuota,
   getFolder,
   validateQrDesign,
   dispatchWebhookEvent,
@@ -14,6 +15,7 @@ import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
+import { featureGate } from "@/lib/plan-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -49,6 +51,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   try {
     await requireMembership(user.id, id, "qr:write");
+    const denied = await featureGate(id, "bulk_create");
+    if (denied) return denied;
     const db = getDb();
     if (body.folderId) {
       if (!UUID.test(body.folderId)) throw new ContentValidationError("folderId không hợp lệ");
@@ -61,13 +65,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await assertWorkspaceFiles(id, body.design.logoFileId ? [body.design.logoFileId as string] : []);
     }
 
-    // Quota upfront: chặn cả batch nếu vượt (không tạo dở dang).
-    const { used, limit } = await getDynamicQuota(db, id);
-    if (limit >= 0 && used + rows.length > limit) {
-      return NextResponse.json(
-        { error: "QuotaExceededError", limit, used, remaining: Math.max(0, limit - used) },
-        { status: 402 },
-      );
+    // Quota upfront: chặn cả batch nếu vượt (không tạo dở dang). Kiểm cả tổng QR lẫn QR động.
+    for (const quota of [await getQrQuota(db, id), await getDynamicQuota(db, id)]) {
+      const { used, limit } = quota;
+      if (limit >= 0 && used + rows.length > limit) {
+        return NextResponse.json(
+          { error: "QuotaExceededError", limit, used, remaining: Math.max(0, limit - used) },
+          { status: 402 },
+        );
+      }
     }
 
     const cache = getQrCache();

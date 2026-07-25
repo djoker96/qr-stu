@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
 import {
   QrCode,
   ScanLine,
@@ -13,9 +12,9 @@ import {
   Zap,
   Sparkles,
 } from "lucide-react";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import { listForUser } from "@qr/workspace";
-import { type Tier } from "@qr/billing-core";
+import { accountTier, getLimits } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDashboardData } from "@/lib/dashboard.ts";
 import { isReportPeriod, periodToDates, type ReportPeriod } from "@/lib/report-export";
@@ -109,19 +108,23 @@ export default async function DashboardPage({
   const active = workspaces[0];
   if (!active) redirect("/workspaces");
 
-  const [sub] = await db
-    .select({ tier: schema.subscriptions.planTier })
-    .from(schema.subscriptions)
-    .where(eq(schema.subscriptions.workspaceId, active.id))
-    .limit(1);
-  const tier = (sub?.tier as Tier) ?? "free";
-  let period: ReportPeriod = isReportPeriod(sp.period) ? sp.period : "30";
+  const tier = await accountTier(db, user.id);
+  const limits = getLimits(tier);
+  const allowedPeriods = limits.analyticsPeriods;
+  const defaultPeriod: ReportPeriod = allowedPeriods === "all" ? "30" : (allowedPeriods[0] ?? "7");
+  let period: ReportPeriod = isReportPeriod(sp.period) ? sp.period : defaultPeriod;
   let from = typeof sp.from === "string" ? sp.from : undefined;
   let to = typeof sp.to === "string" ? sp.to : undefined;
+  // Gói không cho phép khoảng ngày này → ép về khoảng mặc định của gói.
+  if (allowedPeriods !== "all" && !allowedPeriods.includes(period)) {
+    period = defaultPeriod;
+    from = undefined;
+    to = undefined;
+  }
   try {
     periodToDates(period, new Date(), from, to);
   } catch {
-    period = "30";
+    period = defaultPeriod;
     from = undefined;
     to = undefined;
   }
@@ -166,6 +169,8 @@ export default async function DashboardPage({
         period={period}
         from={from}
         to={to}
+        allowedPeriods={allowedPeriods}
+        canExportReport={limits.features.report_export}
       />
 
       {/* stats */}

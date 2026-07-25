@@ -20,8 +20,8 @@ describe("proration (áp ngay + theo ngày)", () => {
   });
 
   test("nâng pro->business: trả ngay = giá business - credit pro", () => {
-    // còn 15/30 ngày pro: credit 99_500; business monthly 599_000 -> due 499_500
-    expect(upgradeAmountDue("pro", "business", "monthly", 15, 30)).toBe(499_500);
+    // còn 15/30 ngày pro: credit 99_500; business monthly 299_000 -> due 199_500
+    expect(upgradeAmountDue("pro", "business", "monthly", 15, 30)).toBe(199_500);
   });
 
   test("upgrade due không âm", () => {

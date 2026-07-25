@@ -1009,33 +1009,33 @@ Có thể định vị sản phẩm ở giữa hai nhóm:
 
 ## 16. Monetization strategy
 
-### 16.1 Free
-- Static QR.
-- QR giới hạn số lượng.
-- PNG export.
-- Có watermark hoặc branding.
+> Số liệu chốt tại `docs/04_decisions.md` §Gap #1; nguồn duy nhất trong code là
+> `packages/billing-core/src/plans.ts`. Mọi hạn mức tính theo **tài khoản** (chủ workspace),
+> cộng dồn mọi workspace user đó sở hữu; quota quét reset theo tháng.
 
-### 16.2 Pro
-- Dynamic QR.
-- Basic analytics.
-- SVG/PDF export.
-- Password protect.
-- Expiry.
+### 16.1 Free — 0đ/tháng
+- 1 workspace · 3 mã QR (chỉ tĩnh) · 1 chiến dịch · 1.000 lượt quét/tháng · 1 thành viên.
+- Chỉ 3 loại QR: Trang web, PDF, Danh sách liên kết (các loại khác xem được, không chọn được).
+- Xuất PNG / JPEG tối đa 512×512.
+- Không có: tạo hàng loạt, thương hiệu & tên miền, tích hợp/API/webhook, analytics nâng cao, xuất báo cáo.
+- Thống kê chỉ 7 ngày gần nhất.
 
-### 16.3 Business
-- Team.
-- Bulk QR.
-- Campaign.
-- Advanced analytics.
-- Reports.
-- API.
+### 16.2 Pro — 199.000đ/tháng (159.000đ/tháng khi trả năm)
+- 5 workspace · 50 mã QR (động + tĩnh) · 5 chiến dịch · 100.000 lượt quét/tháng · 5 thành viên.
+- Đủ 10 loại QR, xuất mọi định dạng & kích thước.
+- Tạo hàng loạt, analytics nâng cao (realtime, quốc gia/thành phố, bản đồ), xuất báo cáo, mọi khoảng thời gian.
+- Chưa có: thương hiệu & tên miền, tích hợp/API/webhook.
 
-### 16.4 Enterprise
-- White-label.
-- Custom domain.
-- Audit log nâng cao.
-- SLA.
-- Custom support.
+### 16.3 Business — 299.000đ/tháng (239.000đ/tháng khi trả năm)
+- 10 workspace · mã QR không giới hạn · 20 chiến dịch · lượt quét không giới hạn · 20 thành viên.
+- Toàn bộ tính năng của Pro.
+- Chưa có: thương hiệu & tên miền, tích hợp/API/webhook.
+
+### 16.4 Enterprise (sắp ra mắt) — liên hệ
+- Workspace / chiến dịch / thành viên tuỳ chỉnh; QR và lượt quét không giới hạn.
+- Thương hiệu & tên miền riêng, white-label.
+- Tích hợp, API, webhook, SSO/SAML.
+- Audit log nâng cao, SLA, hỗ trợ riêng.
 
 ---
 

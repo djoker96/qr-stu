@@ -2,16 +2,33 @@
 
 > Chốt ngày 2026-06-14. Số liệu là default khởi điểm, điều chỉnh được trước GA.
 
-## Gap #1 — Plan numbers MVP
-| Tier | Giá | Dynamic QR | Scan/tháng | Team seats | Ghi chú |
-|---|---|---|---|---|---|
-| **Free** | 0đ | 3 | 1.000 | 1 | Static QR không giới hạn hợp lý; có watermark/branding; export PNG. |
-| **Pro** | ~199k đ/th | 50 | 50.000 | 1 | SVG/PDF export, password, expiry, basic analytics. |
-| **Business** | ~599k đ/th | 500 | 500.000 | 10 | Team, bulk QR, campaign, advanced analytics, API, reports. |
-| **Enterprise** | custom | custom | custom | custom | White-label, custom domain, SLA, audit nâng cao. |
+## Gap #1 — Plan numbers (cập nhật 2026-07-25)
 
-- Annual = 10 tháng (giảm ~17%).
+> Nguồn duy nhất: `packages/billing-core/src/plans.ts`. Bảng dưới là bản chép để đọc, code mới là chuẩn.
+> **Mọi hạn mức tính theo TÀI KHOẢN** (chủ workspace — `workspaces.owner_id`), cộng dồn mọi workspace user đó sở hữu. Quota quét reset theo tháng.
+
+| | Free | Pro (Phổ biến) | Business | Enterprise (sắp ra mắt) |
+|---|---|---|---|---|
+| Giá / tháng | 0đ | 199.000đ | 299.000đ | Liên hệ |
+| Giá / tháng khi trả năm | 0đ | 159.000đ | 239.000đ | Liên hệ |
+| Workspace | 1 | 5 | 10 | tuỳ chỉnh |
+| Tổng mã QR (tĩnh + động) | 3 | 50 | ∞ | ∞ |
+| QR động | 0 | 50 | ∞ | ∞ |
+| Chiến dịch | 1 | 5 | 20 | tuỳ chỉnh |
+| Lượt quét / tháng | 1.000 | 100.000 | ∞ | ∞ |
+| Thành viên | 1 | 5 | 20 | tuỳ chỉnh |
+| Loại QR | url, pdf, links | tất cả | tất cả | tất cả |
+| Xuất file | png, jpeg @512 | tất cả | tất cả | tất cả |
+| Tạo hàng loạt | ✗ | ✓ | ✓ | ✓ |
+| Thương hiệu & tên miền | ✗ | ✗ | ✗ | ✓ |
+| Tích hợp & API & Webhook | ✗ | ✗ | ✗ | ✓ |
+| Analytics nâng cao (realtime / geo / bản đồ) | ✗ | ✓ | ✓ | ✓ |
+| Khoảng ngày thống kê | chỉ 7 ngày | tất cả | tất cả | tất cả |
+| Xuất báo cáo | ✗ | ✓ | ✓ | ✓ |
+
+- Annual = 12 × giá-tháng-trả-năm (giảm 20%).
 - Vượt quota: chặn create QR mới + cảnh báo upsell; scan vượt → vẫn redirect nhưng không tính analytics + email cảnh báo (tránh hỏng QR đã in).
+- Bảng `plans` trong DB không còn reader nào — mọi hạn mức đọc từ `PLANS`.
 
 ## Gap #2 — Định nghĩa "unique scan"
 - **Unique scan** = distinct theo `(qr_id, visitor_hash, ngày)`.

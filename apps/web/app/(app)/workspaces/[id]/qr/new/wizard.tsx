@@ -24,6 +24,7 @@ import {
   Images,
   List,
   Loader2,
+  Lock,
   MonitorSmartphone,
   Palette,
   QrCode,
@@ -46,12 +47,13 @@ import { CHECKERBOARD, QrCodeRenderer } from "@/components/qr-code-renderer";
 import { QrScanPreview } from "@/components/qr-scan-preview";
 import { cn } from "@/lib/utils";
 import {
+  allowedDownloadFormats,
+  allowedDownloadSizes,
   downloadStyledQr,
-  QR_DOWNLOAD_FORMATS,
-  QR_DOWNLOAD_SIZES,
   TRANSPARENT_BACKGROUND,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
+import { PLANS, type Tier } from "@/lib/plan-copy";
 import { ContentForm, SingleAssetField } from "./content-forms";
 import { DotsSwatch, EyeSwatch, FrameSwatch } from "./design-swatches";
 import { buildPreviewContent, type PreviewContent } from "./preview-content";
@@ -254,10 +256,19 @@ function Stepper({
 function TypeSelector({
   value,
   onChange,
+  workspaceId,
+  allowedTypes,
 }: {
   value: QrContentType;
   onChange: (type: QrContentType) => void;
+  workspaceId: string;
+  /** Loại QR gói cho phép; "all" = đủ 10 loại. Ngoài danh sách vẫn xem được nhưng không chọn được. */
+  allowedTypes: readonly string[] | "all";
 }) {
+  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
+  const isLocked = (id: QrContentType) => allowedTypes !== "all" && !allowedTypes.includes(id);
+  const peeked = lockedPeek ? QR_TYPES.find((t) => t.id === lockedPeek) : null;
+
   return (
     <div>
       <div className="mb-5 max-w-2xl">
@@ -276,16 +287,22 @@ function TypeSelector({
         {QR_TYPES.map((item) => {
           const Icon = item.icon;
           const selected = value === item.id;
+          const locked = isLocked(item.id);
           return (
             <button
               key={item.id}
               type="button"
               aria-pressed={selected}
-              onClick={() => onChange(item.id)}
+              aria-disabled={locked}
+              title={locked ? "Nâng lên gói Pro để dùng loại mã QR này" : undefined}
+              onClick={() => (locked ? setLockedPeek(item.id) : onChange(item.id))}
               className={cn(
                 "group relative min-h-32 overflow-hidden rounded-2xl border bg-card p-4 text-left transition duration-200",
-                "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md",
+                locked
+                  ? "border-dashed opacity-60 hover:border-primary/40"
+                  : "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md",
                 selected && "border-primary ring-3 ring-primary/15",
+                locked && lockedPeek === item.id && "border-primary/60 opacity-90",
               )}
             >
               <span className="absolute -right-8 -top-9 size-28 rounded-full bg-primary/6 transition-transform group-hover:scale-125" />
@@ -306,6 +323,11 @@ function TypeSelector({
                     Tĩnh
                   </Badge>
                 )}
+                {locked && (
+                  <Badge variant="outline" className="h-5 px-1.5 text-[9px]">
+                    Pro
+                  </Badge>
+                )}
               </span>
               <span className="relative mt-1.5 block text-xs leading-relaxed text-muted-foreground">
                 {item.description}
@@ -313,10 +335,30 @@ function TypeSelector({
               {selected && (
                 <Check className="absolute right-3 top-3 size-4 text-primary" />
               )}
+              {locked && (
+                <Lock className="absolute right-3 top-3 size-4 text-muted-foreground" />
+              )}
             </button>
           );
         })}
       </div>
+      {peeked && (
+        <div
+          role="status"
+          className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+        >
+          <Lock className="size-4 shrink-0 text-primary" />
+          <span className="text-sm">
+            <strong>{peeked.label}</strong> — {peeked.description}. Loại mã này thuộc gói Pro trở lên.
+          </span>
+          <Link
+            href={`/workspaces/${workspaceId}/billing`}
+            className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
+          >
+            Nâng cấp gói
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -714,6 +756,7 @@ function ConfirmStep({
   exportSize,
   downloadLoading,
   workspaceId,
+  tier,
   onState,
   onAdvanced,
   onNewFolderName,
@@ -729,6 +772,7 @@ function ConfirmStep({
   exportSize: number;
   downloadLoading: QrDownloadFormat | null;
   workspaceId: string;
+  tier: Tier;
   onState: (patch: Partial<WizardState>) => void;
   onAdvanced: (patch: Partial<WizardAdvanced>) => void;
   onNewFolderName: (name: string) => void;
@@ -737,6 +781,9 @@ function ConfirmStep({
   onDownload: (format: QrDownloadFormat) => void;
 }) {
   const dynamic = state.type !== "wifi";
+  const exportFormats = allowedDownloadFormats(tier);
+  const exportSizes = allowedDownloadSizes(tier);
+  const exportLimited = PLANS[tier].exportFormats !== "all";
   return (
     <div className="grid gap-4" data-testid="confirm-step">
       <div className="mb-1 max-w-2xl">
@@ -916,7 +963,7 @@ function ConfirmStep({
             value={exportSize}
             onChange={(event) => onExportSize(Number(event.target.value))}
           >
-            {QR_DOWNLOAD_SIZES.map((size) => (
+            {exportSizes.map((size) => (
               <option key={size} value={size}>
                 {size}×{size}
               </option>
@@ -924,7 +971,7 @@ function ConfirmStep({
           </select>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {QR_DOWNLOAD_FORMATS.map((format) => (
+          {exportFormats.map((format) => (
             <Button
               key={format.value}
               type="button"
@@ -942,6 +989,16 @@ function ConfirmStep({
             </Button>
           ))}
         </div>
+        {exportLimited && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Lock className="size-3.5 shrink-0" />
+            Gói hiện tại chỉ xuất {exportFormats.map((f) => f.label).join(" / ")} tối đa{" "}
+            {PLANS[tier].exportMaxSize}px.{" "}
+            <Link href={`/workspaces/${workspaceId}/billing`} className="font-medium text-primary underline">
+              Nâng cấp
+            </Link>
+          </p>
+        )}
         {created && (
           <Link
             className={cn(buttonVariants(), "justify-center")}
@@ -1162,7 +1219,14 @@ function PreviewPanel({
   );
 }
 
-export default function QrWizard({ workspaceId }: { workspaceId: string }) {
+export default function QrWizard({
+  workspaceId,
+  tier = "free",
+}: {
+  workspaceId: string;
+  tier?: Tier;
+}) {
+  const limits = PLANS[tier];
   const [step, setStep] = useState<Step>(1);
   const [maxStep, setMaxStep] = useState<Step>(1);
   const [state, setState] = useState(createInitialWizardState);
@@ -1394,7 +1458,12 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
         <main className="min-w-0 rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
           {step === 1 && (
-            <TypeSelector value={state.type} onChange={selectType} />
+            <TypeSelector
+              value={state.type}
+              onChange={selectType}
+              workspaceId={workspaceId}
+              allowedTypes={limits.qrContentTypes}
+            />
           )}
           {step === 2 && (
             <div className="grid gap-5">
@@ -1437,6 +1506,7 @@ export default function QrWizard({ workspaceId }: { workspaceId: string }) {
               exportSize={exportSize}
               downloadLoading={downloadLoading}
               workspaceId={workspaceId}
+              tier={tier}
               onState={updateState}
               onAdvanced={updateAdvanced}
               onNewFolderName={setNewFolderName}

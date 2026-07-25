@@ -100,7 +100,7 @@ d("checkout + invoice (Task 11+12 service, real Postgres)", () => {
     if (ing.status !== "processed") return;
 
     const inv = await createInvoice(db, ing.paymentId, { companyName: "ACME", taxCode: "0312345678" }, now);
-    expect(inv.amount).toBe(599_000);
+    expect(inv.amount).toBe(299_000); // business monthly
     expect(inv.number).toBe(invoiceNumber(now, ing.paymentId));
     expect(inv.number).toStartWith("INV-202606-");
     expect(inv.taxInfo.taxCode).toBe("0312345678");

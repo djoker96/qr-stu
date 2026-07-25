@@ -1,4 +1,5 @@
 import type { QrDesign } from "@qr/qr-core";
+import { PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
 
 export type QrDownloadFormat =
@@ -23,6 +24,20 @@ export const QR_DOWNLOAD_FORMATS = [
 }>;
 
 export const QR_DOWNLOAD_SIZES = [512, 1024, 2048, 4096] as const;
+
+/**
+ * Định dạng / kích thước xuất file theo gói. Tải chạy hoàn toàn client-side nên
+ * đây là điểm chặn duy nhất — không có endpoint server để gate.
+ */
+export function allowedDownloadFormats(tier: Tier): ReadonlyArray<{ value: QrDownloadFormat; label: string }> {
+  const allow = PLANS[tier].exportFormats;
+  return allow === "all" ? QR_DOWNLOAD_FORMATS : QR_DOWNLOAD_FORMATS.filter((f) => allow.includes(f.value));
+}
+
+export function allowedDownloadSizes(tier: Tier): readonly number[] {
+  const max = PLANS[tier].exportMaxSize;
+  return max < 0 ? QR_DOWNLOAD_SIZES : QR_DOWNLOAD_SIZES.filter((s) => s <= max);
+}
 
 /**
  * Sentinel nền trong suốt. Lặp literal thay vì value-import từ @qr/qr-core: import

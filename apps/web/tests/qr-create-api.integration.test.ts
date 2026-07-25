@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
@@ -68,6 +69,12 @@ beforeEach(async () => {
     workspaceId: workspace!.id,
     userId: user!.id,
     role: "owner",
+  });
+  // QR động + đủ 10 loại nội dung chỉ có từ gói Pro trở lên.
+  await db.insert(schema.subscriptions).values({
+    workspaceId: workspace!.id,
+    planTier: "business",
+    status: "active",
   });
   const [folder] = await db
     .insert(schema.folders)
@@ -894,5 +901,52 @@ d("QR create HTTP API", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "ContentValidationError" });
+  });
+
+  test("gói Free: loại QR ngoài url/pdf/links trả 402", async () => {
+    await db
+      .update(schema.subscriptions)
+      .set({ planTier: "free" })
+      .where(eq(schema.subscriptions.workspaceId, workspaceId));
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Khoá",
+          contentType: "vcard",
+          content: { firstName: "An", lastName: "Nguyễn" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(402);
+    expect(await response.json()).toEqual({ error: "ContentTypeNotAvailableError" });
+  });
+
+  test("gói Free: không tạo được QR động trả 402", async () => {
+    await db
+      .update(schema.subscriptions)
+      .set({ planTier: "free" })
+      .where(eq(schema.subscriptions.workspaceId, workspaceId));
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Động",
+          contentType: "url",
+          content: { url: "https://example.com" },
+          mode: "dynamic",
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(402);
+    expect(await response.json()).toEqual({ error: "QuotaExceededError" });
   });
 });

@@ -8,6 +8,7 @@ import {
   rowsToXlsx,
   periodToDates,
 } from "@/lib/report-export";
+import { featureGate } from "@/lib/plan-guard";
 import { ReportDocument } from "@/components/report-pdf";
 import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
 import React, { type JSXElementConstructor, type ReactElement } from "react";
@@ -27,6 +28,9 @@ export async function POST(
 
   const role = await getMembership(db, workspaceId, user.id);
   if (!role) return new Response("Forbidden", { status: 403 });
+
+  const denied = await featureGate(workspaceId, "report_export");
+  if (denied) return denied;
 
   try {
     const { format, period, from: customFrom, to: customTo } = (await request.json()) as {

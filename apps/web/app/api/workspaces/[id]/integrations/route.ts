@@ -4,6 +4,7 @@ import { createConnection, listConnections, type IntegrationProvider } from "@qr
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { integrationErrorStatus } from "@/lib/integration/deps.ts";
+import { featureGate } from "@/lib/plan-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   try { await requireMembership(user.id, id, "qr:write"); }
   catch { return NextResponse.json({ error: "forbidden" }, { status: 403 }); }
+
+  const denied = await featureGate(id, "integrations");
+  if (denied) return denied;
 
   const body = (await req.json().catch(() => ({}))) as {
     provider?: string; label?: string; webhookUrl?: string;

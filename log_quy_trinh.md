@@ -1018,3 +1018,78 @@ User chọn "vector thật" (không rasterize). Cách làm: truyền logo cho li
 - `design-swatches.tsx` khi trong suốt cho `fill="transparent"` → lộ nền `bg-card` của button. Cố ý không sửa: dots vẫn tương phản, và đọc ra là "trong suốt" đúng như thực tế.
 - `PATCH /api/workspaces/[id]/qr/[qrId]` vẫn **không gọi `validateQrDesign`** (gap có sẵn, chưa UI nào dùng) — nghĩa là nền trong suốt chỉ được validate ở đường POST.
 - `settings-panel.tsx` (logo workspace) đi đường khác hoàn toàn (`readAsDataURL` → chuỗi thô vào `workspaces.logo_url`, không validate gì) — **ngoài scope**, gap có sẵn, copy ở đó vốn đã hứa "PNG, JPG hoặc SVG".
+
+---
+
+## Cập nhật toàn bộ gói dịch vụ (Free / Pro / Business / Enterprise) (2026-07-26)
+
+User chốt lại ma trận gói. So với code cũ, spec mới **đổi giá, đổi hạn mức, và thêm 6 chiều entitlement chưa từng tồn tại**: max workspace, max campaign, tổng số QR, loại QR cho phép, format/size xuất file, khoảng ngày thống kê. Ba quyết định chốt với user trước khi code: **enforce đầy đủ** (không chỉ sửa copy), hạn mức tính **theo tài khoản**, quota quét **reset theo tháng**.
+
+Hiện trạng trước task: `PLANS` chỉ có 5 trường; **4 bản copy mâu thuẫn** của plan copy/limits (landing `TIER_EXTRAS`, `PLAN_DISPLAY` ở billing-panel, `qrLimitByTier` = 10/100/1000 sai so với 3/50/500, `TIER_NAMES`); **chỉ 4 gate enforce thật** trong toàn repo (dynamic QR, scan quota, seat, custom domain) — 8 mục còn lại bán mà không chặn.
+
+### Số chốt
+
+| | Free | Pro (Phổ biến) | Business | Enterprise (sắp ra mắt) |
+|---|---|---|---|---|
+| Giá tháng / (trả năm) | 0đ | 199.000 / 159.000 | 299.000 / 239.000 | Liên hệ |
+| Workspace | 1 | 5 | 10 | tuỳ chỉnh |
+| Tổng QR / QR động | 3 / **0** | 50 / 50 | ∞ / ∞ | ∞ / ∞ |
+| Chiến dịch | 1 | 5 | 20 | tuỳ chỉnh |
+| Quét / tháng | 1.000 | 100.000 | ∞ | ∞ |
+| Thành viên | 1 | 5 | 20 | tuỳ chỉnh |
+| Loại QR | url, pdf, links | tất cả | tất cả | tất cả |
+| Xuất file | png/jpeg @512 | tất cả | tất cả | tất cả |
+| Bulk / analytics nâng cao / xuất báo cáo | ✗ | ✓ | ✓ | ✓ |
+| Thương hiệu & tên miền / API & webhook | ✗ | ✗ | **✗** | ✓ |
+| Khoảng ngày thống kê | chỉ 7 ngày | tất cả | tất cả | tất cả |
+
+**Breaking có chủ đích:** Business **mất** `custom_domain`/`white_label`/`integrations` (spec ghi rõ), giá 599k→299k, seats 10→20, dynamicQrLimit 500→∞. Free **mất** QR động (3→0). Annual đổi từ "10 tháng" sang 12 × giá-tháng-trả-năm (giảm 20%).
+
+### Nguồn duy nhất
+- `packages/billing-core/src/plans.ts`: `PlanLimits` mở rộng (name/blurb/cta/popular/comingSoon, `priceYearlyMonthly`, `maxWorkspaces`, `qrLimit`, `maxCampaigns`, `qrContentTypes`, `exportFormats`, `exportMaxSize`, `analyticsPeriods`, `PlanFeatures` 6 cờ). Thêm `TIERS`, `tierRank`, `isTier`, `yearlyDiscountPercent`, `minTierWithFeature`, `minTierWithContentType`, `allowsValue`.
+- `quota/enforce.ts`: gom về một helper `withinLimit`; thêm `canCreateQr`, `canCreateWorkspace`, `canCreateCampaign`, `canInviteMember`, `allowsContentType`, `allowsExport{,Format,Size}`, `allowsPeriod`, `clampPeriod`, `PlanFeatureError` + `assertFeature`.
+- **Mới** `quota/account.ts`: neo "tài khoản" = `workspaces.owner_id`. `accountTier` = tier **CAO NHẤT** trong các subscription của workspace user sở hữu → **không migrate schema**, không đổi `subscriptions` sang per-user. Kèm `accountQrCounts` / `accountCampaignCount` / `accountScanCount` / `accountSeatCount` / `accountUsage` / `workspaceAccountTier` / `ownerOfWorkspace`.
+- Thêm subpath export `@qr/billing-core/plans` + `/enforce` để client component import `PLANS` **mà không kéo `@qr/db` vào bundle** (cùng lý do với comment sẵn có ở `qr-renderer.ts`).
+- **Mới** `apps/web/lib/plan-guard.ts` (`planForUser`/`planForWorkspace`/`featureGate` → 402) và `apps/web/lib/plan-copy.ts` (`planBullets`/`planPricing`/`MAX_YEARLY_DISCOUNT` — landing và billing panel dùng **chung** một generator nên không thể lệch nhau nữa).
+
+### 12 điểm enforce (trước: 4)
+1–2. `qr-core/qr.ts`: `createStatic` **trước đây không có gate nào** → thêm `assertQrQuota`; `createDynamic` đổi sang account-scoped, đếm lại **trong transaction** để tránh race. Thêm `ContentTypeNotAvailableError` (→ 402) chặn loại QR ngoài gói ngay tại 2 hàm create — **không đổi chữ ký `encodeContent`** vì contentType chỉ set lúc tạo (đã grep hết caller: `duplicate` reuse `createDynamic`, `destination.ts` chỉ dựng url).
+3. `api/workspaces/route.ts` POST — `canCreateWorkspace`. 4. `campaigns/route.ts` POST — `canCreateCampaign`.
+5. `redirect/scan-consumer.ts` — quota quét account-scoped; giữ nguyên "vẫn redirect, chỉ không đếm".
+6. `workspace/members.ts` — **xoá đọc bảng `plans`**, đổi sang `seatUsage()` từ `PLANS`. Sửa luôn bug cũ: bảng `plans` **chưa bao giờ được seed** nên mọi gói rơi về `DEFAULT_SEATS = 1`, khách Business/Enterprise thật không mời được ai.
+7. `qr/bulk-create` — `featureGate("bulk_create")`; quota upfront kiểm **cả** tổng QR lẫn QR động. Trang `qr/bulk/page.tsx` redirect sang billing nếu gói không có.
+8. `branding/route.ts` PATCH — `featureGate("white_label")` (trước đó Free PATCH được `whiteLabelEnabled: true` và gỡ được branding).
+9. `qr-core/domain.ts` — gate cũ nằm trong `if (sub)` nên workspace **không có subscription row lách được**; đổi sang default-deny qua `workspaceAccountTier`.
+10. `integrations` / `webhooks` / `api-keys` / `sso` POST — `featureGate("integrations")` (cả 4 trước đó chỉ check role).
+11. Analytics: `analytics/page.tsx` **xoá dữ liệu geo/realtime khỏi payload server** khi thiếu `analytics_advanced` (không chỉ ẩn UI); `dashboard/page.tsx` clamp period về khoảng gói cho phép; `campaigns/[id]/report` clamp `from` về 7 ngày.
+12. `reports/export` — `featureGate("report_export")`. Tải QR chạy **hoàn toàn client-side** nên không có endpoint để gate → chặn tại `allowedDownloadFormats`/`allowedDownloadSizes` trong `qr-renderer.ts`.
+
+### UI
+- Landing `page.tsx`: xoá `TIER_COPY`/`TIER_EXTRAS`/`formatVnd`/`planLine` local → dùng `plan-copy`. Badge "Phổ biến" chuyển **Business → Pro** (đúng spec), thêm badge "Sắp ra mắt" + CTA disabled cho Enterprise, "rẻ hơn hai tháng" → `{MAX_YEARLY_DISCOUNT}%`. Bỏ `/register?plan=enterprise` (param vốn bị `register/page.tsx` bỏ qua im lặng).
+- `billing-panel.tsx`: xoá `PLAN_DISPLAY`, `-17%` hardcode → `MAX_YEARLY_DISCOUNT`. Thêm usage bar Workspace + Chiến dịch. `billing/page.tsx`: **xoá `qrLimitByTier`**, mọi usage đọc từ `accountUsage`.
+- Wizard `TypeSelector`: loại ngoài gói render dashed + icon khoá + badge "Pro", **click vẫn xem được (mở panel mô tả + CTA nâng cấp) nhưng không chọn được** — đúng câu chữ spec. `ConfirmStep` lọc format/size theo gói + dòng gợi ý nâng cấp. `DownloadRow` ở trang chi tiết: prop `tier` **bắt buộc** (không default permissive) và clamp size mặc định 1024 → size lớn nhất còn được phép.
+- `analytics-view.tsx`: `PlanLocked` overlay cho Realtime / Quốc gia-Thành phố / Bản đồ; nút CSV/Excel disable khi thiếu `report_export`. `DashboardHeader`: option ngoài gói disabled + icon khoá; nút Báo cáo khoá.
+- Nút "Tạo hàng loạt" ở `qr/page.tsx` khoá → trỏ sang billing.
+- Tab **Thương hiệu & Tên miền** và **Tích hợp & API** trong settings **giữ nguyên** `BlurredSection` "Coming Soon" sẵn có — vốn đã chặn UI cho mọi gói, và trùng khớp với việc Enterprise là "sắp ra mắt". Không thêm overlay thứ hai.
+
+### Dọn trùng lặp
+`plans` DB table còn nguyên nhưng **không còn reader nào** (không drop để khỏi migration). 4 mảng tier hand-rolled → `TIERS`. 3 bản `TIER_NAMES`/`PLAN_DISPLAY.name`/`TIER_COPY.name` → `PLANS[t].name`. `alerts.ts`: `usage_counters.dynamic_qr_count` **không bao giờ được ghi** (scan-consumer chỉ tăng `scanCount`) nên alert dynamic QR chết từ đầu → đổi sang đếm QR động đang sống. `docs/04_decisions.md` §Gap #1 + `qr_saas_prd.md` §16 viết lại theo số mới.
+
+**Verification:**
+- ✅ `bun run typecheck`: 9/9 package code 0.
+- ✅ `bun run build`: 0 (Next build đủ route).
+- ✅ `bun run test`: **626 pass / 1 fail**, lần chạy khác **0 fail** — fail duy nhất là `QR bulk-create > từ chối chạy rỗng hoặc quá giới hạn` do **deadlock TRUNCATE** giữa các file test chạy song song, **đã fail sẵn ở baseline** (xác nhận bằng `git stash` + chạy lại rồi diff danh sách fail).
+- ✅ Diff fail-list trước/sau bằng `git stash`: 0 regression. 5 test cũ khẳng định số cũ đã cập nhật (`free tier limits`, `yearly price`, `proration pro→business` 499.500→199.500, `checkout invoice` 599k→299k, `quota gate free 3 dynamic`).
+- ✅ Test mới: `packages/billing-core/tests/quota.test.ts` viết lại (predicate mới × 4 tier), **mới** `account-quota.integration.test.ts` (Postgres thật — tier lấy max, QR/campaign/scan cộng dồn 2 workspace cùng chủ, không lẫn tài khoản khác), `qr.integration.test.ts` (+4: workspace free hưởng tier tài khoản, hạn mức cộng dồn, Free 0 QR động / tối đa 3 QR, Free chặn loại vcard), `qr-create-api` (+2 HTTP 402), `qr-bulk-create-api` (+1 Free 402 `plan_feature_required`), `reports/export` (+1 402), `members.integration` (bỏ seed bảng `plans`, thêm case Business = 20 ghế).
+- ✅ `bun run lint`: 0 lỗi/cảnh báo mới. 5 lỗi còn lại đều trong `apps/web/.ua/.trash-*/tmp/*.cjs` (trash của tool understand-anything, tracked sẵn ở HEAD) + 3 cảnh báo `<img>` có sẵn.
+- ⚠️ **Chưa chạy app thật** để click qua từng gói (chưa dựng dev server + 4 tài khoản demo cho task này).
+
+**Nợ / lưu ý:**
+- **Khách hiện hữu vượt hạn mức sau khi đổi sang account-scoped**: chỉ chặn *tạo mới*, không xoá/khoá dữ liệu đã có. Chưa có banner "bạn đang vượt hạn mức" — nên thêm trước khi lên production.
+- **Business đang dùng tên miền riêng** sẽ không sửa được domain nữa (redirect cũ vẫn chạy, chỉ chặn ghi). Cần thông báo khách trước khi deploy.
+- `accountTier` lấy **max** tier: user có 1 workspace Pro thì **mọi** workspace họ sở hữu đều hưởng Pro. Chủ ý (khớp "gói theo tài khoản") nhưng khác mô hình billing per-workspace hiện tại — nếu sau này bán per-workspace thì phải migrate `subscriptions` sang per-user.
+- `accountUsage` chạy 5 query song song mỗi lần load billing/dashboard; `accountQrCounts` kéo hết row QR về đếm trong JS. Đủ nhanh ở quy mô hiện tại, chưa tối ưu — chuyển sang `count()` + `GROUP BY` khi số QR/tài khoản lớn.
+- `MAX_ROWS = 200` của bulk create vẫn **không phải hạn mức gói** (cùng cho Free lẫn Enterprise) và vẫn duplicate ở `route.ts` + `bulk-client.tsx`.
+- Retention raw scan event theo tier (`docs/04_decisions.md` §Gap #5) vẫn **chưa có cron dọn**.
+- `checkQuotaAlerts` vẫn admin-facing, **chưa gửi email** cho khách như §Gap #1 hứa.
+- Bảng `plans` trong DB giờ là **dead schema** — không reader, không seed. Để lại chờ migration dọn.

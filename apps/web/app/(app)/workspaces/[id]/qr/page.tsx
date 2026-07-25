@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Layers, Plus } from "lucide-react";
+import { Layers, Lock, Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { listQr, listTags, listFolders, listCampaigns, toPublicQr } from "@qr/qr-core";
+import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -52,12 +53,14 @@ export default async function QrListPage({
     dateTo: scanTo && !Number.isNaN(scanTo.valueOf()) ? scanTo : undefined,
   });
 
-  const [campaignsResult, tags, folders] = await Promise.all([
+  const [campaignsResult, tags, folders, tier] = await Promise.all([
     listCampaigns(getDb(), id, { limit: 100 }),
     listTags(getDb(), id),
     listFolders(getDb(), id),
+    workspaceAccountTier(getDb(), id),
   ]);
   const { campaigns } = campaignsResult;
+  const canBulk = hasFeature(getLimits(tier), "bulk_create");
 
   return (
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
@@ -70,10 +73,14 @@ export default async function QrListPage({
           <div className="flex items-center gap-2">
             <CreateFolderButton workspaceId={id} />
             <Link
-              href={`/workspaces/${id}/qr/bulk`}
-              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+              href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
+              title={canBulk ? undefined : "Nâng lên Pro để tạo hàng loạt"}
+              className={cn(
+                buttonVariants({ size: "sm", variant: "outline" }),
+                !canBulk && "opacity-60",
+              )}
             >
-              <Layers className="h-4 w-4" />
+              {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
               Tạo hàng loạt
             </Link>
             <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>

@@ -1,6 +1,13 @@
-import { and, eq, ne, gte, lt, count, desc, sql } from "drizzle-orm";
+import { and, eq, gte, lt, count, desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getLimits, type Tier } from "@qr/billing-core";
+import {
+  accountQrCounts,
+  accountScanCount,
+  getLimits,
+  ownerOfWorkspace,
+  periodOf,
+  type Tier,
+} from "@qr/billing-core";
 import { periodToDates, type ReportPeriod } from "@/lib/report-export";
 
 const DAY_MS = 86400_000;
@@ -22,7 +29,10 @@ export interface DashboardData {
   scansYesterday: number;
   /** 1 phần tử / ngày trong khoảng đang chọn; `date` = YYYY-MM-DD (UTC). */
   daily: { date: string; value: number }[];
+  /** Hạn mức tính theo tài khoản (cộng mọi workspace cùng chủ sở hữu). */
   quota: {
+    qrUsed: number;
+    qrLimit: number;
     dynamicUsed: number;
     dynamicLimit: number;
     scansThisMonth: number;
@@ -74,21 +84,24 @@ export async function getDashboardData(
     return r?.c ?? 0;
   };
 
-  const [totalQr, newThisMonth, activeQr, pausedQr, dynamicUsed] = await Promise.all([
+  const [totalQr, newThisMonth, activeQr, pausedQr] = await Promise.all([
     qrCountWhere(),
     qrCountWhere(gte(schema.qrCodes.createdAt, monthStart)),
     qrCountWhere(eq(schema.qrCodes.status, "active")),
     qrCountWhere(eq(schema.qrCodes.status, "paused")),
-    qrCountWhere(eq(schema.qrCodes.type, "dynamic"), ne(schema.qrCodes.status, "archived")),
   ]);
 
-  const [scansInRange, scansPreviousRange, scansToday, scansYesterday, scansThisMonth] = await Promise.all([
+  const [scansInRange, scansPreviousRange, scansToday, scansYesterday] = await Promise.all([
     scanCount(range.from, range.to),
     previousRange ? scanCount(previousRange.from, previousRange.to) : Promise.resolve(null),
     scanCount(today, tomorrow),
     scanCount(yesterday, today),
-    scanCount(monthStart),
   ]);
+
+  // Quota theo TÀI KHOẢN, không theo workspace.
+  const ownerId = await ownerOfWorkspace(db, workspaceId);
+  const accountQr = ownerId ? await accountQrCounts(db, ownerId) : { total: 0, dynamic: 0 };
+  const scansThisMonth = ownerId ? await accountScanCount(db, ownerId, periodOf(now)) : 0;
 
   const dailyConds = [
     eq(schema.qrCodes.workspaceId, workspaceId),
@@ -152,7 +165,9 @@ export async function getDashboardData(
     scansYesterday,
     daily,
     quota: {
-      dynamicUsed,
+      qrUsed: accountQr.total,
+      qrLimit: limits.qrLimit,
+      dynamicUsed: accountQr.dynamic,
       dynamicLimit: limits.dynamicQrLimit,
       scansThisMonth,
       scanQuota: limits.scanQuotaMonthly,

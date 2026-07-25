@@ -2,7 +2,17 @@ import { randomUUID } from "node:crypto";
 import { eq, and, ne, count, ilike, gte, lt, isNull, asc, desc, sql, getTableColumns } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { getLimits, canCreateDynamicQr, type Tier } from "@qr/billing-core";
+import {
+  accountQrCounts,
+  accountTier,
+  allowsContentType,
+  canCreateDynamicQr,
+  canCreateQr,
+  getLimits,
+  ownerOfWorkspace,
+  type PlanLimits,
+  type Tier,
+} from "@qr/billing-core";
 import { encodeContent, isHostedContentType, type ContentFields } from "./content.ts";
 import { ensureUniqueSlug } from "./slug.ts";
 import { hashQrPassword } from "./password.ts";
@@ -20,9 +30,21 @@ export function toPublicQr(qr: QrRow & { scanCount?: number }): PublicQr {
 }
 
 export class QuotaExceededError extends Error {
-  constructor(public limit: number) {
-    super(`vượt giới hạn Dynamic QR của gói (${limit})`);
+  constructor(public limit: number, public resource: "qr" | "dynamic_qr" = "dynamic_qr") {
+    super(
+      resource === "qr"
+        ? `vượt giới hạn số mã QR của gói (${limit})`
+        : `vượt giới hạn Dynamic QR của gói (${limit})`,
+    );
     this.name = "QuotaExceededError";
+  }
+}
+
+// Loại nội dung QR không nằm trong gói hiện tại (Free chỉ có url / pdf / links).
+export class ContentTypeNotAvailableError extends Error {
+  constructor(public contentType: string, public tier: Tier) {
+    super(`loại mã QR "${contentType}" không có trong gói ${tier}`);
+    this.name = "ContentTypeNotAvailableError";
   }
 }
 export class QrNotFoundError extends Error {
@@ -32,38 +54,56 @@ export class QrNotFoundError extends Error {
   }
 }
 
-async function workspaceTier(db: Db, workspaceId: string): Promise<Tier> {
-  const [sub] = await db
-    .select({ tier: schema.subscriptions.planTier })
-    .from(schema.subscriptions)
-    .where(eq(schema.subscriptions.workspaceId, workspaceId))
-    .limit(1);
-  return (sub?.tier as Tier) ?? "free";
+// Hạn mức tính theo TÀI KHOẢN (chủ workspace), cộng dồn mọi workspace user đó sở hữu.
+interface AccountQrQuota {
+  tier: Tier;
+  limits: PlanLimits;
+  qrTotal: number;
+  dynamicQr: number;
 }
 
-// Đếm Dynamic QR đang "sống" (không archived) — dùng cho quota (Free=3, ...).
-async function liveDynamicCount(db: Db, workspaceId: string): Promise<number> {
-  const [r] = await db
-    .select({ c: count() })
-    .from(schema.qrCodes)
-    .where(
-      and(
-        eq(schema.qrCodes.workspaceId, workspaceId),
-        eq(schema.qrCodes.type, "dynamic"),
-        ne(schema.qrCodes.status, "archived"),
-      ),
-    );
-  return r?.c ?? 0;
+async function accountQrQuota(db: Db, workspaceId: string): Promise<AccountQrQuota> {
+  const ownerId = await ownerOfWorkspace(db, workspaceId);
+  if (!ownerId) return { tier: "free", limits: getLimits("free"), qrTotal: 0, dynamicQr: 0 };
+  const tier = await accountTier(db, ownerId);
+  const counts = await accountQrCounts(db, ownerId);
+  return { tier, limits: getLimits(tier), qrTotal: counts.total, dynamicQr: counts.dynamic };
 }
 
-// Quota Dynamic QR hiện tại của workspace (dùng cho check upfront khi tạo hàng loạt).
+// Ném lỗi nếu tạo thêm QR sẽ vượt hạn mức tổng / hạn mức QR động.
+function assertQrQuota(q: AccountQrQuota, kind: "static" | "dynamic"): void {
+  if (!canCreateQr(q.qrTotal, q.limits)) {
+    throw new QuotaExceededError(q.limits.qrLimit, "qr");
+  }
+  if (kind === "dynamic" && !canCreateDynamicQr({ dynamicQrCount: q.dynamicQr, scanCount: 0 }, q.limits)) {
+    throw new QuotaExceededError(q.limits.dynamicQrLimit, "dynamic_qr");
+  }
+}
+
+function assertContentType(q: AccountQrQuota, contentType: string | undefined): void {
+  if (!contentType) return;
+  if (!allowsContentType(contentType, q.limits)) {
+    throw new ContentTypeNotAvailableError(contentType, q.tier);
+  }
+}
+
+// Quota Dynamic QR hiện tại của tài khoản (dùng cho check upfront khi tạo hàng loạt).
 // limit < 0 = không giới hạn.
 export async function getDynamicQuota(
   db: Db,
   workspaceId: string,
 ): Promise<{ used: number; limit: number }> {
-  const limits = getLimits(await workspaceTier(db, workspaceId));
-  return { used: await liveDynamicCount(db, workspaceId), limit: limits.dynamicQrLimit };
+  const q = await accountQrQuota(db, workspaceId);
+  return { used: q.dynamicQr, limit: q.limits.dynamicQrLimit };
+}
+
+// Quota tổng số QR (tĩnh + động) của tài khoản.
+export async function getQrQuota(
+  db: Db,
+  workspaceId: string,
+): Promise<{ used: number; limit: number }> {
+  const q = await accountQrQuota(db, workspaceId);
+  return { used: q.qrTotal, limit: q.limits.qrLimit };
 }
 
 export interface CreateStaticInput {
@@ -79,6 +119,9 @@ export interface CreateStaticInput {
 
 // Static QR: encode nội dung cố định, status=draft, không slug.
 export async function createStatic(db: Db, input: CreateStaticInput): Promise<QrRow> {
+  const quota = await accountQrQuota(db, input.workspaceId);
+  assertContentType(quota, input.contentType);
+  assertQrQuota(quota, "static");
   encodeContent(input.contentType, input.content); // validate (throw nếu sai)
   const [qr] = await db
     .insert(schema.qrCodes)
@@ -121,13 +164,11 @@ export async function createDynamic(
   cache: CacheSync,
   input: CreateDynamicInput,
 ): Promise<QrRow> {
-  const limits = getLimits(await workspaceTier(db, input.workspaceId));
+  assertContentType(await accountQrQuota(db, input.workspaceId), input.contentType);
 
   return db.transaction(async (tx) => {
-    const dynamicQrCount = await liveDynamicCount(tx as unknown as Db, input.workspaceId);
-    if (!canCreateDynamicQr({ dynamicQrCount, scanCount: 0 }, limits)) {
-      throw new QuotaExceededError(limits.dynamicQrLimit);
-    }
+    // Đếm lại trong transaction để tránh race khi tạo song song.
+    assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId), "dynamic");
     const slug = await ensureUniqueSlug(tx as unknown as Db);
     const pw = input.password ? hashQrPassword(input.password) : null;
 

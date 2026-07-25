@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@qr/db";
 import { getMembership } from "@qr/workspace";
+import { getLimits, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getWorkspaceAnalytics } from "@/lib/analytics";
 import dynamicImport from "next/dynamic";
@@ -33,13 +34,24 @@ export default async function AnalyticsPage({
         ? sp.qr
         : undefined;
 
+  const limits = getLimits(await workspaceAccountTier(getDb(), id));
+  const advanced = limits.features.analytics_advanced;
+
   const data = await getWorkspaceAnalytics(id, qrFilter);
+  // Gói không có analytics nâng cao: không gửi dữ liệu địa lý / realtime xuống client.
+  if (!advanced) {
+    data.byCountry = [];
+    data.byCity = [];
+    data.recent = [];
+  }
 
   return (
     <AnalyticsView
       workspaceId={id}
       data={data}
       activeQrIds={qrFilter ?? []}
+      advancedAnalytics={advanced}
+      canExportReport={limits.features.report_export}
     />
   );
 }

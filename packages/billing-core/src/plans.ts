@@ -2,22 +2,153 @@
 export type Tier = "free" | "pro" | "business" | "enterprise";
 export type BillingCycle = "monthly" | "yearly";
 
+// Khoảng ngày cho dashboard/analytics — khớp DashboardHeader periods.
+export type AnalyticsPeriod = "1" | "7" | "30" | "all" | "custom";
+
+// "all" = mọi giá trị đều được phép (khỏi liệt kê từng cái).
+export type Allowlist<T extends string> = readonly T[] | "all";
+
+export interface PlanFeatures {
+  bulk_create: boolean;
+  custom_domain: boolean;
+  white_label: boolean;
+  integrations: boolean;
+  analytics_advanced: boolean; // realtime + quốc gia/thành phố + bản đồ
+  report_export: boolean;
+}
+
 export interface PlanLimits {
-  priceMonthly: number; // đồng
-  priceYearly: number; // đồng (= 10 tháng)
-  dynamicQrLimit: number;
+  name: string;
+  blurb: string;
+  cta: string;
+  popular?: boolean;
+  comingSoon?: boolean;
+  priceMonthly: number; // đồng, trả theo tháng
+  priceYearlyMonthly: number; // đồng/tháng khi trả cả năm (dùng để hiển thị)
+  priceYearly: number; // đồng, trả một lần cho 12 tháng
+  maxWorkspaces: number;
+  qrLimit: number; // tổng QR (tĩnh + động)
+  dynamicQrLimit: number; // 0 = không tạo được QR động
+  maxCampaigns: number;
   scanQuotaMonthly: number;
   teamSeats: number;
-  features: Record<string, boolean>;
+  qrContentTypes: Allowlist<string>;
+  exportFormats: Allowlist<string>;
+  exportMaxSize: number; // px; -1 = mọi size
+  analyticsPeriods: Allowlist<AnalyticsPeriod>;
+  features: PlanFeatures;
 }
+
+const NO_FEATURES: PlanFeatures = {
+  bulk_create: false,
+  custom_domain: false,
+  white_label: false,
+  integrations: false,
+  analytics_advanced: false,
+  report_export: false,
+};
 
 // Enterprise = custom; -1 nghĩa "không giới hạn / theo hợp đồng".
 export const PLANS: Record<Tier, PlanLimits> = {
-  free: { priceMonthly: 0, priceYearly: 0, dynamicQrLimit: 3, scanQuotaMonthly: 1_000, teamSeats: 1, features: {} },
-  pro: { priceMonthly: 199_000, priceYearly: 1_990_000, dynamicQrLimit: 50, scanQuotaMonthly: 50_000, teamSeats: 1, features: {} },
-  business: { priceMonthly: 599_000, priceYearly: 5_990_000, dynamicQrLimit: 500, scanQuotaMonthly: 500_000, teamSeats: 10, features: { custom_domain: true, white_label: true, integrations: true } },
-  enterprise: { priceMonthly: -1, priceYearly: -1, dynamicQrLimit: -1, scanQuotaMonthly: -1, teamSeats: -1, features: { custom_domain: true, white_label: true, integrations: true } },
+  free: {
+    name: "Free",
+    blurb: "Đủ để thử một chiến dịch nhỏ.",
+    cta: "Bắt đầu miễn phí",
+    priceMonthly: 0,
+    priceYearlyMonthly: 0,
+    priceYearly: 0,
+    maxWorkspaces: 1,
+    qrLimit: 3,
+    dynamicQrLimit: 0,
+    maxCampaigns: 1,
+    scanQuotaMonthly: 1_000,
+    teamSeats: 1,
+    qrContentTypes: ["url", "pdf", "links"],
+    exportFormats: ["png", "jpeg"],
+    exportMaxSize: 512,
+    analyticsPeriods: ["7"],
+    features: { ...NO_FEATURES },
+  },
+  pro: {
+    name: "Pro",
+    blurb: "Cho người làm marketing một mình.",
+    cta: "Dùng thử Pro",
+    popular: true,
+    priceMonthly: 199_000,
+    priceYearlyMonthly: 159_000,
+    priceYearly: 159_000 * 12,
+    maxWorkspaces: 5,
+    qrLimit: 50,
+    dynamicQrLimit: 50,
+    maxCampaigns: 5,
+    scanQuotaMonthly: 100_000,
+    teamSeats: 5,
+    qrContentTypes: "all",
+    exportFormats: "all",
+    exportMaxSize: -1,
+    analyticsPeriods: "all",
+    features: { ...NO_FEATURES, bulk_create: true, analytics_advanced: true, report_export: true },
+  },
+  business: {
+    name: "Business",
+    blurb: "Cho đội có nhiều khách hàng.",
+    cta: "Chọn Business",
+    priceMonthly: 299_000,
+    priceYearlyMonthly: 239_000,
+    priceYearly: 239_000 * 12,
+    maxWorkspaces: 10,
+    qrLimit: -1,
+    dynamicQrLimit: -1,
+    maxCampaigns: 20,
+    scanQuotaMonthly: -1,
+    teamSeats: 20,
+    qrContentTypes: "all",
+    exportFormats: "all",
+    exportMaxSize: -1,
+    analyticsPeriods: "all",
+    features: { ...NO_FEATURES, bulk_create: true, analytics_advanced: true, report_export: true },
+  },
+  enterprise: {
+    name: "Enterprise",
+    blurb: "SLA, SSO và triển khai riêng.",
+    cta: "Liên hệ kinh doanh",
+    comingSoon: true,
+    priceMonthly: -1,
+    priceYearlyMonthly: -1,
+    priceYearly: -1,
+    maxWorkspaces: -1,
+    qrLimit: -1,
+    dynamicQrLimit: -1,
+    maxCampaigns: -1,
+    scanQuotaMonthly: -1,
+    teamSeats: -1,
+    qrContentTypes: "all",
+    exportFormats: "all",
+    exportMaxSize: -1,
+    analyticsPeriods: "all",
+    features: {
+      bulk_create: true,
+      custom_domain: true,
+      white_label: true,
+      integrations: true,
+      analytics_advanced: true,
+      report_export: true,
+    },
+  },
 };
+
+export const TIERS = Object.keys(PLANS) as Tier[];
+
+// Thứ tự nâng gói — dùng để so sánh tier (accountTier lấy max, UI phân biệt nâng/hạ).
+const TIER_RANK: Record<Tier, number> = { free: 0, pro: 1, business: 2, enterprise: 3 };
+
+export function tierRank(tier: Tier): number {
+  return TIER_RANK[tier];
+}
+
+export function isTier(v: unknown): v is Tier {
+  return typeof v === "string" && v in PLANS;
+}
 
 export function getLimits(tier: Tier): PlanLimits {
   return PLANS[tier];
@@ -26,6 +157,27 @@ export function getLimits(tier: Tier): PlanLimits {
 export function priceFor(tier: Tier, cycle: BillingCycle): number {
   const p = PLANS[tier];
   return cycle === "yearly" ? p.priceYearly : p.priceMonthly;
+}
+
+// % tiết kiệm khi trả năm thay vì trả tháng (làm tròn, 0 nếu không áp dụng).
+export function yearlyDiscountPercent(tier: Tier): number {
+  const p = PLANS[tier];
+  if (p.priceMonthly <= 0 || p.priceYearlyMonthly < 0) return 0;
+  return Math.round((1 - p.priceYearlyMonthly / p.priceMonthly) * 100);
+}
+
+// Tier thấp nhất mở khoá được một feature — dùng cho copy "Nâng lên {tier} để dùng".
+export function minTierWithFeature(feature: keyof PlanFeatures): Tier | null {
+  return TIERS.find((t) => PLANS[t].features[feature]) ?? null;
+}
+
+// Tier thấp nhất cho phép một loại nội dung QR.
+export function minTierWithContentType(type: string): Tier | null {
+  return TIERS.find((t) => allowsValue(PLANS[t].qrContentTypes, type)) ?? null;
+}
+
+export function allowsValue<T extends string>(list: Allowlist<T>, value: T): boolean {
+  return list === "all" || list.includes(value);
 }
 
 // Proration (docs/04_decisions §2): áp ngay + theo ngày.

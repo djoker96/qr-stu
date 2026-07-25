@@ -44,11 +44,11 @@ let bob: string;
 let bobEmail: string;
 let wsId: string;
 
-async function setSeats(tier: "free" | "pro", seats: number) {
-  await db
-    .insert(schema.plans)
-    .values({ tier, dynamicQrLimit: 999, scanQuotaMonthly: 999999, teamSeats: seats })
-    .onConflictDoUpdate({ target: schema.plans.tier, set: { teamSeats: seats } });
+// Ghế đọc từ PLANS theo tier của tài khoản chủ workspace (free=1, pro=5, business=20).
+// Bảng `plans` trong DB không còn reader nào nên không cần seed.
+async function setTier(tier: "free" | "pro" | "business") {
+  await db.delete(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, wsId));
+  await db.insert(schema.subscriptions).values({ workspaceId: wsId, planTier: tier });
 }
 
 beforeEach(async () => {
@@ -61,7 +61,7 @@ beforeEach(async () => {
   bob = u2!.id;
   const ws = await createWorkspace(db, "Acme", owner);
   wsId = ws.id;
-  await setSeats("free", 5); // ghế rộng cho test cơ bản
+  await setTier("pro"); // 5 ghế — rộng cho test cơ bản
 });
 afterAll(async () => {
   await sql.end();
@@ -116,17 +116,29 @@ d("invite + accept (Task 5)", () => {
     expect((await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail)).status).toBe("expired");
   });
 
-  test("seat-limit chặn invite khi đầy", async () => {
-    await setSeats("free", 1); // chỉ owner đã chiếm 1 ghế
+  test("seat-limit chặn invite khi đầy (Free = 1 ghế, owner đã chiếm)", async () => {
+    await setTier("free");
     const email = new SpyInviteEmail();
     expect(inviteMember(db, wsId, owner, bobEmail, "editor", { email })).rejects.toThrow(SeatLimitError);
   });
 
-  test("revokeInvite giải phóng ghế pending", async () => {
-    await setSeats("free", 2);
+  test("Business = 20 ghế, không cần seed bảng plans", async () => {
+    await setTier("business");
     const email = new SpyInviteEmail();
+    for (let i = 0; i < 19; i++) {
+      await inviteMember(db, wsId, owner, `m${i}@x.vn`, "editor", { email });
+    }
+    // owner(1) + 19 pending = 20 = limit → lời mời thứ 20 bị chặn
+    expect(inviteMember(db, wsId, owner, "over@x.vn", "editor", { email })).rejects.toThrow(SeatLimitError);
+  });
+
+  test("revokeInvite giải phóng ghế pending", async () => {
+    const email = new SpyInviteEmail();
+    // Pro = 5 ghế: owner(1) + 4 pending = 5 → lời mời tiếp theo bị chặn
     const { inviteId } = await inviteMember(db, wsId, owner, bobEmail, "editor", { email });
-    // ghế: owner(1) + pending(1) = 2 = limit → invite thứ 2 chặn
+    for (const e of ["a@x.vn", "b@x.vn", "d@x.vn"]) {
+      await inviteMember(db, wsId, owner, e, "editor", { email });
+    }
     expect(inviteMember(db, wsId, owner, "c@x.vn", "editor", { email })).rejects.toThrow(SeatLimitError);
     await revokeInvite(db, inviteId);
     await expect(inviteMember(db, wsId, owner, "c@x.vn", "editor", { email })).resolves.toBeDefined();

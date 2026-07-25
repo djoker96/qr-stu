@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@qr/db": "workspace:*",
-    "@qr/auth": "workspace:*"
+    "@qr/auth": "workspace:*",
+    "@qr/billing-core": "workspace:*"
   },
   "devDependencies": {
     "drizzle-orm": "^0.45.2",

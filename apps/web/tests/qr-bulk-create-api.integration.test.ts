@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
@@ -49,6 +50,10 @@ beforeEach(async () => {
     .values({ workspaceId: workspace!.id, userId: user!.id, role: "owner" });
   sessionToken = (await createSession(db, user!.id)).token;
   workspaceId = workspace!.id;
+  // Tạo hàng loạt chỉ có từ gói Pro.
+  await db
+    .insert(schema.subscriptions)
+    .values({ workspaceId: workspace!.id, planTier: "pro", status: "active" });
 });
 
 afterAll(async () => {
@@ -96,19 +101,45 @@ d("QR bulk-create HTTP API", () => {
     expect(list.items).toHaveLength(3);
   });
 
-  test("chặn cả batch khi vượt quota gói (free = 3)", async () => {
+  test("chặn cả batch khi vượt quota gói (Pro = 50 mã QR)", async () => {
+    // Lấp sẵn 47 mã bằng insert trực tiếp, batch 5 dòng sẽ vượt 50.
+    await db.insert(schema.qrCodes).values(
+      Array.from({ length: 47 }, (_, i) => ({
+        workspaceId,
+        type: "dynamic" as const,
+        status: "active" as const,
+        name: `seed${i}`,
+        slug: `seed-${i}`,
+      })),
+    );
+
     const res = await call({
       rows: Array.from({ length: 5 }, (_, i) => ({ url: `https://example.com/${i}` })),
     });
     expect(res.status).toBe(402);
-    expect(await res.json()).toMatchObject({ error: "QuotaExceededError", limit: 3 });
+    expect(await res.json()).toMatchObject({ error: "QuotaExceededError", limit: 50 });
 
-    const list = (await (
-      await GET(new Request(`http://localhost/api/workspaces/${workspaceId}/qr`), {
-        params: Promise.resolve({ id: workspaceId }),
-      })
-    ).json()) as { items: unknown[] };
-    expect(list.items).toHaveLength(0);
+    // Không tạo dở dang: vẫn đúng 47 mã.
+    const rows = await db
+      .select({ id: schema.qrCodes.id })
+      .from(schema.qrCodes)
+      .where(eq(schema.qrCodes.workspaceId, workspaceId));
+    expect(rows).toHaveLength(47);
+  });
+
+  test("gói Free không dùng được Tạo hàng loạt → 402", async () => {
+    await db
+      .update(schema.subscriptions)
+      .set({ planTier: "free" })
+      .where(eq(schema.subscriptions.workspaceId, workspaceId));
+
+    const res = await call({ rows: [{ url: "https://example.com/a" }] });
+    expect(res.status).toBe(402);
+    expect(await res.json()).toMatchObject({
+      error: "plan_feature_required",
+      feature: "bulk_create",
+      requiredTier: "pro",
+    });
   });
 
   test("một dòng lỗi không chặn các dòng còn lại", async () => {

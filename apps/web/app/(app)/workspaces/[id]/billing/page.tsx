@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { getLimits, PLANS, type Tier } from "@qr/billing-core";
+import { accountUsage, getLimits } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
+import { planForWorkspace } from "@/lib/plan-guard.ts";
+import { PLANS, TIER_LIST, planPricing, type Tier } from "@/lib/plan-copy.ts";
 import dynamicImport from "next/dynamic";
 
 const BillingPanel = dynamicImport(() => import("./billing-panel.tsx"), {
@@ -33,7 +35,7 @@ export default async function BillingPage({
   const now = new Date();
   const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-  const [sub, usage, qrCounts, memberCount, recentSessions, invoiceRows] =
+  const [sub, recentSessions, invoiceRows] =
     await Promise.all([
       db
         .select({
@@ -45,36 +47,6 @@ export default async function BillingPage({
         .from(schema.subscriptions)
         .where(eq(schema.subscriptions.workspaceId, id))
         .limit(1),
-
-      db
-        .select({
-          dynamicQrCount: schema.usageCounters.dynamicQrCount,
-          scanCount: schema.usageCounters.scanCount,
-        })
-        .from(schema.usageCounters)
-        .where(
-          and(
-            eq(schema.usageCounters.workspaceId, id),
-            eq(schema.usageCounters.period, period),
-          ),
-        )
-        .limit(1),
-
-      db
-        .select({ type: schema.qrCodes.type, cnt: count() })
-        .from(schema.qrCodes)
-        .where(
-          and(
-            eq(schema.qrCodes.workspaceId, id),
-            ne(schema.qrCodes.status, "archived"),
-          ),
-        )
-        .groupBy(schema.qrCodes.type),
-
-      db
-        .select({ cnt: count() })
-        .from(schema.workspaceMembers)
-        .where(eq(schema.workspaceMembers.workspaceId, id)),
 
       db
         .select({ billingCycle: schema.paymentSessions.billingCycle })
@@ -106,57 +78,32 @@ export default async function BillingPage({
         .limit(10),
     ]);
 
-  const tier = (sub[0]?.tier ?? "free") as Tier;
+  // Gói (và mọi hạn mức) tính theo TÀI KHOẢN chủ workspace, không theo từng workspace.
+  const { tier, ownerId } = await planForWorkspace(id);
   const limits = getLimits(tier);
+  const usage = ownerId
+    ? await accountUsage(db, ownerId, period)
+    : { workspaces: 0, qrTotal: 0, dynamicQr: 0, campaigns: 0, scans: 0, seats: 1 };
 
-  // Tổng QR limit theo gói (dùng cho hiển thị thanh usage, không phải enforce)
-  const qrLimitByTier: Record<Tier, number> = {
-    free: 10,
-    pro: 100,
-    business: 1000,
-    enterprise: -1,
-  };
-  const qrLimit = qrLimitByTier[tier];
   const billingCycle = (recentSessions[0]?.billingCycle ?? "monthly") as
     | "monthly"
     | "yearly";
 
-  const totalQr = qrCounts.reduce((a, r) => a + r.cnt, 0);
-  const dynamicQrUsed = qrCounts.find((r) => r.type === "dynamic")?.cnt ?? 0;
-  const scanUsed = usage[0]?.scanCount ?? 0;
-  const seatsUsed = memberCount[0]?.cnt ?? 1;
-
-  const planPrices: Record<Tier, { monthly: string; yearly: string; monthlyEquivYearly: string }> =
-    {
-      free: { monthly: "0đ", yearly: "0đ", monthlyEquivYearly: "0đ" },
-      pro: {
-        monthly: fmtVnd(PLANS.pro.priceMonthly),
-        yearly: fmtVnd(PLANS.pro.priceYearly),
-        monthlyEquivYearly: fmtVnd(Math.round(PLANS.pro.priceYearly / 12)),
-      },
-      business: {
-        monthly: fmtVnd(PLANS.business.priceMonthly),
-        yearly: fmtVnd(PLANS.business.priceYearly),
-        monthlyEquivYearly: fmtVnd(Math.round(PLANS.business.priceYearly / 12)),
-      },
-      enterprise: { monthly: "Liên hệ", yearly: "Liên hệ", monthlyEquivYearly: "Liên hệ" },
-    };
+  const planPrices = Object.fromEntries(
+    TIER_LIST.map((t) => {
+      const p = planPricing(t);
+      return [t, { monthly: p.monthly, yearly: p.yearlyTotal, monthlyEquivYearly: p.yearlyMonthly }];
+    }),
+  ) as Record<Tier, { monthly: string; yearly: string; monthlyEquivYearly: string }>;
 
   const currentPrice =
-    tier === "enterprise"
+    limits.priceMonthly < 0
       ? "Liên hệ"
-      : tier === "free"
+      : limits.priceMonthly === 0
         ? "0đ"
         : billingCycle === "yearly"
           ? `${planPrices[tier].monthlyEquivYearly} / tháng (trả theo năm)`
           : `${planPrices[tier].monthly} / tháng`;
-
-  const TIER_NAMES: Record<Tier, string> = {
-    free: "Free",
-    pro: "Pro",
-    business: "Business",
-    enterprise: "Enterprise",
-  };
 
   const invoices = invoiceRows.map((r) => ({
     id: r.id,
@@ -164,7 +111,7 @@ export default async function BillingPage({
     amount: fmtVnd(r.amount),
     issuedAt: r.issuedAt,
     gateway: r.gateway,
-    planName: r.planTier ? TIER_NAMES[r.planTier as Tier] : "—",
+    planName: r.planTier ? PLANS[r.planTier as Tier].name : "—",
     paid: r.payStatus === "success",
   }));
 
@@ -173,21 +120,25 @@ export default async function BillingPage({
       <BillingPanel
         workspaceId={id}
         tier={tier}
-        planName={TIER_NAMES[tier]}
+        planName={PLANS[tier].name}
         billingCycle={billingCycle}
         currentPrice={currentPrice}
         renewsAt={sub[0]?.currentPeriodEnd ?? null}
         cancelAtPeriodEnd={sub[0]?.cancelAtPeriodEnd ?? false}
         subStatus={sub[0]?.status ?? "active"}
         usage={{
-          qrTotal: totalQr,
-          qrLimit,
-          dynamicQr: dynamicQrUsed,
+          qrTotal: usage.qrTotal,
+          qrLimit: limits.qrLimit,
+          dynamicQr: usage.dynamicQr,
           dynamicQrLimit: limits.dynamicQrLimit,
-          scans: scanUsed,
+          scans: usage.scans,
           scansLimit: limits.scanQuotaMonthly,
-          seats: seatsUsed,
+          seats: usage.seats,
           seatsLimit: limits.teamSeats,
+          workspaces: usage.workspaces,
+          workspacesLimit: limits.maxWorkspaces,
+          campaigns: usage.campaigns,
+          campaignsLimit: limits.maxCampaigns,
         }}
         planPrices={planPrices}
         invoices={invoices}

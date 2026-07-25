@@ -44,11 +44,12 @@ import {
 import type { QrDetailData } from "@/lib/qr-detail";
 import { QrCodeRenderer } from "@/components/qr-code-renderer";
 import {
+  allowedDownloadFormats,
+  allowedDownloadSizes,
   downloadStyledQr,
-  QR_DOWNLOAD_FORMATS,
-  QR_DOWNLOAD_SIZES,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
+import type { Tier } from "@/lib/plan-copy";
 
 /* ─── helpers ─── */
 function fmt(n: number) {
@@ -115,14 +116,19 @@ export function DownloadRow({
   design,
   logoUrl,
   name,
+  tier,
 }: {
   data: string;
   design: Record<string, unknown>;
   logoUrl?: string;
   name: string;
+  tier: Tier;
 }) {
+  const formats = allowedDownloadFormats(tier);
+  const sizes = allowedDownloadSizes(tier);
   const [loading, setLoading] = useState<QrDownloadFormat | null>(null);
-  const [size, setSize] = useState<number>(1024);
+  // Mặc định 1024, nhưng gói giới hạn size thì lấy size lớn nhất còn được phép.
+  const [size, setSize] = useState<number>(sizes.includes(1024) ? 1024 : (sizes.at(-1) ?? 512));
 
   async function download(format: QrDownloadFormat) {
     setLoading(format);
@@ -140,7 +146,7 @@ export function DownloadRow({
         Kích thước
       </p>
       <div className="grid grid-cols-2 gap-2">
-        {QR_DOWNLOAD_SIZES.map((downloadSize) => (
+        {sizes.map((downloadSize) => (
           <button
             key={downloadSize}
             type="button"
@@ -161,7 +167,7 @@ export function DownloadRow({
         Định dạng
       </p>
       <div className="grid grid-cols-3 gap-2">
-        {QR_DOWNLOAD_FORMATS.map((format) => (
+        {formats.map((format) => (
           <button
             key={format.value}
             type="button"
@@ -798,10 +804,12 @@ export default function QrDetailView({
   data,
   workspaceId,
   canWrite,
+  tier,
 }: {
   data: QrDetailData;
   workspaceId: string;
   canWrite: boolean;
+  tier: Tier;
 }) {
   const { qr, qrData, currentDestination, stats, daily30, breakdown, recentScans } = data;
   const [tab, setTab] = useState<"ana" | "detail" | "rules" | "log">("ana");
@@ -940,7 +948,7 @@ export default function QrDetailView({
                 size={300}
                 className="mb-4 max-w-[220px]"
               />
-              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} />
+              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} tier={tier} />
               {isDynamic && <ShortLink url={qrData} />}
               <DangerZone
                 qrId={qr.id}

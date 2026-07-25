@@ -11,6 +11,8 @@ export function qrErrorStatus(e: unknown): { status: number; error: string } | n
     case "QrNotFoundError":
       return { status: 404, error: e.name };
     case "QuotaExceededError":
+    case "ContentTypeNotAvailableError":
+    case "PlanFeatureError":
       return { status: 402, error: e.name }; // Payment Required — nâng gói
     case "ContentValidationError":
     case "UnsupportedContentTypeError":

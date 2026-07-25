@@ -4,6 +4,7 @@ import { getWorkspaceBranding, updateBranding } from "@qr/qr-core";
 import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
+import { featureGate } from "@/lib/plan-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -37,6 +38,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     logoUrl?: string | null;
     whiteLabelEnabled?: boolean;
   };
+
+  const denied = await featureGate(id, "white_label");
+  if (denied) return denied;
 
   const db = getDb();
   const brand = await updateBranding(db, id, body);

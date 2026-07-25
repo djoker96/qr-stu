@@ -33,13 +33,14 @@ describe("subscription state machine", () => {
 describe("plans", () => {
   test("free tier limits", () => {
     const f = getLimits("free");
-    expect(f.dynamicQrLimit).toBe(3);
+    expect(f.qrLimit).toBe(3);
+    expect(f.dynamicQrLimit).toBe(0); // Free không tạo được QR động
     expect(f.scanQuotaMonthly).toBe(1_000);
     expect(f.priceMonthly).toBe(0);
   });
 
-  test("yearly price = 10 months", () => {
-    expect(priceFor("pro", "yearly")).toBe(priceFor("pro", "monthly") * 10);
-    expect(priceFor("business", "yearly")).toBe(priceFor("business", "monthly") * 10);
+  test("yearly price = 12 × giá tháng khi trả năm", () => {
+    expect(priceFor("pro", "yearly")).toBe(159_000 * 12);
+    expect(priceFor("business", "yearly")).toBe(239_000 * 12);
   });
 });

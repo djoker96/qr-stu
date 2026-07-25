@@ -144,6 +144,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@qr/auth": "workspace:*",
+        "@qr/billing-core": "workspace:*",
         "@qr/db": "workspace:*",
       },
       "devDependencies": {
