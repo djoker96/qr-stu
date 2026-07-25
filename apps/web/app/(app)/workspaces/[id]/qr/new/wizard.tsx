@@ -1408,6 +1408,8 @@ function PreviewPanel({
               content={scanPreview.content}
               assetUrls={scanPreview.assetUrls}
               design={design}
+              data={data}
+              label={TYPE_LABELS[type]}
             />
           </div>
         )}

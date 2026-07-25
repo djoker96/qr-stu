@@ -1213,3 +1213,43 @@ Bấm một loại QR ngoài gói ở bước 1 chỉ hiện callout "cần gói
 ### Nợ / lưu ý
 - Không có test tự động nào phủ luồng peek (cần e2e chạy tài khoản Free — cùng khoảng trống đã ghi ở entry trước).
 - Rời bước 1 rồi quay lại thì `previewMode` vẫn giữ `"scan"` do peek đặt. Cố ý không khôi phục: user vừa chủ động xem trang đích thì giữ nguyên tab hợp lý hơn là bật lại "Mã QR".
+
+---
+
+## Thiết kế lại khung iframe "Sau khi quét" thành mô phỏng thiết bị thật (2026-07-26)
+
+### Vấn đề
+`QrScanPreview` gọi là "mô phỏng sau khi quét" nhưng vỏ máy chỉ gồm 2 thanh xám (`h-1.5 w-14` và `h-1 w-20`) kẹp một iframe trắng. Ba điểm hỏng:
+- **Không có ngữ cảnh mở nội dung.** Quét QR thật thì hoặc trình duyệt mở lên (url + 8 loại hosted), hoặc hệ điều hành hiện hộp thoại (Wi‑Fi). Khung cũ hiện nội dung trần, user không biết đích thật là gì — lời hứa "mô phỏng" không được trả.
+- **Vỏ máy `bg-zinc-900` cứng + `shadow-xl` đen thuần.** Dark mode vỏ máy chìm vào `--card`, không còn ranh giới thiết bị.
+- **Không có `max-width`.** `w-full` trong `<aside>` khiến "điện thoại" giãn thành hình chữ nhật bè, mất hẳn tỉ lệ thiết bị.
+
+### Thay đổi
+**`components/qr-scan-preview.tsx`** (viết lại):
+- `mx-auto w-full max-w-80` — chốt bề ngang 320px để tỉ lệ luôn ra dáng máy dù sidebar rộng bao nhiêu.
+- Vỏ máy: `bg-[linear-gradient(160deg,…zinc-700→zinc-950)]` + gờ sáng `ring-inset ring-white/12`. **Cố ý giữ tông tối cố định** — đây là vật thể vật lý, không đổi theo theme. Thứ đổi theo theme là ranh giới: `ring-foreground/12` + `shadow-[…color-mix(in oklab,var(--foreground) 45%…)]`, nên dark mode vỏ máy nổi lên như quầng sáng thay vì chìm.
+- Chrome thiết bị (`bg-zinc-100`, **cố định sáng** vì trang được mô phỏng luôn nền sáng): thanh trạng thái giờ + `SignalHigh`/`WifiHigh`/`BatteryFull`, dynamic island ở giữa.
+- Thanh địa chỉ có `Lock` + host thật, dựng từ prop `data` mới (chuỗi mã hoá trong QR) qua `browserAddress()` — chỉ nhận `http:`/`https:`, cắt scheme, `truncate` khi dài.
+- Loại `wifi` **không** hiện thanh địa chỉ mà hiện dòng "Hộp thoại hệ thống, không mở trình duyệt" — quét Wi‑Fi không mở trình duyệt, đây là kiến thức sản phẩm user cần biết.
+- Prop `label` mới: nhãn trợ năng của iframe từ `TYPE_LABELS[type]` thay vì slug thô (`"Mô phỏng sau khi quét - url"` → `"… - Trang web"`).
+- Thêm `referrerPolicy="no-referrer"`. Giữ nguyên `sandbox="allow-same-origin"` và `data-testid="scan-preview-frame"` (e2e bám vào cả hai).
+- Vạch home có **dải riêng** (`bg-zinc-100`) chứ không `absolute` đè lên trang: nội dung mô phỏng cao hơn khung nên vạch nổi cắt ngang chữ ở đáy — screenshot bản đầu thấy nó nằm đúng trên dòng "BẢO MẬT / WPA", trông như lỗi render.
+- Chiều cao iframe `min(52dvh,470px)`, `min-h-80` (cũ: `min(58dvh,540px)`, `min-h-90`) — nhường chỗ cho ~76px chrome mà tổng khung không cao thêm.
+
+**`qr/new/wizard.tsx`**: truyền `data={data}` + `label={TYPE_LABELS[type]}` vào `QrScanPreview` (2 dòng).
+
+**Không đụng** `lib/qr-scan-preview.ts` và `qr-core/hosted-page.ts` — nội dung *bên trong* iframe là trang public thật, sửa nó là đổi sản phẩm chứ không phải đổi khung xem trước.
+
+### Verification
+- ✅ `bun run --filter @qr/web typecheck`: code 0.
+- ✅ `bun test apps/web/lib/qr-scan-preview.test.ts apps/web/lib/svg-upload.test.ts`: 20 pass.
+- ✅ Lint: 0 phát hiện mới (5 lỗi còn lại vẫn là `.ua/.trash-*/tmp/*.cjs` có sẵn).
+- ✅ **Compile Tailwind thật** (postcss + `@tailwindcss/postcss` trên `app/globals.css`) rồi grep từng class mới — `max-w-80`, `h-4.5`, `w-18`, `ring-foreground/12`, `ring-zinc-900/8`, gradient và shadow arbitrary đều sinh ra CSS, không có class chết.
+- ✅ **Screenshot thật bằng Chromium**: SSR component qua `renderToStaticMarkup` với CSS vừa compile, chụp 3 loại (`url`, `wifi`, `links`) × 2 theme. Sáng và tối đều đúng; lượt chụp đầu phát hiện lỗi vạch home đè chữ, đã sửa và chụp lại xác nhận.
+- ⚠️ **Chưa chạy `e2e/qr-wizard.spec.ts`.** Spec `test.skip` trừ khi `DATABASE_URL` trỏ `qr_saas_test`, mà dev server đang chạy (PID 29643, cổng 4000) dùng `qr_saas`; Next từ chối dựng server thứ hai cùng thư mục. **Cố ý không kill server của user.** Chạy được bằng: dừng dev server → `DATABASE_URL=postgres://qr:qr@localhost:5432/qr_saas_test … bunx next dev -p 4100` → `PLAYWRIGHT_BASE_URL=http://localhost:4100 bunx playwright test e2e/qr-wizard.spec.ts`.
+
+### Nợ / lưu ý
+- Selector e2e đã rà bằng mắt và giữ nguyên: `[data-testid="scan-preview-frame"]`, `sandbox="allow-same-origin"`, `frame.locator(".url")` (thuộc doc bên trong, không đụng). Assert "không có scroll ngang ở 390px" chỉ an toàn hơn vì `max-w-80` làm khung **hẹp lại** so với `w-full` cũ.
+- Giờ trên thanh trạng thái là hằng `MOCK_CLOCK = "10:24"`. **Đừng đổi sang giờ thật** — `Date` lúc render sẽ lệch hydration server/client.
+- Chrome thiết bị `aria-hidden` toàn bộ; nội dung thật vẫn nằm trong iframe có `title`. Nếu sau này thêm chữ có nghĩa vào chrome thì phải bỏ `aria-hidden` ở đúng node đó.
+- Loại `url` và các loại hosted khi nội dung ngắn vẫn để lại nhiều khoảng trắng trong khung — đó là do doc bên trong `place-content:center` trên `100vh`, không phải do khung. Muốn sửa phải đụng `lib/qr-scan-preview.ts`, nằm ngoài phạm vi lần này.
