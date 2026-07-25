@@ -1,22 +1,12 @@
 "use client";
 
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import {
-  QrCode,
-  LayoutGrid,
-  Flag,
-  Layers,
-  BarChart3,
-  Users,
-  CreditCard,
-  Settings,
-  ChevronsUpDown,
-  Sparkles,
-  ShieldAlert,
-} from "lucide-react";
+import { QrCode, ChevronsUpDown, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { isNavItemActive, navGroups, type NavItem } from "@/lib/nav";
 
 export interface SidebarProps {
   workspaces: { id: string; name: string; role: string; logoUrl: string | null }[];
@@ -38,44 +28,32 @@ export default function AppSidebar(props: SidebarProps) {
   const planTier = plan.tier;
   const qrUsed = plan.qrUsed;
   const qrLimit = plan.qrLimit;
-  const items = [
-    { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
-    { href: ws ? `/workspaces/${ws}/qr` : "/workspaces", label: "Mã QR", icon: QrCode },
-    { href: ws ? `/workspaces/${ws}/campaigns` : "#", label: "Chiến dịch", icon: Flag },
-    { href: ws ? `/workspaces/${ws}/qr/bulk` : "#", label: "Tạo hàng loạt", icon: Layers },
-    { href: ws ? `/workspaces/${ws}/analytics` : "#", label: "Phân tích", icon: BarChart3 },
-  ];
-  const account = [
-    { href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", icon: Users },
-    { href: ws ? `/workspaces/${ws}/billing` : "#", label: "Thanh toán", icon: CreditCard },
-    { href: ws ? `/workspaces/${ws}/settings` : "/settings", label: "Cài đặt", icon: Settings },
-  ];
+  const groups = navGroups(ws, props.isAdmin);
 
-  const isActive = (href: string, label?: string) => {
-    if (href === "#") return false;
-    if (path === href || path === href + "/") return true;
-    // "Nhóm" chỉ active khi ở đúng trang workspace home, không match sub-page
-    if (label === "Nhóm") return false;
-    return path.startsWith(href + "/");
-  };
   const pct = qrLimit < 0 ? 0 : Math.min(100, Math.round((qrUsed / Math.max(1, qrLimit)) * 100));
   const planName = planTier.charAt(0).toUpperCase() + planTier.slice(1);
 
-  const NavLink = ({ href, label, Icon }: { href: string; label: string; Icon: typeof QrCode }) => (
-    <Link
-      href={href}
-      className={cn(
-        "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-        isActive(href, label) && "bg-accent font-semibold text-accent-foreground",
-      )}
-    >
-      <Icon className={cn("size-4 shrink-0", isActive(href, label) && "text-primary")} />
-      <span className="whitespace-nowrap">{label}</span>
-    </Link>
-  );
+  const NavLink = ({ item }: { item: NavItem }) => {
+    const active = isNavItemActive(path, item);
+    return (
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        title={item.disabled ? "Tạo workspace trước để dùng mục này" : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+          active && "bg-accent font-semibold text-accent-foreground",
+          item.disabled && "opacity-45",
+        )}
+      >
+        <item.icon className={cn("size-4 shrink-0", active && "text-primary")} />
+        <span className="whitespace-nowrap">{item.label}</span>
+      </Link>
+    );
+  };
 
   return (
-    <aside className="sticky top-0 flex h-screen flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-3 max-md:hidden">
+    <aside className="sticky top-0 flex h-dvh flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-3 max-md:hidden">
       <Link href="/dashboard" className="flex items-center gap-2.5 px-2 pb-3.5 pt-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
           <QrCode className="size-4.5" />
@@ -85,16 +63,16 @@ export default function AppSidebar(props: SidebarProps) {
 
       <Link
         href="/workspaces"
-        className="mb-1.5 flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2"
+        className="mb-1.5 flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2 transition-colors hover:border-primary/40"
       >
         {activeWs?.logoUrl ? (
           <img
             src={activeWs.logoUrl}
-            alt=""
+            alt={`Logo workspace ${wsName}`}
             className="size-6.5 shrink-0 rounded-md object-cover"
           />
         ) : (
-          <span className="grid size-6.5 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-xs font-semibold text-primary-foreground">
+          <span className="grid size-6.5 shrink-0 place-items-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
             {(wsName || "W").charAt(0).toUpperCase()}
           </span>
         )}
@@ -105,28 +83,18 @@ export default function AppSidebar(props: SidebarProps) {
         <ChevronsUpDown className="size-3.5 text-muted-foreground" />
       </Link>
 
-      <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">Làm việc</div>
-      <nav className="flex flex-col gap-0.5">
-        {items.map((it) => (
-          <NavLink key={it.label} href={it.href} label={it.label} Icon={it.icon} />
-        ))}
-      </nav>
-
-      <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">Tài khoản</div>
-      <nav className="flex flex-col gap-0.5">
-        {account.map((it) => (
-          <NavLink key={it.label} href={it.href} label={it.label} Icon={it.icon} />
-        ))}
-      </nav>
-
-      {props.isAdmin && (
-        <>
-          <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">System</div>
-          <nav className="flex flex-col gap-0.5">
-            <NavLink href="/admin" label="Admin Panel" Icon={ShieldAlert} />
+      {groups.map((g) => (
+        <Fragment key={g.title}>
+          <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">
+            {g.title}
+          </div>
+          <nav aria-label={g.title} className="flex flex-col gap-0.5">
+            {g.items.map((it) => (
+              <NavLink key={it.label} item={it} />
+            ))}
           </nav>
-        </>
-      )}
+        </Fragment>
+      ))}
 
       <div className="mt-auto rounded-lg border bg-card p-3.5">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
@@ -142,7 +110,7 @@ export default function AppSidebar(props: SidebarProps) {
           <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
         </div>
         <Link
-          href={ws ? `/workspaces/${ws}/billing` : "#"}
+          href={ws ? `/workspaces/${ws}/billing` : "/workspaces"}
           className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
         >
           Nâng cấp

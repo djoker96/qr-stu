@@ -54,7 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = userRecord[0]?.isAdmin ?? false;
 
   return (
-    <div className="grid min-h-screen grid-cols-[256px_1fr] max-md:grid-cols-1">
+    <div className="grid min-h-dvh grid-cols-[256px_1fr] max-md:grid-cols-1">
       <AppSidebar
         workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, role: w.role, logoUrl: w.logoUrl }))}
         planByWs={planByWs}
@@ -65,8 +65,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           userInitial={(user.name ?? user.email).charAt(0).toUpperCase()}
           createHref={workspaces[0] ? `/workspaces/${workspaces[0].id}/qr/new` : "/workspaces"}
           defaultWorkspaceId={workspaces[0]?.id}
+          isAdmin={isAdmin}
         />
-        {children}
+        <main id="content" className="flex min-w-0 flex-1 flex-col">
+          {children}
+        </main>
       </div>
     </div>
   );

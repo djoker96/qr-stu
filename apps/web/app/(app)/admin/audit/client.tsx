@@ -24,18 +24,20 @@ interface Props {
   wsMap: Record<string, { id: string; name: string }>;
 }
 
+// Màu theo ý nghĩa hành động (tạo / sửa / xoá), không phải mỗi action một sắc cầu vồng —
+// token dùng chung nên tự đúng ở cả light lẫn dark.
 const ACTION_COLORS: Record<string, string> = {
-  "qr:create": "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
-  "qr:update": "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
-  "qr:delete": "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
-  "member:invite": "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
-  "member:role": "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400",
-  "apikey:create": "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400",
-  "apikey:revoke": "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400",
+  "qr:create": "bg-success/12 text-success",
+  "qr:update": "bg-primary/15 text-primary",
+  "qr:delete": "bg-destructive/12 text-destructive",
+  "member:invite": "bg-success/12 text-success",
+  "member:role": "bg-warning/15 text-warning",
+  "apikey:create": "bg-success/12 text-success",
+  "apikey:revoke": "bg-destructive/12 text-destructive",
 };
 
 function actionColor(action: string): string {
-  return ACTION_COLORS[action] ?? "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300";
+  return ACTION_COLORS[action] ?? "bg-secondary text-secondary-foreground";
 }
 
 function fmtDate(iso: Date): string {

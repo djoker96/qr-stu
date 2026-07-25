@@ -3,8 +3,9 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { QrCode, Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -106,8 +107,9 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
-      <Card className="w-full max-w-sm">
+    <main id="content" className="grid min-h-dvh place-items-center bg-muted/30 p-6">
+      <div className="w-full max-w-sm">
+      <Card>
         <CardHeader className="items-center text-center">
           <span className="mb-1 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
             <QrCode className="size-5" />
@@ -116,7 +118,10 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <div className="mb-4 rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2.5 text-sm text-destructive">
+            <div
+              role="alert"
+              className="mb-4 rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2.5 text-sm text-destructive"
+            >
               {error === "rate_limited" ? (
                 retryAfterSec > 0
                   ? `Tài khoản tạm khoá. Thử lại sau ${fmtCountdown(retryAfterSec)}.`
@@ -146,7 +151,15 @@ export default function LoginPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="pw">Mật khẩu</Label>
+                <div className="flex items-baseline justify-between gap-3">
+                  <Label htmlFor="pw">Mật khẩu</Label>
+                  <Link
+                    href="/reset"
+                    className="text-[12.5px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                  >
+                    Quên mật khẩu?
+                  </Link>
+                </div>
                 <div className="relative">
                   <Input
                     id="pw"
@@ -178,19 +191,30 @@ export default function LoginPage() {
               <Button type="submit" className="w-full">Xác nhận</Button>
             </form>
           )}
-          <div className="mt-5 flex flex-col gap-1.5 text-sm">
-            <Link className="text-primary" href="/register">Tạo tài khoản</Link>
-            <Link className="text-primary" href="/reset">Quên mật khẩu?</Link>
-            <Link className="text-primary" href="/api/auth/oauth/google">Đăng nhập với Google</Link>
-          </div>
-          <div className="mt-3 pt-3 border-t">
+          {!challenge && (
+            <>
+              <div className="my-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-[11.5px] text-muted-foreground">hoặc</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <a
+                href="/api/auth/oauth/google"
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
+              >
+                Đăng nhập với Google
+              </a>
+            </>
+          )}
+
+          <div className="mt-4 pt-4 border-t">
             {ssoProviders.length > 1 && (
-              <div className="mb-2 flex flex-col gap-1.5">
+              <div className="mb-3 flex flex-col gap-1.5">
                 {ssoProviders.map((p) => (
                   <a
                     key={p.id}
                     href={`/api/auth/sso/${p.id}`}
-                    className="block rounded-md border px-3 py-2 text-center text-sm font-medium text-primary hover:bg-accent"
+                    className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
                   >
                     Đăng nhập với {p.label}
                   </a>
@@ -216,6 +240,18 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
+
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
+        Chưa có tài khoản?{" "}
+        <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
+          Tạo tài khoản
+        </Link>
+        <span className="mx-2 text-border">·</span>
+        <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
+          Về trang chủ
+        </Link>
+      </p>
+      </div>
     </main>
   );
 }

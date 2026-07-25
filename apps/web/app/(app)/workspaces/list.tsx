@@ -38,9 +38,9 @@ export default function WorkspaceList({ initial }: { initial: Ws[] }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((w) => (
           <Link key={w.id} href={`/workspaces/${w.id}`}>
-            <Card className="transition-colors hover:border-primary/40">
+            <Card className="transition-all hover:shadow-md hover:ring-primary/40">
               <CardContent className="flex items-center gap-3 p-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary to-lime-400 text-sm font-semibold text-primary-foreground">
+                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
                   {w.name.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -53,7 +53,16 @@ export default function WorkspaceList({ initial }: { initial: Ws[] }) {
           </Link>
         ))}
         {list.length === 0 && (
-          <p className="text-sm text-muted-foreground">Chưa có workspace nào.</p>
+          <div className="col-span-full flex flex-col items-start gap-2 rounded-xl border border-dashed p-8">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
+              <Users className="size-5" />
+            </span>
+            <p className="mt-1 text-[15px] font-medium">Chưa có workspace nào</p>
+            <p className="measure text-[13.5px] leading-relaxed text-muted-foreground">
+              Workspace là nơi chứa mã QR, chiến dịch và thành viên. Tách riêng theo từng khách hàng
+              hoặc phòng ban để số liệu không lẫn vào nhau. Tạo cái đầu tiên ngay bên dưới.
+            </p>
+          </div>
         )}
       </div>
 

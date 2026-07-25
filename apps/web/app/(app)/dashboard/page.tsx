@@ -272,8 +272,23 @@ export default async function DashboardPage({
                 ))}
                 {d.topQr.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
-                      Chưa có QR nào
+                    <TableCell colSpan={4} className="py-10">
+                      <div className="flex flex-col items-center gap-2 text-center">
+                        <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
+                          <QrCode className="size-5" />
+                        </span>
+                        <p className="mt-0.5 text-[15px] font-medium">Chưa có mã QR nào</p>
+                        <p className="measure text-[13px] leading-relaxed text-muted-foreground">
+                          Tạo mã đầu tiên, dán vào tờ rơi hoặc bao bì, rồi quay lại đây xem lượt quét
+                          đổ về theo thời gian thực.
+                        </p>
+                        <Link
+                          href={`/workspaces/${active.id}/qr/new`}
+                          className={cn(buttonVariants({ size: "sm" }), "mt-2")}
+                        >
+                          Tạo mã QR đầu tiên
+                        </Link>
+                      </div>
                     </TableCell>
                   </TableRow>
                 )}

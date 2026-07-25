@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default function VerifyPage() {
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
@@ -21,7 +23,7 @@ export default function VerifyPage() {
   }, []);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
+    <main id="content" className="grid min-h-dvh place-items-center bg-muted/30 p-6">
       <Card className="w-full max-w-sm">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
           {status === "loading" && (
@@ -34,14 +36,32 @@ export default function VerifyPage() {
             <>
               <CheckCircle2 className="size-9 text-success" />
               <CardTitle className="text-xl">Email đã xác minh</CardTitle>
-              <Link className="text-sm text-primary" href="/login">Đăng nhập</Link>
+              <p className="measure text-sm text-muted-foreground">
+                Tài khoản đã sẵn sàng. Đăng nhập để tạo mã QR đầu tiên.
+              </p>
+              <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
+                Đăng nhập
+              </Link>
             </>
           )}
           {status === "error" && (
             <>
               <XCircle className="size-9 text-destructive" />
               <CardTitle className="text-xl">Liên kết không hợp lệ</CardTitle>
-              <p className="text-sm text-muted-foreground">Token sai hoặc đã hết hạn.</p>
+              <p className="measure text-sm text-muted-foreground">
+                Liên kết xác minh sai hoặc đã quá 24 giờ. Đăng nhập để chúng tôi gửi lại liên kết mới.
+              </p>
+              <div className="mt-1 flex items-center gap-4">
+                <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+                  Về đăng nhập
+                </Link>
+                <Link
+                  href="/"
+                  className="text-[13px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                >
+                  Trang chủ
+                </Link>
+              </div>
             </>
           )}
         </CardContent>

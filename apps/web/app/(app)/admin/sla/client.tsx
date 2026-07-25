@@ -30,17 +30,18 @@ interface Props {
   quotaAlerts: QuotaAlert[];
 }
 
+// Token thay cho bảng màu cứng: bản cũ không có biến thể dark nên chữ đậm nằm trên nền sáng ở dark mode.
 const STATUS_COLORS: Record<string, string> = {
-  investigating: "bg-yellow-100 text-yellow-800",
-  identified: "bg-orange-100 text-orange-800",
-  monitoring: "bg-blue-100 text-blue-800",
-  resolved: "bg-green-100 text-green-800",
+  investigating: "bg-warning/15 text-warning",
+  identified: "bg-warning/15 text-warning",
+  monitoring: "bg-primary/15 text-primary",
+  resolved: "bg-success/12 text-success",
 };
 
 const SEVERITY_COLORS: Record<string, string> = {
-  critical: "bg-red-100 text-red-800",
-  major: "bg-orange-100 text-orange-800",
-  minor: "bg-blue-100 text-blue-800",
+  critical: "bg-destructive/12 text-destructive",
+  major: "bg-warning/15 text-warning",
+  minor: "bg-secondary text-secondary-foreground",
 };
 
 export function SlaDashboardClient({ incidents, quotaAlerts }: Props) {

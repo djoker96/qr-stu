@@ -954,7 +954,7 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
       if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
       const d = await res.json();
       setDomainStatus(d);
-      onToast("Xác minh tên miền thành công! ✅");
+      onToast("Đã xác minh tên miền");
     } catch (e) { onToast(e instanceof Error ? e.message : "Verification failed"); }
     finally { setVerifying(false); }
   }

@@ -60,7 +60,7 @@ const ALL_ROLES: MemberRole[] = ["owner", "admin", "editor", "analyst", "billing
 
 const ROLE_BADGE: Record<MemberRole, string> = {
   owner: "border-primary/40 bg-primary/10 text-primary font-semibold",
-  admin: "border-blue-400/40 bg-blue-400/10 text-blue-600",
+  admin: "border-foreground/20 bg-foreground/6 text-foreground font-medium",
   editor: "bg-secondary text-secondary-foreground border-transparent",
   analyst: "bg-secondary text-secondary-foreground border-transparent",
   billing: "bg-secondary text-muted-foreground border-transparent",

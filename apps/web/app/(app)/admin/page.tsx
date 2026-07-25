@@ -113,7 +113,12 @@ export default async function AdminPage() {
                 ))}
                 {topWs.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={2} className="py-6 text-center text-muted-foreground">No data yet</TableCell>
+                    <TableCell colSpan={2} className="py-10 text-center">
+                      <p className="text-[14px] font-medium">Chưa có lượt quét nào được ghi nhận</p>
+                      <p className="measure mx-auto mt-1 text-[13px] text-muted-foreground">
+                        Bảng xếp hạng xuất hiện ngay khi workspace đầu tiên có mã QR được quét.
+                      </p>
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>

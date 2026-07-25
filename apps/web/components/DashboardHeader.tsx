@@ -39,6 +39,8 @@ export default function DashboardHeader({ greeting, userName, workspaceId, perio
   const defaults = defaultCustomDates();
   const [showCustom, setShowCustom] = useState(period === "custom");
   const [customError, setCustomError] = useState("");
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+  const [exportError, setExportError] = useState("");
 
   function applyPeriod(next: DashboardHeaderProps["period"], nextFrom?: string, nextTo?: string) {
     const params = new URLSearchParams({ period: next });
@@ -52,6 +54,8 @@ export default function DashboardHeader({ greeting, userName, workspaceId, perio
   }
 
   async function exportReport(format: "pdf" | "excel") {
+    setExportError("");
+    setExporting(format);
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/reports/export`, {
         method: "POST",
@@ -70,14 +74,16 @@ export default function DashboardHeader({ greeting, userName, workspaceId, perio
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Export error:", err);
-      alert("Không thể xuất báo cáo");
+      setExportError("Không xuất được báo cáo. Thử lại sau ít phút.");
+    } finally {
+      setExporting(null);
     }
   }
 
   const selectedPeriod = periods.find((p) => p.value === period)?.label ?? "30 ngày qua";
 
   return (
-    <div className="flex flex-wrap items-end gap-3.5">
+    <div className="flex flex-wrap items-end gap-x-3.5 gap-y-3">
       <div>
         <div className="mb-0.5 text-[13px] text-muted-foreground">Workspace</div>
         <h1 className="text-[23px] font-semibold tracking-tight">
@@ -165,27 +171,38 @@ export default function DashboardHeader({ greeting, userName, workspaceId, perio
         </div>
 
         <div className="relative group">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" disabled={exporting !== null}>
             <Download className="h-4 w-4" />
-            <span>Báo cáo</span>
+            <span>{exporting ? "Đang xuất…" : "Báo cáo"}</span>
             <ChevronDown className="h-3.5 w-3.5 ml-1" />
           </Button>
           <div className="absolute right-0 top-full z-10 mt-1 hidden flex-col gap-1 rounded-md border border-border bg-card p-1 shadow-lg group-hover:flex group-focus-within:flex">
             <button
               onClick={() => exportReport("pdf")}
-              className="px-3 py-2 text-left text-[12px] rounded hover:bg-accent transition-colors"
+              disabled={exporting !== null}
+              className="px-3 py-2 text-left text-[12px] rounded transition-colors hover:bg-accent disabled:opacity-50"
             >
-              Xuất PDF
+              {exporting === "pdf" ? "Đang xuất PDF…" : "Xuất PDF"}
             </button>
             <button
               onClick={() => exportReport("excel")}
-              className="px-3 py-2 text-left text-[12px] rounded hover:bg-accent transition-colors"
+              disabled={exporting !== null}
+              className="px-3 py-2 text-left text-[12px] rounded transition-colors hover:bg-accent disabled:opacity-50"
             >
-              Xuất Excel
+              {exporting === "excel" ? "Đang xuất Excel…" : "Xuất Excel"}
             </button>
           </div>
         </div>
       </div>
+
+      {exportError && (
+        <p
+          role="alert"
+          className="w-full rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+        >
+          {exportError}
+        </p>
+      )}
     </div>
   );
 }

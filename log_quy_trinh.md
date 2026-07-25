@@ -786,3 +786,90 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 - **DB dev cạn connection lúc đang làm:** `sorry, too many clients already` (`53300`), kín cả 100 slot lẫn slot reserved của superuser → phải `docker restart xqrcode-postgres`. Nguyên nhân: `getDb()` gọi `postgres(connectionString)` **không set `max`** (default 10/instance) × 2 next-server + workerd + script. Nên set `{ max: 5, idle_timeout: 20 }` ở `packages/db/src/index.ts` — chưa làm, ngoài scope task này.
 - Còn 3 mục chưa làm trong báo cáo perf: `listQr` leftJoin + groupBy khiến `LIMIT` chỉ áp **sau** khi aggregate toàn bộ scan của workspace (nên đổi sang correlated subquery, và `analytics.ts` đang gọi `listQr(pageSize: 100)` chỉ để lấy 4 cột cho chip row); `scan-consumer` N+1 (~5 query/event, tuần tự) nên batch; `ILIKE '%x%'` không dùng được btree → cần `pg_trgm` GIN khi workspace lớn.
 - Unique index mới đổi hành vi khi có bug: 2 row `is_current` cùng QR giờ ra lỗi `23505` thay vì âm thầm sai. Đó là ý định, nhưng nếu prod đang có dupe thì migration sẽ **fail** — verify `select qr_id from qr_destinations where is_current group by 1 having count(*) > 1` trước khi apply lên prod.
+
+---
+
+## Redesign toàn app: landing page, global states, dark-mode tokens, a11y (2026-07-25)
+
+**Task:** chạy skill `redesign-existing-projects` trên toàn bộ `apps/web` (user chọn scope rộng nhất, gồm cả dashboard). Ràng buộc tự đặt: chỉ đụng tầng presentational, không đổi logic/data/API.
+
+**Hiện trạng trước khi sửa (audit):**
+- `app/page.tsx` là stub: 4 card đều nhau, hardcode `text-gray-600`/`border-gray-200` → **vỡ dark mode**, không nav, không CTA, không footer, không link pháp lý.
+- **Không có** `not-found.tsx`, `error.tsx`, `global-error.tsx`, `loading.tsx` nào. Grep `Skeleton|animate-pulse` = 0 hit toàn repo.
+- **Không có favicon** (không có `public/`, không có `app/icon.*`) → 404 favicon trên mọi trang (đã ghi nhận ở log task search trước). Metadata thiếu `metadataBase`, `openGraph`, `twitter`.
+- 29 class palette cứng (`blue/purple/gray/slate/yellow/orange-*`) ở 6 file. `admin/sla/client.tsx` và `admin/moderation/page.tsx` **không có biến thể dark** → chữ `text-red-800` trên nền `bg-red-100` ở dark mode.
+- `alert()` 2 chỗ (`admin/moderation`, `DashboardHeader`). 3 toast thành công có dấu chấm than.
+- 6 file dùng `min-h-screen` + `AppSidebar` dùng `h-screen` → nhảy layout trên iOS Safari.
+- **Mobile không có điều hướng nào**: sidebar `max-md:hidden`, grid sập 1 cột, topbar không có menu thay thế.
+- Sidebar 5 chỗ `href="#"` khi user chưa có workspace (link chết).
+- Không có skip-link, không `<main>` trong shell `(app)`, `verify`/`invite` là ngõ cụt (không có đường quay lại), `invite` in thẳng mã trạng thái máy ra cho user (`Trạng thái: email_mismatch`).
+
+**Quyết định:**
+- Giữ nguyên stack: Tailwind v4 + base-ui + token oklch sẵn có. Không thêm dependency nào, không đổi `--primary` (lime) — chỉ **bỏ** màu lạc khỏi hệ.
+- Map màu theo **ý nghĩa** thay vì mỗi trạng thái một sắc: audit log 7 hue → `success`/`primary`/`warning`/`destructive`/`secondary`. Giữ phân biệt được create vs delete, mà tự đúng ở cả 2 theme.
+- Landing dựng bằng server component thuần (`buttonVariants` + `<Link>`, không import `Button` của base-ui) — không tốn JS client cho trang marketing.
+- Không dùng ảnh stock/`picsum`: chiều sâu bằng ambient radial gradient + lớp grain SVG data-URI + chồng lớp (negative margin). CSP hiện tại chặn host ngoài, và tránh phụ thuộc mạng.
+- `SiteHeader`/`SiteFooter` tách ra `components/site-chrome.tsx` để landing và 2 trang pháp lý dùng chung, không copy-paste.
+- Điều hướng tách thành `lib/nav.ts` (một nguồn) — sidebar desktop và menu mobile cùng đọc, hết cảnh 2 nơi lệch nhau.
+- `confirm()` native (10 chỗ) **cố ý chưa đổi** — cần dựng `alert-dialog` primitive + sửa 10 call site trong các file 1000+ dòng, rủi ro regression cao hơn lợi ích thẩm mỹ. Tách task riêng.
+
+**Thay đổi:**
+
+*Nền tảng*
+- `app/globals.css` — thang `--shadow-*` (2xs→2xl) pha theo `var(--foreground)` thay vì đen thuần (một nguồn sáng, không bị ám muội trên nền zinc); `scroll-behavior: smooth`; `text-wrap: balance` cho `h1–h4`, `pretty` cho `p`; khối `prefers-reduced-motion`; `.skip-link`, `.measure` (62ch), `.grain`.
+- `app/layout.tsx` — `metadataBase` từ `NEXT_PUBLIC_APP_URL`, title template `%s · QRStudio`, `openGraph`/`twitter`/`robots`, `viewport.themeColor` 2 scheme; skip-link `<a href="#content">` đầu `<body>`; themeScript hiểu thêm giá trị `system`.
+- `app/icon.svg` (mới) — favicon QR lime trên nền `#0f1210`. `app/opengraph-image.tsx` (mới) — 1200×630 qua `next/og`.
+
+*Trạng thái toàn cục*
+- `components/ui/skeleton.tsx`, `components/page-skeleton.tsx` (mới) — skeleton bám đúng hình dạng trang (stat → chart → bảng), tham số `stats`/`chart`/`rows`/`maxWidth`.
+- `loading.tsx` cho 7 route: `dashboard`, `admin`, `workspaces`, `workspaces/[id]/{qr,analytics,campaigns,billing}`.
+- `app/not-found.tsx`, `app/error.tsx`, `app/global-error.tsx` (mới). `error.tsx` hiện `error.digest` để user gửi cho support; `global-error.tsx` tự render `<html>/<body>` với style inline (token của app không có ở tầng đó).
+
+*Landing + pháp lý*
+- `app/page.tsx` — viết lại: hero bất đối xứng (copy 1.15fr / hình 0.85fr) + QR art chồng chip thống kê, proof strip số liệu lẻ (`3,28 triệu`, `142 ms`, `99,94%`), bento 3 cột với 2 ô span-2 (không phải 3 card đều), bảng giá 4 tier — tier khuyến nghị nổi bằng màu + ring, khối đầu `h-[132px]` cố định nên danh sách tính năng mọi cột bắt đầu cùng một mốc Y và nút CTA thẳng hàng, FAQ dạng 2 cột (không accordion), CTA đóng, footer có link pháp lý.
+- `components/site-chrome.tsx` (mới), `app/(legal)/{layout,privacy/page,terms/page}.tsx` (mới) — nội dung soạn thật (thu thập gì, lưu bao lâu, QR tĩnh/động sau khi ngừng dịch vụ, giới hạn trách nhiệm), **là bản nháp kỹ thuật, chưa qua rà soát pháp lý**.
+
+*Shell*
+- `lib/nav.ts` (mới) — `navGroups(ws, isAdmin)` + `isNavItemActive()`.
+- `components/AppSidebar.tsx` — dùng `lib/nav.ts`; `h-screen` → `h-dvh`; item thiếu workspace giờ là `disabled` (mờ 45% + `title` giải thích) trỏ `/workspaces` thay vì `href="#"`; `aria-current="page"`; bỏ gradient `from-primary to-lime-400` (accent thứ 2) → `bg-primary`; `alt` thật cho logo.
+- `components/AppTopbar.tsx` — thêm menu điều hướng mobile (`md:hidden`, dùng `DropdownMenu` sẵn có, cùng `lib/nav.ts`), nhận prop `isAdmin`.
+- `app/(app)/layout.tsx` — `min-h-dvh`, bọc `children` trong `<main id="content">` (đích của skip-link), truyền `isAdmin` xuống topbar.
+- `components/ThemeToggle.tsx` — nút sun/moon 2 trạng thái → dropdown 3 lựa chọn Sáng/Tối/Theo hệ thống, có tick; chọn "hệ thống" thì lắng nghe `matchMedia` change, đổi theme OS lúc tab đang mở là đổi theo.
+
+*Dark mode / màu*
+- `admin/audit/client.tsx`, `admin/sla/client.tsx`, `admin/moderation/page.tsx`, `admin/billing/billing-client.tsx`, `workspaces/[id]/members.tsx` — palette cứng → token.
+- `components/qr-scan-preview.tsx` — `slate-900/600` → `zinc-900/600` (vỏ máy giữ màu cố định vì là mô phỏng vật lý, nhưng khớp hệ xám zinc của app).
+
+*Phản hồi & copy*
+- `admin/moderation/page.tsx` — `alert()` → banner `role="alert"` đóng được; "Loading…" → skeleton row; "No flags found" → empty state có icon + giải thích; header/cột dịch tiếng Việt, khung trang khớp các trang khác (`max-w-[1400px]`, `h1 text-[23px]`).
+- `components/DashboardHeader.tsx` — `alert()` → banner inline; thêm state `exporting` (nút disable + "Đang xuất…") vì trước đó bấm xuất PDF không có phản hồi nào.
+- Bỏ chấm than: "Xác minh tên miền thành công! ✅" → "Đã xác minh tên miền"; "Thanh toán thành công!" ×2 → "Thanh toán đã hoàn tất".
+
+*Auth*
+- `login` — "Quên mật khẩu?" chuyển lên cạnh label Mật khẩu; cụm 3 link primary xếp dọc → divider "hoặc" + nút Google outline; SSO provider dùng `buttonVariants`; thêm dòng "Chưa có tài khoản? · Về trang chủ"; `role="alert"` cho lỗi.
+- `register` — `minLength={8}` + hint `aria-describedby` (validate client, trước chỉ dựa server); lỗi thành banner; thêm dòng đồng ý điều khoản/bảo mật; màn "Kiểm tra email" nêu rõ email nhận và hạn 24 giờ.
+- `reset` — tách `msgKind` info/error (trước dùng chung 1 style muted cho cả thành công lẫn token hỏng); `minLength={8}`; thêm link về đăng nhập.
+- `verify` / `invite` — hết ngõ cụt: thêm nút quay lại. `invite` map `invalid`/`expired`/`consumed`/`email_mismatch` sang câu tiếng Việt kèm việc cần làm, thay vì in mã trạng thái.
+- Cả 5 trang: `min-h-screen` → `min-h-dvh`, thêm `id="content"`.
+
+*Empty states*
+- `workspaces/list.tsx` — text trần → khối dashed có icon + giải thích workspace để làm gì. Bỏ gradient lime-400. Card hover đổi từ `border` sang `shadow-md` + `ring-primary/40` (Card dùng `ring`, không dùng `border` → hover cũ không hiện gì).
+- `dashboard/page.tsx` — "Chưa có QR nào" → empty state có CTA "Tạo mã QR đầu tiên".
+- `admin/page.tsx` — "No data yet" → câu giải thích khi nào bảng có dữ liệu.
+
+**Verification:**
+- ✅ `bun run typecheck` (toàn repo): 0 lỗi.
+- ✅ `bun run lint`: 0 vấn đề mới. 5 error còn lại đều nằm trong `apps/web/.ua/.trash-1784369932/*.cjs` (rác tracked có sẵn) + 3 warning `no-img-element` có sẵn.
+- ✅ `bun run test`: **360 pass / 212 skip / 0 fail** (572 test, 94 file). `AppTopbar.test.tsx` vẫn xanh sau khi thêm menu mobile.
+- ✅ `bun run build`: compile OK, **38/38 static page**, có `/privacy`, `/terms`, `/icon.svg`, `/opengraph-image`.
+- ✅ Smoke test HTTP trên bản build (`next start -p 4177`): `/` 200, `/privacy` 200, `/terms` 200, route rác → **404** (dùng `not-found.tsx` mới, body có "Không có gì ở địa chỉ này"), `/opengraph-image` 200 `image/png`, `/icon.svg` 200. Kiểm HTML: `<title>` đúng, đủ `og:title/description/url/locale/image{,:type,:width,:height,:alt}/type`, `<link rel="icon" href="/icon.svg" type="image/svg+xml">`.
+
+**Nợ / lưu ý:**
+- **`confirm()` native còn 10 chỗ** (`members.tsx` ×3, `settings-panel.tsx` ×2, `list-client.tsx` ×2, `detail.tsx` ×2, `admin/moderation` ×1) — chưa đổi, cần `alert-dialog` primitive.
+- **Trang pháp lý là bản nháp kỹ thuật**, số liệu (Singapore, lưu 24 tháng, SLA 99,9%, email `privacy@`/`legal@`/`hello@qrstudio.vn`) là giả định — phải rà lại trước khi công bố.
+- Số liệu proof strip ở landing là **placeholder** (`1.947 workspace`, `3,28 triệu lượt quét`, `142 ms`, `99,94%`) — nối số thật hoặc gỡ trước khi lên production.
+- Menu mobile là dropdown, chưa phải drawer; workspace switcher và ô "gói hiện tại" của sidebar chưa có trên mobile.
+- `next/og` render `opengraph-image` không dùng font tuỳ chỉnh (font hệ thống của satori) → chữ khác Geist của site.
+- **Satori gotcha:** `<br/>` bên trong `<div>` nhiều con làm `bun run build` **đổ** (`Expected <div> to have explicit "display: flex"…`). Đã sửa thành 2 div con trong flex column.
+- Thang `--shadow-*` bị ghi đè toàn cục → mọi `shadow-sm/md/lg/xl/2xl` sẵn có trong repo (39 chỗ) giờ nhạt hơn và ám hue foreground. Đây là ý định, nhưng là thay đổi diện rộng.
+- `admin/*` phần lớn vẫn là tiếng Anh (chỉ `moderation` đã dịch) — hệ ngôn ngữ trong khu admin còn lẫn.

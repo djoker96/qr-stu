@@ -29,12 +29,13 @@ export function QrScanPreview({
   return (
     <div
       className={cn(
-        "w-full rounded-[2rem] border-[6px] border-slate-900 bg-slate-900 p-1 shadow-xl",
+        // Vỏ máy giữ màu cố định (đây là mô phỏng vật lý), nhưng dùng zinc cho khớp hệ xám của app.
+        "w-full rounded-[2rem] border-[6px] border-zinc-900 bg-zinc-900 p-1 shadow-xl",
         className,
       )}
       data-scan-preview="phone"
     >
-      <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-slate-600" />
+      <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-zinc-600" />
       <iframe
         title={`Mô phỏng sau khi quét - ${type}`}
         srcDoc={srcDoc}

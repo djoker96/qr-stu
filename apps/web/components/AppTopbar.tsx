@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Plus, Bell, Settings, LogOut } from "lucide-react";
+import { Plus, Bell, Settings, LogOut, Menu } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -10,8 +10,11 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { isNavItemActive, navGroups } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle.tsx";
 import TopbarSearch from "./TopbarSearch.tsx";
 
@@ -19,16 +22,19 @@ export default function AppTopbar({
   userInitial,
   createHref,
   defaultWorkspaceId,
+  isAdmin = false,
 }: {
   userInitial: string;
   createHref: string;
   defaultWorkspaceId?: string;
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
   const path = usePathname();
   const wsId = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
   // ponytail: tìm kiếm luôn nhắm vào 1 workspace — workspace đang xem, hoặc workspace đầu tiên
   const searchWsId = wsId ?? defaultWorkspaceId ?? null;
+  const groups = navGroups(wsId ?? defaultWorkspaceId ?? null, isAdmin);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -36,7 +42,40 @@ export default function AppTopbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3.5 border-b bg-background/80 px-6 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3.5 border-b bg-background/80 px-6 backdrop-blur max-sm:px-4">
+      {/* Sidebar ẩn dưới md — menu này là đường điều hướng duy nhất trên mobile. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className={buttonVariants({
+            variant: "outline",
+            size: "icon",
+            className: "cursor-pointer outline-none md:hidden",
+          })}
+          aria-label="Mở menu điều hướng"
+        >
+          <Menu />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" sideOffset={8} className="w-56">
+          {groups.map((g, gi) => (
+            <div key={g.title}>
+              {gi > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{g.title}</DropdownMenuLabel>
+              {g.items.map((it) => (
+                <DropdownMenuItem
+                  key={it.label}
+                  disabled={it.disabled}
+                  onClick={() => router.push(it.href)}
+                  className={cn(isNavItemActive(path, it) && "font-semibold text-foreground")}
+                >
+                  <it.icon className={cn("size-4", isNavItemActive(path, it) && "text-primary")} />
+                  {it.label}
+                </DropdownMenuItem>
+              ))}
+            </div>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
       <TopbarSearch workspaceId={searchWsId} />
       <div className="ml-auto flex items-center gap-2.5">
         <Link href={createHref} className={buttonVariants()}>

@@ -24,9 +24,9 @@ const TIER_CLS: Record<string, string> = {
 
 const STATUS_CLS: Record<string, string> = {
   active: "border-success/40 bg-success/10 text-success",
-  trialing: "border-blue-400/40 bg-blue-400/10 text-blue-600",
-  past_due: "border-amber-400/40 bg-amber-400/10 text-amber-600",
-  grace: "border-amber-400/40 bg-amber-400/10 text-amber-600",
+  trialing: "border-primary/40 bg-primary/10 text-primary",
+  past_due: "border-warning/40 bg-warning/12 text-warning",
+  grace: "border-warning/40 bg-warning/12 text-warning",
   cancelled: "border-muted bg-muted/50 text-muted-foreground",
   expired: "border-destructive/40 bg-destructive/8 text-destructive",
 };

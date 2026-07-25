@@ -351,7 +351,7 @@ export default function BillingPanel({
         const data = await res.json() as { status: "pending" | "paid" | "expired" };
         if (data.status === "paid") {
           if (pollRef.current) clearInterval(pollRef.current);
-          showToast("Thanh toán thành công!");
+          showToast("Thanh toán đã hoàn tất");
           setTimeout(() => router.refresh(), 1500);
           setCheckout(null);
         } else if (data.status === "expired") {
@@ -1041,7 +1041,7 @@ export default function BillingPanel({
                       const data = await res.json() as { status: "paid" | "pending" | "expired" | "unknown" };
                       if (data.status === "paid") {
                         if (pollRef.current) clearInterval(pollRef.current);
-                        showToast("Thanh toán thành công!");
+                        showToast("Thanh toán đã hoàn tất");
                         setTimeout(() => router.refresh(), 1000);
                         setCheckout(null);
                       } else {

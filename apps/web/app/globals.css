@@ -117,20 +117,64 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Shadows tinted with the foreground hue instead of pure black — keeps a single
+     light source and stops elevation looking sooty on the zinc surfaces. */
+  --shadow-2xs: 0 1px 2px color-mix(in oklab, var(--foreground) 5%, transparent);
+  --shadow-xs: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  --shadow-sm:
+    0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 2px 5px color-mix(in oklab, var(--foreground) 5%, transparent);
+  --shadow-md:
+    0 2px 4px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 6px 14px color-mix(in oklab, var(--foreground) 7%, transparent);
+  --shadow-lg:
+    0 4px 8px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 12px 28px color-mix(in oklab, var(--foreground) 9%, transparent);
+  --shadow-xl:
+    0 8px 16px color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 24px 48px color-mix(in oklab, var(--foreground) 11%, transparent);
+  --shadow-2xl: 0 32px 64px color-mix(in oklab, var(--foreground) 18%, transparent);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-geist-sans), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+  /* Headings never leave an orphan word; body copy avoids ragged last lines. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
   .mono {
     font-family: var(--font-geist-mono), monospace;
     font-feature-settings: "tnum";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   /* Branded range sliders — replaces raw browser default. Tinted thumb shadow, spring-ish hover/press. */
@@ -189,5 +233,43 @@
   }
   input[type="range"]:focus-visible::-moz-range-thumb {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 35%, transparent);
+  }
+}
+
+@layer components {
+  /* Keyboard-only shortcut past the sidebar/topbar straight into page content. */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 100;
+    transform: translateY(-160%);
+    border-radius: var(--radius-md);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition: transform 0.18s ease;
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Roughly 65 characters — keeps long paragraphs readable. */
+  .measure {
+    max-width: 62ch;
+  }
+
+  /* Fixed grain overlay; breaks up flat marketing surfaces without extra assets. */
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
