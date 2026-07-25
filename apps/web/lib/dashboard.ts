@@ -20,7 +20,8 @@ export interface DashboardData {
   scansPreviousRange: number | null;
   scansToday: number;
   scansYesterday: number;
-  daily: { label: string; value: number }[];
+  /** 1 phần tử / ngày trong khoảng đang chọn; `date` = YYYY-MM-DD (UTC). */
+  daily: { date: string; value: number }[];
   quota: {
     dynamicUsed: number;
     dynamicLimit: number;
@@ -107,7 +108,7 @@ export async function getDashboardData(
     .groupBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`)
     .orderBy(sql`date_trunc('day', ${schema.qrScanEvents.scannedAt})`);
   const byDay = new Map(rows.map((r) => [r.day, r.c]));
-  const daily: { label: string; value: number }[] = [];
+  const daily: { date: string; value: number }[] = [];
   const firstRowDate = rows[0]?.day ? new Date(`${rows[0].day}T00:00:00.000Z`) : today;
   const seriesFrom = range.from ?? firstRowDate;
   const seriesTo = range.to ?? tomorrow;
@@ -115,7 +116,7 @@ export async function getDashboardData(
   for (let i = 0; i < dayCount; i++) {
     const d = new Date(seriesFrom.getTime() + i * DAY_MS);
     const key = d.toISOString().slice(0, 10);
-    daily.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, value: byDay.get(key) ?? 0 });
+    daily.push({ date: key, value: byDay.get(key) ?? 0 });
   }
 
   const topScanConds = [

@@ -142,7 +142,6 @@ export default async function DashboardPage({
         : period === "all"
           ? "toàn bộ thời gian"
           : `${from} đến ${to}`;
-  const labelStep = Math.max(1, Math.ceil(d.daily.length / 5));
 
   const alerts: { kind: "warn" | "danger" | "primary"; text: string; tt: string }[] = [];
   if (scanPct >= 80) alerts.push({ kind: "warn", text: `Đã dùng ${scanPct}% hạn mức quét tháng này`, tt: "Cân nhắc nâng gói" });
@@ -195,12 +194,7 @@ export default async function DashboardPage({
             <p className="text-[12.5px] text-muted-foreground">Tổng lượt quét trên tất cả QR · {rangeLabel}</p>
           </CardHeader>
           <CardContent className="px-[18px] pb-[18px] pt-2">
-            <AreaChart points={d.daily.map((x) => x.value)} />
-            <div className="flex justify-between px-1 pt-1.5 text-[11px] text-muted-foreground">
-              {d.daily.filter((_, i) => i === 0 || i === d.daily.length - 1 || i % labelStep === 0).map((x) => (
-                <span key={x.label}>{x.label}</span>
-              ))}
-            </div>
+            <AreaChart data={d.daily} />
           </CardContent>
         </Card>
         <Card>

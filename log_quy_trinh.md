@@ -612,3 +612,34 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - Cả 2 seed đều idempotent kiểu skip (có scan → bỏ qua sinh scan; có campaign `Tet 2026` → bỏ qua) nên chạy lại không làm sạch dữ liệu; muốn sạch phải TRUNCATE trước.
 - `seed-demo-qr.ts:111` chọn workspace của owner bằng `.limit(1)` **không có `orderBy`** — nếu owner có nhiều ws (như trạng thái rác vừa rồi) sẽ chọn ngẫu nhiên. Chưa sửa; TRUNCATE trước là đủ tránh.
 - `coupons` không bị cascade → reseed nhiều lần vẫn giữ coupon cũ.
+
+---
+
+## Tổng quan — Chart "Lượt quét theo thời gian" date-based + hover tooltip (2026-07-25)
+
+**Task:** Trang Tổng quan (`/dashboard`), biểu đồ "Lượt quét theo thời gian": trục X = ngày trong khoảng đang chọn, trục Y = số lượt quét, hover vào vị trí ngày → hiện số lượt quét ngày đó (theo ảnh tham khảo).
+
+**Hiện trạng trước khi sửa:** `components/AreaChart.tsx` là server component "câm" nhận `points: number[]` — không trục, không tooltip. Nhãn ngày render riêng ở `dashboard/page.tsx` bằng `flex justify-between` nên **không khớp toạ độ điểm dữ liệu** (nhãn dàn đều, điểm thì theo index).
+
+**Quyết định:** giữ SVG zero-dep (đúng tiền lệ map bubble — dự án không cài chart lib). Không đụng `AreaChart` cục bộ trong `analytics-view.tsx` (ngoài scope, khác data shape total/unique).
+
+**Thay đổi:**
+- `apps/web/lib/dashboard.ts` — `daily` đổi `{ label: string; value }` → `{ date: string; value }` với `date` = `YYYY-MM-DD` (UTC, khớp `date_trunc` + `toISOString().slice(0,10)` sẵn có). Chart tự format nhãn, không truyền label tiền-format nữa. `daily` chỉ dùng ở dashboard nên đổi an toàn.
+- `apps/web/components/AreaChart.tsx` — viết lại thành `"use client"`:
+  - Trục Y: gridline + nhãn qua `niceTicks()` (bước 1/2/2.5/5/10 × 10^n; 2.5 chỉ khi mag ≥ 10 để vạch luôn nguyên; `Math.max(1, step)` chặn bước lẻ khi max nhỏ).
+  - Trục X: ~6 nhãn ngày `dd thg M` (vi-VN, `timeZone: "UTC"` → SSR/CSR không lệch), neo đúng toạ độ điểm.
+  - Hover (mouse + touch): `indexFromRatio()` map tỉ lệ chuột → index gần nhất, vẽ crosshair đứt nét + chấm nhấn, tooltip HTML hiện `Thứ 7, 11/07/2026` + `73 lượt quét`.
+  - Marker chấm chỉ vẽ khi ≤ 45 điểm (dày hơn thì chồng thành vệt).
+  - Rỗng → empty state, không crash.
+- `apps/web/app/(app)/dashboard/page.tsx` — `<AreaChart data={d.daily} />`, xoá hàng nhãn ngày lệch + biến `labelStep`.
+
+**Verification:**
+- ✅ Unit `apps/web/components/AreaChart.test.tsx` 8/8: `niceTicks` quét max 0→200 + [999, 4621, 12345, 987654] (bắt đầu 0, phủ hết max, **mọi vạch số nguyên**, bước đều); `indexFromRatio` (kẹp biên, đơn điệu, n=1); render SSR (nhãn ngày, empty state).
+- ✅ `tsc --noEmit` + `eslint`: 0 lỗi.
+- ✅ `next build`: pass.
+- ✅ Playwright trên dev server 4000 (tài khoản demo, 30 ngày qua): chart render, hover 2 vị trí khác nhau ra 2 ngày/2 giá trị khác nhau (`Thứ 7, 11/07/2026 → 73`, `Thứ 4, 01/07/2026 → 82`), trục Y 0/20/40/60/80/100. **0 console error** ngoài 1 lỗi 404 favicon — đã đối chứng trên `/login` (trang không đụng tới) cũng có, tức là có sẵn toàn site, không do thay đổi này.
+
+**Nợ:**
+- 404 favicon toàn site chưa xử lý (ngoài scope).
+- `analytics-view.tsx` vẫn dùng AreaChart cục bộ không tooltip — nếu muốn đồng bộ thì gộp về component chung, phải mở rộng cho 2 series (Tổng/Duy nhất) + granularity tuần/tháng.
+- Chưa có gridline dọc như ảnh tham khảo (chỉ có crosshair khi hover).
