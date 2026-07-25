@@ -873,3 +873,56 @@ Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → b�
 - **Satori gotcha:** `<br/>` bên trong `<div>` nhiều con làm `bun run build` **đổ** (`Expected <div> to have explicit "display: flex"…`). Đã sửa thành 2 div con trong flex column.
 - Thang `--shadow-*` bị ghi đè toàn cục → mọi `shadow-sm/md/lg/xl/2xl` sẵn có trong repo (39 chỗ) giờ nhạt hơn và ám hue foreground. Đây là ý định, nhưng là thay đổi diện rộng.
 - `admin/*` phần lớn vẫn là tiếng Anh (chỉ `moderation` đã dịch) — hệ ngôn ngữ trong khu admin còn lẫn.
+
+---
+
+## Redesign preview ở wizard "Tạo mã QR mới" (2026-07-25)
+
+**Task:** chạy skill `redesign-existing-projects` với scope hẹp: "thiết kế lại các preview ở phần Tạo mã QR mới". Diễn giải "các preview" = (a) panel Xem trước trực tiếp ở cột phải, (b) các swatch xem trước ở bước 3 Thiết kế (pattern / mắt QR / khung CTA). Không đụng logic, data, API. Commit `e9a7e49`.
+
+**Hiện trạng trước khi sửa (audit):**
+- `PreviewPanel` lồng 3 tầng khung: `Card` (nền `radial-gradient` primary) → hộp tablist có border → hộp QR có border → hộp data có border → caption. Gradient glow là dấu vết "AI design" điển hình.
+- Chuỗi QR data hiển thị `line-clamp-2 break-all font-mono` — **không copy được**, chỉ để nhìn.
+- Caption dưới preview là chi tiết nội bộ ("Preview, trang chi tiết và file tải xuống dùng chung renderer QR") — user không cần biết kiến trúc renderer.
+- `QrCodeRenderer` lúc render chỉ `opacity-35` trên hộp rỗng → không có skeleton, khung QR co giãn khi svg xuất hiện.
+- `qr-scan-preview` dùng `h-[min(64vh,620px)] min-h-[480px]`: `vh` nhảy trên iOS Safari, `min-h` 480px làm panel `lg:sticky` cao quá viewport thấp.
+- **Swatch bước 3 vẽ SAI so với renderer thật** (`frameExtension` trong `lib/qr-renderer.ts`): `badge` vẽ hình tròn (thực tế là nền paper + pill accent dưới), `banner` vẽ `border-t-8` (thực tế là thanh accent trên có chữ), `speech` chỉ `rounded-xl` (thực tế có đuôi hội thoại), `caption` `border-b-8` (thực tế là nền accent bọc kín + chữ dưới).
+- Swatch pattern/mắt luôn `bg-foreground` → không xem trước được màu đang chọn; pattern là grid 9 ô `<i>`, không đọc ra hình QR; `classy` mô phỏng bằng "ô chẵn bo tròn" (sai, thực tế là hình lá 2 góc đối diện).
+- Nút mắt ngoài/mắt trong **thiếu `aria-pressed`** (nút pattern và khung thì có).
+
+**Thay đổi:**
+
+*Mới*
+- `app/(app)/workspaces/[id]/qr/new/design-swatches.tsx` — `DotsSwatch`, `EyeSwatch`, `FrameSwatch` vẽ bằng SVG theo đúng hình học renderer, nhận `foreground`/`background` từ design hiện tại. `leafPath()` cho classy (2 góc đối diện bo, `r=0.5`) và classy-rounded (`r=0.32`). `FrameSwatch` dựng lại 5 silhouette theo `frameExtension` (caption: nền accent + thanh chữ dưới; badge: nền paper + pill accent; speech: nền accent + đuôi; banner: thanh accent trên; none: chỉ QR) và nhúng `MiniQr` theo pattern đang chọn.
+- `lib/qr-renderer.ts` — `export` thêm `contrastText` (dùng chung để tô màu chữ CTA trong swatch, không viết lại logic tương phản).
+
+*Panel xem trước*
+- Bỏ gradient glow → `Card` phẳng + lớp `bg-[radial-gradient(...)] bg-size-[14px_14px]` mờ (lưới điểm gợi module QR), `pointer-events-none`.
+- Tile QR đổi từ `bg-background/85` sang `style={{ background: design.background }}` — thấy đúng tương phản của file xuất, kể cả nền vàng/xanh nhạt hay ở dark mode.
+- Hàng data: `truncate` + `title={data}` + nút icon "Sao chép dữ liệu QR" (`navigator.clipboard`, đổi icon `Check` 1.8s, có `aria-live="polite"` cho screen reader).
+- Tablist rút thành mảng `tabs` (bỏ 2 khối JSX trùng nhau), giữ nguyên `role="tab"`, tên "Mã QR"/"Sau khi quét", `aria-selected`, `data-preview-mode`, điều hướng ArrowLeft/Right/Home/End (E2E phụ thuộc).
+- **Tab đang chọn đổi `bg-background` → `bg-primary/15 ring-primary/30`**: ở dark mode `--background` (0.141) tối hơn cả thanh chứa `secondary/50` (0.252) nên tab active trước đó trông như bị disable (thấy trên screenshot dark, đã sửa và chụp lại).
+- Badge "Có dữ liệu mẫu" (`data-testid="preview-sample-badge"`) từ khối căn phải (gây nhảy layout) → dòng note full-width nền `warning/12`, chữ "Đang hiển thị dữ liệu mẫu".
+- Caption viết lại theo lợi ích user, bỏ chi tiết renderer.
+
+*Bước 3 Thiết kế*
+- 6 nút pattern, 3 nút mắt ngoài, 2 nút mắt trong, 5 nút khung → dùng swatch mới; thêm `hover:bg-secondary/40` + `active:scale-[0.98]` + `transition duration-200` cho cả 4 nhóm; nút mắt thêm `aria-pressed`.
+- Mắt ngoài/mắt trong xem trước **kết hợp**: nút mắt ngoài vẽ ứng viên + mắt trong hiện tại và ngược lại.
+
+*Renderer / vỏ máy*
+- `components/qr-code-renderer.tsx` — skeleton (`Skeleton` sẵn có) chiếm đúng ô grid `aspect-square` của QR nên không nhảy layout; QR `invisible` tới khi `ready`; state lỗi render trong luồng thay vì `absolute`. Giữ `data-status`, `aria-label="Xem trước mã QR"` (E2E dùng).
+- `components/qr-scan-preview.tsx` — `h-[min(58dvh,540px)] min-h-90` (vh → dvh, 480 → 360px), viền vỏ máy `ring-inset ring-white/10`, thêm thanh home indicator dưới.
+
+**Verification:**
+- ✅ `bun run typecheck` (apps/web): 0 lỗi.
+- ✅ `bun run lint`: không có vấn đề mới (5 error còn lại vẫn là `.ua/.trash-1784369932/*.cjs`, 3 warning `no-img-element` có sẵn).
+- ✅ `bun test` (bỏ e2e): **570 pass / 0 fail**. Lần chạy đầu có 1 fail ở `qr-bulk-create-api.integration.test.ts` — chạy lại riêng file 4/4 pass và chạy lại full suite 570/0 → **flaky do các file integration dùng chung DB và TRUNCATE lẫn nhau**, không liên quan diff này.
+- ✅ Playwright MCP trên dev server `:4000` (user tạm + workspace tạm, đã xoá sau khi test): swatch đổi màu theo picker (`moduleFill` = `#be123c`, nền swatch `rgb(254,243,199)` khớp `#fef3c7`); nút copy ghi đúng `https://xqr.vn/uu-dai-he` vào clipboard; ArrowRight từ tab "Mã QR" → `aria-selected="true"` ở "Sau khi quét"; badge dữ liệu mẫu hiện khi chưa nhập và mất khi nhập URL; iframe scan render ở cả light/dark; đã chụp 16 screenshot đối chiếu (light/dark, 1440px/390px, zoom swatch).
+- ⚠️ E2E `apps/web/e2e/qr-wizard.spec.ts` **chưa chạy được**: spec tự skip nếu `DATABASE_URL` không phải `qr_saas_test`, và Next 16 chặn dev server thứ hai trong cùng thư mục (`Another next dev server is already running`, PID 29643 ở :4000). Đã tạo + migrate DB `qr_saas_test` sẵn cho lần chạy sau (`next build && next start -p 4100` với DATABASE_URL test, hoặc tắt dev server :4000).
+
+**Nợ / lưu ý:**
+- **Overflow ngang trên mobile 390px vẫn còn và KHÔNG do task này**: `document.scrollWidth = 546` trên cả bản HEAD (đo bằng `git stash`) — thủ phạm là `AppTopbar.tsx:80` (`div.ml-auto flex items-center gap-2.5`, right = 546px). Assert `scrollWidth <= innerWidth` trong `qr-wizard.spec.ts` sẽ **fail** khi có ai chạy E2E cho tới khi topbar được sửa.
+- Swatch dùng `design.foreground` đặc; nếu bật **gradient** thì swatch chỉ hiện màu gốc, không hiện dải màu. Preview QR chính thì đúng gradient.
+- Swatch là hình vẽ mô phỏng (5×5 module), không phải QR thật — cố ý: dựng 16 instance `qr-code-styling` sẽ re-render mỗi lần kéo slider. Nếu sau này cần WYSIWYG 100% thì phải memo hoá renderer theo (dots, corner*, frame).
+- `wizard.tsx` đã 1400+ dòng; lần này mới tách được phần swatch ra file riêng, `PreviewPanel` + `ConfirmStep` + `DesignStep` vẫn nằm chung.
+- `min-h-90` (=360px) cho iframe scan: dưới 360px chiều cao thì nội dung trang đích bị cắt trong khung, chưa có fallback thu nhỏ.
