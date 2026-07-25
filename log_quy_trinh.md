@@ -668,3 +668,48 @@ Xác nhận: billing-core/coupon/validate.ts, tests, checkout, ingest, API route
 - Search chỉ nhắm trang QR, dù placeholder nói "QR, chiến dịch, link". Muốn đúng placeholder thì cần command palette đa nguồn (QR + campaign + link) hoặc `/api/search` chung.
 - Không prefill giá trị search hiện tại vào input (trang QR đã có ô search riêng qua `currentSearch`).
 - Không debounce/dropdown gợi ý — submit-để-tìm.
+
+---
+
+## Trang Phân tích — 5 hạng mục (2026-07-25)
+
+**Task (user):** (1) kiểm tra nút Làm mới; (2) đổi chart "Tổng lượt quét theo thời gian" sang bar 2 cột liền kề + kiểm tra số liệu ngày/tuần/tháng; (3) Realtime hiện 10 item, nhiều hơn thì "Xem thêm"; (4) Thiết bị hover ra tên + số liệu; (5) Theo giờ trong ngày hover ra số liệu.
+
+### 1. Làm mới — chức năng ĐÚNG, thiếu phản hồi
+Kiểm chứng bằng Playwright trước khi sửa: chèn 1 scan vào DB → bấm Làm mới → card "Hôm nay" 29 → 30. Vậy `router.refresh()` refetch bình thường (page là `force-dynamic`). Vấn đề thật: `const [, startTransition] = useTransition()` **vứt cờ pending** → bấm xong không có dấu hiệu gì, người dùng tưởng nút chết.
+→ Sửa: giữ `isPending`, icon `animate-spin`, nhãn "Đang tải...", `disabled` trong lúc chờ.
+
+### 2. Bar chart + 3 BUG số liệu (verify bằng SQL thật trước khi sửa)
+
+| Bug | Bằng chứng | Nguyên nhân |
+|---|---|---|
+| **Ngày thiếu hôm nay** | `stats.last30` = 2042 nhưng tổng 30 cột = 2013 (lệch đúng 29 = số quét hôm nay) | `d30 = today-30`, vòng lặp `i<30` render `today-30 … today-1`. Trong khi `base(d30)` (dùng cho stats) lại **bao gồm** hôm nay → 31 ngày. |
+| **Tuần toàn số 0** | Postgres `date_trunc('week')` trả thứ Hai (`2026-04-27`, `05-04`…), key UI dựng là `today-84 + i*7` = thứ Bảy (`05-02`, `05-09`…) → **giao nhau = rỗng** | Mốc lặp không neo về thứ Hai. Chỉ đúng nếu hôm nay là thứ Hai. |
+| **Tháng cụt** | Query `base(d90)` (90 ngày) nhưng render 12 cột tháng → 8 tháng luôn 0 | Cửa sổ query không phủ hết dải render. Dữ liệu demo chỉ trải 4 tháng nên bug bị che. |
+
+**Sửa `lib/analytics.ts`:**
+- Định nghĩa lại "30 ngày qua" = **đúng 30 bucket ngày kết thúc hôm nay** (`d30 = today - 29`), dùng chung cho stats + chart + device/os/country/hour → tổng cột == `stats.last30`.
+- Thêm `startOfWeek()` (thứ Hai, `(getUTCDay()+6)%7`) khớp `date_trunc('week')`; mốc 12 tuần neo từ thứ Hai tuần hiện tại. Nhãn đổi thành khoảng `20/7–26/7` cho rõ.
+- Tháng: cửa sổ query `Date.UTC(y, m-11, 1)` phủ đủ 12 tháng; vòng lặp dựng key bằng `Date.UTC` (tự tràn tháng) thay cho phép `%12` + `Math.floor` cũ.
+
+**Chart:** thay `AreaChart` cục bộ (2 đường chồng, không tooltip) bằng `GroupedBarChart` — 2 cột liền kề Tổng (lime) | Duy nhất (xanh), trục Y gridline + nhãn, hover cả nhóm (rect trong suốt phủ full chiều cao) → làm mờ nhóm khác + tooltip 2 dòng. Dùng lại `niceTicks` export sẵn từ `components/AreaChart.tsx`, không viết lại thang đo.
+
+### 3–5. Tương tác
+- **Realtime:** hằng số `RECENT_COLLAPSED = 10`, mặc định `slice(0,10)`, nút "Xem thêm N" / "Thu gọn" (ChevronDown/Up). Header đổi từ hardcode "20 lượt quét" → `data.recent.length`.
+- **Thiết bị (donut):** state hover dùng chung giữa cung tròn và dòng legend; cung được hover giữ opacity 1, còn lại 0.35; tooltip neo tại **điểm giữa cung** (tính từ `midAngle`, bù `rotate(-90deg)`); số ở tâm donut đổi từ tổng → giá trị mục đang hover. Legend thêm cột số tuyệt đối (trước chỉ có %).
+- **Theo giờ:** bỏ `title` native (chậm, không style được) → state hover + tooltip `14:00 · 97 lượt`, bar khác mờ đi.
+- Gom tooltip 3 chart về 1 component `ChartTip` trong cùng file (dùng 3 lần nên tách là hợp lý, không tạo file mới).
+
+**Verification:**
+- ✅ `apps/web/tests/analytics-buckets.integration.test.ts` (mới) 3/3 — **đã chứng minh test bắt được bug**: revert `analytics.ts` về bản cũ thì cả 3 fail đúng triệu chứng (`"24/7"` thay vì `"25/7"`; `"18/7"` thay vì `"20/7–26/7"`; T1/2026 = 0 thay vì 1). Test **không TRUNCATE DB** — tự tạo workspace riêng, `afterAll` chỉ xoá dữ liệu của chính nó (khác các integration test cũ, chúng truncate cả bảng users → mất tài khoản demo).
+- ✅ `AreaChart.test.tsx` 8/8 vẫn xanh (dùng lại `niceTicks`).
+- ✅ `tsc --noEmit` + `eslint` + `next build`: sạch.
+- ✅ Playwright trên dev server 4000 (0 console error): bar hover ra `16/7 · Tổng 80 · Duy nhất 79`; Tuần 12/12 cột có dữ liệu (trước = 0); Tháng 4 cột (đúng, dữ liệu chỉ trải 4 tháng); Realtime 10 → 20 dòng khi bấm "Xem thêm 10"; donut hover ra `Mobile 1.577 (80%)`; giờ hover ra `14:00 97 lượt`; Làm mới 29 → 30.
+- ✅ **Đối chiếu chart với SQL** (cột kỳ hiện tại, cả total lẫn unique): Ngày 29/29, Tuần 304/281, Tháng 1618/1215 — khớp tuyệt đối.
+- ✅ Dữ liệu demo còn nguyên sau khi chạy test (2 users / 5235 scans).
+
+**Nợ:**
+- `stats.prev30` giờ là `[today-59, today-29)`; nhãn "so với 30 ngày trước" đúng nhưng chưa hiển thị khoảng ngày cụ thể.
+- Tooltip donut/giờ có thể tràn ra ngoài card khi mục nằm sát mép — chưa clamp vào biên.
+- `byCity` vẫn rỗng (DB không lưu city) — tab "Thành phố" luôn trống.
+- Chart Phân tích và `components/AreaChart.tsx` (Tổng quan) vẫn là 2 component riêng, chỉ share `niceTicks`.

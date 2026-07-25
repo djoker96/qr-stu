@@ -29,8 +29,16 @@ export interface AnalyticsData {
   }[];
 }
 
+const DAY_MS = 86400_000;
+
 function startOfDay(d: Date) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/** Thứ Hai của tuần chứa `d` — khớp `date_trunc('week')` của Postgres (ISO week, bắt đầu thứ Hai). */
+function startOfWeek(d: Date) {
+  const s = startOfDay(d);
+  return new Date(s.getTime() - ((s.getUTCDay() + 6) % 7) * DAY_MS);
 }
 
 export async function getWorkspaceAnalytics(
@@ -60,9 +68,9 @@ export async function getWorkspaceAnalytics(
   }
 
   const today = startOfDay(now);
-  const d30 = new Date(today.getTime() - 30 * 86400_000);
-  const d60 = new Date(today.getTime() - 60 * 86400_000);
-  const d90 = new Date(today.getTime() - 90 * 86400_000);
+  // "30 ngày qua" = đúng 30 bucket ngày KẾT THÚC hôm nay, để tổng cột chart == stats.last30.
+  const d30 = new Date(today.getTime() - 29 * DAY_MS);
+  const d60 = new Date(d30.getTime() - 30 * DAY_MS);
 
   function base(from?: Date, to?: Date) {
     const conds = [
@@ -94,9 +102,8 @@ export async function getWorkspaceAnalytics(
   const dailyMap = new Map(dailyRows.map((r) => [r.day, r]));
   const daily: { label: string; total: number; unique: number }[] = [];
   for (let i = 0; i < 30; i++) {
-    const d = new Date(d30.getTime() + i * 86400_000);
-    const key = d.toISOString().slice(0, 10);
-    const row = dailyMap.get(key);
+    const d = new Date(d30.getTime() + i * DAY_MS);
+    const row = dailyMap.get(d.toISOString().slice(0, 10));
     daily.push({
       label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`,
       total: row?.total ?? 0,
@@ -104,8 +111,8 @@ export async function getWorkspaceAnalytics(
     });
   }
 
-  // 12-week weekly
-  const d12w = new Date(today.getTime() - 12 * 7 * 86400_000);
+  // 12-week weekly — mốc phải là thứ Hai để khớp key `date_trunc('week')` của Postgres.
+  const w12 = new Date(startOfWeek(today).getTime() - 11 * 7 * DAY_MS);
   const weeklyRows = await db
     .select({
       week: sql<string>`to_char(date_trunc('week', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM-DD')`,
@@ -113,22 +120,24 @@ export async function getWorkspaceAnalytics(
       unique: countDistinct(schema.qrScanEvents.visitorHash),
     })
     .from(schema.qrScanEvents)
-    .where(base(d12w))
+    .where(base(w12))
     .groupBy(sql`date_trunc('week', ${schema.qrScanEvents.scannedAt})`);
 
   const weeklyMap = new Map(weeklyRows.map((r) => [r.week, r]));
   const weekly: { label: string; total: number; unique: number }[] = [];
   for (let i = 0; i < 12; i++) {
-    const d = new Date(d12w.getTime() + i * 7 * 86400_000);
-    const mon = d.getUTCMonth() + 1;
-    const day = d.getUTCDate();
-    const key = d.toISOString().slice(0, 10);
-    const row = weeklyMap.get(key);
-    weekly.push({ label: `${day}/${mon}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
+    const from = new Date(w12.getTime() + i * 7 * DAY_MS);
+    const to = new Date(from.getTime() + 6 * DAY_MS);
+    const row = weeklyMap.get(from.toISOString().slice(0, 10));
+    weekly.push({
+      label: `${from.getUTCDate()}/${from.getUTCMonth() + 1}–${to.getUTCDate()}/${to.getUTCMonth() + 1}`,
+      total: row?.total ?? 0,
+      unique: row?.unique ?? 0,
+    });
   }
 
-  // 12-month monthly
-  const monthly: { label: string; total: number; unique: number }[] = [];
+  // 12-month monthly — cửa sổ phải phủ đủ 12 tháng render (trước đây query 90 ngày → 8 tháng luôn 0).
+  const m12 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
   const monthlyRows = await db
     .select({
       mon: sql<string>`to_char(date_trunc('month', ${schema.qrScanEvents.scannedAt}), 'YYYY-MM')`,
@@ -136,16 +145,16 @@ export async function getWorkspaceAnalytics(
       unique: countDistinct(schema.qrScanEvents.visitorHash),
     })
     .from(schema.qrScanEvents)
-    .where(base(d90))
+    .where(base(m12))
     .groupBy(sql`date_trunc('month', ${schema.qrScanEvents.scannedAt})`);
 
   const monthlyMap = new Map(monthlyRows.map((r) => [r.mon, r]));
+  const monthly: { label: string; total: number; unique: number }[] = [];
   for (let i = 0; i < 12; i++) {
-    const offset = (now.getUTCMonth() - 11 + i + 12) % 12;
-    const yr = now.getUTCFullYear() + Math.floor((now.getUTCMonth() - 11 + i) / 12);
-    const key = `${yr}-${String(offset + 1).padStart(2, "0")}`;
-    const row = monthlyMap.get(key);
-    monthly.push({ label: `T${offset + 1}/${yr}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
+    const d = new Date(Date.UTC(m12.getUTCFullYear(), m12.getUTCMonth() + i, 1));
+    const mon = d.getUTCMonth() + 1;
+    const row = monthlyMap.get(`${d.getUTCFullYear()}-${String(mon).padStart(2, "0")}`);
+    monthly.push({ label: `T${mon}/${d.getUTCFullYear()}`, total: row?.total ?? 0, unique: row?.unique ?? 0 });
   }
 
   // device breakdown

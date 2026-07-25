@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   QrCode, TrendingUp, TrendingDown, Users, ScanLine, CalendarDays, Clock,
-  Smartphone, Monitor, Globe, Download, RefreshCw,
+  Smartphone, Monitor, Globe, Download, RefreshCw, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { niceTicks } from "@/components/AreaChart";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -29,6 +30,9 @@ function timeAgo(d: Date) {
 }
 
 const DEVICE_COLORS = ["#84cc16", "#22c55e", "#3b82f6", "#a855f7", "#f59e0b", "#64748b"];
+
+/** Số dòng Realtime hiện khi chưa mở rộng. */
+const RECENT_COLLAPSED = 10;
 
 /* ─── Trend badge ─── */
 function Trend({ curr, prev }: { curr: number; prev: number }) {
@@ -99,94 +103,142 @@ const GRANS = [
 ] as const;
 type Gran = typeof GRANS[number]["key"];
 
-/* ─── Main area chart (SVG) ─── */
-function AreaChart({
-  data, height = 220,
+/* ─── Tooltip nổi dùng chung cho các chart (toạ độ tính theo % của khung bao) ─── */
+function ChartTip({
+  left, top, children,
+}: {
+  left: string;
+  top: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] whitespace-nowrap rounded-[var(--radius)] border border-border bg-popover px-2.5 py-1.5 text-[11.5px] shadow-md"
+      style={{ left, top }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* ─── Main chart: bar nhóm 2 cột liền kề (Tổng | Duy nhất) ─── */
+const BAR_TOTAL = "#84cc16";
+const BAR_UNIQUE = "#3b82f6";
+
+function GroupedBarChart({
+  data, height = 240,
 }: {
   data: { label: string; total: number; unique: number }[];
   height?: number;
 }) {
-  const W = 760;
-  const H = height;
-  const PAD = { t: 10, b: 4, l: 4, r: 4 };
-  const iw = W - PAD.l - PAD.r;
-  const ih = H - PAD.t - PAD.b;
+  const [hover, setHover] = useState<number | null>(null);
 
-  if (data.length < 2) {
+  if (data.length === 0) {
     return (
-      <div className="flex h-[220px] items-center justify-center text-[13px] text-muted-foreground">
+      <div className="flex h-[240px] items-center justify-center text-[13px] text-muted-foreground">
         Không đủ dữ liệu
       </div>
     );
   }
 
-  const maxV = Math.max(...data.map((d) => d.total), 1);
+  const W = 760;
+  const H = height;
+  const PAD = { t: 10, r: 8, b: 24, l: 42 };
+  const IW = W - PAD.l - PAD.r;
+  const IH = H - PAD.t - PAD.b;
 
-  function px(i: number) {
-    return PAD.l + (i / (data.length - 1)) * iw;
-  }
-  function py(v: number) {
-    return PAD.t + (1 - v / maxV) * ih;
-  }
+  const ticks = niceTicks(Math.max(...data.map((d) => Math.max(d.total, d.unique))));
+  const yMax = ticks[ticks.length - 1]!;
+  const y = (v: number) => PAD.t + (1 - v / yMax) * IH;
 
-  const totalPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${px(i)},${py(d.total)}`).join(" ");
-  const uniquePath = data.map((d, i) => `${i === 0 ? "M" : "L"}${px(i)},${py(d.unique)}`).join(" ");
+  const groupW = IW / data.length;
+  const barW = Math.max(1.5, (groupW * 0.72) / 2);
+  const groupX = (i: number) => PAD.l + i * groupW;
+  const centerX = (i: number) => groupX(i) + groupW / 2;
 
-  const totalFill =
-    totalPath +
-    ` L${px(data.length - 1)},${PAD.t + ih} L${PAD.l},${PAD.t + ih} Z`;
-  const uniqueFill =
-    uniquePath +
-    ` L${px(data.length - 1)},${PAD.t + ih} L${PAD.l},${PAD.t + ih} Z`;
-
-  // x labels: show ~6 evenly spaced
-  const step = Math.max(1, Math.floor(data.length / 6));
-  const xLabels = data
-    .map((d, i) => ({ label: d.label, i }))
-    .filter(({ i }) => i % step === 0 || i === data.length - 1);
+  // ~8 nhãn X, luôn có cột cuối
+  const labelStep = Math.max(1, Math.ceil(data.length / 8));
+  const active = hover === null ? null : data[hover]!;
 
   return (
-    <div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
-        style={{ width: "100%", height }}
-      >
-        <defs>
-          <linearGradient id="g_total" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#84cc16" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#84cc16" stopOpacity="0.02" />
-          </linearGradient>
-          <linearGradient id="g_unique" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-        <path d={totalFill} fill="url(#g_total)" />
-        <path d={uniqueFill} fill="url(#g_unique)" />
-        <path d={totalPath} fill="none" stroke="#84cc16" strokeWidth="2" />
-        <path d={uniquePath} fill="none" stroke="#3b82f6" strokeWidth="1.5" strokeDasharray="4 2" />
-      </svg>
-      <div className="mt-1 flex justify-between px-1">
-        {xLabels.map(({ label, i }) => (
-          <span
-            key={i}
-            className="font-mono text-[9.5px] text-muted-foreground"
-            style={{ width: "1px", overflow: "visible", whiteSpace: "nowrap" }}
-          >
-            {label}
-          </span>
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height }} role="img" aria-label="Biểu đồ cột lượt quét">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line
+              x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)}
+              stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke"
+            />
+            <text x={PAD.l - 7} y={y(t)} dy="0.32em" textAnchor="end" fontSize="10.5" fill="var(--muted-foreground)">
+              {fmt(t)}
+            </text>
+          </g>
         ))}
-      </div>
+
+        {data.map((d, i) => (
+          <g key={d.label} opacity={hover === null || hover === i ? 1 : 0.35}>
+            <rect
+              x={groupX(i) + groupW / 2 - barW - 1} y={y(d.total)}
+              width={barW} height={PAD.t + IH - y(d.total)}
+              fill={BAR_TOTAL} rx="1.5"
+            />
+            <rect
+              x={groupX(i) + groupW / 2 + 1} y={y(d.unique)}
+              width={barW} height={PAD.t + IH - y(d.unique)}
+              fill={BAR_UNIQUE} rx="1.5"
+            />
+          </g>
+        ))}
+
+        {/* vùng bắt hover: phủ trọn chiều cao từng nhóm cột */}
+        {data.map((d, i) => (
+          <rect
+            key={`hit-${d.label}`}
+            x={groupX(i)} y={PAD.t} width={groupW} height={IH}
+            fill="transparent"
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+          />
+        ))}
+
+        {data.map((d, i) =>
+          i % labelStep === 0 || i === data.length - 1 ? (
+            <text
+              key={`lb-${d.label}`}
+              x={centerX(i)} y={H - 7}
+              textAnchor={i === data.length - 1 ? "end" : "middle"}
+              fontSize="10" fill="var(--muted-foreground)"
+            >
+              {d.label}
+            </text>
+          ) : null,
+        )}
+      </svg>
+
+      {active && (
+        <ChartTip left={`${(centerX(hover!) / W) * 100}%`} top={`${(y(Math.max(active.total, active.unique)) / H) * 100}%`}>
+          <div className="mb-0.5 font-medium">{active.label}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-sm" style={{ background: BAR_TOTAL }} />
+            Tổng <span className="font-mono font-semibold">{active.total.toLocaleString("vi-VN")}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-sm" style={{ background: BAR_UNIQUE }} />
+            Duy nhất <span className="font-mono font-semibold">{active.unique.toLocaleString("vi-VN")}</span>
+          </div>
+        </ChartTip>
+      )}
     </div>
   );
 }
 
 /* ─── Donut chart (SVG) ─── */
 function DonutChart({ data }: { data: { name: string; value: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0);
   if (total === 0) return <p className="text-[12px] text-muted-foreground">Không có dữ liệu</p>;
 
+  const SIZE = 112;
   const R = 46;
   const r = 28;
   const cx = 56;
@@ -197,40 +249,67 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
   const slices = data.slice(0, 6).map((d, i) => {
     const pct = d.value / total;
     const dash = pct * circ;
-    const gap = circ - dash;
-    const slice = { ...d, pct, dash, gap, offset, color: DEVICE_COLORS[i] };
+    // Điểm giữa cung -> neo tooltip. Bắt đầu từ 12h (-90°) đúng như transform rotate(-90deg).
+    const midAngle = ((offset + dash / 2) / circ) * 2 * Math.PI - Math.PI / 2;
+    const slice = {
+      ...d, pct, dash, gap: circ - dash, offset, color: DEVICE_COLORS[i],
+      tipX: cx + R * Math.cos(midAngle),
+      tipY: cy + R * Math.sin(midAngle),
+    };
     offset += dash;
     return slice;
   });
 
+  const active = hover === null ? null : slices[hover]!;
+
   return (
     <div className="flex items-center gap-[22px]">
-      <svg width={112} height={112} viewBox="0 0 112 112" className="shrink-0">
-        <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--secondary)" strokeWidth={R - r} />
-        {slices.map((s) => (
-          <circle
-            key={s.name}
-            cx={cx}
-            cy={cy}
-            r={R}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={R - r}
-            strokeDasharray={`${s.dash} ${s.gap}`}
-            strokeDashoffset={-s.offset + circ / 4}
-            style={{ transform: "rotate(-90deg)", transformOrigin: `${cx}px ${cy}px` }}
-          />
-        ))}
-        <text x={cx} y={cy + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">
-          {fmt(total)}
-        </text>
-      </svg>
+      <div className="relative shrink-0">
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+          <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--secondary)" strokeWidth={R - r} />
+          {slices.map((s, i) => (
+            <circle
+              key={s.name}
+              cx={cx}
+              cy={cy}
+              r={R}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={R - r}
+              strokeDasharray={`${s.dash} ${s.gap}`}
+              strokeDashoffset={-s.offset + circ / 4}
+              opacity={hover === null || hover === i ? 1 : 0.35}
+              className="cursor-pointer"
+              style={{ transform: "rotate(-90deg)", transformOrigin: `${cx}px ${cy}px` }}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+            />
+          ))}
+          <text x={cx} y={cy + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">
+            {fmt(active ? active.value : total)}
+          </text>
+        </svg>
+        {active && (
+          <ChartTip left={`${(active.tipX / SIZE) * 100}%`} top={`${(active.tipY / SIZE) * 100}%`}>
+            <span className="font-medium">{active.name}</span>
+            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString("vi-VN")}</span>
+            <span className="ml-1 text-muted-foreground">({Math.round(active.pct * 100)}%)</span>
+          </ChartTip>
+        )}
+      </div>
       <div className="flex-1">
-        {slices.map((s) => (
-          <div key={s.name} className="mb-[9px] flex items-center gap-2 text-[12.5px]">
+        {slices.map((s, i) => (
+          <div
+            key={s.name}
+            className="mb-[9px] flex cursor-default items-center gap-2 text-[12.5px]"
+            style={{ opacity: hover === null || hover === i ? 1 : 0.45 }}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+          >
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
             <span className="flex-1 truncate">{s.name}</span>
-            <span className="font-mono font-semibold">{Math.round(s.pct * 100)}%</span>
+            <span className="font-mono text-[11.5px] text-muted-foreground">{fmt(s.value)}</span>
+            <span className="w-[34px] text-right font-mono font-semibold">{Math.round(s.pct * 100)}%</span>
           </div>
         ))}
       </div>
@@ -267,18 +346,34 @@ function OsRows({ data }: { data: { name: string; value: number }[] }) {
 
 /* ─── Hour of day chart ─── */
 function HourChart({ data }: { data: { hour: number; value: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   const maxV = Math.max(...data.map((d) => d.value), 1);
+  const active = hover === null ? null : data[hover]!;
   return (
     <>
-      <div className="flex h-[110px] items-end gap-[3px] px-[2px]">
-        {data.map((d) => (
+      <div className="relative flex h-[110px] items-end gap-[3px] px-[2px]">
+        {data.map((d, i) => (
           <div
             key={d.hour}
-            title={`${d.hour}:00 — ${d.value} lượt`}
-            className="flex-1 rounded-t-[3px] bg-primary opacity-80 transition-opacity hover:opacity-100"
+            className={cn(
+              "flex-1 cursor-pointer rounded-t-[3px] bg-primary transition-opacity",
+              hover === null || hover === i ? "opacity-100" : "opacity-35",
+            )}
             style={{ height: `${Math.max(3, (d.value / maxV) * 100)}%`, minHeight: 3 }}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
           />
         ))}
+        {active && (
+          <ChartTip
+            left={`${((hover! + 0.5) / data.length) * 100}%`}
+            top={`${100 - Math.max(3, (active.value / maxV) * 100)}%`}
+          >
+            <span className="font-medium">{String(active.hour).padStart(2, "0")}:00</span>
+            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString("vi-VN")}</span>
+            <span className="ml-1 text-muted-foreground">lượt</span>
+          </ChartTip>
+        )}
       </div>
       <div className="mt-[5px] flex gap-[3px] px-[2px]">
         {data
@@ -484,10 +579,11 @@ export default function AnalyticsView({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
 
   const [gran, setGran] = useState<Gran>("day");
   const [geoTab, setGeoTab] = useState<"country" | "city">("country");
+  const [showAllRecent, setShowAllRecent] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -548,11 +644,12 @@ export default function AnalyticsView({
           )}
           <button
             type="button"
+            disabled={isPending}
             onClick={() => startTransition(() => router.refresh())}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent"
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-60"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Làm mới
+            <RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} />
+            {isPending ? "Đang tải..." : "Làm mới"}
           </button>
           <button
             type="button"
@@ -637,8 +734,10 @@ export default function AnalyticsView({
         <Card>
           <CardHeader className="flex-row items-start justify-between pb-2 pt-4">
             <div>
-              <div className="font-semibold">Lượt quét theo thời gian</div>
-              <div className="text-[12.5px] text-muted-foreground">Tổng · Duy nhất</div>
+              <div className="font-semibold">Tổng lượt quét theo thời gian</div>
+              <div className="text-[12.5px] text-muted-foreground">
+                {gran === "day" ? "30 ngày gần nhất" : gran === "week" ? "12 tuần gần nhất" : "12 tháng gần nhất"}
+              </div>
             </div>
             <div className="flex rounded-[var(--radius)] border border-border bg-secondary p-0.5">
               {GRANS.map((g) => (
@@ -662,18 +761,15 @@ export default function AnalyticsView({
             {/* legend */}
             <div className="mb-3 flex gap-4 text-[12px]">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-4 rounded-sm bg-primary opacity-80" />
+                <span className="h-2 w-4 rounded-sm" style={{ background: BAR_TOTAL }} />
                 Tổng
               </span>
               <span className="flex items-center gap-1.5">
-                <span
-                  className="h-2 w-4 rounded-sm"
-                  style={{ background: "#3b82f6", opacity: 0.7 }}
-                />
+                <span className="h-2 w-4 rounded-sm" style={{ background: BAR_UNIQUE }} />
                 Duy nhất
               </span>
             </div>
-            <AreaChart data={chartData} height={220} />
+            <GroupedBarChart data={chartData} height={240} />
           </CardContent>
         </Card>
 
@@ -687,7 +783,9 @@ export default function AnalyticsView({
                 live
               </span>
             </div>
-            <p className="text-[12px] text-muted-foreground">20 lượt quét gần nhất</p>
+            <p className="text-[12px] text-muted-foreground">
+              {data.recent.length} lượt quét gần nhất
+            </p>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {data.recent.length === 0 ? (
@@ -696,7 +794,7 @@ export default function AnalyticsView({
               </p>
             ) : (
               <div>
-                {data.recent.map((row) => (
+                {(showAllRecent ? data.recent : data.recent.slice(0, RECENT_COLLAPSED)).map((row) => (
                   <div
                     key={row.id}
                     className="flex items-center gap-[10px] border-b border-border py-[9px] text-[12.5px] last:border-none"
@@ -712,6 +810,19 @@ export default function AnalyticsView({
                     </span>
                   </div>
                 ))}
+                {data.recent.length > RECENT_COLLAPSED && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRecent((v) => !v)}
+                    className="mt-2 flex w-full items-center justify-center gap-1 rounded-[var(--radius)] py-2 text-[12.5px] font-semibold text-primary hover:bg-accent"
+                  >
+                    {showAllRecent ? (
+                      <>Thu gọn <ChevronUp className="h-3.5 w-3.5" /></>
+                    ) : (
+                      <>Xem thêm {data.recent.length - RECENT_COLLAPSED} <ChevronDown className="h-3.5 w-3.5" /></>
+                    )}
+                  </button>
+                )}
               </div>
             )}
           </CardContent>
