@@ -24,6 +24,7 @@ const SECTIONS = [
     p: [
       "Hạ tầng máy chủ và cơ sở dữ liệu đặt tại Singapore. Thanh toán do VNPay, MoMo và ZaloPay xử lý — chúng tôi nhận về mã giao dịch và trạng thái, không nhận số thẻ.",
       "Email giao dịch (xác minh, đặt lại mật khẩu, hoá đơn) gửi qua nhà cung cấp email của chúng tôi và chứa địa chỉ email của bạn.",
+      "Biểu mẫu đăng ký có thể dùng Cloudflare Turnstile để chống lạm dụng; Turnstile nhận thông tin kỹ thuật cần thiết để xác minh yêu cầu.",
     ],
   },
   {
@@ -43,7 +44,8 @@ const SECTIONS = [
   {
     h: "Cookie",
     p: [
-      "Chúng tôi dùng một cookie phiên để giữ đăng nhập và một mục localStorage để nhớ lựa chọn giao diện sáng/tối. Không có cookie quảng cáo hay theo dõi xuyên trang.",
+      "Chúng tôi dùng một cookie phiên để giữ đăng nhập, một mục localStorage để nhớ lựa chọn giao diện sáng/tối và một mục localStorage tạm thời để giữ bản nháp QR trên cùng thiết bị tối đa 7 ngày. Bản nháp không lưu mật khẩu, mật khẩu Wi‑Fi hoặc danh tính WPA‑EAP.",
+      "Không có cookie quảng cáo hay theo dõi xuyên trang.",
     ],
   },
 ];

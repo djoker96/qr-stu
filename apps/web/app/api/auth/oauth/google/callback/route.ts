@@ -5,10 +5,12 @@ import { loginWithOAuthGoogle } from "@qr/auth";
 import { getGoogleConfig, exchangeGoogleCode } from "@/lib/auth/google.ts";
 import { requestContext } from "@/lib/auth/deps.ts";
 import { setSessionCookie } from "@/lib/auth/cookie.ts";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 export const runtime = "nodejs";
 
 const STATE_COOKIE = "qr_oauth_state";
+const NEXT_COOKIE = "qr_oauth_next";
 
 export async function GET(req: Request) {
   const cfg = getGoogleConfig();
@@ -21,7 +23,9 @@ export async function GET(req: Request) {
   // Verify state (CSRF).
   const jar = await cookies();
   const expected = jar.get(STATE_COOKIE)?.value;
+  const next = safeReturnTo(jar.get(NEXT_COOKIE)?.value, "/settings");
   jar.delete(STATE_COOKIE);
+  jar.delete(NEXT_COOKIE);
   if (!code || !state || !expected || state !== expected) {
     return NextResponse.json({ error: "invalid_state" }, { status: 400 });
   }
@@ -38,5 +42,5 @@ export async function GET(req: Request) {
     ctx,
   );
   await setSessionCookie(r.session.token, r.session.expiresAt);
-  return NextResponse.redirect(new URL("/settings", url.origin));
+  return NextResponse.redirect(new URL(next, url.origin));
 }

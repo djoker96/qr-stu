@@ -15,7 +15,7 @@ interface Ws {
   role: string;
 }
 
-export default function WorkspaceList({ initial }: { initial: Ws[] }) {
+export default function WorkspaceList({ initial, resumeQr = false }: { initial: Ws[]; resumeQr?: boolean }) {
   const router = useRouter();
   const list = initial;
   const [name, setName] = useState("");
@@ -29,15 +29,21 @@ export default function WorkspaceList({ initial }: { initial: Ws[] }) {
     });
     const ws = await res.json();
     if (ws.id) {
-      router.push(`/workspaces/${ws.id}/qr`);
+      router.push(resumeQr ? `/workspaces/${ws.id}/qr/new?resumeQr=1` : `/workspaces/${ws.id}/qr`);
     }
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {resumeQr && (
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
+          <p className="text-sm font-semibold">Bản nháp QR đang chờ bạn</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Chọn workspace để khôi phục nội dung đã tạo trên trang chủ. Bản nháp hết hạn sau 7 ngày.</p>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((w) => (
-          <Link key={w.id} href={`/workspaces/${w.id}`}>
+          <Link key={w.id} href={resumeQr ? `/workspaces/${w.id}/qr/new?resumeQr=1` : `/workspaces/${w.id}`}>
             <Card className="transition-all hover:shadow-md hover:ring-primary/40">
               <CardContent className="flex items-center gap-3 p-4">
                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">

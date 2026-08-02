@@ -6,12 +6,15 @@ import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function VerifyPage() {
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
+  const [next, setNext] = useState("/dashboard");
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("token");
+    setNext(safeReturnTo(new URLSearchParams(window.location.search).get("next")));
     if (!token) return setStatus("error");
     fetch("/api/auth/verify-email", {
       method: "POST",
@@ -39,7 +42,7 @@ export default function VerifyPage() {
               <p className="measure text-sm text-muted-foreground">
                 Tài khoản đã sẵn sàng. Đăng nhập để tạo mã QR đầu tiên.
               </p>
-              <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
+              <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
                 Đăng nhập
               </Link>
             </>
@@ -52,7 +55,7 @@ export default function VerifyPage() {
                 Liên kết xác minh sai hoặc đã quá 24 giờ. Đăng nhập để chúng tôi gửi lại liên kết mới.
               </p>
               <div className="mt-1 flex items-center gap-4">
-                <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+                <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
                   Về đăng nhập
                 </Link>
                 <Link

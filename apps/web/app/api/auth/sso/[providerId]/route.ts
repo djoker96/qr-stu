@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { buildOidcAuthUrl } from "@qr/auth";
 import { ssoErrorStatus } from "@/lib/sso/deps.ts";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     // Determine redirect URI
     const url = new URL(req.url);
     const redirectUri = `${url.origin}/api/auth/sso/${providerId}/callback`;
+    const next = safeReturnTo(url.searchParams.get("next"));
 
     // Build OIDC auth URL
     const authUrl = await buildOidcAuthUrl(providerId, state, redirectUri);
@@ -34,6 +36,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
       sameSite: "lax",
       path: "/",
       maxAge: 600, // 10 minutes
+    });
+    jar.set("qr_sso_next", next, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 600,
     });
 
     redirect(authUrl);

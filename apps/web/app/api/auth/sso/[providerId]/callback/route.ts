@@ -4,6 +4,7 @@ import { getDb } from "@qr/db";
 import { getSsoProviderById, exchangeOidcCode, loginWithOidc } from "@qr/auth";
 import { setSessionCookie } from "@/lib/auth/cookie.ts";
 import { ssoErrorStatus } from "@/lib/sso/deps.ts";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 export const runtime = "nodejs";
 
@@ -31,7 +32,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     // Validate CSRF state
     const jar = await cookies();
     const savedState = jar.get("qr_sso_state")?.value;
+    const next = safeReturnTo(jar.get("qr_sso_next")?.value);
     jar.delete("qr_sso_state");
+    jar.delete("qr_sso_next");
 
     if (!savedState || savedState !== state) {
       return NextResponse.json({ error: "Invalid state (CSRF)" }, { status: 400 });
@@ -55,7 +58,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     await setSessionCookie(result.session.token, result.session.expiresAt);
 
     // Redirect to dashboard
-    return NextResponse.redirect(new URL("/dashboard", url.origin));
+    return NextResponse.redirect(new URL(next, url.origin));
   } catch (e) {
     const m = ssoErrorStatus(e);
     if (m) {

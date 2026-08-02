@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { HomeQrCreator } from "@/components/home-qr-creator";
 
 const pageTitle = "QRStudio — QR động, đổi đích đến mà không cần in lại";
 const pageDescription =
@@ -180,10 +181,10 @@ export default function Home() {
               thiết bị và tỉnh thành, để bạn biết chiến dịch nào thật sự chạy.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link href="/register" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-[15px]")}>
-                Tạo QR đầu tiên
+              <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-[15px]")}>
+                Tạo QR ngay
                 <ArrowRight className="size-4" />
-              </Link>
+              </a>
               <a
                 href="#bang-gia"
                 className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
@@ -197,6 +198,10 @@ export default function Home() {
           </div>
           <HeroArt />
         </section>
+
+        <div className="mx-auto -mt-14 max-w-6xl px-6 pb-20 max-md:-mt-10 max-md:pb-16">
+          <HomeQrCreator />
+        </div>
 
         {/* proof strip — organic numbers, mono figures */}
         <section className="border-y bg-muted/40">

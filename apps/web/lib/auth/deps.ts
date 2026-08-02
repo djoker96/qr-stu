@@ -1,5 +1,6 @@
 import {
   AllowAllCaptcha,
+  ResendEmailSender,
   TurnstileVerifier,
   NoopEmailSender,
   type CaptchaVerifier,
@@ -18,9 +19,16 @@ export function getCaptcha(): CaptchaVerifier {
   return new AllowAllCaptcha();
 }
 
-// Email: Resend khi có key (chưa impl — cần API key), else Noop (dev/test).
+// Email: Resend khi có key; Noop chỉ dùng cho dev/test.
 export function getEmailSender(): EmailSender {
-  // TODO: ResendEmailSender khi có RESEND_API_KEY (cần creds).
+  const apiKey = process.env.RESEND_API_KEY;
+  if (apiKey) {
+    const from = process.env.RESEND_FROM_EMAIL;
+    const appUrl = (process.env.PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL)?.replace(/\/$/, "");
+    if (!from || !appUrl) throw new Error("RESEND_FROM_EMAIL and PUBLIC_APP_URL required with RESEND_API_KEY");
+    return new ResendEmailSender(apiKey, from, appUrl);
+  }
+  if (process.env.NODE_ENV === "production") throw new Error("RESEND_API_KEY required in production");
   return new NoopEmailSender();
 }
 
