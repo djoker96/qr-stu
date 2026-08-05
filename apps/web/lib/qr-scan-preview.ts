@@ -1,10 +1,13 @@
 import { renderHostedQrPage } from "@qr/qr-core/hosted-page";
+import { renderLandingPage, type LandingPage } from "@qr/qr-core/landing";
 import type { QrDesign } from "@qr/qr-core";
 
 export type ScanPreviewType =
   | "url"
   | "pdf"
   | "links"
+  | "bio"
+  | "landing"
   | "vcard"
   | "gallery"
   | "menu"
@@ -23,6 +26,8 @@ interface ScanPreviewOptions {
 const HOSTED_TYPES = new Set<ScanPreviewType>([
   "pdf",
   "links",
+  "bio",
+  "landing",
   "vcard",
   "gallery",
   "menu",
@@ -161,6 +166,13 @@ export function buildQrScanPreviewDocument(
   options: ScanPreviewOptions,
 ): string {
   if (options.type === "url") return websiteRedirectDocument(options);
+  if (options.type === "landing") {
+    return renderLandingPage(options.content as unknown as LandingPage, {
+      previewMode: true,
+      qrId: "preview",
+      resolveAssetUrl: (fileId) => options.assetUrls[fileId] ?? "#",
+    });
+  }
   if (!HOSTED_TYPES.has(options.type)) return outcomeDocument(options);
   return renderHostedQrPage({
     qrId: "preview",

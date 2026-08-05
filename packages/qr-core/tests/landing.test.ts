@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderLandingPage } from "../src/landing.ts";
 import type { LandingPage } from "../src/landing.ts";
+import { ContentValidationError, validateHostedContent } from "../src/content.ts";
 
 describe("renderLandingPage", () => {
   test("renders empty page with title", () => {
@@ -123,5 +124,35 @@ describe("renderLandingPage", () => {
 
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("<script>");
+  });
+
+  test("renders the common landing widgets and simulates embeds in preview", () => {
+    const html = renderLandingPage({
+      title: "Widgets",
+      blocks: [
+        { type: "links", title: "Khám phá", links: [{ label: "Home", url: "https://example.com" }] },
+        { type: "video", provider: "youtube", url: "https://youtu.be/demo", title: "Video" },
+        { type: "form", provider: "typeform", url: "https://form.typeform.com/to/demo", title: "Form" },
+        { type: "map", provider: "google", url: "https://www.google.com/maps/embed?pb=demo", title: "Map" },
+        { type: "spacer", size: "large" },
+      ],
+      theme: { fontFamily: "Arial", bgColor: "#fff", textColor: "#000" },
+    }, { previewMode: true });
+    expect(html).toContain("Khám phá");
+    expect(html).toContain("Embed sẽ hoạt động trên trang công khai");
+    expect(html).not.toContain("<iframe");
+    expect(html).toContain("landing-spacer-large");
+  });
+
+  test("validates BIO and rejects arbitrary landing embeds", () => {
+    validateHostedContent("bio", {
+      title: "Linh",
+      links: [{ label: "Portfolio", url: "https://example.com" }],
+      socials: [],
+    });
+    expect(() => validateHostedContent("landing", {
+      title: "Unsafe",
+      blocks: [{ type: "video", provider: "youtube", url: "https://evil.example/embed/1", title: "Video" }],
+    })).toThrow(ContentValidationError);
   });
 });

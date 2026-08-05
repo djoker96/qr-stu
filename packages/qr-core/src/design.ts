@@ -1,9 +1,46 @@
 import { ContentValidationError } from "./content.ts";
 
-export type QrDotStyle = "square" | "rounded" | "dots" | "classy" | "classy-rounded" | "extra-rounded";
-export type QrCornerSquareStyle = "square" | "dot" | "extra-rounded";
-export type QrCornerDotStyle = "square" | "dot";
-export type QrFrameStyle = "none" | "caption" | "badge" | "speech" | "banner";
+export type QrDotStyle =
+  | "square"
+  | "rounded"
+  | "dots"
+  | "classy"
+  | "classy-rounded"
+  | "extra-rounded"
+  | "diamond"
+  | "cross"
+  | "mosaic"
+  | "plus"
+  | "star"
+  | "heart"
+  | "sparkle"
+  | "small-square";
+export type QrCornerSquareStyle = "square" | "dot" | "rounded" | "classy" | "classy-rounded" | "extra-rounded";
+export type QrCornerDotStyle =
+  | "square"
+  | "dot"
+  | "star"
+  | "diamond"
+  | "cross"
+  | "flower"
+  | "plus"
+  | "club"
+  | "heart";
+const QR_FRAME_STYLES = [
+  "none",
+  "caption",
+  "badge",
+  "speech",
+  "banner",
+  "tote-bag",
+  "ribbon",
+  "pin-footer",
+  "phone",
+  "pointer-caption",
+  "detached-caption",
+  "beer-mug",
+] as const;
+export type QrFrameStyle = (typeof QR_FRAME_STYLES)[number];
 
 export interface QrDesign {
   version: 1;
@@ -50,10 +87,35 @@ export function validateQrDesign(value: Record<string, unknown>): asserts value 
   if (value.version !== 1) throw new ContentValidationError("design.version phải bằng 1");
   color(value.foreground, "design.foreground");
   color(value.background, "design.background", true);
-  enumValue(value.dots, "design.dots", ["square", "rounded", "dots", "classy", "classy-rounded", "extra-rounded"]);
-  enumValue(value.cornerSquare, "design.cornerSquare", ["square", "dot", "extra-rounded"]);
-  enumValue(value.cornerDot, "design.cornerDot", ["square", "dot"]);
-  enumValue(value.frame, "design.frame", ["none", "caption", "badge", "speech", "banner"]);
+  enumValue(value.dots, "design.dots", [
+    "square",
+    "rounded",
+    "dots",
+    "classy",
+    "classy-rounded",
+    "extra-rounded",
+    "diamond",
+    "cross",
+    "mosaic",
+    "plus",
+    "star",
+    "heart",
+    "sparkle",
+    "small-square",
+  ]);
+  enumValue(value.cornerSquare, "design.cornerSquare", ["square", "dot", "rounded", "classy", "classy-rounded", "extra-rounded"]);
+  enumValue(value.cornerDot, "design.cornerDot", [
+    "square",
+    "dot",
+    "star",
+    "diamond",
+    "cross",
+    "flower",
+    "plus",
+    "club",
+    "heart",
+  ]);
+  enumValue(value.frame, "design.frame", QR_FRAME_STYLES);
 
   if (value.gradient !== undefined) {
     if (!value.gradient || typeof value.gradient !== "object" || Array.isArray(value.gradient)) {

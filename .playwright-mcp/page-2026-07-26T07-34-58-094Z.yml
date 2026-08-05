@@ -1,0 +1,58 @@
+- generic [active] [ref=f8e1]:
+  - link "Bỏ qua, tới nội dung chính" [ref=f8e2] [cursor=pointer]:
+    - /url: "#content"
+  - generic [ref=f8e3]:
+    - complementary [ref=f8e4]:
+      - link "QRStudio" [ref=f8e5] [cursor=pointer]:
+        - /url: /dashboard
+      - link "9 9chum Demo Workspace · owner" [ref=f8e14] [cursor=pointer]:
+        - /url: /workspaces
+        - generic [ref=f8e15]: "9"
+        - generic [ref=f8e16]:
+          - generic [ref=f8e17]: 9chum Demo
+          - generic [ref=f8e18]: Workspace · owner
+      - generic [ref=f8e22]: Làm việc
+      - navigation "Làm việc" [ref=f8e23]:
+        - link "Tổng quan" [ref=f8e24] [cursor=pointer]:
+          - /url: /dashboard
+        - link "Mã QR" [ref=f8e31] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/qr
+        - link "Chiến dịch" [ref=f8e39] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/campaigns
+        - link "Tạo hàng loạt" [ref=f8e43] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/qr/bulk
+        - link "Phân tích" [ref=f8e49] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/analytics
+      - generic [ref=f8e53]: Tài khoản
+      - navigation "Tài khoản" [ref=f8e54]:
+        - link "Nhóm" [ref=f8e55] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum
+        - link "Thanh toán" [ref=f8e62] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/billing
+        - link "Cài đặt" [ref=f8e66] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/settings
+      - generic [ref=f8e71]:
+        - generic [ref=f8e72]: Gói hiện tại
+        - generic [ref=f8e77]: Business
+        - generic [ref=f8e78]:
+          - generic [ref=f8e79]: Mã QR
+          - generic [ref=f8e80]: 1 / ∞
+        - generic [ref=f8e83]:
+          - generic [ref=f8e84]: Lượt quét / tháng
+          - generic [ref=f8e85]: 0 / ∞
+        - link "Nâng cấp" [ref=f8e87] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/billing
+    - generic [ref=f8e88]:
+      - banner [ref=f8e89]:
+        - search [ref=f8e91]:
+          - combobox "Tìm QR, chiến dịch, link" [ref=f8e95]
+          - generic [ref=f8e96]: ⌘K
+        - generic [ref=f8e97]:
+          - link "Tạo QR" [ref=f8e98] [cursor=pointer]:
+            - /url: /workspaces/cua-hang-9chum/qr/new
+          - button "Chọn giao diện sáng, tối hoặc theo hệ thống" [ref=f8e100] [cursor=pointer]
+          - button "Thông báo" [ref=f8e101] [cursor=pointer]
+          - button "D" [ref=f8e103] [cursor=pointer]
+      - main [ref=f8e106]:
+        - generic "Đang tải nội dung" [ref=f8e107]
+  - button "Open Next.js Dev Tools" [ref=f8e148] [cursor=pointer]

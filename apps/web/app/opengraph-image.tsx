@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "QRStudio — QR động, đổi đích bất kỳ lúc nào";
+export const alt = "QRStudio — Tạo mã QR miễn phí trực tuyến";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -51,11 +51,11 @@ export default function OpengraphImage() {
               lineHeight: 1.05,
             }}
           >
-            <div>QR động, đổi đích đến</div>
-            <div>mà không cần in lại.</div>
+            <div>Tạo mã QR miễn phí</div>
+            <div>trực tuyến trong vài bước.</div>
           </div>
           <div style={{ fontSize: 30, color: "#a1a1aa", letterSpacing: -0.4 }}>
-            Theo dõi từng lượt quét theo thời gian, thiết bị và vị trí.
+            Tùy chỉnh, xem trước và quản lý QR theo nhu cầu của bạn.
           </div>
         </div>
 

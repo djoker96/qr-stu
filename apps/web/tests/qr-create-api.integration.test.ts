@@ -70,7 +70,7 @@ beforeEach(async () => {
     userId: user!.id,
     role: "owner",
   });
-  // QR động + đủ 10 loại nội dung chỉ có từ gói Pro trở lên.
+  // QR động + mọi loại nội dung chỉ có từ gói Pro trở lên.
   await db.insert(schema.subscriptions).values({
     workspaceId: workspace!.id,
     planTier: "business",

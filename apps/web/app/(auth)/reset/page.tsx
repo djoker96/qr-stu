@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QrCode } from "lucide-react";
+import { isPasswordValid } from "@qr/auth/password-policy";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ export default function ResetPage() {
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [msgKind, setMsgKind] = useState<"info" | "error">("info");
+  const passwordValid = isPasswordValid(password);
 
   useEffect(() => {
     setToken(new URLSearchParams(window.location.search).get("token"));
@@ -33,6 +35,11 @@ export default function ResetPage() {
 
   async function confirmReset(e: React.FormEvent) {
     e.preventDefault();
+    if (!passwordValid) {
+      setMsgKind("error");
+      setMsg("Mật khẩu cần tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt.");
+      return;
+    }
     const res = await fetch("/api/auth/reset/confirm", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -44,6 +51,8 @@ export default function ResetPage() {
     setMsg(
       ok
         ? "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới."
+        : data.status === "weak_password"
+          ? "Mật khẩu cần tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt."
         : "Liên kết không còn hiệu lực. Yêu cầu gửi lại liên kết mới.",
     );
   }
@@ -87,17 +96,17 @@ export default function ResetPage() {
                 <Input
                   id="pw"
                   type="password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  minLength={8}
                   aria-describedby="pw-hint"
                   required
                 />
                 <p id="pw-hint" className="text-[12px] text-muted-foreground">
-                  Tối thiểu 8 ký tự.
+                  Tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt.
                 </p>
               </div>
-              <Button type="submit" className="w-full">Đổi mật khẩu</Button>
+              <Button type="submit" className="w-full" disabled={!passwordValid}>Đổi mật khẩu</Button>
             </form>
           )}
         </CardContent>

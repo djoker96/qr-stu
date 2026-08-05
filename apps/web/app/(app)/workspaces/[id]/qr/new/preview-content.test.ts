@@ -77,12 +77,88 @@ describe("buildPreviewContent", () => {
     expect(JSON.stringify(payload)).not.toContain("data:image/svg+xml");
   });
 
-  test("có dữ liệu mô phỏng cho đủ 10 loại QR", () => {
+  test("landing image upload dùng fileId thay vì URL placeholder", () => {
+    const state = createInitialWizardState();
+    state.contents.landing.title = "Landing";
+    state.contents.landing.blocks = [{
+      id: "image-1",
+      type: "image",
+      image: { id: "file-landing", name: "hero.jpg", mimeType: "image/jpeg", sizeBytes: 100, url: "/api/files/file-landing" },
+      src: "https://",
+      alt: "Hero",
+    }];
+    expect(buildContentPayload("landing", state.contents)).toMatchObject({
+      blocks: [{ type: "image", fileId: "file-landing", alt: "Hero" }],
+    });
+  });
+
+  test("BIO ban đầu dùng ảnh thật làm avatar và cover mẫu", () => {
+    const state = createInitialWizardState();
+    const preview = buildPreviewContent("bio", state.contents);
+    const avatarFileId = String(preview.content.avatarFileId);
+    const coverFileId = String(preview.content.coverFileId);
+
+    expect(preview.assetUrls[avatarFileId]).toStartWith("https://images.unsplash.com/");
+    expect(preview.assetUrls[coverFileId]).toStartWith("https://images.unsplash.com/");
+  });
+
+  test("Landing ban đầu có nhiều widget mẫu và ảnh thật", () => {
+    const state = createInitialWizardState();
+    const preview = buildPreviewContent("landing", state.contents);
+    const blocks = preview.content.blocks as Array<Record<string, unknown>>;
+    const image = blocks.find((block) => block.type === "image");
+
+    expect(blocks.length).toBeGreaterThan(5);
+    expect(image).toBeDefined();
+    expect(preview.assetUrls[String(image?.fileId)]).toStartWith("https://images.unsplash.com/");
+
+    state.contents.landing.title = "Landing của tôi";
+    const actual = buildPreviewContent("landing", state.contents);
+    expect(actual.content.blocks).toEqual([
+      {
+        type: "hero",
+        title: "Chào mừng bạn",
+        subtitle: "Một trang giới thiệu ngắn gọn, đẹp và dễ chia sẻ.",
+        background: "#2563eb",
+        textColor: "#ffffff",
+      },
+    ]);
+  });
+
+  test("Thực đơn và Ứng dụng ban đầu dùng ảnh thật, không hiện Amazon Appstore", () => {
+    const state = createInitialWizardState();
+    const menu = buildPreviewContent("menu", state.contents);
+    const app = buildPreviewContent("app", state.contents);
+    const menuContent = menu.content as {
+      logoFileId: string;
+      sections: Array<{ items: Array<{ imageFileId: string }> }>;
+    };
+
+    expect(menu.assetUrls[menuContent.logoFileId]).toStartWith(
+      "https://images.unsplash.com/",
+    );
+    for (const item of menuContent.sections[0]?.items ?? []) {
+      expect(menu.assetUrls[item.imageFileId]).toStartWith(
+        "https://images.unsplash.com/",
+      );
+    }
+    expect(app.assetUrls[String(app.content.logoFileId)]).toStartWith(
+      "https://images.unsplash.com/",
+    );
+    expect(app.content.stores).toEqual([
+      { platform: "apple", url: "https://apps.apple.com" },
+      { platform: "google", url: "https://play.google.com" },
+    ]);
+  });
+
+  test("có dữ liệu mô phỏng cho đủ 12 loại QR", () => {
     const state = createInitialWizardState();
     const types = [
       "url",
       "pdf",
       "links",
+      "bio",
+      "landing",
       "vcard",
       "gallery",
       "menu",

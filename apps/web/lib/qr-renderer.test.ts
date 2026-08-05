@@ -3,14 +3,51 @@ import {
   createQrDownloadFileName,
   createJpegPdf,
   createVectorQrEps,
+  dotPatternPath,
+  getQrFrameBounds,
   namespaceSvgIds,
   normalizeQrSvgSize,
+  qrPaperColor,
   sizeSvgLogo,
 } from "./qr-renderer.ts";
 
 const JPEG_FIXTURE = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
+describe("dotPatternPath", () => {
+  test("tạo path vector riêng cho mọi pattern mở rộng", () => {
+    const styles = [
+      "diamond",
+      "cross",
+      "mosaic",
+      "plus",
+      "star",
+      "heart",
+      "sparkle",
+      "small-square",
+    ] as const;
+
+    const paths = styles.map((style) => dotPatternPath(style, 10, 20, 8));
+    expect(paths.every(Boolean)).toBe(true);
+    expect(new Set(paths).size).toBe(styles.length);
+  });
+});
+
 describe("QR print exports", () => {
+  test("khung có nền foreground giữ lớp giấy tương phản khi nền QR trong suốt", () => {
+    for (const frame of ["caption", "speech", "ribbon", "pin-footer", "phone", "beer-mug"] as const)
+      expect(qrPaperColor("transparent", "#17202a", frame)).toBe("#ffffff");
+
+    expect(qrPaperColor("transparent", "#17202a", "badge")).toBe("transparent");
+    expect(qrPaperColor("#fefefe", "#17202a", "caption")).toBe("#fefefe");
+  });
+
+  test("tính đúng biên khung dọc, ngang và khung cũ", () => {
+    expect(getQrFrameBounds("phone", 300)).toEqual({ width: 300, height: 450 });
+    expect(getQrFrameBounds("detached-caption", 300)).toEqual({ width: 300, height: 384 });
+    expect(getQrFrameBounds("beer-mug", 300)).toEqual({ width: 354, height: 435 });
+    expect(getQrFrameBounds("caption", 300)).toEqual({ width: 300, height: 360 });
+  });
+
   test("đặt tên file với tiền tố xQRcode và tên tiếng Việt không dấu", () => {
     expect(createQrDownloadFileName("Đặc sản Cà phê #1", "svg")).toBe(
       "xQRcode_Dac_san_Ca_phe_1.svg",

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./hosted-page": "./src/hosted-page.ts"
+    "./hosted-page": "./src/hosted-page.ts",
+    "./landing": "./src/landing.ts"
   },
   "scripts": {
     "test": "bun test",

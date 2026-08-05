@@ -72,6 +72,32 @@ function renderLinks(
   ${renderSocials(content.socials)}`;
 }
 
+function renderBio(
+  qrId: string,
+  content: ContentFields,
+  resolveAssetUrl?: HostedPageOptions["resolveAssetUrl"],
+): string {
+  const cover = content.coverFileId
+    ? `<img class="bio-cover" src="${assetUrl(qrId, content.coverFileId, resolveAssetUrl)}" alt="" loading="eager">`
+    : "";
+  return `${cover}
+  <header class="hero bio-hero">
+    ${content.avatarFileId ? `<img class="link-avatar" src="${assetUrl(qrId, content.avatarFileId, resolveAssetUrl)}" alt="">` : ""}
+    <h1>${escapeHtml(content.title)}</h1>
+    ${content.description ? `<p>${escapeHtml(content.description)}</p>` : ""}
+  </header>
+  <section class="link-list" aria-label="Danh sách liên kết">
+    ${(Array.isArray(content.links) ? content.links : [])
+      .map((item) => {
+        if (!item || typeof item !== "object") return "";
+        const link = item as Record<string, unknown>;
+        return `<a class="link-card" href="${safeHref(link.url)}" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`;
+      })
+      .join("")}
+  </section>
+  ${renderSocials(content.socials)}`;
+}
+
 function assetUrl(
   qrId: string,
   fileId: unknown,
@@ -177,6 +203,11 @@ const STORE_LABELS: Record<string, string> = {
   amazon: "Amazon Appstore",
 };
 
+const STORE_ICONS: Record<string, string> = {
+  apple: '<svg class="store-icon store-icon-apple" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516s1.52.087 2.475-1.258.762-2.391.728-2.43m3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422s1.675-2.789 1.698-2.854-.597-.79-1.254-1.157a3.7 3.7 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.647-.125-1.333.131-1.824.328-.49.196-1.422.754-2.074 2.237-.652 1.482-.311 3.83-.067 4.56s.625 1.924 1.273 2.796c.576.984 1.34 1.667 1.659 1.899s1.219.386 1.843.067c.502-.308 1.408-.485 1.766-.472.357.013 1.061.154 1.782.539.571.197 1.111.115 1.652-.105.541-.221 1.324-1.059 2.238-2.758q.52-1.185.473-1.282"/></svg>',
+  google: '<svg class="store-icon store-icon-google" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00d2ff" d="M3 2.7v18.6L13.5 12 3 2.7Z"/><path fill="#00e676" d="m3 2.7 12.9 7.2-2.4 2.1L3 2.7Z"/><path fill="#ffca28" d="m3 21.3 12.9-7.2-2.4-2.1L3 21.3Z"/><path fill="#ff3d71" d="m15.9 9.9 4 2.2c.4.2.4.6 0 .8l-4 2.2-2.4-3.1 2.4-2.1Z"/></svg>',
+};
+
 function renderApp(
   qrId: string,
   content: ContentFields,
@@ -204,7 +235,12 @@ function renderApp(
     ${content.developer ? `<p class="role">${escapeHtml(content.developer)}</p>` : ""}
     ${content.description ? `<p class="lede">${escapeHtml(content.description)}</p>` : ""}
     <section class="store-list" aria-label="Tải ứng dụng">
-      ${orderedStores.map((store) => `<a href="${safeHref(store.url)}" rel="noopener noreferrer"><small>Tải xuống từ</small>${escapeHtml(STORE_LABELS[String(store.platform)] || store.platform)}</a>`).join("")}
+      ${orderedStores
+        .map((store) => {
+          const platform = String(store.platform);
+          return `<a href="${safeHref(store.url)}" rel="noopener noreferrer">${STORE_ICONS[platform] || ""}<span><small>Tải xuống từ</small><strong>${escapeHtml(STORE_LABELS[platform] || platform)}</strong></span></a>`;
+        })
+        .join("")}
     </section>
     ${content.websiteUrl ? `<a class="text-link" href="${safeHref(content.websiteUrl)}" rel="noopener noreferrer">Xem website</a>` : ""}
   </article>`;
@@ -394,6 +430,13 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
         options.resolveAssetUrl,
       );
       break;
+    case "bio":
+      body = renderBio(
+        options.qrId,
+        options.content,
+        options.resolveAssetUrl,
+      );
+      break;
     default:
       throw new UnsupportedContentTypeError(options.contentType);
   }
@@ -413,6 +456,8 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
     h1{margin:0;font-size:clamp(30px,8vw,52px);line-height:1.05;letter-spacing:-.04em}
     .hero p{margin:14px 0 0;color:var(--muted);font-size:16px;line-height:1.6}
     .link-avatar{width:104px;height:104px;margin:0 auto 20px;border:6px solid #fff;border-radius:30px;object-fit:cover;box-shadow:0 18px 42px rgba(23,32,42,.14)}
+    .bio-cover{display:block;width:calc(100% + 40px);height:180px;margin:-64px -20px 26px;object-fit:cover;background:#e8e8e8}
+    .bio-hero{position:relative}
     .link-list{display:grid;gap:12px}
     .link-card{display:block;padding:17px 20px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:16px;background:rgba(255,255,255,.86);color:var(--ink);font-weight:700;text-align:center;text-decoration:none;box-shadow:0 12px 30px rgba(23,32,42,.07)}
     .link-card:focus-visible,.link-card:hover{outline:3px solid color-mix(in srgb,var(--accent) 28%,transparent);outline-offset:2px}
@@ -463,8 +508,10 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
     .app-logo{width:126px;height:126px;border:7px solid #fff;border-radius:30px;object-fit:cover;box-shadow:0 20px 48px rgba(23,32,42,.15)}
     .app-card .eyebrow{margin-top:24px}
     .store-list{display:grid;gap:10px;margin:28px 0 18px}
-    .store-list a{display:flex;flex-direction:column;border-radius:16px;background:var(--accent);padding:13px 20px;color:#fff;font-size:19px;font-weight:800;text-decoration:none}
+    .store-list a{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:13px;border-radius:16px;background:var(--accent);padding:12px 20px;color:#fff;text-align:left;text-decoration:none}
+    .store-list span,.store-list strong{display:block}.store-list strong{font-size:19px;font-weight:800}
     .store-list small{margin-bottom:2px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.76}
+    .store-icon{display:block;width:32px;height:32px}
     .coupon-card{max-width:560px;margin:0 auto;overflow:hidden;border:1px solid rgba(23,32,42,.08);border-radius:28px;background:rgba(255,255,255,.94);box-shadow:0 24px 70px rgba(23,32,42,.12)}
     .coupon-image{display:block;width:100%;max-height:270px;object-fit:cover}
     .coupon-copy{padding:clamp(25px,7vw,44px);text-align:center}

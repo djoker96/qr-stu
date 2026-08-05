@@ -1,4 +1,4 @@
-import type { QrDesign } from "@qr/qr-core";
+import type { QrCornerDotStyle, QrCornerSquareStyle, QrDesign, QrDotStyle, QrFrameStyle } from "@qr/qr-core";
 import { allowsValue, PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
 
@@ -82,6 +82,55 @@ export const DEFAULT_QR_DESIGN: QrDesign = {
   frameText: "QUÉT MÃ QR",
   margin: 8,
 };
+
+const CUSTOM_CORNER_SQUARES = new Set<QrCornerSquareStyle>([
+  "rounded",
+  "classy",
+  "classy-rounded",
+]);
+const CUSTOM_CORNER_DOTS = new Set<QrCornerDotStyle>([
+  "star",
+  "diamond",
+  "cross",
+  "flower",
+  "plus",
+  "club",
+  "heart",
+]);
+type CustomDotStyle = Exclude<
+  QrDotStyle,
+  "square" | "rounded" | "dots" | "classy" | "classy-rounded" | "extra-rounded"
+>;
+const CUSTOM_DOTS = new Set<QrDotStyle>([
+  "diamond",
+  "cross",
+  "mosaic",
+  "plus",
+  "star",
+  "heart",
+  "sparkle",
+  "small-square",
+]);
+
+const QR_FRAME_UNITS: Record<QrFrameStyle, readonly [number, number]> = {
+  none: [1, 1],
+  caption: [1, 1.2],
+  badge: [1, 1.14],
+  speech: [1, 1.24],
+  banner: [1, 1.18],
+  "tote-bag": [1, 1.35],
+  ribbon: [1.18, 1.05],
+  "pin-footer": [1, 1.2],
+  phone: [1, 1.5],
+  "pointer-caption": [1, 1.2],
+  "detached-caption": [1, 1.28],
+  "beer-mug": [1.18, 1.45],
+};
+
+export function getQrFrameBounds(frame: QrFrameStyle, size: number) {
+  const [width, height] = QR_FRAME_UNITS[frame];
+  return { width: size * width, height: size * height };
+}
 
 const textEncoder = new TextEncoder();
 
@@ -515,10 +564,27 @@ function qrOptions(
       margin: size * 0.012,
       crossOrigin: "anonymous",
     },
-    dotsOptions: { type: design.dots, ...colorOptions },
-    cornersSquareOptions: { type: design.cornerSquare, ...colorOptions },
-    cornersDotOptions: { type: design.cornerDot, ...colorOptions },
-    backgroundOptions: { color: design.background },
+    dotsOptions: {
+      type: (CUSTOM_DOTS.has(design.dots ?? "square")
+        ? "square"
+        : design.dots) as NonNullable<Options["dotsOptions"]>["type"],
+      ...colorOptions,
+    },
+    cornersSquareOptions: {
+      type: CUSTOM_CORNER_SQUARES.has(design.cornerSquare ?? "square")
+        ? "square"
+        : design.cornerSquare,
+      ...colorOptions,
+    },
+    cornersDotOptions: {
+      type: CUSTOM_CORNER_DOTS.has(design.cornerDot ?? "square")
+        ? "square"
+        : (design.cornerDot as "square" | "dot" | undefined),
+      ...colorOptions,
+    },
+    backgroundOptions: {
+      color: qrPaperColor(design.background, design.foreground, design.frame),
+    },
   };
 }
 
@@ -535,6 +601,112 @@ function svgElement(
   return element;
 }
 
+function cornerSquareExtension(style: QrCornerSquareStyle): ExtensionFunction {
+  return (svg) => {
+    const roundedRect = (x: number, y: number, size: number, radius: number) =>
+      `M${x + radius} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size - radius}A${radius} ${radius} 0 0 1 ${x + size - radius} ${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}V${y + radius}A${radius} ${radius} 0 0 1 ${x + radius} ${y}Z`;
+    const leaf = (x: number, y: number, size: number, radius: number) =>
+      `M${x} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}Z`;
+
+    for (const path of svg.querySelectorAll<SVGPathElement>(
+      'clipPath[id*="clip-path-corners-square"] path',
+    )) {
+      const values = (path.getAttribute("d")?.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+      if (values.length < 9) continue;
+      const x = values[0]!;
+      const y = values[1]!;
+      const size = values[2]!;
+      const innerX = values[5]!;
+      const innerY = values[6]!;
+      const innerSize = values[7]!;
+      const shape = style === "rounded" ? roundedRect : leaf;
+      const radius = style === "classy" ? size / 2 : size / 5;
+      const innerRadius = style === "classy" ? innerSize / 2 : innerSize / 5;
+      path.setAttribute(
+        "d",
+        `${shape(x, y, size, radius)}${shape(innerX, innerY, innerSize, innerRadius)}`,
+      );
+    }
+    svg.setAttribute("data-corner-square-style", style);
+  };
+}
+
+export function cornerDotPath(
+  style: Exclude<QrCornerDotStyle, "square" | "dot">,
+  x: number,
+  y: number,
+  size: number,
+): string {
+  const p = (px: number, py: number) => `${x + px * size} ${y + py * size}`;
+  switch (style) {
+    case "star":
+      return `M${p(.5, 0)}L${p(.62, .34)} ${p(.98, .35)} ${p(.69, .56)} ${p(.79, .91)} ${p(.5, .7)} ${p(.21, .91)} ${p(.31, .56)} ${p(.02, .35)} ${p(.38, .34)}Z`;
+    case "diamond":
+      return `M${p(.5, 0)}L${p(1, .5)} ${p(.5, 1)} ${p(0, .5)}Z`;
+    case "cross":
+      return `M${p(0, 0)}L${p(.5, .2)} ${p(1, 0)} ${p(.8, .5)} ${p(1, 1)} ${p(.5, .8)} ${p(0, 1)} ${p(.2, .5)}Z`;
+    case "flower":
+      return `M${p(.5, .3)}C${p(.36, -.08)} ${p(-.08, .36)} ${p(.3, .5)}C${p(-.08, .64)} ${p(.36, 1.08)} ${p(.5, .7)}C${p(.64, 1.08)} ${p(1.08, .64)} ${p(.7, .5)}C${p(1.08, .36)} ${p(.64, -.08)} ${p(.5, .3)}Z`;
+    case "plus":
+      return `M${p(.33, 0)}H${x + size * .67}V${y + size * .33}H${x + size}V${y + size * .67}H${x + size * .67}V${y + size}H${x + size * .33}V${y + size * .67}H${x}V${y + size * .33}H${x + size * .33}Z`;
+    case "club":
+      return `M${p(.5, .42)}C${p(.2, .28)} ${p(.28, 0)} ${p(.5, 0)}C${p(.72, 0)} ${p(.8, .28)} ${p(.65, .4)}C${p(1, .28)} ${p(1.08, .75)} ${p(.75, .78)}C${p(.62, .78)} ${p(.55, .7)} ${p(.55, .62)}L${p(.7, 1)}H${x + size * .3}L${p(.45, .62)}C${p(.45, .7)} ${p(.38, .78)} ${p(.25, .78)}C${p(-.08, .75)} ${p(0, .28)} ${p(.35, .4)}C${p(.2, .28)} ${p(.28, 0)} ${p(.5, 0)}Z`;
+    case "heart":
+      return `M${p(.5, 1)}L${p(.08, .58)}C${p(-.15, .28)} ${p(.15, -.1)} ${p(.5, .2)}C${p(.85, -.1)} ${p(1.15, .28)} ${p(.92, .58)}Z`;
+  }
+}
+
+export function dotPatternPath(
+  style: CustomDotStyle,
+  x: number,
+  y: number,
+  size: number,
+): string {
+  if (style === "diamond" || style === "cross" || style === "plus" || style === "star" || style === "heart")
+    return cornerDotPath(style, x, y, size);
+
+  const p = (px: number, py: number) => `${x + px * size} ${y + py * size}`;
+  if (style === "sparkle")
+    return `M${p(.5, 0)}L${p(.62, .38)} ${p(1, .5)} ${p(.62, .62)} ${p(.5, 1)} ${p(.38, .62)} ${p(0, .5)} ${p(.38, .38)}Z`;
+
+  const variant = Math.abs(Math.round(x / size) + Math.round(y / size)) % 3;
+  const inset = style === "mosaic" ? .06 + variant * .07 : .18 + variant * .04;
+  const shiftX = style === "small-square" ? (variant - 1) * .05 : 0;
+  return `M${p(inset + shiftX, inset)}H${x + size * (1 - inset + shiftX)}V${y + size * (1 - inset)}H${x + size * (inset + shiftX)}Z`;
+}
+
+function customDotsExtension(style: CustomDotStyle): ExtensionFunction {
+  return (svg) => {
+    for (const rect of svg.querySelectorAll<SVGRectElement>(
+      'clipPath[id*="clip-path-dot-color"] rect',
+    )) {
+      const x = Number(rect.getAttribute("x"));
+      const y = Number(rect.getAttribute("y"));
+      const size = Number(rect.getAttribute("width"));
+      rect.replaceWith(svgElement(svg.ownerDocument, "path", {
+        d: dotPatternPath(style, x, y, size),
+      }));
+    }
+    svg.setAttribute("data-dot-style", style);
+  };
+}
+
+function cornerDotExtension(style: Exclude<QrCornerDotStyle, "square" | "dot">): ExtensionFunction {
+  return (svg) => {
+    for (const rect of svg.querySelectorAll<SVGRectElement>(
+      'clipPath[id*="clip-path-corners-dot"] rect',
+    )) {
+      const x = Number(rect.getAttribute("x"));
+      const y = Number(rect.getAttribute("y"));
+      const size = Number(rect.getAttribute("width"));
+      rect.replaceWith(svgElement(svg.ownerDocument, "path", {
+        d: cornerDotPath(style, x, y, size),
+      }));
+    }
+    svg.setAttribute("data-corner-dot-style", style);
+  };
+}
+
 export function contrastText(hex: string): string {
   const value = hex.replace("#", "");
   const red = Number.parseInt(value.slice(0, 2), 16);
@@ -545,9 +717,169 @@ export function contrastText(hex: string): string {
     : "#ffffff";
 }
 
-function frameExtension(design: QrDesign, size: number): ExtensionFunction {
+const SOLID_PAPER_FRAMES = new Set<QrFrameStyle>([
+  "caption",
+  "speech",
+  "ribbon",
+  "pin-footer",
+  "phone",
+  "beer-mug",
+]);
+
+export function qrPaperColor(
+  background: string,
+  foreground: string,
+  frame: QrFrameStyle = "none",
+): string {
+  return background === TRANSPARENT_BACKGROUND && SOLID_PAPER_FRAMES.has(frame)
+    ? contrastText(foreground)
+    : background;
+}
+
+const ILLUSTRATED_FRAMES = new Set<QrFrameStyle>([
+  "tote-bag",
+  "ribbon",
+  "pin-footer",
+  "phone",
+  "pointer-caption",
+  "detached-caption",
+  "beer-mug",
+]);
+
+/** Các mẫu minh hoạ dùng hệ toạ độ 100 đơn vị để path ngắn và dễ đối chiếu. */
+function illustratedFrameExtension(
+  design: QrDesign,
+  size: number,
+  frame: QrFrameStyle,
+): ExtensionFunction {
   return (svg) => {
-    const frame = design.frame ?? "none";
+    const document = svg.ownerDocument;
+    const accent = design.foreground;
+    const paper = qrPaperColor(design.background, accent, frame);
+    const label = (design.frameText || "QUÉT MÃ QR").trim();
+    const accentText = contrastText(accent);
+    const [widthRatio, heightRatio] = QR_FRAME_UNITS[frame];
+    const widthUnits = widthRatio * 100;
+    const heightUnits = heightRatio * 100;
+    const bounds = getQrFrameBounds(frame, size);
+    const originalNodes = [...svg.childNodes];
+    const qrGroup = svgElement(document, "g", { "data-qr-code": "true" });
+    originalNodes.forEach((node) => qrGroup.appendChild(node));
+    const add = (name: string, attributes: Record<string, string>) =>
+      svg.appendChild(svgElement(document, name, attributes));
+    const line = (d: string, width = "2.5") =>
+      add("path", {
+        d,
+        fill: "none",
+        stroke: accent,
+        "stroke-width": width,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      });
+    const qrTransform = (x: number, y: number, qrSize: number) =>
+      `translate(${x} ${y}) scale(${qrSize / size})`;
+
+    let qr = qrTransform(10, 10, 80);
+    let textX = widthUnits / 2;
+    let textY = heightUnits - 9;
+    let textFill = accentText;
+
+    switch (frame) {
+      case "tote-bag":
+        add("path", {
+          d: "M7 25Q7 20 12 20H88Q93 20 93 25L97 126Q97 135 88 135H12Q3 135 3 126Z",
+          fill: paper,
+          stroke: accent,
+          "stroke-width": "4",
+          "stroke-linejoin": "round",
+        });
+        add("path", {
+          d: "M29 21V11L37 3H63L71 11V21H62V13H38V21Z",
+          fill: accent,
+        });
+        add("path", { d: "M4 105H96L97 126Q97 135 88 135H12Q3 135 3 126Z", fill: accent });
+        qr = qrTransform(12, 24, 76);
+        textY = 121;
+        break;
+      case "ribbon":
+        add("path", { d: "M0 73L13 52H105L118 73L105 94H13Z", fill: accent, opacity: "0.72" });
+        add("rect", { x: "16", y: "0", width: "86", height: "102", rx: "4", fill: accent });
+        add("rect", { x: "20", y: "4", width: "78", height: "73", rx: "2", fill: paper });
+        qr = qrTransform(25, 8, 68);
+        textX = 59;
+        textY = 89;
+        break;
+      case "pin-footer":
+        add("rect", { x: "2", y: "0", width: "96", height: "120", rx: "4", fill: accent });
+        add("rect", { x: "5", y: "4", width: "90", height: "88", fill: paper });
+        add("path", { d: "M44 96L50 88L56 96Z", fill: accent });
+        qr = qrTransform(10, 8, 80);
+        textY = 108;
+        break;
+      case "phone":
+        add("rect", { width: "100", height: "150", rx: "4", fill: accent });
+        add("rect", { x: "4", y: "23", width: "92", height: "105", rx: "4", fill: paper });
+        add("circle", { cx: "50", cy: "139", r: "7", fill: paper, stroke: accentText, "stroke-width": "1.5" });
+        add("circle", { cx: "43", cy: "12", r: "2", fill: accentText });
+        add("rect", { x: "47", y: "10.5", width: "13", height: "3", rx: "1.5", fill: accentText });
+        qr = qrTransform(14, 31, 72);
+        textY = 117;
+        textFill = accent;
+        break;
+      case "pointer-caption":
+        add("rect", { x: "2", y: "0", width: "96", height: "92", rx: "3", fill: paper, stroke: accent, "stroke-width": "3" });
+        add("rect", { x: "0", y: "99", width: "100", height: "21", rx: "3", fill: accent });
+        add("path", { d: "M43 99L50 91L57 99Z", fill: accent });
+        qr = qrTransform(10, 6, 80);
+        textY = 110;
+        break;
+      case "detached-caption":
+        add("rect", { x: "2", y: "0", width: "96", height: "94", rx: "3", fill: paper, stroke: accent, "stroke-width": "3" });
+        add("rect", { x: "0", y: "101", width: "100", height: "23", rx: "3", fill: accent });
+        qr = qrTransform(10, 7, 80);
+        textY = 113;
+        break;
+      case "beer-mug":
+        line("M19 45Q10 39 16 27Q16 15 29 14Q38 5 49 13Q62 5 71 15Q84 12 91 23Q97 31 91 45");
+        add("rect", { x: "18", y: "42", width: "76", height: "103", rx: "5", fill: accent });
+        add("rect", { x: "22", y: "47", width: "68", height: "72", fill: paper });
+        line("M94 56H105Q114 56 114 66V99Q114 109 104 109H94", "4");
+        qr = qrTransform(28, 53, 56);
+        textX = 56;
+        textY = 133;
+        break;
+      default:
+        return;
+    }
+
+    qrGroup.setAttribute("transform", qr);
+    svg.appendChild(qrGroup);
+    const text = svgElement(document, "text", {
+      x: String(textX),
+      y: String(textY),
+      fill: textFill,
+      "text-anchor": "middle",
+      "dominant-baseline": "middle",
+      "font-family": "Avenir Next, Trebuchet MS, sans-serif",
+      "font-size": "4.7",
+      "font-weight": "800",
+    });
+    text.textContent = label;
+    svg.appendChild(text);
+    svg.setAttribute("viewBox", `0 0 ${widthUnits} ${heightUnits}`);
+    svg.setAttribute("width", String(bounds.width));
+    svg.setAttribute("height", String(bounds.height));
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("data-qr-frame", frame);
+  };
+}
+
+function frameExtension(design: QrDesign, size: number): ExtensionFunction {
+  const frame = design.frame ?? "none";
+  if (ILLUSTRATED_FRAMES.has(frame))
+    return illustratedFrameExtension(design, size, frame);
+
+  return (svg) => {
     if (frame === "none") return;
 
     const document = svg.ownerDocument;
@@ -651,6 +983,7 @@ function frameExtension(design: QrDesign, size: number): ExtensionFunction {
     svg.setAttribute("width", String(size));
     svg.setAttribute("height", String(height));
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("data-qr-frame", frame);
   };
 }
 
@@ -675,6 +1008,12 @@ export async function createStyledQrRenderer({
   // applyExtension chỉ có một slot nên phải gộp. Logo swap phải chạy trước
   // frameExtension vì frame dồn toàn bộ child hiện có vào một <g>.
   const extensions: ExtensionFunction[] = [];
+  if (CUSTOM_DOTS.has(design.dots ?? "square"))
+    extensions.push(customDotsExtension(design.dots as CustomDotStyle));
+  if (CUSTOM_CORNER_SQUARES.has(design.cornerSquare ?? "square"))
+    extensions.push(cornerSquareExtension(design.cornerSquare!));
+  if (CUSTOM_CORNER_DOTS.has(design.cornerDot ?? "square"))
+    extensions.push(cornerDotExtension(design.cornerDot as Exclude<QrCornerDotStyle, "square" | "dot">));
   if (logo?.svgSource)
     extensions.push(
       inlineSvgLogoExtension(logo.svgSource, `qrl${logoSequence++}-`),

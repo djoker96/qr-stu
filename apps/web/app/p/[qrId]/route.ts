@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { renderHostedQrPage } from "@qr/qr-core";
+import { renderHostedQrPage, renderLandingPage, validateHostedContent, type LandingPage } from "@qr/qr-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,19 +33,23 @@ export async function GET(
       : undefined;
 
   try {
-    const html = renderHostedQrPage({
-      qrId,
-      contentType: qr.contentType ?? "",
-      content: qr.content,
-      design: qr.design,
-      preferredStore,
-    });
+    const contentType = qr.contentType ?? "";
+    validateHostedContent(contentType, qr.content);
+    const html = contentType === "landing"
+      ? renderLandingPage(qr.content as unknown as LandingPage, { qrId })
+      : renderHostedQrPage({
+          qrId,
+          contentType,
+          content: qr.content,
+          design: qr.design,
+          preferredStore,
+        });
     return new Response(html, {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
         "content-security-policy":
-          "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+          "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://*.typeform.com https://docs.google.com https://google.com https://www.google.com https://maps.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
         "x-content-type-options": "nosniff",
       },
     });

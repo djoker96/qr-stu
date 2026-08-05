@@ -1,0 +1,256 @@
+- generic [active] [ref=f7e1]:
+  - link "Bỏ qua, tới nội dung chính" [ref=f7e2] [cursor=pointer]:
+    - /url: "#content"
+  - generic [ref=f7e3]:
+    - complementary [ref=f7e4]:
+      - link "QRStudio" [ref=f7e5] [cursor=pointer]:
+        - /url: /dashboard
+      - link "9 9chum Demo Workspace · owner" [ref=f7e14] [cursor=pointer]:
+        - /url: /workspaces
+        - generic [ref=f7e15]: "9"
+        - generic [ref=f7e16]:
+          - generic [ref=f7e17]: 9chum Demo
+          - generic [ref=f7e18]: Workspace · owner
+      - generic [ref=f7e22]: Làm việc
+      - navigation "Làm việc" [ref=f7e23]:
+        - link "Tổng quan" [ref=f7e24] [cursor=pointer]:
+          - /url: /dashboard
+        - link "Mã QR" [ref=f7e31] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/qr
+        - link "Chiến dịch" [ref=f7e39] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/campaigns
+        - link "Tạo hàng loạt" [ref=f7e43] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/qr/bulk
+        - link "Phân tích" [ref=f7e49] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/analytics
+      - generic [ref=f7e53]: Tài khoản
+      - navigation "Tài khoản" [ref=f7e54]:
+        - link "Nhóm" [ref=f7e55] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum
+        - link "Thanh toán" [ref=f7e62] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/billing
+        - link "Cài đặt" [ref=f7e66] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/settings
+      - generic [ref=f7e71]:
+        - generic [ref=f7e72]: Gói hiện tại
+        - generic [ref=f7e77]: Business
+        - generic [ref=f7e78]:
+          - generic [ref=f7e79]: Mã QR
+          - generic [ref=f7e80]: 1 / ∞
+        - generic [ref=f7e83]:
+          - generic [ref=f7e84]: Lượt quét / tháng
+          - generic [ref=f7e85]: 0 / ∞
+        - link "Nâng cấp" [ref=f7e87] [cursor=pointer]:
+          - /url: /workspaces/cua-hang-9chum/billing
+    - generic [ref=f7e88]:
+      - banner [ref=f7e89]:
+        - search [ref=f7e91]:
+          - combobox "Tìm QR, chiến dịch, link" [ref=f7e95]
+          - generic [ref=f7e96]: ⌘K
+        - generic [ref=f7e97]:
+          - link "Tạo QR" [ref=f7e98] [cursor=pointer]:
+            - /url: /workspaces/cua-hang-9chum/qr/new
+          - button "Chọn giao diện sáng, tối hoặc theo hệ thống" [ref=f7e100] [cursor=pointer]
+          - button "Thông báo" [ref=f7e101] [cursor=pointer]
+          - button "D" [ref=f7e103] [cursor=pointer]
+      - main [ref=f7e106]:
+        - generic [ref=f7e107]:
+          - generic [ref=f7e108]:
+            - generic [ref=f7e109]:
+              - heading "Phân tích" [level=1] [ref=f7e110]
+              - paragraph [ref=f7e111]: Thống kê lượt quét QR theo workspace.
+            - generic [ref=f7e112]:
+              - button "Làm mới" [ref=f7e113]
+              - button "CSV" [ref=f7e119]
+              - button "Excel" [ref=f7e123]
+          - generic [ref=f7e127]:
+            - button "Tất cả" [ref=f7e128]
+            - button "9chum.vn — Tet 2026" [ref=f7e129]
+          - generic [ref=f7e136]:
+            - generic [ref=f7e138]:
+              - generic [ref=f7e139]: Tổng lượt quét
+              - generic [ref=f7e147]: 5.2k
+              - generic [ref=f7e148]: toàn bộ thời gian
+            - generic [ref=f7e151]:
+              - generic [ref=f7e152]: Lượt quét duy nhất
+              - generic [ref=f7e160]: 2.2k
+              - generic [ref=f7e161]: unique visitor hash
+            - generic [ref=f7e164]:
+              - generic [ref=f7e165]: 30 ngày qua
+              - generic [ref=f7e170]: 2.0k
+              - generic [ref=f7e171]:
+                - generic [ref=f7e172]: 2%
+                - generic [ref=f7e176]: so với 30 ngày trước
+            - generic [ref=f7e178]:
+              - generic [ref=f7e179]: Hôm nay
+              - generic [ref=f7e185]: "46"
+              - generic [ref=f7e186]: TB 67/ngày
+          - generic [ref=f7e188]:
+            - generic [ref=f7e189]:
+              - generic [ref=f7e190]:
+                - generic [ref=f7e191]:
+                  - generic [ref=f7e192]: Tổng lượt quét theo thời gian
+                  - generic [ref=f7e193]: 30 ngày gần nhất
+                - generic [ref=f7e194]:
+                  - button "Ngày" [ref=f7e195]
+                  - button "Tuần" [ref=f7e196]
+                  - button "Tháng" [ref=f7e197]
+              - generic [ref=f7e198]:
+                - generic [ref=f7e199]:
+                  - generic [ref=f7e200]: Tổng
+                  - generic [ref=f7e202]: Duy nhất
+                - img "Biểu đồ cột lượt quét" [ref=f7e205]:
+                  - generic [ref=f7e206]: "0"
+                  - generic [ref=f7e208]: "20"
+                  - generic [ref=f7e210]: "40"
+                  - generic [ref=f7e212]: "60"
+                  - generic [ref=f7e214]: "80"
+                  - generic [ref=f7e216]: "100"
+                  - generic [ref=f7e338]: 27/6
+                  - generic [ref=f7e339]: 1/7
+                  - generic [ref=f7e340]: 5/7
+                  - generic [ref=f7e341]: 9/7
+                  - generic [ref=f7e342]: 13/7
+                  - generic [ref=f7e343]: 17/7
+                  - generic [ref=f7e344]: 21/7
+                  - generic [ref=f7e345]: 25/7
+                  - generic [ref=f7e346]: 26/7
+            - generic [ref=f7e347]:
+              - generic [ref=f7e348]:
+                - generic [ref=f7e349]:
+                  - text: Realtime
+                  - generic [ref=f7e353]: live
+                - paragraph [ref=f7e354]: 20 lượt quét gần nhất
+              - generic [ref=f7e356]:
+                - generic [ref=f7e357]:
+                  - generic [ref=f7e358]: SG
+                  - generic [ref=f7e359]: Mobile · Chrome
+                  - generic [ref=f7e360]: 9m
+                - generic [ref=f7e361]:
+                  - generic [ref=f7e362]: VN
+                  - generic [ref=f7e363]: Mobile · Safari
+                  - generic [ref=f7e364]: 25m
+                - generic [ref=f7e365]:
+                  - generic [ref=f7e366]: FR
+                  - generic [ref=f7e367]: Mobile · Safari
+                  - generic [ref=f7e368]: 28m
+                - generic [ref=f7e369]:
+                  - generic [ref=f7e370]: VN
+                  - generic [ref=f7e371]: Mobile · Safari
+                  - generic [ref=f7e372]: 31m
+                - generic [ref=f7e373]:
+                  - generic [ref=f7e374]: US
+                  - generic [ref=f7e375]: Mobile · Chrome
+                  - generic [ref=f7e376]: 33m
+                - generic [ref=f7e377]:
+                  - generic [ref=f7e378]: VN
+                  - generic [ref=f7e379]: Mobile · Chrome
+                  - generic [ref=f7e380]: 45m
+                - generic [ref=f7e381]:
+                  - generic [ref=f7e382]: VN
+                  - generic [ref=f7e383]: Mobile · Firefox
+                  - generic [ref=f7e384]: 55m
+                - generic [ref=f7e385]:
+                  - generic [ref=f7e386]: VN
+                  - generic [ref=f7e387]: Desktop · Chrome
+                  - generic [ref=f7e388]: 2h
+                - generic [ref=f7e389]:
+                  - generic [ref=f7e390]: VN
+                  - generic [ref=f7e391]: Mobile · Safari
+                  - generic [ref=f7e392]: 2h
+                - generic [ref=f7e393]:
+                  - generic [ref=f7e394]: VN
+                  - generic [ref=f7e395]: Mobile · Chrome
+                  - generic [ref=f7e396]: 2h
+                - button "Xem thêm 10" [ref=f7e397]
+          - generic [ref=f7e400]:
+            - generic [ref=f7e402]:
+              - generic [ref=f7e403]: Thiết bị
+              - generic [ref=f7e406]:
+                - img [ref=f7e408]:
+                  - generic [ref=f7e413]: 2.0k
+                - generic [ref=f7e414]:
+                  - generic [ref=f7e415]:
+                    - generic [ref=f7e417]: Mobile
+                    - generic [ref=f7e418]: 1.6k
+                    - generic [ref=f7e419]: 81%
+                  - generic [ref=f7e420]:
+                    - generic [ref=f7e422]: Desktop
+                    - generic [ref=f7e423]: "285"
+                    - generic [ref=f7e424]: 14%
+                  - generic [ref=f7e425]:
+                    - generic [ref=f7e427]: Tablet
+                    - generic [ref=f7e428]: "97"
+                    - generic [ref=f7e429]: 5%
+            - generic [ref=f7e431]:
+              - generic [ref=f7e432]: Hệ điều hành
+              - generic [ref=f7e435]:
+                - generic [ref=f7e436]:
+                  - generic [ref=f7e438]: iOS
+                  - generic [ref=f7e441]: 1.2k
+                - generic [ref=f7e442]:
+                  - generic [ref=f7e444]: Android
+                  - generic [ref=f7e447]: "480"
+                - generic [ref=f7e448]:
+                  - generic [ref=f7e450]: Windows
+                  - generic [ref=f7e453]: "221"
+                - generic [ref=f7e454]:
+                  - generic [ref=f7e456]: macOS
+                  - generic [ref=f7e459]: "128"
+                - generic [ref=f7e460]:
+                  - generic [ref=f7e462]: Linux
+                  - generic [ref=f7e465]: "23"
+            - generic [ref=f7e467]:
+              - generic [ref=f7e468]: Theo giờ trong ngày
+              - generic [ref=f7e497]:
+                - generic [ref=f7e498]: 0h
+                - generic [ref=f7e499]: 6h
+                - generic [ref=f7e500]: 12h
+                - generic [ref=f7e501]: 18h
+          - generic [ref=f7e502]:
+            - generic [ref=f7e503]:
+              - generic [ref=f7e504]:
+                - generic [ref=f7e505]: Quốc gia / Thành phố
+                - generic [ref=f7e506]:
+                  - button "Quốc gia" [ref=f7e507]
+                  - button "Thành phố" [ref=f7e508]
+              - table [ref=f7e511]:
+                - rowgroup [ref=f7e512]:
+                  - row [ref=f7e513]:
+                    - columnheader "Vị trí" [ref=f7e514]
+                    - columnheader "Lượt quét" [ref=f7e515]
+                    - columnheader "Tỉ lệ" [ref=f7e516]
+                - rowgroup [ref=f7e517]:
+                  - row [ref=f7e518]:
+                    - cell "VN" [ref=f7e519]
+                    - cell "1.6k" [ref=f7e520]
+                    - cell "78%" [ref=f7e521]
+                  - row [ref=f7e526]:
+                    - cell "US" [ref=f7e527]
+                    - cell "130" [ref=f7e528]
+                    - cell "6%" [ref=f7e529]
+                  - row [ref=f7e534]:
+                    - cell "TH" [ref=f7e535]
+                    - cell "95" [ref=f7e536]
+                    - cell "5%" [ref=f7e537]
+                  - row [ref=f7e542]:
+                    - cell "SG" [ref=f7e543]
+                    - cell "83" [ref=f7e544]
+                    - cell "4%" [ref=f7e545]
+                  - row [ref=f7e550]:
+                    - cell "MY" [ref=f7e551]
+                    - cell "53" [ref=f7e552]
+                    - cell "3%" [ref=f7e553]
+                  - row [ref=f7e558]:
+                    - cell "AU" [ref=f7e559]
+                    - cell "44" [ref=f7e560]
+                    - cell "2%" [ref=f7e561]
+                  - row [ref=f7e566]:
+                    - cell "FR" [ref=f7e567]
+                    - cell "33" [ref=f7e568]
+                    - cell "2%" [ref=f7e569]
+            - generic [ref=f7e575]:
+              - generic [ref=f7e576]: Bản đồ lượt quét
+              - generic [ref=f7e580]: Lượt quét
+  - button "Open Next.js Dev Tools" [ref=f7e600] [cursor=pointer]
+  - alert [ref=f7e604]

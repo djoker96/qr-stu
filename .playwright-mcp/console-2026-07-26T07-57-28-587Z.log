@@ -1,0 +1,470 @@
+[     493ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[     505ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:4000/login:0
+[     516ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   13038ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   13057ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   19629ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   19827ms] [LOG] [Fast Refresh] done in 299ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   72864ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   77061ms] [LOG] [Fast Refresh] done in 4253ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   77893ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   78898ms] [LOG] [Fast Refresh] done in 1105ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   81472ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   81663ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   81960ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   81984ms] [LOG] [Fast Refresh] done in 127ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   82087ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   82514ms] [LOG] [Fast Refresh] done in 529ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   85338ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[   85734ms] [LOG] [Fast Refresh] done in 475ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  119564ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  119584ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  119717ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  119742ms] [LOG] [Fast Refresh] done in 127ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  120375ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  120464ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  154219ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  154314ms] [LOG] [Fast Refresh] done in 156ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  173369ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  173396ms] [LOG] [Fast Refresh] done in 128ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  173711ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  173728ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  203568ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  203660ms] [LOG] [Fast Refresh] done in 131ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  215345ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  216731ms] [LOG] [Fast Refresh] done in 1472ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  217158ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  217187ms] [LOG] [Fast Refresh] done in 131ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  217898ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  217907ms] [LOG] [Fast Refresh] done in 110ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  218038ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  218088ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  218286ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  218319ms] [LOG] [Fast Refresh] done in 132ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  222100ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  222117ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  222350ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  222361ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  230856ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  231697ms] [LOG] [Fast Refresh] done in 924ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  231843ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  231858ms] [LOG] [Fast Refresh] done in 116ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232208ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232259ms] [LOG] [Fast Refresh] done in 152ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232327ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  232385ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232413ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232440ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  232467ms] [ERROR] %o
+
+%s Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?73:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?74:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?75:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?76:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?77:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?78:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:150)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  232470ms] [ERROR] Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?73:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?74:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?75:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?76:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?77:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?78:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:150)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  232649ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  232809ms] [LOG] [Fast Refresh] done in 261ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  235225ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  235282ms] [LOG] [Fast Refresh] done in 160ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  259393ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  259435ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  259516ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  259528ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  259545ms] [ERROR] %o
+
+%s Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  259547ms] [ERROR] Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  259635ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  259656ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  259667ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  259686ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  259697ms] [ERROR] %o
+
+%s Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  259700ms] [ERROR] Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  261587ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces:0
+[  261607ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  261615ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  261628ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  261639ms] [ERROR] %o
+
+%s Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  261640ms] [ERROR] Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  372449ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  372523ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  372538ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  372550ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  372583ms] [ERROR] %o
+
+%s Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  372590ms] [ERROR] Error: Failed query: select "id", "user_id", "token_hash", "expires_at", "ip_address", "user_agent", "created_at" from "user_sessions" where "user_sessions"."token_hash" = $1 limit $2
+params: 081e9d753bfd27748b56284986c9c5526a072069cb2cd0cb0a6391ed7bc87f13,1
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  validateSession (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2833:19)
+    at  resolveUserFromToken (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:4576:21)
+    at  requireUser (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4599:18)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4710:18)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  372676ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  372687ms] [LOG] [Fast Refresh] done in 114ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  374857ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  374914ms] [LOG] [Fast Refresh] done in 158ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  375093ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  375123ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  375138ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  375160ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  375172ms] [ERROR] %o
+
+%s Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2371:18)
+    at  accountScanCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2419:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  375173ms] [ERROR] Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?2:2371:18)
+    at  accountScanCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2419:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  377351ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  377378ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  377387ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  377406ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  377433ms] [ERROR] %o
+
+%s Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountQrCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2406:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  377434ms] [ERROR] Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountQrCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2406:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  379935ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  379956ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  379966ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  379985ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  379997ms] [ERROR] %o
+
+%s Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountScanCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2419:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  379998ms] [ERROR] Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountScanCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2419:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  382139ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:4000/workspaces/acme:0
+[  382155ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  382163ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  382174ms] [ERROR] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  382188ms] [ERROR] %o
+
+%s Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountQrCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2406:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) The above error occurred in the <AppLayout> component. It was handled by the <ErrorBoundaryHandler> error boundary. @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:1998
+[  382189ms] [ERROR] Error: Failed query: select "id" from "workspaces" where "workspaces"."owner_id" = $1
+params: 62053106-c6c9-41e5-85b3-0b04d4b7a9fa
+    at PostgresJsPreparedQuery.queryWithCache (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?0:10907:23)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__21b56r2._.js?1:11066:26)
+    at  accountWorkspaceIds (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?3:2371:18)
+    at  accountQrCount (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?4:2406:17)
+    at <anonymous> (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?5:4721:47)
+    at  AppLayout (about://React/Server/file:///Users/djoker/Documents/CLAUDE_AI/TEST_REPO/xQRcode/apps/web/.next/dev/server/chunks/ssr/%5Broot-of-the-server%5D__0sknghl._.js?6:4719:38)
+    at resolveErrorDev (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:1919:105)
+    at processFullStringRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2434:29)
+    at processFullBinaryRow (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2393:9)
+    at processBinaryChunk (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2502:221)
+    at progress (http://localhost:4000/_next/static/chunks/00yp_next_dist_compiled_react-server-dom-turbopack_1krmiuh._.js:2689:13) @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:3318
+[  558894ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  559897ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  560900ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  561903ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  562906ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  567910ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  572925ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  577933ms] [ERROR] WebSocket connection to 'ws://localhost:4000/_next/webpack-hmr?id=Y6JQVeMASyyc1gn3bZdFf' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:4000/_next/static/chunks/00yp_next_dist_client_0how_6v._.js:13422
+[  585151ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  594551ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:4000/login:0
+[  594630ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  594706ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  601997ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  602196ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  602298ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:4000/login:0
+[  615698ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  615721ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  615889ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  615996ms] [LOG] [Fast Refresh] done in 227ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  617469ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  617545ms] [LOG] [Fast Refresh] done in 177ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  617772ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[  617791ms] [LOG] [HMR] connected @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1709435ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1709594ms] [LOG] [Fast Refresh] done in 261ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1728326ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1728405ms] [LOG] [Fast Refresh] done in 181ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1736786ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1736798ms] [LOG] [Fast Refresh] done in 113ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1737277ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1737344ms] [LOG] [Fast Refresh] done in 168ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1928733ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 1928839ms] [LOG] [Fast Refresh] done in 208ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2266076ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2266079ms] [LOG] [Fast Refresh] done in 103ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2274999ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2275031ms] [LOG] [Fast Refresh] done in 133ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2275860ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2275861ms] [LOG] [Fast Refresh] done in 106ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2276584ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2276613ms] [LOG] [Fast Refresh] done in 131ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2277114ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2277255ms] [LOG] [Fast Refresh] done in 242ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2278847ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2278914ms] [LOG] [Fast Refresh] done in 168ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2507653ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2507746ms] [LOG] [Fast Refresh] done in 195ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2514625ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2514694ms] [LOG] [Fast Refresh] done in 175ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2515790ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2515837ms] [LOG] [Fast Refresh] done in 150ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2522174ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2522177ms] [LOG] [Fast Refresh] done in 105ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2522281ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2522285ms] [LOG] [Fast Refresh] done in 105ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2522561ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2523539ms] [LOG] [Fast Refresh] done in 1078ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2624243ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 2624247ms] [LOG] [Fast Refresh] done in 106ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3774660ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3781036ms] [LOG] [Fast Refresh] done in 5244ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3781718ms] [WARNING] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3781799ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:4000/login:0
+[ 3786446ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3786510ms] [LOG] [Fast Refresh] done in 126ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3796581ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3798819ms] [LOG] [Fast Refresh] done in 297ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3799344ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3799404ms] [LOG] [Fast Refresh] done in 160ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3803188ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3803628ms] [LOG] [Fast Refresh] done in 354ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3842960ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3843000ms] [LOG] [Fast Refresh] done in 142ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3875010ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3875050ms] [LOG] [Fast Refresh] done in 141ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3875229ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3875808ms] [LOG] [Fast Refresh] done in 681ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3880459ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3880490ms] [LOG] [Fast Refresh] done in 133ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3887273ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3887354ms] [LOG] [Fast Refresh] done in 182ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3891286ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3891315ms] [LOG] [Fast Refresh] done in 131ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3973201ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3973408ms] [LOG] [Fast Refresh] done in 309ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3982382ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 3982417ms] [LOG] [Fast Refresh] done in 135ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 4017314ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 4017326ms] [LOG] [Fast Refresh] done in 117ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 4137882ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 4137965ms] [LOG] [Fast Refresh] done in 185ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 6289974ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 6290501ms] [LOG] [Fast Refresh] done in 635ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 6290744ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 6290762ms] [LOG] [Fast Refresh] done in 120ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8756353ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8757053ms] [LOG] [Fast Refresh] done in 811ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8759460ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8759542ms] [LOG] [Fast Refresh] done in 184ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8760589ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8760666ms] [LOG] [Fast Refresh] done in 178ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8763291ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8763317ms] [LOG] [Fast Refresh] done in 128ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8765626ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8765658ms] [LOG] [Fast Refresh] done in 135ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8767817ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8769147ms] [LOG] [Fast Refresh] done in 1434ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8781602ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8782063ms] [LOG] [Fast Refresh] done in 564ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8782595ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8782769ms] [LOG] [Fast Refresh] done in 275ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8784951ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8786071ms] [LOG] [Fast Refresh] done in 1223ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8788354ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8788538ms] [LOG] [Fast Refresh] done in 287ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8792108ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8792166ms] [LOG] [Fast Refresh] done in 162ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8793123ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8793124ms] [LOG] [Fast Refresh] done in 102ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8801059ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477
+[ 8802066ms] [LOG] [Fast Refresh] done in 1107ms @ http://localhost:4000/_next/static/chunks/00yp_next_dist_0frb24i._.js:2477

@@ -1,11 +1,18 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import {
   ArrowDown,
   ArrowUp,
   FileText,
+  GripVertical,
   Loader2,
   Plus,
   Trash2,
@@ -13,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +28,7 @@ import { cn } from "@/lib/utils";
 import {
   newItemId,
   type ContactItem,
+  type LandingWidget,
   type LinkItem,
   type MenuItem,
   type MenuSection,
@@ -33,6 +42,62 @@ const textareaClass =
   "min-h-24 w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30";
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/30";
+
+// Keep landing colors aligned with the presets shown in the Design step.
+const LANDING_BACKGROUND_COLORS = [
+  "#ffffff",
+  "#f8fafc",
+  "#fef3c7",
+  "#ecfccb",
+  "#e0f2fe",
+];
+const LANDING_TEXT_COLORS = [
+  "#17202a",
+  "#1d4ed8",
+  "#0f766e",
+  "#9a3412",
+  "#be123c",
+  "#365314",
+  "#ffffff",
+];
+
+export function useBrandColors(workspaceId: string) {
+  const [brandColors, setBrandColors] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    fetch(`/api/workspaces/${workspaceId}/branding`)
+      .then((response) => response.json())
+      .then((data) => {
+        if (Array.isArray(data.brandColors)) setBrandColors(data.brandColors);
+      })
+      .catch(() => {});
+  }, [workspaceId]);
+
+  const saveBrandColors = (colors: string[]) => {
+    setBrandColors(colors);
+    if (!workspaceId) return;
+    fetch(`/api/workspaces/${workspaceId}/branding`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brandColors: colors }),
+    }).catch(() => {});
+  };
+
+  return { brandColors, saveBrandColors };
+}
+
+function GuestFileGate({ label }: { label: string }) {
+  return (
+    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+      <p className="text-sm font-semibold">{label} cần đăng nhập</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        File chỉ được tải vào workspace sau khi xác thực. Các trường văn bản sẽ được giữ trong bản nháp; bạn sẽ tải file sau khi đăng nhập.
+      </p>
+      <p className="mt-3 text-xs font-semibold text-primary">Tiếp tục đến bước cuối để đăng nhập và tải file an toàn.</p>
+    </div>
+  );
+}
 
 function Field({
   label,
@@ -82,6 +147,35 @@ function FormSection({
       </div>
       <div className="grid gap-4">{children}</div>
     </section>
+  );
+}
+
+function LandingColorField({
+  label,
+  value,
+  colors,
+  brandColors,
+  onSaveBrandColors,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  colors: string[];
+  brandColors: string[];
+  onSaveBrandColors: (colors: string[]) => void;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <ColorPicker
+        label={label}
+        value={value}
+        onChange={onChange}
+        recentColors={colors}
+        brandColors={brandColors}
+        onSaveBrandColors={onSaveBrandColors}
+      />
+    </Field>
   );
 }
 
@@ -229,6 +323,7 @@ export function SingleAssetField({
   image?: boolean;
   onChange: (asset: UploadedAsset | undefined) => void;
 }) {
+  if (!workspaceId && !value) return <GuestFileGate label={label} />;
   return value ? (
     <AssetPreview
       asset={value}
@@ -258,12 +353,15 @@ function ImageCollection({
   images,
   onChange,
   max = 10,
+  label = "Tải hình ảnh",
 }: {
   workspaceId: string;
   images: UploadedAsset[];
   onChange: (images: UploadedAsset[]) => void;
   max?: number;
+  label?: string;
 }) {
+  if (!workspaceId) return <GuestFileGate label={label} />;
   return (
     <div className="grid gap-3">
       {images.length < max && (
@@ -272,7 +370,7 @@ function ImageCollection({
           accept="image/*"
           multiple
           maxFiles={max - images.length}
-          label={`Thêm ảnh (${images.length}/${max})`}
+          label={images.length ? `Thêm ảnh (${images.length}/${max})` : label}
           onUploaded={(assets) =>
             onChange([...images, ...assets].slice(0, max))
           }
@@ -606,15 +704,181 @@ function updateContents<K extends keyof WizardContents>(
   return { ...contents, [type]: { ...contents[type], ...patch } };
 }
 
+type LandingWidgetType = LandingWidget["type"];
+
+const LANDING_WIDGET_LABELS: Record<LandingWidgetType, string> = {
+  hero: "Hero",
+  text: "Text",
+  image: "Image",
+  button: "CTA",
+  links: "Link list",
+  social: "Social",
+  gallery: "Gallery",
+  video: "Video",
+  divider: "Divider",
+  spacer: "Spacer",
+  form: "Form",
+  map: "Map",
+};
+
+function createLandingWidget(type: LandingWidgetType): LandingWidget {
+  const id = newItemId(`landing-${type}`);
+  switch (type) {
+    case "hero":
+      return { id, type, title: "Tiêu đề mới", subtitle: "Mô tả ngắn", background: "#2563eb", textColor: "#ffffff" };
+    case "text":
+      return { id, type, content: "Nội dung của bạn", align: "left" };
+    case "image":
+      return { id, type, image: undefined, src: "https://", alt: "Mô tả ảnh" };
+    case "button":
+      return { id, type, text: "Xem thêm", url: "https://", style: "solid", color: "#2563eb" };
+    case "links":
+      return { id, type, title: "Liên kết hữu ích", links: [{ id: newItemId("landing-link"), label: "Trang chủ", url: "https://" }] };
+    case "social":
+      return { id, type, links: [{ id: newItemId("landing-social"), platform: "Instagram", url: "https://" }] };
+    case "gallery":
+      return { id, type, title: "Bộ sưu tập", images: [] };
+    case "video":
+      return { id, type, provider: "youtube", url: "https://youtu.be/", title: "Video giới thiệu" };
+    case "divider":
+      return { id, type, style: "solid" };
+    case "spacer":
+      return { id, type, size: "medium" };
+    case "form":
+      return { id, type, provider: "typeform", url: "https://form.typeform.com/to/", title: "Đăng ký nhận tin" };
+    case "map":
+      return { id, type, provider: "google", url: "https://www.google.com/maps/embed?pb=", title: "Vị trí cửa hàng" };
+  }
+}
+
+function LandingWidgetFields({
+  widget,
+  workspaceId,
+  brandColors,
+  onSaveBrandColors,
+  patch,
+}: {
+  widget: LandingWidget;
+  workspaceId: string;
+  brandColors: string[];
+  onSaveBrandColors: (colors: string[]) => void;
+  patch: (value: Record<string, unknown>) => void;
+}) {
+  switch (widget.type) {
+    case "hero":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
+          <Field label="Mô tả"><Input value={widget.subtitle} onChange={(e) => patch({ subtitle: e.target.value })} /></Field>
+          <LandingColorField label="Màu nền" value={widget.background} colors={LANDING_BACKGROUND_COLORS} brandColors={brandColors} onSaveBrandColors={onSaveBrandColors} onChange={(background) => patch({ background })} />
+          <LandingColorField label="Màu chữ" value={widget.textColor} colors={LANDING_TEXT_COLORS} brandColors={brandColors} onSaveBrandColors={onSaveBrandColors} onChange={(textColor) => patch({ textColor })} />
+        </div>
+      );
+    case "text":
+      return <div className="grid gap-3 sm:grid-cols-[1fr_140px]"><Field label="Nội dung" required><textarea className={textareaClass} value={widget.content} onChange={(e) => patch({ content: e.target.value })} /></Field><Field label="Căn lề"><select className={selectClass} value={widget.align} onChange={(e) => patch({ align: e.target.value })}><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></Field></div>;
+    case "image":
+      return <div className="grid gap-3"><SingleAssetField workspaceId={workspaceId} value={widget.image} accept="image/*" label="Tải ảnh lên" image onChange={(image) => patch({ image })} /><div className="grid gap-3 sm:grid-cols-2"><Field label="URL ảnh ngoài"><Input type="url" value={widget.src} placeholder="https://..." onChange={(e) => patch({ src: e.target.value })} /></Field><Field label="Mô tả ảnh" required><Input value={widget.alt} onChange={(e) => patch({ alt: e.target.value })} /></Field></div></div>;
+    case "button":
+      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhãn CTA" required><Input value={widget.text} onChange={(e) => patch({ text: e.target.value })} /></Field><Field label="URL" required><Input type="url" value={widget.url} placeholder="https://..." onChange={(e) => patch({ url: e.target.value })} /></Field><Field label="Kiểu nút"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">Solid</option><option value="outline">Outline</option><option value="ghost">Ghost</option></select></Field><Field label="Màu nút"><Input value={widget.color} onChange={(e) => patch({ color: e.target.value })} /></Field></div>;
+    case "links":
+      return <div className="grid gap-3"><Field label="Tiêu đề"><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><LinkList items={widget.links} onChange={(links) => patch({ links })} /></div>;
+    case "social":
+      return <SocialList items={widget.links} onChange={(links) => patch({ links })} />;
+    case "gallery":
+      return <div className="grid gap-3"><Field label="Tiêu đề"><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><ImageCollection workspaceId={workspaceId} images={widget.images} onChange={(images) => patch({ images })} /></div>;
+    case "video":
+      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp"><select className={selectClass} value={widget.provider} onChange={(e) => patch({ provider: e.target.value })}><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option></select></Field><Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><Field label="URL video" required hint="Chỉ YouTube hoặc Vimeo."><Input type="url" value={widget.url} placeholder="https://youtube.com/watch?v=..." onChange={(e) => patch({ url: e.target.value })} /></Field></div>;
+    case "divider":
+      return <Field label="Kiểu đường kẻ"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">Liền</option><option value="dashed">Đứt</option><option value="dotted">Chấm</option></select></Field>;
+    case "spacer":
+      return <Field label="Chiều cao"><select className={selectClass} value={widget.size} onChange={(e) => patch({ size: e.target.value })}><option value="small">Nhỏ</option><option value="medium">Vừa</option><option value="large">Lớn</option></select></Field>;
+    case "form":
+      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp"><select className={selectClass} value={widget.provider} onChange={(e) => patch({ provider: e.target.value })}><option value="typeform">Typeform</option><option value="google-forms">Google Forms</option></select></Field><Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><Field label="URL form" required hint="Form chạy bằng embed ngoài; dữ liệu do nhà cung cấp xử lý."><Input type="url" value={widget.url} placeholder="https://form.typeform.com/to/..." onChange={(e) => patch({ url: e.target.value })} /></Field></div>;
+    case "map":
+      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><Field label="Google Maps Embed URL" required hint="Dán URL dạng /maps/embed từ Google Maps."><Input type="url" value={widget.url} placeholder="https://www.google.com/maps/embed?pb=..." onChange={(e) => patch({ url: e.target.value })} /></Field></div>;
+  }
+}
+
+function LandingEditor({
+  workspaceId,
+  value,
+  onChange,
+}: {
+  workspaceId: string;
+  value: WizardContents["landing"];
+  onChange: (value: WizardContents["landing"]) => void;
+}) {
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
+  const patchBlocks = (blocks: LandingWidget[]) => onChange({ ...value, blocks });
+  const patchWidget = (id: string, patch: Record<string, unknown>) => patchBlocks(value.blocks.map((block) => block.id === id ? ({ ...block, ...patch } as LandingWidget) : block));
+  const moveWidget = (id: string, direction: -1 | 1) => {
+    const index = value.blocks.findIndex((block) => block.id === id);
+    if (index < 0) return;
+    const target = index + direction;
+    if (target < 0 || target >= value.blocks.length) return;
+    const blocks = [...value.blocks];
+    [blocks[index], blocks[target]] = [blocks[target]!, blocks[index]!];
+    patchBlocks(blocks);
+  };
+  const dropWidget = (event: DragEvent<HTMLDivElement>, targetId: string) => {
+    event.preventDefault();
+    if (!draggedId || draggedId === targetId) return;
+    const from = value.blocks.findIndex((block) => block.id === draggedId);
+    const to = value.blocks.findIndex((block) => block.id === targetId);
+    if (from < 0 || to < 0) return;
+    const blocks = [...value.blocks];
+    const [moved] = blocks.splice(from, 1);
+    if (moved) blocks.splice(to, 0, moved);
+    patchBlocks(blocks);
+    setDraggedId(null);
+  };
+
+  return (
+    <div className="grid gap-4" data-testid="content-form-landing">
+      <FormSection title="Trang landing" description="Các widget xếp theo chiều dọc, kéo thả trên máy tính hoặc dùng nút mũi tên trên mọi thiết bị.">
+        <Field label="Tiêu đề trang" required><Input value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} /></Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Font"><select className={selectClass} value={value.theme.fontFamily} onChange={(e) => onChange({ ...value, theme: { ...value.theme, fontFamily: e.target.value } })}><option>Inter</option><option>Arial</option><option>Georgia</option><option>system-ui</option></select></Field>
+          <LandingColorField label="Màu nền" value={value.theme.bgColor} colors={LANDING_BACKGROUND_COLORS} brandColors={brandColors} onSaveBrandColors={saveBrandColors} onChange={(bgColor) => onChange({ ...value, theme: { ...value.theme, bgColor } })} />
+          <LandingColorField label="Màu chữ" value={value.theme.textColor} colors={LANDING_TEXT_COLORS} brandColors={brandColors} onSaveBrandColors={saveBrandColors} onChange={(textColor) => onChange({ ...value, theme: { ...value.theme, textColor } })} />
+        </div>
+      </FormSection>
+      <FormSection title="Thêm widget" description="Widget nhúng chỉ nhận các nhà cung cấp đã cho phép để đảm bảo an toàn.">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(Object.keys(LANDING_WIDGET_LABELS) as LandingWidgetType[]).map((type) => <Button key={type} type="button" variant="outline" className="justify-center" onClick={() => patchBlocks([...value.blocks, createLandingWidget(type)])}><Plus />{LANDING_WIDGET_LABELS[type]}</Button>)}
+        </div>
+      </FormSection>
+      <div className="grid gap-3" aria-label="Danh sách widget landing">
+        {value.blocks.map((widget, index) => (
+          <div key={widget.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; setDraggedId(widget.id); }} onDragEnd={() => setDraggedId(null)} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => dropWidget(event, widget.id)} className={cn("rounded-xl border bg-card p-4", draggedId === widget.id && "border-primary opacity-60")}>
+            <div className="mb-4 flex items-center gap-2">
+              <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
+              <h3 className="min-w-0 flex-1 text-sm font-semibold">{LANDING_WIDGET_LABELS[widget.type]}</h3>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Đưa widget ${index + 1} lên`} disabled={index === 0} onClick={() => moveWidget(widget.id, -1)}><ArrowUp /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Đưa widget ${index + 1} xuống`} disabled={index === value.blocks.length - 1} onClick={() => moveWidget(widget.id, 1)}><ArrowDown /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Xoá widget ${index + 1}`} onClick={() => patchBlocks(value.blocks.filter((block) => block.id !== widget.id))}><Trash2 /></Button>
+            </div>
+            <LandingWidgetFields widget={widget} workspaceId={workspaceId} brandColors={brandColors} onSaveBrandColors={saveBrandColors} patch={(patch) => patchWidget(widget.id, patch)} />
+          </div>
+        ))}
+        {value.blocks.length === 0 && <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Chưa có widget. Chọn một loại ở phía trên để bắt đầu.</p>}
+      </div>
+    </div>
+  );
+}
+
 export function ContentForm({
   type,
   contents,
   workspaceId,
+  publicMode = false,
   onChange,
 }: {
   type: QrContentType;
   contents: WizardContents;
   workspaceId: string;
+  publicMode?: boolean;
   onChange: (contents: WizardContents) => void;
 }) {
   const patch = <K extends keyof WizardContents>(
@@ -646,13 +910,13 @@ export function ContentForm({
     return (
       <div className="grid gap-4" data-testid="content-form-pdf">
         <FormSection title="Tệp PDF">
-          <SingleAssetField
-            workspaceId={workspaceId}
-            value={contents.pdf.file}
-            accept="application/pdf,.pdf"
-            label="Tải tệp PDF"
-            onChange={(file) => patch("pdf", { file })}
-          />
+          {publicMode ? <GuestFileGate label="Tải tệp PDF" /> : <SingleAssetField
+              workspaceId={workspaceId}
+              value={contents.pdf.file}
+              accept="application/pdf,.pdf"
+              label="Tải tệp PDF"
+              onChange={(file) => patch("pdf", { file })}
+            />}
         </FormSection>
         <FormSection title="Trang giới thiệu tài liệu">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -728,11 +992,11 @@ export function ContentForm({
           title="Hình ảnh"
           description="Tối đa 10 ảnh. Dùng nút mũi tên để thay đổi thứ tự."
         >
-          <ImageCollection
-            workspaceId={workspaceId}
-            images={contents.gallery.images}
-            onChange={(images) => patch("gallery", { images })}
-          />
+          {publicMode ? <GuestFileGate label="Tải hình ảnh" /> : <ImageCollection
+              workspaceId={workspaceId}
+              images={contents.gallery.images}
+              onChange={(images) => patch("gallery", { images })}
+            />}
         </FormSection>
       </div>
     );
@@ -780,6 +1044,41 @@ export function ContentForm({
         </FormSection>
       </div>
     );
+
+  if (type === "bio") {
+    const bioExamples = [
+      { title: "Creator cá nhân", description: "Chia sẻ công việc, cảm hứng và những điều đang học.", links: [{ label: "Portfolio", url: "https://example.com/portfolio" }, { label: "Đặt lịch", url: "https://example.com/booking" }] },
+      { title: "Thương hiệu nhỏ", description: "Sản phẩm mới, câu chuyện thương hiệu và kênh hỗ trợ.", links: [{ label: "Cửa hàng", url: "https://example.com/shop" }, { label: "Chăm sóc khách hàng", url: "https://example.com/support" }] },
+      { title: "Chuyên gia", description: "Tài nguyên, bài viết và cách kết nối cùng tôi.", links: [{ label: "Bài viết mới", url: "https://example.com/articles" }, { label: "Liên hệ", url: "https://example.com/contact" }] },
+    ];
+    return (
+      <div className="grid gap-4" data-testid="content-form-bio">
+        <FormSection title="Hồ sơ BIO" description="Avatar và cover giúp trang BIO có điểm nhận diện rõ ràng trên điện thoại.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Avatar"><SingleAssetField workspaceId={workspaceId} value={contents.bio.avatar} accept="image/*" label="Tải avatar" image onChange={(avatar) => patch("bio", { avatar })} /></Field>
+            <Field label="Cover / banner"><SingleAssetField workspaceId={workspaceId} value={contents.bio.cover} accept="image/*" label="Tải cover" image onChange={(cover) => patch("bio", { cover })} /></Field>
+          </div>
+          <Field label="Tên hoặc tiêu đề" required><Input value={contents.bio.title} onChange={(e) => patch("bio", { title: e.target.value })} /></Field>
+          <Field label="Giới thiệu"><textarea className={textareaClass} value={contents.bio.description} onChange={(e) => patch("bio", { description: e.target.value })} /></Field>
+        </FormSection>
+        <FormSection title="Tham khảo BIO" description="Chọn một cấu trúc để điền nhanh, sau đó chỉnh lại theo nội dung của bạn.">
+          <div className="grid gap-2 sm:grid-cols-3">
+            {bioExamples.map((example) => <button key={example.title} type="button" className="rounded-lg border p-3 text-left transition hover:border-primary/60" onClick={() => patch("bio", { title: example.title, description: example.description, links: example.links.map((link, index) => ({ ...link, id: `bio-example-${index}` })) })}><span className="block text-sm font-semibold">{example.title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{example.description}</span><span className="mt-2 block text-xs font-semibold text-primary">Dùng cấu trúc này</span></button>)}
+          </div>
+        </FormSection>
+        <FormSection title="Nhiều liên kết">
+          <LinkList items={contents.bio.links} onChange={(links) => patch("bio", { links })} />
+        </FormSection>
+        <FormSection title="Mạng xã hội">
+          <SocialList items={contents.bio.socials} onChange={(socials) => patch("bio", { socials })} />
+        </FormSection>
+      </div>
+    );
+  }
+
+  if (type === "landing") {
+    return <LandingEditor workspaceId={workspaceId} value={contents.landing} onChange={(landing) => patch("landing", landing)} />;
+  }
 
   if (type === "vcard")
     return (
@@ -906,8 +1205,8 @@ export function ContentForm({
           </Field>
         </FormSection>
         <FormSection
-          title="Cửa hàng"
-          description="Thêm ít nhất một cửa hàng. Thiết bị phù hợp sẽ được ưu tiên trên trang đích."
+          title="Link tải ứng dụng"
+          description="Thêm link tải ứng dụng App Store hoặc Google Play vào trường bên dưới"
         >
           <Field label="Apple App Store">
             <Input
@@ -923,14 +1222,6 @@ export function ContentForm({
               placeholder="https://play.google.com/..."
               value={contents.app.googleUrl}
               onChange={(e) => patch("app", { googleUrl: e.target.value })}
-            />
-          </Field>
-          <Field label="Amazon Appstore">
-            <Input
-              type="url"
-              placeholder="https://www.amazon.com/..."
-              value={contents.app.amazonUrl}
-              onChange={(e) => patch("app", { amazonUrl: e.target.value })}
             />
           </Field>
         </FormSection>

@@ -33,7 +33,7 @@ export function planBullets(tier: Tier): string[] {
     limitLine(p.maxCampaigns, "chiến dịch", custom ? "Chiến dịch" : ""),
     unlimitedOr(p.scanQuotaMonthly, "lượt quét/tháng"),
     limitLine(p.teamSeats, "thành viên", custom ? "Thành viên" : ""),
-    p.qrContentTypes === "all" ? "Đủ 10 loại mã QR" : "3 loại QR: Trang web, PDF, Danh sách liên kết",
+    p.qrContentTypes === "all" ? "Đủ 12 loại mã QR" : "3 loại QR: Trang web, PDF, Danh sách liên kết",
     p.exportFormats === "all"
       ? "Xuất mọi định dạng & kích thước"
       : `Xuất ${p.exportFormats.map((f) => f.toUpperCase()).join(" / ")} tối đa ${p.exportMaxSize}px`,

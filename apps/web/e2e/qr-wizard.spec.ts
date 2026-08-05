@@ -34,7 +34,7 @@ test.beforeAll(async () => {
     await db
       .insert(schema.workspaceMembers)
       .values({ workspaceId: workspace!.id, userId: user!.id, role: "owner" });
-    // Gói Pro: kịch bản này kiểm tra ĐỦ 10 loại QR và mọi định dạng/kích thước xuất file.
+    // Gói Pro: kịch bản này kiểm tra mọi loại QR và mọi định dạng/kích thước xuất file.
     // Ranh giới khoá của gói Free được phủ ở detail.test.ts.
     await db
       .insert(schema.subscriptions)
@@ -83,6 +83,100 @@ async function openWizard(page: Page) {
 async function next(page: Page) {
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
 }
+
+test("hiển thị khung, pattern và shape mắt trong trong preview SVG", async ({ page }) => {
+  await openWizard(page);
+  await next(page);
+  await page
+    .getByTestId("content-form-url")
+    .getByRole("textbox")
+    .fill("https://example.com/frames");
+  await next(page);
+
+  const frames = [
+    "tote-bag",
+    "ribbon",
+    "pin-footer",
+    "phone",
+    "pointer-caption",
+    "detached-caption",
+    "beer-mug",
+  ];
+  const renderer = page.locator("[data-qr-renderer]");
+
+  const outerRow = await page.getByText("Mắt ngoài", { exact: true }).boundingBox();
+  const innerRow = await page.getByText("Mắt trong", { exact: true }).boundingBox();
+  expect(innerRow!.y).toBeGreaterThan(outerRow!.y + outerRow!.height);
+  for (const removed of ["Bàn tay", "Đầu bếp", "Cốc cà phê", "Xe giao hàng", "Phong bì"])
+    await expect(page.getByRole("button", { name: removed, exact: true })).toHaveCount(0);
+
+  for (const frame of frames) {
+    const option = page.locator(`[data-frame-option="${frame}"]`);
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(renderer).toHaveAttribute("data-status", "ready");
+    await expect(renderer.locator("svg")).toHaveAttribute("data-qr-frame", frame);
+    await expect(renderer.locator("svg text")).toHaveText("QUÉT MÃ QR");
+  }
+
+  await page.getByRole("switch", { name: "Nền trong suốt" }).click();
+  for (const frame of ["caption", "speech", "ribbon", "pin-footer", "phone", "beer-mug"]) {
+    await page.locator(`[data-frame-option="${frame}"]`).click();
+    await expect(renderer).toHaveAttribute("data-status", "ready");
+    await expect(
+      renderer.locator('[data-qr-code="true"] [fill="#ffffff"]').first(),
+    ).toBeAttached();
+  }
+
+  for (const [label, value] of [
+    ["Kim cương", "diamond"],
+    ["Dấu nhân", "cross"],
+    ["Khảm", "mosaic"],
+    ["Dấu cộng", "plus"],
+    ["Ngôi sao", "star"],
+    ["Trái tim", "heart"],
+    ["Lấp lánh", "sparkle"],
+    ["Ô vuông nhỏ", "small-square"],
+  ] as const) {
+    const option = page.getByRole("button", { name: label, exact: true });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(renderer).toHaveAttribute("data-status", "ready");
+    await expect(renderer.locator("svg")).toHaveAttribute("data-dot-style", value);
+    await expect(
+      renderer.locator('clipPath[id*="clip-path-dot-color"] path').first(),
+    ).toBeAttached();
+  }
+
+  for (const eye of ["rounded", "classy", "classy-rounded"]) {
+    const option = page.getByRole("button", {
+      name: `Mắt ngoài ${eye}`,
+      exact: true,
+    });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(renderer.locator("svg")).toHaveAttribute(
+      "data-corner-square-style",
+      eye,
+    );
+  }
+
+  for (const eye of ["star", "diamond", "cross", "flower", "plus", "club", "heart"]) {
+    const option = page.getByRole("button", {
+      name: `Mắt trong ${eye}`,
+      exact: true,
+    });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(renderer.locator("svg")).toHaveAttribute(
+      "data-corner-dot-style",
+      eye,
+    );
+    await expect(
+      renderer.locator('clipPath[id*="clip-path-corners-dot"] path'),
+    ).toHaveCount(3);
+  }
+});
 
 test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer ở trang chi tiết", async ({
   page,
@@ -348,6 +442,25 @@ test("smoke 10 form, validation bắt buộc và preview mobile", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBeTruthy();
+});
+
+test("form Ứng dụng chỉ nhận link App Store và Google Play", async ({
+  page,
+}) => {
+  await openWizard(page);
+  await page.getByRole("button", { name: /^Ứng dụng/ }).click();
+  await next(page);
+
+  await expect(page.getByTestId("content-form-app")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Link tải ứng dụng", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Thêm link tải ứng dụng App Store hoặc Google Play vào trường bên dưới",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Amazon Appstore")).toHaveCount(0);
 });
 
 test("preview Website thay dữ liệu mẫu theo thời gian thực", async ({

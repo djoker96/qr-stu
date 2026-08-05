@@ -1,4 +1,4 @@
-// Encode nội dung QR theo loại (MVP 7 loại). Trả string để render/encode trực tiếp (static)
+// Encode nội dung QR theo loại. Trả string để render/encode trực tiếp (static)
 // hoặc lưu cho dynamic. Validate thủ công (repo không dùng zod).
 
 export type ContentType =
@@ -30,7 +30,7 @@ export class ContentValidationError extends Error {
 
 export type ContentFields = Record<string, unknown>;
 
-const HOSTED_CONTENT_TYPES = new Set(["links", "pdf", "gallery", "vcard", "menu", "app", "coupon", "social"]);
+const HOSTED_CONTENT_TYPES = new Set(["links", "bio", "landing", "pdf", "gallery", "vcard", "menu", "app", "coupon", "social"]);
 
 export function isHostedContentType(contentType: string): boolean {
   return HOSTED_CONTENT_TYPES.has(contentType);
@@ -112,6 +112,103 @@ function validateSocialList(value: unknown): void {
 }
 
 export function validateHostedContent(contentType: string, fields: ContentFields): void {
+  if (contentType === "bio" || contentType === "links") {
+    requiredText(fields.title, "title", 160);
+    optionalText(fields.description, "description");
+    optionalText(fields.avatarFileId, "avatarFileId", 80);
+    optionalText(fields.coverFileId, "coverFileId", 80);
+    if (!Array.isArray(fields.links) || fields.links.length < 1 || fields.links.length > 50) {
+      throw new ContentValidationError("links phải có từ 1 đến 50 phần tử");
+    }
+    for (const [index, item] of fields.links.entries()) {
+      if (!item || typeof item !== "object") throw new ContentValidationError(`links[${index}] không hợp lệ`);
+      const link = item as Record<string, unknown>;
+      requiredText(link.label, `links[${index}].label`, 120);
+      httpUrl(link.url, `links[${index}].url`);
+    }
+    validateSocialList(fields.socials);
+    return;
+  }
+
+  if (contentType === "landing") {
+    requiredText(fields.title, "title", 160);
+    if (!Array.isArray(fields.blocks) || fields.blocks.length > 50) {
+      throw new ContentValidationError("blocks phải là danh sách tối đa 50 widget");
+    }
+    for (const [index, value] of fields.blocks.entries()) {
+      if (!value || typeof value !== "object") throw new ContentValidationError(`blocks[${index}] không hợp lệ`);
+      const block = value as Record<string, unknown>;
+      const prefix = `blocks[${index}]`;
+      const type = requiredText(block.type, `${prefix}.type`, 20);
+      switch (type) {
+        case "hero":
+          requiredText(block.title, `${prefix}.title`, 160);
+          optionalText(block.subtitle, `${prefix}.subtitle`, 500);
+          optionalText(block.background, `${prefix}.background`, 20);
+          optionalText(block.textColor, `${prefix}.textColor`, 20);
+          break;
+        case "text":
+          requiredText(block.content, `${prefix}.content`);
+          if (block.align !== undefined && !["left", "center", "right"].includes(String(block.align))) throw new ContentValidationError(`${prefix}.align không hợp lệ`);
+          break;
+        case "image":
+          if (!block.fileId && !block.src) throw new ContentValidationError(`${prefix} cần fileId hoặc src`);
+          optionalText(block.fileId, `${prefix}.fileId`, 80);
+          if (!block.fileId && block.src !== undefined && block.src !== "") httpUrl(block.src, `${prefix}.src`);
+          requiredText(block.alt, `${prefix}.alt`, 240);
+          break;
+        case "button":
+          requiredText(block.text, `${prefix}.text`, 120);
+          httpUrl(block.url, `${prefix}.url`);
+          if (!["solid", "outline", "ghost"].includes(String(block.style))) throw new ContentValidationError(`${prefix}.style không hợp lệ`);
+          optionalText(block.color, `${prefix}.color`, 20);
+          break;
+        case "links":
+          optionalText(block.title, `${prefix}.title`, 160);
+          validateLandingLinks(block.links, `${prefix}.links`);
+          break;
+        case "social":
+          validateLandingLinks(block.links, `${prefix}.links`, 30, "platform");
+          break;
+        case "gallery":
+          if (!Array.isArray(block.imageFileIds) || block.imageFileIds.length < 1 || block.imageFileIds.length > 10) throw new ContentValidationError(`${prefix}.imageFileIds phải có từ 1 đến 10 phần tử`);
+          for (const [imageIndex, fileId] of block.imageFileIds.entries()) requiredText(fileId, `${prefix}.imageFileIds[${imageIndex}]`, 80);
+          optionalText(block.title, `${prefix}.title`, 160);
+          break;
+        case "video":
+          requiredText(block.title, `${prefix}.title`, 160);
+          requiredText(block.provider, `${prefix}.provider`, 20);
+          if (!["youtube", "vimeo"].includes(String(block.provider))) throw new ContentValidationError(`${prefix}.provider không hợp lệ`);
+          validateEmbedUrl(block.url, String(block.provider), `${prefix}.url`);
+          break;
+        case "divider":
+          if (!["solid", "dashed", "dotted"].includes(String(block.style))) throw new ContentValidationError(`${prefix}.style không hợp lệ`);
+          break;
+        case "spacer":
+          if (!["small", "medium", "large"].includes(String(block.size))) throw new ContentValidationError(`${prefix}.size không hợp lệ`);
+          break;
+        case "form":
+          requiredText(block.title, `${prefix}.title`, 160);
+          if (!["typeform", "google-forms"].includes(String(block.provider))) throw new ContentValidationError(`${prefix}.provider không hợp lệ`);
+          validateEmbedUrl(block.url, String(block.provider), `${prefix}.url`);
+          break;
+        case "map":
+          requiredText(block.title, `${prefix}.title`, 160);
+          if (block.provider !== "google") throw new ContentValidationError(`${prefix}.provider không hợp lệ`);
+          validateEmbedUrl(block.url, "google-maps", `${prefix}.url`);
+          break;
+        case "html":
+          // Legacy records remain readable; the renderer escapes this value and
+          // the new editor intentionally does not offer raw HTML.
+          optionalText(block.html, `${prefix}.html`);
+          break;
+        default:
+          throw new ContentValidationError(`${prefix}.type không được hỗ trợ`);
+      }
+    }
+    return;
+  }
+
   if (contentType === "social") {
     requiredText(fields.title, "title", 160);
     optionalText(fields.description, "description");
@@ -311,34 +408,33 @@ export function validateHostedContent(contentType: string, fields: ContentFields
     return;
   }
 
-  if (contentType === "links") {
-    requiredText(fields.title, "title", 160);
-    optionalText(fields.description, "description");
-    optionalText(fields.avatarFileId, "avatarFileId", 80);
-    if (!Array.isArray(fields.links) || fields.links.length < 1 || fields.links.length > 50) {
-      throw new ContentValidationError("links phải có từ 1 đến 50 phần tử");
-    }
-    for (const [index, item] of fields.links.entries()) {
-      if (!item || typeof item !== "object") throw new ContentValidationError(`links[${index}] không hợp lệ`);
-      const link = item as Record<string, unknown>;
-      requiredText(link.label, `links[${index}].label`, 120);
-      httpUrl(link.url, `links[${index}].url`);
-    }
-    if (fields.socials !== undefined) {
-      if (!Array.isArray(fields.socials) || fields.socials.length > 30) {
-        throw new ContentValidationError("socials phải là danh sách tối đa 30 phần tử");
-      }
-      for (const [index, item] of fields.socials.entries()) {
-        if (!item || typeof item !== "object") throw new ContentValidationError(`socials[${index}] không hợp lệ`);
-        const social = item as Record<string, unknown>;
-        requiredText(social.platform, `socials[${index}].platform`, 40);
-        httpUrl(social.url, `socials[${index}].url`);
-      }
-    }
-    return;
-  }
-
   throw new UnsupportedContentTypeError(contentType);
+}
+
+function validateLandingLinks(value: unknown, field: string, max = 50, labelField = "label"): void {
+  if (!Array.isArray(value) || value.length < 1 || value.length > max) throw new ContentValidationError(`${field} phải có từ 1 đến ${max} phần tử`);
+  for (const [index, item] of value.entries()) {
+    if (!item || typeof item !== "object") throw new ContentValidationError(`${field}[${index}] không hợp lệ`);
+    const link = item as Record<string, unknown>;
+    requiredText(link[labelField], `${field}[${index}].${labelField}`, 120);
+    httpUrl(link.url, `${field}[${index}].url`);
+  }
+}
+
+function validateEmbedUrl(value: unknown, provider: string, field: string): void {
+  const url = httpUrl(value, field);
+  const parsed = new URL(url);
+  const host = parsed.hostname.toLowerCase();
+  const valid = provider === "youtube"
+    ? (Boolean(["youtube.com", "www.youtube.com", "www.youtube-nocookie.com"].includes(host) && (parsed.pathname.match(/^\/embed\/[\w-]+/) || parsed.searchParams.get("v"))) || (host === "youtu.be" && /^\/[\w-]+/.test(parsed.pathname)))
+    : provider === "vimeo"
+      ? /(^|\.)vimeo\.com$/.test(host) && /\/\d+(?:\/|$)/.test(parsed.pathname)
+      : provider === "typeform"
+        ? /(^|\.)typeform\.com$/.test(host) && /^\/to\/[^/]+/.test(parsed.pathname)
+        : provider === "google-forms"
+          ? host === "docs.google.com" && /^\/forms\/[^/]+/.test(parsed.pathname)
+          : ["google.com", "www.google.com", "maps.google.com"].includes(host) && parsed.pathname === "/maps/embed" && parsed.search.length > 1;
+  if (!valid) throw new ContentValidationError(`${field} không thuộc nhà cung cấp được phép`);
 }
 
 function str(fields: ContentFields, key: string, required = true): string {

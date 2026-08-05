@@ -38,6 +38,47 @@ const SAMPLE_CONTENT = {
       { platform: "TikTok", url: "https://tiktok.com/@example" },
     ],
   },
+  bio: {
+    avatarFileId: `${SAMPLE_PREFIX}avatar`,
+    coverFileId: `${SAMPLE_PREFIX}cover`,
+    title: "Linh Nguyễn",
+    description: "Nhà sáng tạo nội dung và tư vấn thương hiệu.",
+    links: [
+      { label: "Portfolio", url: "https://example.com/portfolio" },
+      { label: "Đặt lịch tư vấn", url: "https://example.com/booking" },
+      { label: "Newsletter", url: "https://example.com/newsletter" },
+    ],
+    socials: [
+      { platform: "Instagram", url: "https://instagram.com/example" },
+      { platform: "LinkedIn", url: "https://linkedin.com/in/example" },
+    ],
+  },
+  landing: {
+    title: "An Nhiên Summer Studio",
+    theme: { fontFamily: "Inter", bgColor: "#f7f4ee", textColor: "#292521" },
+    blocks: [
+      { type: "hero", title: "Mùa hè trong từng chuyển động", subtitle: "Bộ sưu tập linen mới — nhẹ, tự nhiên và được hoàn thiện tại Việt Nam.", background: "#31584a", textColor: "#ffffff" },
+      { type: "text", content: "Những phom dáng thoải mái, bảng màu nắng ấm và chất liệu được chọn để đồng hành cùng bạn suốt ngày dài.", align: "center" },
+      { type: "image", fileId: `${SAMPLE_PREFIX}landing-image`, alt: "Không gian bộ sưu tập An Nhiên" },
+      { type: "button", text: "Khám phá bộ sưu tập", url: "https://example.com/collection", style: "solid", color: "#b85c38" },
+      { type: "links", title: "Khám phá thêm", links: [
+        { label: "Xem lookbook mùa hè", url: "https://example.com/lookbook" },
+        { label: "Câu chuyện chất liệu", url: "https://example.com/materials" },
+        { label: "Tìm cửa hàng gần bạn", url: "https://example.com/stores" },
+      ] },
+      { type: "gallery", title: "Cảm hứng mùa này", imageFileIds: [`${SAMPLE_PREFIX}gallery-1`, `${SAMPLE_PREFIX}gallery-2`, `${SAMPLE_PREFIX}gallery-3`] },
+      { type: "text", content: "“Mặc điều khiến bạn thấy tự do.”\n— An Nhiên Studio", align: "center" },
+      { type: "social", links: [
+        { platform: "Instagram", url: "https://instagram.com/example" },
+        { platform: "Facebook", url: "https://facebook.com/example" },
+        { platform: "TikTok", url: "https://tiktok.com/@example" },
+      ] },
+      { type: "video", provider: "youtube", url: "https://youtu.be/dQw4w9WgXcQ", title: "Hậu trường lookbook" },
+      { type: "divider", style: "solid" },
+      { type: "form", provider: "typeform", url: "https://form.typeform.com/to/demo", title: "Nhận lookbook và ưu đãi sớm" },
+      { type: "map", provider: "google", url: "https://www.google.com/maps/embed?pb=demo", title: "Ghé studio của chúng tôi" },
+    ],
+  },
   vcard: {
     avatarFileId: `${SAMPLE_PREFIX}avatar`,
     firstName: "Minh",
@@ -109,7 +150,6 @@ const SAMPLE_CONTENT = {
     stores: [
       { platform: "apple", url: "https://apps.apple.com" },
       { platform: "google", url: "https://play.google.com" },
-      { platform: "amazon", url: "https://amazon.com/appstore" },
     ],
   },
   coupon: {
@@ -162,14 +202,16 @@ function sampleSvg(label: string, from: string, to: string): string {
 
 const SAMPLE_ASSET_URLS: Record<string, string> = {
   [`${SAMPLE_PREFIX}document`]: sampleSvg("PDF", "#0f766e", "#164e63"),
-  [`${SAMPLE_PREFIX}avatar`]: sampleSvg("AN", "#ea580c", "#be123c"),
-  [`${SAMPLE_PREFIX}gallery-1`]: sampleSvg("Mùa hè", "#0284c7", "#0f766e"),
-  [`${SAMPLE_PREFIX}gallery-2`]: sampleSvg("Sắc màu", "#ca8a04", "#ea580c"),
-  [`${SAMPLE_PREFIX}gallery-3`]: sampleSvg("Bình yên", "#65a30d", "#0f766e"),
-  [`${SAMPLE_PREFIX}logo`]: sampleSvg("BN", "#9a3412", "#ca8a04"),
-  [`${SAMPLE_PREFIX}dish-1`]: sampleSvg("Phở bò", "#b45309", "#7c2d12"),
-  [`${SAMPLE_PREFIX}dish-2`]: sampleSvg("Cơm gà", "#ca8a04", "#ea580c"),
-  [`${SAMPLE_PREFIX}app-logo`]: sampleSvg("SX", "#16a34a", "#0f766e"),
+  [`${SAMPLE_PREFIX}avatar`]: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=480&h=480&q=82",
+  [`${SAMPLE_PREFIX}cover`]: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&h=600&q=82",
+  [`${SAMPLE_PREFIX}landing-image`]: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&h=800&q=82",
+  [`${SAMPLE_PREFIX}gallery-1`]: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=720&h=720&q=82",
+  [`${SAMPLE_PREFIX}gallery-2`]: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=720&h=720&q=82",
+  [`${SAMPLE_PREFIX}gallery-3`]: "https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=720&h=720&q=82",
+  [`${SAMPLE_PREFIX}logo`]: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=480&h=480&q=82",
+  [`${SAMPLE_PREFIX}dish-1`]: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=720&h=720&q=82",
+  [`${SAMPLE_PREFIX}dish-2`]: "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=720&h=720&q=82",
+  [`${SAMPLE_PREFIX}app-logo`]: "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&h=600&q=82",
   [`${SAMPLE_PREFIX}coupon`]: sampleSvg("Ưu đãi 20%", "#be123c", "#ea580c"),
   [`${SAMPLE_PREFIX}social-1`]: sampleSvg("Câu chuyện", "#2563eb", "#0891b2"),
   [`${SAMPLE_PREFIX}social-2`]: sampleSvg("Sản phẩm", "#c026d3", "#be123c"),
@@ -194,6 +236,20 @@ function hasListValue(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasListValue);
   if (isRecord(value)) return Object.values(value).some(hasListValue);
   return value !== undefined && value !== null;
+}
+
+function hasInitialLandingSeed(contents: WizardContents): boolean {
+  const [block] = contents.landing.blocks;
+  return (
+    !contents.landing.title.trim() &&
+    contents.landing.blocks.length === 1 &&
+    block?.id === "landing-hero-1" &&
+    block.type === "hero" &&
+    block.title === "Chào mừng bạn" &&
+    block.subtitle === "Một trang giới thiệu ngắn gọn, đẹp và dễ chia sẻ." &&
+    block.background === "#2563eb" &&
+    block.textColor === "#ffffff"
+  );
 }
 
 function mergePreviewValue(
@@ -263,6 +319,7 @@ export function buildPreviewContent(
   contents: WizardContents,
 ): PreviewContent {
   const actual = buildContentPayload(type, contents);
+  if (type === "landing" && hasInitialLandingSeed(contents)) actual.blocks = [];
   let hasSamples = false;
   const content = mergePreviewValue(actual, SAMPLE_CONTENT[type], () => {
     hasSamples = true;

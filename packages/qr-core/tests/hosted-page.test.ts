@@ -10,6 +10,42 @@ const content = {
 };
 
 describe("renderHostedQrPage preview", () => {
+  test("renders BIO with cover, avatar and links", () => {
+    const html = renderHostedQrPage({
+      qrId: "bio-1",
+      contentType: "bio",
+      content: {
+        title: "Linh",
+        description: "Creator",
+        avatarFileId: "avatar-1",
+        coverFileId: "cover-1",
+        links: [{ label: "Portfolio", url: "https://example.com" }],
+        socials: [],
+      },
+      resolveAssetUrl: (fileId) => `/asset/${fileId}`,
+    });
+    expect(html).toContain("/asset/avatar-1");
+    expect(html).toContain("/asset/cover-1");
+    expect(html).toContain("Portfolio");
+  });
+
+  test("hiển thị icon hãng trên nút App Store và Google Play", () => {
+    const html = renderHostedQrPage({
+      qrId: "app-1",
+      contentType: "app",
+      content: {
+        appName: "Sống Xanh",
+        stores: [
+          { platform: "apple", url: "https://apps.apple.com" },
+          { platform: "google", url: "https://play.google.com" },
+        ],
+      },
+    });
+
+    expect(html).toContain('class="store-icon store-icon-apple"');
+    expect(html).toContain('class="store-icon store-icon-google"');
+  });
+
   test("dùng asset resolver riêng và khóa điều hướng trong preview", () => {
     const html = renderHostedQrPage({
       qrId: "preview",

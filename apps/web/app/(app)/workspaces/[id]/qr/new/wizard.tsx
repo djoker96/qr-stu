@@ -22,6 +22,7 @@ import {
   FileText,
   FolderPlus,
   Globe2,
+  LayoutTemplate,
   Images,
   List,
   Loader2,
@@ -35,6 +36,7 @@ import {
   Sparkle,
   TicketPercent,
   UtensilsCrossed,
+  UserRound,
   Wifi,
   X,
 } from "lucide-react";
@@ -58,9 +60,10 @@ import {
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
 import { PLANS, type Tier } from "@/lib/plan-copy";
-import { ContentForm, SingleAssetField } from "./content-forms";
+import { ContentForm, SingleAssetField, useBrandColors } from "./content-forms";
 import { DotsSwatch, EyeSwatch, FrameSwatch } from "./design-swatches";
 import { buildPreviewContent, type PreviewContent } from "./preview-content";
+import { clearQrDraft, readQrDraft, saveQrDraft } from "@/lib/qr-draft";
 import {
   buildContentPayload,
   createInitialWizardState,
@@ -78,11 +81,13 @@ type Step = 1 | 2 | 3 | 4;
 type PreviewMode = "qr" | "scan";
 
 const STEPS: Array<{ step: Step; label: string; description: string }> = [
-  { step: 1, label: "Chọn loại", description: "10 định dạng" },
+  { step: 1, label: "Chọn loại", description: "12 định dạng" },
   { step: 2, label: "Nội dung", description: "Thông tin hiển thị" },
   { step: 3, label: "Thiết kế", description: "Màu, mắt, logo" },
   { step: 4, label: "Xác nhận", description: "Lưu và xuất file" },
 ];
+
+const PUBLIC_AUTH_NEXT = encodeURIComponent("/workspaces?resumeQr=1");
 
 const QR_TYPES: Array<{
   id: QrContentType;
@@ -108,6 +113,18 @@ const QR_TYPES: Array<{
     label: "Danh sách liên kết",
     description: "Bio link và các kênh social",
     icon: List,
+  },
+  {
+    id: "bio",
+    label: "BIO",
+    description: "Avatar, cover, liên kết và social",
+    icon: UserRound,
+  },
+  {
+    id: "landing",
+    label: "Landing page",
+    description: "Kéo thả widget và xem trước realtime",
+    icon: LayoutTemplate,
   },
   {
     id: "vcard",
@@ -171,7 +188,7 @@ const QR_MODE_FACTS: Array<{
     key: "dynamic",
     badge: "Động",
     title: "QR động",
-    scope: "9 / 10 loại",
+    scope: "11 / 12 loại",
     icon: RefreshCw,
     pros: [
       "Đổi được đích đến sau khi in — ảnh mã giữ nguyên",
@@ -194,9 +211,11 @@ const QR_MODE_FACTS: Array<{
 /** Callout "cái này thuộc gói Pro" — bước 1 (loại QR) và bước 4 (size/định dạng) dùng chung. */
 function UpgradeCallout({
   workspaceId,
+  publicMode = false,
   children,
 }: {
   workspaceId: string;
+  publicMode?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -207,10 +226,10 @@ function UpgradeCallout({
       <Lock className="size-4 shrink-0 text-primary" />
       <span className="text-sm">{children}</span>
       <Link
-        href={`/workspaces/${workspaceId}/billing`}
+        href={publicMode ? `/register?next=${PUBLIC_AUTH_NEXT}` : `/workspaces/${workspaceId}/billing`}
         className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
       >
-        Nâng cấp gói
+        {publicMode ? "Đăng ký để tiếp tục" : "Nâng cấp gói"}
       </Link>
     </div>
   );
@@ -228,14 +247,15 @@ function ProBadge() {
   );
 }
 
-function QrModeExplainer() {
+function QrModeExplainer({ staticAvailable }: { staticAvailable: boolean }) {
   return (
     <section className="mt-8 border-t pt-6">
       <h3 className="text-sm font-semibold">QR động và QR tĩnh khác gì nhau?</h3>
       <p className="mb-4 mt-1.5 text-xs leading-relaxed text-muted-foreground">
         Loại nội dung quyết định luôn kiểu mã: chỉ <strong>Wi‑Fi</strong> tạo ra
-        QR tĩnh, 9 loại còn lại đều là QR động. Cả hai kiểu đều dùng được ở gói
-        hiện tại của bạn.
+        QR tĩnh, 11 loại còn lại đều là QR động. {staticAvailable
+          ? "Cả hai kiểu đều dùng được ở gói hiện tại của bạn."
+          : "Gói hiện tại dùng được QR động; QR Wi‑Fi cần nâng cấp Pro."}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {QR_MODE_FACTS.map((mode) => {
@@ -289,6 +309,14 @@ const DOT_STYLES: Array<{
   { value: "classy", label: "Classy" },
   { value: "classy-rounded", label: "Classy tròn" },
   { value: "extra-rounded", label: "Bo tròn" },
+  { value: "diamond", label: "Kim cương" },
+  { value: "cross", label: "Dấu nhân" },
+  { value: "mosaic", label: "Khảm" },
+  { value: "plus", label: "Dấu cộng" },
+  { value: "star", label: "Ngôi sao" },
+  { value: "heart", label: "Trái tim" },
+  { value: "sparkle", label: "Lấp lánh" },
+  { value: "small-square", label: "Ô vuông nhỏ" },
 ];
 
 const FRAME_STYLES: Array<{
@@ -300,6 +328,13 @@ const FRAME_STYLES: Array<{
   { value: "badge", label: "Huy hiệu" },
   { value: "speech", label: "Hội thoại" },
   { value: "banner", label: "Banner" },
+  { value: "tote-bag", label: "Túi mua sắm" },
+  { value: "ribbon", label: "Ruy băng" },
+  { value: "pin-footer", label: "Chân ghim" },
+  { value: "phone", label: "Điện thoại" },
+  { value: "pointer-caption", label: "Thanh chỉ dẫn" },
+  { value: "detached-caption", label: "Thanh rời" },
+  { value: "beer-mug", label: "Cốc bia" },
 ];
 
 const FOREGROUND_COLORS = [
@@ -324,6 +359,124 @@ interface CreatedQr {
   qrData: string;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function cloneDraftValue(value: unknown, depth = 0): unknown {
+  if (depth > 8) return undefined;
+  if (typeof value === "string") return value.slice(0, 2_000);
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "boolean" || value === null) return value;
+  if (Array.isArray(value)) return value.slice(0, 100).map((item) => cloneDraftValue(item, depth + 1));
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .slice(0, 100)
+        .map(([key, item]) => [key, cloneDraftValue(item, depth + 1)]),
+    );
+  }
+  return undefined;
+}
+
+function copyDraftAsset(value: unknown): UploadedAsset | undefined {
+  if (!isRecord(value)) return undefined;
+  if (
+    typeof value.id !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.mimeType !== "string" ||
+    typeof value.sizeBytes !== "number" ||
+    !Number.isFinite(value.sizeBytes) ||
+    typeof value.url !== "string"
+  )
+    return undefined;
+  return {
+    id: value.id.slice(0, 200),
+    name: value.name.slice(0, 200),
+    mimeType: value.mimeType.slice(0, 120),
+    sizeBytes: value.sizeBytes,
+    url: value.url.slice(0, 2_000),
+  };
+}
+
+function mergeDraftValue(template: unknown, value: unknown, depth = 0): unknown {
+  if (depth > 8) return template;
+  if (typeof template === "string") return typeof value === "string" ? value.slice(0, 2_000) : template;
+  if (typeof template === "number") return typeof value === "number" && Number.isFinite(value) ? value : template;
+  if (typeof template === "boolean") return typeof value === "boolean" ? value : template;
+  if (template === undefined) return copyDraftAsset(value);
+  if (Array.isArray(template)) {
+    if (!Array.isArray(value)) return template;
+    // Landing widgets are a tagged union; applying the first widget's shape to
+    // every item would turn text/image/button blocks into malformed heroes.
+    if (
+      template.length &&
+      isRecord(template[0]) &&
+      typeof template[0].type === "string"
+    )
+      return cloneDraftValue(value, depth + 1);
+    return template.length
+      ? value.slice(0, 100).map((item) => mergeDraftValue(template[0], item, depth + 1))
+      : cloneDraftValue(value, depth + 1);
+  }
+  if (isRecord(template)) {
+    if (!isRecord(value)) return template;
+    return Object.fromEntries(
+      Object.entries(template).map(([key, fallback]) => [
+        key,
+        mergeDraftValue(fallback, value[key], depth + 1),
+      ]),
+    );
+  }
+  return template;
+}
+
+function draftWizardState(
+  value: Record<string, unknown>,
+  allowedTypes: readonly string[] | "all" = "all",
+): WizardState | null {
+  const type = value.type;
+  if (
+    typeof type !== "string" ||
+    !QR_TYPES.some((item) => item.id === type) ||
+    (allowedTypes !== "all" && !allowedTypes.includes(type)) ||
+    typeof value.name !== "string" ||
+    !isRecord(value.contents) ||
+    !isRecord(value.contents[type])
+  )
+    return null;
+
+  const state = createInitialWizardState();
+  state.type = type as QrContentType;
+  state.name = value.name.slice(0, 120);
+  state.contents = mergeDraftValue(state.contents, value.contents) as WizardContents;
+  state.advanced = mergeDraftValue(state.advanced, value.advanced) as WizardState["advanced"];
+  state.advanced.password = "";
+  state.contents.wifi.password = "";
+  state.contents.wifi.identity = "";
+  state.contents.wifi.anonymousIdentity = "";
+
+  if (isRecord(value.design)) {
+    state.design = mergeDraftValue(state.design, value.design) as QrDesign;
+    if (isRecord(value.design.gradient)) {
+      const gradient = mergeDraftValue(
+        { type: "linear", color: "#0f766e", rotation: 45 },
+        value.design.gradient,
+      );
+      if (isRecord(gradient)) state.design.gradient = gradient as QrDesign["gradient"];
+    }
+    if (typeof value.design.logoFileId === "string") state.design.logoFileId = value.design.logoFileId.slice(0, 200);
+  }
+
+  // localStorage is user-controlled; reject malformed shapes before rendering them.
+  try {
+    validateWizardContent(state.type, state.contents);
+  } catch {
+    return null;
+  }
+  return state;
+}
+
 function Stepper({
   step,
   maxStep,
@@ -334,7 +487,7 @@ function Stepper({
   onSelect: (step: Step) => void;
 }) {
   return (
-    <nav aria-label="Các bước tạo mã QR" className="overflow-x-auto pb-1">
+    <nav aria-label="Các bước tạo mã QR" className="min-w-0 w-full max-w-full overflow-x-auto pb-1">
       <ol className="grid min-w-[620px] grid-cols-4 gap-2">
         {STEPS.map((item) => {
           const active = item.step === step;
@@ -386,6 +539,7 @@ function TypeSelector({
   value,
   onChange,
   workspaceId,
+  publicMode = false,
   allowedTypes,
   lockedPeek,
   onLockedPeek,
@@ -393,7 +547,8 @@ function TypeSelector({
   value: QrContentType;
   onChange: (type: QrContentType) => void;
   workspaceId: string;
-  /** Loại QR gói cho phép; "all" = đủ 10 loại. Ngoài danh sách vẫn xem được nhưng không chọn được. */
+  publicMode?: boolean;
+  /** Loại QR gói cho phép; "all" = đủ 12 loại. Ngoài danh sách vẫn xem được nhưng không chọn được. */
   allowedTypes: readonly string[] | "all";
   /** Loại ngoài gói đang được xem thử — state nằm ở wizard vì panel xem trước cũng dùng. */
   lockedPeek: QrContentType | null;
@@ -408,7 +563,7 @@ function TypeSelector({
         <Badge variant="outline" className="mb-3">
           Bước 1 · Loại nội dung
         </Badge>
-        <h2 className="text-2xl font-semibold tracking-tight">
+        <h2 id="qr-type-heading" className="text-2xl font-semibold tracking-tight">
           Bạn muốn chia sẻ điều gì?
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -416,7 +571,7 @@ function TypeSelector({
           loại trước khi tạo.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div role="group" aria-labelledby="qr-type-heading" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {QR_TYPES.map((item) => {
           const Icon = item.icon;
           const selected = value === item.id;
@@ -434,15 +589,16 @@ function TypeSelector({
               }
               onClick={() => (locked ? onLockedPeek(item.id) : onChange(item.id))}
               className={cn(
-                "group relative min-h-32 overflow-hidden rounded-2xl border bg-card p-4 text-left transition duration-200",
+                "relative min-h-32 rounded-2xl border p-4 text-left transition duration-200 hover:bg-[color-mix(in_oklab,var(--primary)_7%,transparent)] active:bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
                 locked
                   ? "border-dashed opacity-60 hover:border-primary/40"
                   : "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md",
-                selected && "border-primary ring-3 ring-primary/15",
+                selected
+                  ? "border-primary bg-[color-mix(in_oklab,var(--primary)_7%,transparent)] ring-3 ring-primary/15"
+                  : "bg-card",
                 locked && lockedPeek === item.id && "border-primary/60 opacity-90",
               )}
             >
-              <span className="absolute -right-8 -top-9 size-28 rounded-full bg-primary/6 transition-transform group-hover:scale-125" />
               <span
                 className={cn(
                   "relative mb-4 grid size-10 place-items-center rounded-xl",
@@ -480,13 +636,13 @@ function TypeSelector({
         })}
       </div>
       {peeked && (
-        <UpgradeCallout workspaceId={workspaceId}>
+        <UpgradeCallout workspaceId={workspaceId} publicMode={publicMode}>
           <strong>{peeked.label}</strong> — {peeked.description}. Đang xem thử
           trang sau khi quét ở khung bên phải; cần gói Pro trở lên để tạo loại
           mã này.
         </UpgradeCallout>
       )}
-      <QrModeExplainer />
+      <QrModeExplainer staticAvailable={allowedTypes === "all" || allowedTypes.includes("wifi")} />
     </div>
   );
 }
@@ -523,39 +679,25 @@ function ColorField({
 
 export function DesignStep({
   workspaceId,
+  publicMode = false,
   design,
   designLogo,
   onDesign,
   onLogo,
 }: {
   workspaceId: string;
+  publicMode?: boolean;
   design: QrDesign;
   designLogo?: UploadedAsset;
   onDesign: (patch: Partial<QrDesign>) => void;
   onLogo: (asset?: UploadedAsset) => void;
 }) {
-  const [brandColors, setBrandColors] = useState<string[]>([]);
+  const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
   const transparentBackground = design.background === TRANSPARENT_BACKGROUND;
   // Nhớ hex tại lúc bật "nền trong suốt" để tắt đi không làm mất màu đã chọn.
   const [lastBackground, setLastBackground] = useState(
     transparentBackground ? "#ffffff" : design.background,
   );
-  useEffect(() => {
-    fetch(`/api/workspaces/${workspaceId}/branding`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (Array.isArray(d.brandColors)) setBrandColors(d.brandColors);
-      })
-      .catch(() => {});
-  }, [workspaceId]);
-  const saveBrandColors = (colors: string[]) => {
-    setBrandColors(colors);
-    fetch(`/api/workspaces/${workspaceId}/branding`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brandColors: colors }),
-    }).catch(() => {});
-  };
   return (
     <div className="grid gap-4" data-testid="design-step">
       <div className="mb-1 max-w-2xl">
@@ -693,7 +835,7 @@ export function DesignStep({
         <div>
           <h3 className="text-sm font-semibold">Pattern và mắt QR</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Sáu pattern, ba kiểu mắt ngoài và hai kiểu mắt trong.
+            Mười bốn pattern, sáu kiểu mắt ngoài và chín kiểu mắt trong.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -720,11 +862,11 @@ export function DesignStep({
             </button>
           ))}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <div className="grid gap-2">
             <Label>Mắt ngoài</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["square", "dot", "extra-rounded"] as const).map((value) => (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {(["square", "rounded", "classy", "classy-rounded", "dot", "extra-rounded"] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -751,8 +893,8 @@ export function DesignStep({
           </div>
           <div className="grid gap-2">
             <Label>Mắt trong</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {(["square", "dot"] as const).map((value) => (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+              {(["square", "dot", "star", "diamond", "cross", "flower", "plus", "club", "heart"] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -788,17 +930,23 @@ export function DesignStep({
             SVG. Logo lưu trong storage, design chỉ giữ fileId.
           </p>
         </div>
-        <SingleAssetField
-          workspaceId={workspaceId}
-          value={designLogo}
-          accept="image/*"
-          label="Tải logo QR"
-          image
-          onChange={(asset) => {
-            onLogo(asset);
-            onDesign({ logoFileId: asset?.id });
-          }}
-        />
+        {publicMode ? (
+          <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
+            Logo sẽ được tải sau khi bạn đăng nhập và chọn workspace. Các màu, pattern và khung CTA vẫn được xem trước ngay bây giờ.
+          </p>
+        ) : (
+          <SingleAssetField
+            workspaceId={workspaceId}
+            value={designLogo}
+            accept="image/*"
+            label="Tải logo QR"
+            image
+            onChange={(asset) => {
+              onLogo(asset);
+              onDesign({ logoFileId: asset?.id });
+            }}
+          />
+        )}
         {designLogo && (
           <div className="grid gap-2">
             <Label className="tabular-nums">
@@ -821,14 +969,15 @@ export function DesignStep({
         <div>
           <h3 className="text-sm font-semibold">Khung CTA</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bốn mẫu khung được ghép trực tiếp vào SVG xuất file.
+            Các mẫu khung được ghép trực tiếp vào SVG xuất file.
           </p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
           {FRAME_STYLES.map((frame) => (
             <button
               key={frame.value}
               type="button"
+              data-frame-option={frame.value}
               aria-pressed={design.frame === frame.value}
               onClick={() => onDesign({ frame: frame.value })}
               className={cn(
@@ -885,6 +1034,7 @@ function ConfirmStep({
   downloadLoading,
   workspaceId,
   tier,
+  publicMode = false,
   onState,
   onAdvanced,
   onNewFolderName,
@@ -901,6 +1051,7 @@ function ConfirmStep({
   downloadLoading: QrDownloadFormat | null;
   workspaceId: string;
   tier: Tier;
+  publicMode?: boolean;
   onState: (patch: Partial<WizardState>) => void;
   onAdvanced: (patch: Partial<WizardAdvanced>) => void;
   onNewFolderName: (name: string) => void;
@@ -961,47 +1112,47 @@ function ConfirmStep({
                 onChange={(event) => onState({ name: event.target.value })}
               />
             </div>
-            <div className="grid gap-2">
-              <Label>Thư mục</Label>
-              <select
-                className="h-8 rounded-lg border bg-background px-2.5 text-sm"
-                value={state.advanced.folderId}
-                onChange={(event) =>
-                  onAdvanced({ folderId: event.target.value })
-                }
-              >
-                <option value="">Không có thư mục</option>
-                {folders.map((folder) => (
-                  <option key={folder.id} value={folder.id}>
-                    {folder.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!publicMode && <div className="grid gap-2">
+                <Label>Thư mục</Label>
+                <select
+                  className="h-8 rounded-lg border bg-background px-2.5 text-sm"
+                  value={state.advanced.folderId}
+                  onChange={(event) =>
+                    onAdvanced({ folderId: event.target.value })
+                  }
+                >
+                  <option value="">Không có thư mục</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </select>
+              </div>}
           </div>
-          <div className="grid gap-2">
-            <Label>Tạo thư mục mới</Label>
-            <div className="flex gap-2">
-              <Input
-                placeholder="Tên thư mục"
-                value={newFolderName}
-                onChange={(event) => onNewFolderName(event.target.value)}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onCreateFolder}
-                disabled={!newFolderName.trim() || creatingFolder}
-              >
-                {creatingFolder ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FolderPlus />
-                )}{" "}
-                Tạo
-              </Button>
-            </div>
-          </div>
+          {!publicMode && <div className="grid gap-2">
+              <Label>Tạo thư mục mới</Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Tên thư mục"
+                  value={newFolderName}
+                  onChange={(event) => onNewFolderName(event.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onCreateFolder}
+                  disabled={!newFolderName.trim() || creatingFolder}
+                >
+                  {creatingFolder ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <FolderPlus />
+                  )}{" "}
+                  Tạo
+                </Button>
+              </div>
+            </div>}
           <div className="grid gap-2">
             <Label>Tags</Label>
             <Input
@@ -1186,7 +1337,7 @@ function ConfirmStep({
           </p>
         )}
         {lockedPeek && (
-          <UpgradeCallout workspaceId={workspaceId}>
+          <UpgradeCallout workspaceId={workspaceId} publicMode={publicMode}>
             <strong>{lockedPeek}</strong> chỉ có ở gói Pro trở lên. Gói{" "}
             {PLANS[tier].name} xuất tối đa {PLANS[tier].exportMaxSize}px.
           </UpgradeCallout>
@@ -1426,9 +1577,11 @@ function PreviewPanel({
 export default function QrWizard({
   workspaceId,
   tier = "free",
+  publicMode = false,
 }: {
   workspaceId: string;
   tier?: Tier;
+  publicMode?: boolean;
 }) {
   const limits = PLANS[tier];
   const [step, setStep] = useState<Step>(1);
@@ -1443,23 +1596,39 @@ export default function QrWizard({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("qr");
   const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
-  const [appOrigin, setAppOrigin] = useState("http://localhost:4000");
+  const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<CreatedQr | null>(null);
   const [exportSize, setExportSize] = useState(() => defaultDownloadSize(tier));
   const [downloadLoading, setDownloadLoading] =
     useState<QrDownloadFormat | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<WizardState | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
-    void fetch(`/api/workspaces/${workspaceId}/folders`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => {
-        if (Array.isArray(result?.folders)) setFolders(result.folders);
-      })
-      .catch(() => {});
-  }, [workspaceId]);
+    const draft = draftWizardState(readQrDraft() ?? {}, limits.qrContentTypes);
+    if (draft) setPendingDraft(draft);
+    if (workspaceId) {
+      void fetch(`/api/workspaces/${workspaceId}/folders`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((result) => {
+          if (Array.isArray(result?.folders)) setFolders(result.folders);
+        })
+        .catch(() => {});
+    }
+  }, [limits.qrContentTypes, workspaceId]);
+
+  function restoreDraft() {
+    if (!pendingDraft) return;
+    setState(pendingDraft);
+    setPendingDraft(null);
+    setStep(4);
+    setMaxStep(4);
+    setErrors([]);
+    setAuthRequired(false);
+  }
 
   const updateState = (patch: Partial<WizardState>) =>
     setState((current) => ({ ...current, ...patch }));
@@ -1468,11 +1637,14 @@ export default function QrWizard({
       ...current,
       advanced: { ...current.advanced, ...patch },
     }));
-  const updateDesign = (patch: Partial<QrDesign>) =>
+  const updateDesign = (patch: Partial<QrDesign>) => {
+    if ("dots" in patch || "cornerSquare" in patch || "cornerDot" in patch)
+      setPreviewMode("qr");
     setState((current) => ({
       ...current,
       design: { ...current.design, ...patch },
     }));
+  };
   const updateContents = (contents: WizardContents) =>
     setState((current) => ({ ...current, contents }));
 
@@ -1485,6 +1657,8 @@ export default function QrWizard({
   const deferredDesign = useDeferredValue(state.design);
   const deferredContents = useDeferredValue(state.contents);
   const scanPreview = buildPreviewContent(previewType, deferredContents);
+  const Heading = publicMode ? "h2" : "h1";
+  const Content = publicMode ? "div" : "main";
 
   function selectType(type: QrContentType) {
     updateState({ type });
@@ -1509,7 +1683,9 @@ export default function QrWizard({
 
   function nextStep() {
     if (step === 2) {
-      const contentErrors = validateWizardContent(state.type, state.contents);
+      const contentErrors = validateWizardContent(state.type, state.contents, {
+        allowPendingUploads: publicMode,
+      });
       if (contentErrors.length) {
         setErrors(contentErrors);
         return;
@@ -1547,7 +1723,9 @@ export default function QrWizard({
   }
 
   async function submit() {
-    const nextErrors = validateWizardContent(state.type, state.contents);
+    const nextErrors = validateWizardContent(state.type, state.contents, {
+      allowPendingUploads: publicMode,
+    });
     if (!state.name.trim()) nextErrors.unshift("Nhập tên mã QR.");
     if (
       state.type !== "wifi" &&
@@ -1571,6 +1749,16 @@ export default function QrWizard({
     }
     if (nextErrors.length) {
       setErrors(nextErrors);
+      return;
+    }
+
+    if (publicMode) {
+      if (!saveQrDraft(state)) {
+        setErrors(["Không thể lưu bản nháp trên thiết bị này. Hãy bật bộ nhớ trình duyệt rồi thử lại."]);
+        return;
+      }
+      setAuthRequired(true);
+      setErrors([]);
       return;
     }
 
@@ -1612,6 +1800,7 @@ export default function QrWizard({
         throw new Error(message);
       }
       setCreated({ id: result.id, slug: result.slug, qrData: result.qrData });
+      clearQrDraft();
     } catch (error) {
       setErrors([
         error instanceof Error ? error.message : "Không thể tạo mã QR.",
@@ -1646,14 +1835,17 @@ export default function QrWizard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
-            href={`/workspaces/${workspaceId}/qr`}
+            href={publicMode ? "/" : `/workspaces/${workspaceId}/qr`}
             className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="size-3.5" /> Mã QR
+            <ArrowLeft className="size-3.5" /> {publicMode ? "Trang chủ" : "Mã QR"}
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <Heading
+            id={publicMode ? "home-qr-heading" : undefined}
+            className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          >
             Tạo mã QR mới
-          </h1>
+          </Heading>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Nội dung linh hoạt, thiết kế đồng nhất và trang đích tối ưu mobile.
           </p>
@@ -1662,6 +1854,28 @@ export default function QrWizard({
           <QrCode className="size-3.5" /> {TYPE_LABELS[state.type]}
         </Badge>
       </header>
+
+      {pendingDraft && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Tìm thấy bản nháp từ trang chủ</p>
+            <p className="mt-1 text-xs text-muted-foreground">Khôi phục để tiếp tục ở bước xác nhận. Bạn vẫn có thể chỉnh sửa trước khi lưu.</p>
+          </div>
+          <Button type="button" size="sm" onClick={restoreDraft}>Khôi phục</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { clearQrDraft(); setPendingDraft(null); }}>Bỏ qua</Button>
+        </div>
+      )}
+
+      {authRequired && (
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
+          <p className="text-sm font-semibold">Bản nháp đã được giữ lại</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Đăng nhập hoặc đăng ký để chọn workspace và tạo mã QR. Các trường bí mật sẽ cần nhập lại sau khi xác thực.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/register?next=${PUBLIC_AUTH_NEXT}`} className={cn(buttonVariants({ size: "sm" }))}>Đăng ký miễn phí <ArrowRight /></Link>
+            <Link href={`/login?next=${PUBLIC_AUTH_NEXT}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>Đăng nhập</Link>
+          </div>
+        </div>
+      )}
 
       <Stepper step={step} maxStep={maxStep} onSelect={goTo} />
 
@@ -1675,12 +1889,13 @@ export default function QrWizard({
       </Button>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
-        <main className="min-w-0 rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
+        <Content className="min-w-0 rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
           {step === 1 && (
             <TypeSelector
               value={state.type}
               onChange={selectType}
               workspaceId={workspaceId}
+              publicMode={publicMode}
               allowedTypes={limits.qrContentTypes}
               lockedPeek={lockedPeek}
               onLockedPeek={peekLockedType}
@@ -1704,6 +1919,7 @@ export default function QrWizard({
                 type={state.type}
                 contents={state.contents}
                 workspaceId={workspaceId}
+                publicMode={publicMode}
                 onChange={updateContents}
               />
             </div>
@@ -1711,6 +1927,7 @@ export default function QrWizard({
           {step === 3 && (
             <DesignStep
               workspaceId={workspaceId}
+              publicMode={publicMode}
               design={state.design}
               designLogo={designLogo}
               onDesign={updateDesign}
@@ -1728,6 +1945,7 @@ export default function QrWizard({
               downloadLoading={downloadLoading}
               workspaceId={workspaceId}
               tier={tier}
+              publicMode={publicMode}
               onState={updateState}
               onAdvanced={updateAdvanced}
               onNewFolderName={setNewFolderName}
@@ -1766,10 +1984,10 @@ export default function QrWizard({
               <Button
                 type="button"
                 onClick={() => void submit()}
-                disabled={submitting}
+                disabled={submitting || authRequired}
               >
                 {submitting ? <Loader2 className="animate-spin" /> : <Check />}
-                {submitting ? "Đang tạo..." : "Tạo mã QR"}
+                {submitting ? "Đang tạo..." : authRequired ? "Đã lưu bản nháp" : publicMode ? "Lưu và đăng nhập" : "Tạo mã QR"}
               </Button>
             ) : (
               <span className="text-xs font-medium text-success">
@@ -1777,7 +1995,7 @@ export default function QrWizard({
               </span>
             )}
           </footer>
-        </main>
+        </Content>
 
         <aside
           className={cn(

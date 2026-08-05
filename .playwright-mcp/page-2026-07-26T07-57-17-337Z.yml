@@ -1,0 +1,36 @@
+- generic [active] [ref=e1]:
+  - link "Bỏ qua, tới nội dung chính" [ref=e2] [cursor=pointer]:
+    - /url: "#content"
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - generic [ref=e6]: Đăng nhập QRStudio
+        - generic [ref=e15]:
+          - generic [ref=e16]:
+            - generic [ref=e17]:
+              - generic [ref=e18]: Email
+              - textbox "Email" [ref=e19]
+            - generic [ref=e20]:
+              - generic [ref=e21]:
+                - generic [ref=e22]: Mật khẩu
+                - link "Quên mật khẩu?" [ref=e23] [cursor=pointer]:
+                  - /url: /reset
+              - generic [ref=e24]:
+                - textbox "Mật khẩu" [ref=e25]
+                - button "Hiện mật khẩu" [ref=e26]
+            - button "Đăng nhập" [ref=e30]
+          - generic [ref=e31]: hoặc
+          - link "Đăng nhập với Google" [ref=e35] [cursor=pointer]:
+            - /url: /api/auth/oauth/google
+          - paragraph [ref=e37]:
+            - text: Doanh nghiệp?
+            - button "Đăng nhập SSO" [ref=e38]
+      - paragraph [ref=e39]:
+        - text: Chưa có tài khoản?
+        - link "Tạo tài khoản" [ref=e40] [cursor=pointer]:
+          - /url: /register
+        - text: ·
+        - link "Về trang chủ" [ref=e41] [cursor=pointer]:
+          - /url: /
+  - button "Open Next.js Dev Tools" [ref=e47] [cursor=pointer]
+  - alert [ref=e51]

@@ -5,6 +5,8 @@ export type QrContentType =
   | "url"
   | "pdf"
   | "links"
+  | "bio"
+  | "landing"
   | "vcard"
   | "gallery"
   | "menu"
@@ -32,6 +34,20 @@ export interface SocialItem {
   platform: string;
   url: string;
 }
+
+export type LandingWidget =
+  | { id: string; type: "hero"; title: string; subtitle: string; background: string; textColor: string }
+  | { id: string; type: "text"; content: string; align: "left" | "center" | "right" }
+  | { id: string; type: "image"; image?: UploadedAsset; src: string; alt: string }
+  | { id: string; type: "button"; text: string; url: string; style: "solid" | "outline" | "ghost"; color: string }
+  | { id: string; type: "links"; title: string; links: LinkItem[] }
+  | { id: string; type: "social"; links: SocialItem[] }
+  | { id: string; type: "gallery"; title: string; images: UploadedAsset[] }
+  | { id: string; type: "video"; provider: "youtube" | "vimeo"; url: string; title: string }
+  | { id: string; type: "divider"; style: "solid" | "dashed" | "dotted" }
+  | { id: string; type: "spacer"; size: "small" | "medium" | "large" }
+  | { id: string; type: "form"; provider: "typeform" | "google-forms"; url: string; title: string }
+  | { id: string; type: "map"; provider: "google"; url: string; title: string };
 
 export interface ContactItem {
   id: string;
@@ -85,6 +101,19 @@ export interface WizardContents {
     description: string;
     links: LinkItem[];
     socials: SocialItem[];
+  };
+  bio: {
+    avatar?: UploadedAsset;
+    cover?: UploadedAsset;
+    title: string;
+    description: string;
+    links: LinkItem[];
+    socials: SocialItem[];
+  };
+  landing: {
+    title: string;
+    theme: { fontFamily: string; bgColor: string; textColor: string };
+    blocks: LandingWidget[];
   };
   vcard: {
     avatar?: UploadedAsset;
@@ -199,6 +228,7 @@ export function createInitialWizardState(): WizardState {
     contents: {
       url: { url: "https://" },
       pdf: {
+        file: undefined,
         company: "",
         title: "",
         description: "",
@@ -212,6 +242,28 @@ export function createInitialWizardState(): WizardState {
         avatar: undefined,
         links: [{ id: "link-1", label: "Trang chủ", url: "https://" }],
         socials: [],
+      },
+      bio: {
+        title: "",
+        description: "",
+        avatar: undefined,
+        cover: undefined,
+        links: [{ id: "bio-link-1", label: "Trang chủ", url: "https://" }],
+        socials: [],
+      },
+      landing: {
+        title: "",
+        theme: { fontFamily: "Inter", bgColor: "#ffffff", textColor: "#111111" },
+        blocks: [
+          {
+            id: "landing-hero-1",
+            type: "hero",
+            title: "Chào mừng bạn",
+            subtitle: "Một trang giới thiệu ngắn gọn, đẹp và dễ chia sẻ.",
+            background: "#2563eb",
+            textColor: "#ffffff",
+          },
+        ],
       },
       vcard: {
         firstName: "",
@@ -329,21 +381,38 @@ function invalidOptionalUrl(value: string): boolean {
   return Boolean(value.trim()) && !isHttpUrl(value);
 }
 
+function isAllowedEmbedUrl(value: string, provider: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase();
+    if (provider === "youtube") return (["youtube.com", "www.youtube.com", "www.youtube-nocookie.com"].includes(host) && (/^\/embed\/[\w-]+/.test(url.pathname) || Boolean(url.searchParams.get("v")))) || (host === "youtu.be" && /^\/[\w-]+/.test(url.pathname));
+    if (provider === "vimeo") return /(^|\.)vimeo\.com$/.test(host) && /\/\d+(?:\/|$)/.test(url.pathname);
+    if (provider === "typeform") return /(^|\.)typeform\.com$/.test(host) && /^\/to\/[^/]+/.test(url.pathname);
+    if (provider === "google-forms") return host === "docs.google.com" && /^\/forms\/[^/]+/.test(url.pathname);
+    return ["google.com", "www.google.com", "maps.google.com"].includes(host) && url.pathname === "/maps/embed" && url.search.length > 1;
+  } catch {
+    return false;
+  }
+}
+
 export function validateWizardContent(
   type: QrContentType,
   contents: WizardContents,
+  options?: { allowPendingUploads?: boolean },
 ): string[] {
   const errors: string[] = [];
   if (type === "url" && !isHttpUrl(contents.url.url))
     errors.push("Nhập URL website hợp lệ bắt đầu bằng http:// hoặc https://.");
   if (type === "pdf") {
-    if (!contents.pdf.file) errors.push("Tải lên một tệp PDF.");
+    if (!contents.pdf.file && !options?.allowPendingUploads)
+      errors.push("Tải lên một tệp PDF.");
     if (invalidOptionalUrl(contents.pdf.websiteUrl))
       errors.push("Website của tài liệu chưa hợp lệ.");
   }
   if (type === "gallery") {
     if (!contents.gallery.title.trim()) errors.push("Nhập tiêu đề bộ sưu tập.");
-    if (contents.gallery.images.length === 0)
+    if (contents.gallery.images.length === 0 && !options?.allowPendingUploads)
       errors.push("Tải lên ít nhất một ảnh.");
     if (invalidOptionalUrl(contents.gallery.websiteUrl))
       errors.push("Website bộ sưu tập chưa hợp lệ.");
@@ -365,6 +434,30 @@ export function validateWizardContent(
       )
     )
       errors.push("Kiểm tra lại các liên kết mạng xã hội.");
+  }
+  if (type === "bio") {
+    if (!contents.bio.title.trim()) errors.push("Nhập tên hoặc tiêu đề BIO.");
+    if (contents.bio.links.length === 0) errors.push("Thêm ít nhất một liên kết BIO.");
+    if (contents.bio.links.some((item) => !item.label.trim() || !isHttpUrl(item.url))) errors.push("Mỗi liên kết BIO cần nhãn và URL HTTP/HTTPS hợp lệ.");
+    if (contents.bio.socials.some((item) => !item.platform.trim() || !isHttpUrl(item.url))) errors.push("Kiểm tra lại các liên kết mạng xã hội của BIO.");
+  }
+  if (type === "landing") {
+    const landing = contents.landing;
+    if (!landing.title.trim()) errors.push("Nhập tiêu đề landing page.");
+    if (landing.blocks.length === 0) errors.push("Thêm ít nhất một widget cho landing page.");
+    for (const block of landing.blocks) {
+      if (block.type === "hero" && !block.title.trim()) errors.push("Widget Hero cần tiêu đề.");
+      if (block.type === "text" && !block.content.trim()) errors.push("Widget Text không được để trống.");
+      if (block.type === "image" && !block.image && invalidOptionalUrl(block.src) && !options?.allowPendingUploads) errors.push("Widget Image cần ảnh tải lên hoặc URL hợp lệ.");
+      if (block.type === "image" && !block.alt.trim()) errors.push("Widget Image cần mô tả ảnh.");
+      if (block.type === "button" && (!block.text.trim() || !isHttpUrl(block.url))) errors.push("Widget CTA cần nhãn và URL hợp lệ.");
+      if (block.type === "links" && (block.links.length === 0 || block.links.some((item) => !item.label.trim() || !isHttpUrl(item.url)))) errors.push("Widget Link list cần ít nhất một liên kết hợp lệ.");
+      if (block.type === "social" && (block.links.length === 0 || block.links.some((item) => !item.platform.trim() || !isHttpUrl(item.url)))) errors.push("Widget Social cần ít nhất một liên kết hợp lệ.");
+      if (block.type === "gallery" && block.images.length === 0 && !options?.allowPendingUploads) errors.push("Widget Gallery cần ít nhất một ảnh.");
+      if (block.type === "video" && (!block.title.trim() || !isAllowedEmbedUrl(block.url, block.provider))) errors.push("Widget Video cần URL YouTube/Vimeo hợp lệ.");
+      if (block.type === "form" && (!block.title.trim() || !isAllowedEmbedUrl(block.url, block.provider))) errors.push("Widget Form cần URL Typeform/Google Forms hợp lệ.");
+      if (block.type === "map" && (!block.title.trim() || !isAllowedEmbedUrl(block.url, "google-maps"))) errors.push("Widget Map cần URL Google Maps Embed hợp lệ.");
+    }
   }
   if (type === "vcard") {
     if (!contents.vcard.firstName.trim()) errors.push("Nhập tên liên hệ.");
@@ -490,6 +583,53 @@ export function buildContentPayload(
       })),
       socials: socialPayload(contents.links.socials),
     };
+  if (type === "bio")
+    return {
+      avatarFileId: contents.bio.avatar?.id,
+      coverFileId: contents.bio.cover?.id,
+      title: contents.bio.title.trim(),
+      description: contents.bio.description.trim(),
+      links: contents.bio.links.map(({ label, url }) => ({ label: label.trim(), url: url.trim() })),
+      socials: socialPayload(contents.bio.socials),
+    };
+  if (type === "landing")
+    return {
+      title: contents.landing.title.trim(),
+      theme: contents.landing.theme,
+      blocks: contents.landing.blocks.map((block) => {
+        switch (block.type) {
+          case "hero":
+            return { type: block.type, title: block.title.trim(), subtitle: block.subtitle.trim(), background: block.background, textColor: block.textColor };
+          case "text":
+            return { type: block.type, content: block.content.trim(), align: block.align };
+          case "image":
+            return {
+              type: block.type,
+              fileId: block.image?.id,
+              ...(!block.image && block.src.trim() && !["https://", "http://"].includes(block.src.trim()) ? { src: block.src.trim() } : {}),
+              alt: block.alt.trim(),
+            };
+          case "button":
+            return { type: block.type, text: block.text.trim(), url: block.url.trim(), style: block.style, color: block.color };
+          case "links":
+            return { type: block.type, title: block.title.trim(), links: block.links.map(({ label, url }) => ({ label: label.trim(), url: url.trim() })) };
+          case "social":
+            return { type: block.type, links: socialPayload(block.links) };
+          case "gallery":
+            return { type: block.type, title: block.title.trim(), imageFileIds: block.images.map((image) => image.id) };
+          case "video":
+            return { type: block.type, provider: block.provider, url: block.url.trim(), title: block.title.trim() };
+          case "divider":
+            return { type: block.type, style: block.style };
+          case "spacer":
+            return { type: block.type, size: block.size };
+          case "form":
+            return { type: block.type, provider: block.provider, url: block.url.trim(), title: block.title.trim() };
+          case "map":
+            return { type: block.type, provider: block.provider, url: block.url.trim(), title: block.title.trim() };
+        }
+      }),
+    };
   if (type === "vcard")
     return {
       avatarFileId: contents.vcard.avatar?.id,
@@ -611,6 +751,8 @@ export const TYPE_LABELS: Record<QrContentType, string> = {
   url: "Trang web",
   pdf: "PDF",
   links: "Danh sách liên kết",
+  bio: "BIO",
+  landing: "Landing page",
   vcard: "vCard",
   gallery: "Hình ảnh",
   menu: "Thực đơn",
