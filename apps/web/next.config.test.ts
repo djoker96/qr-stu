@@ -18,4 +18,8 @@ describe("production response headers", () => {
     expect(headers.get("permissions-policy")).toContain("camera=()");
     expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
+
+  test("cho phép multipart upload lớn hơn giới hạn file để API tự kiểm tra file", () => {
+    expect(nextConfig.experimental?.proxyClientMaxBodySize).toBe("15mb");
+  });
 });

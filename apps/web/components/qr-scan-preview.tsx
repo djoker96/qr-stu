@@ -53,7 +53,7 @@ export function QrScanPreview({
 
   return (
     <div
-      className={cn("mx-auto w-full max-w-80", className)}
+      className={cn("mx-auto w-[320px] max-w-full", className)}
       data-scan-preview="phone"
     >
       {/*
@@ -61,14 +61,14 @@ export function QrScanPreview({
         theo theme. Thứ phải đổi theo theme là đường tách vỏ máy khỏi card:
         ring + shadow lấy từ --foreground nên dark mode không bị chìm vào nền.
       */}
-      <div className="relative rounded-[2.3rem] bg-[linear-gradient(160deg,var(--color-zinc-700),var(--color-zinc-900)_45%,var(--color-zinc-950))] p-2 shadow-[0_20px_50px_-18px_color-mix(in_oklab,var(--foreground)_45%,transparent)] ring-1 ring-foreground/12">
+      <div className="relative h-[693px] rounded-[2.3rem] bg-[linear-gradient(160deg,var(--color-zinc-700),var(--color-zinc-900)_45%,var(--color-zinc-950))] p-2 shadow-[0_20px_50px_-18px_color-mix(in_oklab,var(--foreground)_45%,transparent)] ring-1 ring-foreground/12">
         {/* Gờ sáng mép trên: tách vỏ máy khỏi màn hình, thay cho viền phẳng. */}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-[2.3rem] ring-1 ring-inset ring-white/12"
         />
 
-        <div className="relative overflow-hidden rounded-[1.7rem] bg-white">
+        <div className="relative flex h-full flex-col overflow-hidden rounded-[1.7rem] bg-white">
           {/* Chrome của máy luôn sáng: trang được mô phỏng là trang public nền sáng. */}
           <div
             aria-hidden
@@ -110,8 +110,7 @@ export function QrScanPreview({
             srcDoc={srcDoc}
             sandbox="allow-same-origin"
             referrerPolicy="no-referrer"
-            // dvh thay vh: iOS Safari không co giãn khung khi thanh địa chỉ ẩn/hiện.
-            className="h-[min(52dvh,470px)] min-h-80 w-full border-0 bg-white"
+            className="min-h-0 w-full flex-1 border-0 bg-white"
             data-testid="scan-preview-frame"
           />
 

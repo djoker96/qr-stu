@@ -1,5 +1,5 @@
 /**
- * Seed demo QR code + scan events for datjoker96@gmail.com
+ * Seed demo QR code + scan events for demo@xqrcode.local
  * Run: bun scripts/seed-demo-qr.ts
  */
 import { drizzle } from "../packages/db/node_modules/drizzle-orm/postgres-js/index.js";
@@ -9,6 +9,7 @@ import { eq, and } from "../packages/db/node_modules/drizzle-orm/index.js";
 import crypto from "node:crypto";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@xqrcode.local";
 const sql = postgres(DATABASE_URL);
 const db = drizzle(sql, { schema });
 
@@ -80,17 +81,17 @@ function dailyCounts(): number[] {
 async function main() {
   const now = new Date();
 
-  // 1. Upsert datjoker96
-  let owner = (await db.select().from(schema.users).where(eq(schema.users.email, "datjoker96@gmail.com")).limit(1))[0];
+  // 1. Upsert demo account
+  let owner = (await db.select().from(schema.users).where(eq(schema.users.email, DEMO_EMAIL)).limit(1))[0];
   if (!owner) {
     [owner] = await db.insert(schema.users).values({
-      email: "datjoker96@gmail.com",
+      email: DEMO_EMAIL,
       name: "Dat Joker",
       emailVerifiedAt: now,
     }).returning();
-    console.log("✔ Created user datjoker96@gmail.com:", owner!.id);
+    console.log(`✔ Created user ${DEMO_EMAIL}:`, owner!.id);
   } else {
-    console.log("→ Found user datjoker96@gmail.com:", owner.id);
+    console.log(`→ Found user ${DEMO_EMAIL}:`, owner.id);
   }
   const userId = owner!.id;
 
@@ -253,7 +254,7 @@ async function main() {
   console.log("");
   console.log("─────────────────────────────────────────");
   console.log("Demo QR seeded successfully!");
-  console.log(`  User:      datjoker96@gmail.com (id: ${userId})`);
+  console.log(`  User:      ${DEMO_EMAIL} (id: ${userId})`);
   console.log(`  Workspace: ${ws!.name} (id: ${wsId})`);
   console.log(`  QR id:     ${qrId}`);
   console.log(`  QR slug:   ${QR_SLUG}`);

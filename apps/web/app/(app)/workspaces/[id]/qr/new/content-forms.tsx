@@ -26,6 +26,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
+  BIO_SOCIAL_PLATFORMS,
+  DEFAULT_BIO_CONTACT_BUTTON_COLOR,
+  DEFAULT_BIO_CONTACT_ICON_COLOR,
+  DEFAULT_LINKS_HEADER_COLOR,
+  DEFAULT_PDF_BACKGROUND_COLOR,
   newItemId,
   type ContactItem,
   type LandingWidget,
@@ -37,6 +42,7 @@ import {
   type UploadedAsset,
   type WizardContents,
 } from "./wizard-model";
+import { createPdfThumbnail } from "./pdf-thumbnail";
 
 const textareaClass =
   "min-h-24 w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30";
@@ -58,6 +64,42 @@ const LANDING_TEXT_COLORS = [
   "#9a3412",
   "#be123c",
   "#365314",
+  "#ffffff",
+];
+const LINKS_HEADER_COLORS = [
+  DEFAULT_LINKS_HEADER_COLOR,
+  "#2563eb",
+  "#f97316",
+  "#e11d48",
+  "#7c3aed",
+  "#111827",
+  "#ffffff",
+];
+const BIO_CONTACT_BUTTON_COLORS = [
+  DEFAULT_BIO_CONTACT_BUTTON_COLOR,
+  "#2563eb",
+  "#f97316",
+  "#e11d48",
+  "#7c3aed",
+  "#111827",
+  "#ffffff",
+];
+const BIO_CONTACT_ICON_COLORS = [
+  DEFAULT_BIO_CONTACT_ICON_COLOR,
+  "#ffffff",
+  "#17202a",
+  "#2563eb",
+  "#e11d48",
+  "#7c3aed",
+  "#111827",
+];
+const PDF_THEME_COLORS = [
+  DEFAULT_PDF_BACKGROUND_COLOR,
+  "#2563eb",
+  "#7c3aed",
+  "#111827",
+  "#0f766e",
+  "#f97316",
   "#ffffff",
 ];
 
@@ -179,6 +221,27 @@ function LandingColorField({
   );
 }
 
+function PdfThemeColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <ColorPicker
+        label={label}
+        value={value}
+        onChange={onChange}
+        recentColors={PDF_THEME_COLORS}
+      />
+    </Field>
+  );
+}
+
 function AssetUploader({
   workspaceId,
   accept,
@@ -205,22 +268,7 @@ function AssetUploader({
     try {
       const assets: UploadedAsset[] = [];
       for (const file of [...files].slice(0, maxFiles)) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const response = await fetch(`/api/workspaces/${workspaceId}/files`, {
-          method: "POST",
-          body: formData,
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.file?.id)
-          throw new Error(String(result.error || "upload_failed"));
-        assets.push({
-          id: result.file.id,
-          name: result.file.originalName || file.name,
-          mimeType: result.file.mimeType || file.type,
-          sizeBytes: result.file.sizeBytes || file.size,
-          url: result.file.downloadUrl || `/api/files/${result.file.id}`,
-        });
+        assets.push(await uploadWorkspaceAsset(workspaceId, file));
       }
       onUploaded(assets);
     } catch (uploadError) {
@@ -262,6 +310,32 @@ function AssetUploader({
       )}
     </div>
   );
+}
+
+async function uploadWorkspaceAsset(
+  workspaceId: string,
+  file: File,
+): Promise<UploadedAsset> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await fetch(`/api/workspaces/${workspaceId}/files`, {
+    method: "POST",
+    body: formData,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.file?.id) {
+    const message = response.status === 413
+      ? "file exceeds 10MB limit"
+      : String(result.error || "upload_failed");
+    throw new Error(message);
+  }
+  return {
+    id: result.file.id,
+    name: result.file.originalName || file.name,
+    mimeType: result.file.mimeType || file.type,
+    sizeBytes: result.file.sizeBytes ?? file.size,
+    url: result.file.downloadUrl || `/api/files/${result.file.id}`,
+  };
 }
 
 function AssetPreview({
@@ -337,6 +411,103 @@ export function SingleAssetField({
       label={label}
       onUploaded={(assets) => onChange(assets[0])}
     />
+  );
+}
+
+function PdfAssetField({
+  workspaceId,
+  file,
+  thumbnail,
+  onChange,
+}: {
+  workspaceId: string;
+  file?: UploadedAsset;
+  thumbnail?: UploadedAsset;
+  onChange: (file: UploadedAsset | undefined, thumbnail: UploadedAsset | undefined) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function upload(files: FileList | null) {
+    const selectedFile = files?.[0];
+    if (!selectedFile) return;
+    setLoading(true);
+    setError("");
+    setNotice("");
+
+    if (selectedFile.type !== "application/pdf" && !/\.pdf$/i.test(selectedFile.name)) {
+      setError("Chỉ chấp nhận tệp PDF.");
+      setLoading(false);
+      return;
+    }
+
+    let thumbnailFile: File | undefined;
+    try {
+      thumbnailFile = await createPdfThumbnail(selectedFile);
+    } catch {
+      setNotice("Không tạo được thumbnail trang đầu; hệ thống sẽ dùng ảnh PDF mặc định.");
+    }
+
+    try {
+      const pdfAsset = await uploadWorkspaceAsset(workspaceId, selectedFile);
+      let thumbnailAsset: UploadedAsset | undefined;
+      if (thumbnailFile) {
+        try {
+          thumbnailAsset = await uploadWorkspaceAsset(workspaceId, thumbnailFile);
+        } catch {
+          setNotice("Không tải được thumbnail; hệ thống sẽ dùng ảnh PDF mặc định.");
+        }
+      }
+      onChange(pdfAsset, thumbnailAsset);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error && uploadError.message.includes("10MB")
+          ? "Tệp vượt quá giới hạn 10 MB."
+          : "Không thể tải tệp PDF lên. Vui lòng thử lại.",
+      );
+    } finally {
+      setLoading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  if (!workspaceId && !file) return <GuestFileGate label="Tải tệp PDF" />;
+  if (file) {
+    return (
+      <div className="grid gap-2">
+        <AssetPreview asset={file} onRemove={() => onChange(undefined, undefined)} />
+        {thumbnail && (
+          <p className="text-xs text-muted-foreground">Đã tạo thumbnail trang đầu của PDF.</p>
+        )}
+        {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-2">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        onChange={(event) => void upload(event.target.files)}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 justify-center border-dashed"
+        onClick={() => inputRef.current?.click()}
+        disabled={loading}
+      >
+        {loading ? <Loader2 className="animate-spin" /> : <UploadCloud />}
+        {loading ? "Đang xử lý PDF..." : "Tải tệp PDF"}
+      </Button>
+      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </div>
   );
 }
 
@@ -449,9 +620,13 @@ const SOCIAL_PLATFORMS = [
 function SocialList({
   items,
   onChange,
+  platforms = SOCIAL_PLATFORMS,
+  initialUrl = "https://",
 }: {
   items: SocialItem[];
   onChange: (items: SocialItem[]) => void;
+  platforms?: readonly string[];
+  initialUrl?: string;
 }) {
   return (
     <div className="grid gap-2">
@@ -474,7 +649,7 @@ function SocialList({
               )
             }
           >
-            {SOCIAL_PLATFORMS.map((platform) => (
+            {platforms.map((platform) => (
               <option key={platform}>{platform}</option>
             ))}
           </select>
@@ -511,7 +686,7 @@ function SocialList({
         onClick={() =>
           onChange([
             ...items,
-            { id: newItemId("social"), platform: "Facebook", url: "https://" },
+            { id: newItemId("social"), platform: "Facebook", url: initialUrl },
           ])
         }
       >
@@ -524,47 +699,53 @@ function SocialList({
 function LinkList({
   items,
   onChange,
+  required = true,
 }: {
   items: LinkItem[];
   onChange: (items: LinkItem[]) => void;
+  required?: boolean;
 }) {
   return (
     <div className="grid gap-2">
       {items.map((item, index) => (
         <div
           key={item.id}
-          className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-center"
+          className="grid gap-3 rounded-lg border bg-secondary/20 p-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
         >
-          <Input
-            aria-label={`Nhãn liên kết ${index + 1}`}
-            placeholder="Nhãn nút"
-            value={item.label}
-            onChange={(event) =>
-              onChange(
-                items.map((row) =>
-                  row.id === item.id
-                    ? { ...row, label: event.target.value }
-                    : row,
-                ),
-              )
-            }
-          />
-          <Input
-            aria-label={`URL liên kết ${index + 1}`}
-            type="url"
-            placeholder="https://..."
-            value={item.url}
-            onChange={(event) =>
-              onChange(
-                items.map((row) =>
-                  row.id === item.id
-                    ? { ...row, url: event.target.value }
-                    : row,
-                ),
-              )
-            }
-          />
-          <div className="flex gap-1">
+          <Field label={`Tên liên kết ${index + 1}`} required={required} className="min-w-0 gap-1.5">
+            <Input
+              aria-label={`Tên liên kết ${index + 1}`}
+              placeholder="Ví dụ: Trang chủ"
+              value={item.label}
+              onChange={(event) =>
+                onChange(
+                  items.map((row) =>
+                    row.id === item.id
+                      ? { ...row, label: event.target.value }
+                      : row,
+                  ),
+                )
+              }
+            />
+          </Field>
+          <Field label={`URL liên kết ${index + 1}`} required={required} className="min-w-0 gap-1.5">
+            <Input
+              aria-label={`URL liên kết ${index + 1}`}
+              type="url"
+              placeholder="https://example.com"
+              value={item.url}
+              onChange={(event) =>
+                onChange(
+                  items.map((row) =>
+                    row.id === item.id
+                      ? { ...row, url: event.target.value }
+                      : row,
+                  ),
+                )
+              }
+            />
+          </Field>
+          <div className="flex gap-1 sm:pb-0.5">
             <Button
               type="button"
               variant="ghost"
@@ -606,7 +787,7 @@ function LinkList({
         onClick={() =>
           onChange([
             ...items,
-            { id: newItemId("link"), label: "", url: "https://" },
+            { id: newItemId("link"), label: "", url: "" },
           ])
         }
       >
@@ -622,11 +803,17 @@ function ContactList({
   onChange,
 }: {
   items: ContactItem[];
-  type: "tel" | "email" | "url";
+  type: "tel" | "email" | "url" | "text";
   onChange: (items: ContactItem[]) => void;
 }) {
   const title =
-    type === "tel" ? "điện thoại" : type === "email" ? "email" : "website";
+    type === "tel"
+      ? "điện thoại"
+      : type === "email"
+        ? "email"
+        : type === "url"
+          ? "website"
+          : "thông tin";
   return (
     <div className="grid gap-2">
       {items.map((item, index) => (
@@ -651,7 +838,7 @@ function ContactList({
           <Input
             aria-label={`${title} ${index + 1}`}
             type={type}
-            placeholder={type === "url" ? "https://..." : ""}
+            placeholder={type === "url" ? "https://..." : type === "text" ? "Giá trị" : ""}
             value={item.value}
             onChange={(event) =>
               onChange(
@@ -909,53 +1096,49 @@ export function ContentForm({
   if (type === "pdf")
     return (
       <div className="grid gap-4" data-testid="content-form-pdf">
-        <FormSection title="Tệp PDF">
-          {publicMode ? <GuestFileGate label="Tải tệp PDF" /> : <SingleAssetField
-              workspaceId={workspaceId}
-              value={contents.pdf.file}
-              accept="application/pdf,.pdf"
-              label="Tải tệp PDF"
-              onChange={(file) => patch("pdf", { file })}
-            />}
-        </FormSection>
-        <FormSection title="Trang giới thiệu tài liệu">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Công ty">
-              <Input
-                value={contents.pdf.company}
-                onChange={(e) => patch("pdf", { company: e.target.value })}
-              />
-            </Field>
-            <Field label="Tiêu đề">
-              <Input
-                value={contents.pdf.title}
-                onChange={(e) => patch("pdf", { title: e.target.value })}
-              />
-            </Field>
-          </div>
-          <Field label="Mô tả">
+        <FormSection title="Thông tin PDF">
+          <Field label="Tiêu đề PDF" required>
+            <Input
+              autoFocus
+              value={contents.pdf.title}
+              onChange={(e) => patch("pdf", { title: e.target.value })}
+            />
+          </Field>
+          <Field label="Mô tả ngắn">
+            <Input
+              value={contents.pdf.shortDescription}
+              onChange={(e) => patch("pdf", { shortDescription: e.target.value })}
+            />
+          </Field>
+          <Field label="Mô tả dài">
             <textarea
               className={textareaClass}
               value={contents.pdf.description}
               onChange={(e) => patch("pdf", { description: e.target.value })}
             />
           </Field>
+        </FormSection>
+        <FormSection title="Màu theme">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Website">
-              <Input
-                type="url"
-                placeholder="https://..."
-                value={contents.pdf.websiteUrl}
-                onChange={(e) => patch("pdf", { websiteUrl: e.target.value })}
-              />
-            </Field>
-            <Field label="Nhãn nút">
-              <Input
-                value={contents.pdf.buttonLabel}
-                onChange={(e) => patch("pdf", { buttonLabel: e.target.value })}
-              />
-            </Field>
+            <PdfThemeColorField
+              label="Màu nền"
+              value={contents.pdf.backgroundColor}
+              onChange={(backgroundColor) => patch("pdf", { backgroundColor })}
+            />
+            <PdfThemeColorField
+              label="Màu nút"
+              value={contents.pdf.buttonColor}
+              onChange={(buttonColor) => patch("pdf", { buttonColor })}
+            />
           </div>
+        </FormSection>
+        <FormSection title="Tệp PDF">
+          {publicMode ? <GuestFileGate label="Tải tệp PDF" /> : <PdfAssetField
+            workspaceId={workspaceId}
+            file={contents.pdf.file}
+            thumbnail={contents.pdf.thumbnail}
+            onChange={(file, thumbnail) => patch("pdf", { file, thumbnail })}
+          />}
         </FormSection>
       </div>
     );
@@ -1004,32 +1187,43 @@ export function ContentForm({
   if (type === "links")
     return (
       <div className="grid gap-4" data-testid="content-form-links">
-        <FormSection title="Hồ sơ">
+        <FormSection title="Thông tin trang">
           <SingleAssetField
             workspaceId={workspaceId}
             value={contents.links.avatar}
             accept="image/*"
-            label="Tải ảnh đại diện"
+            label="Ảnh đại diện"
             image
             onChange={(avatar) => patch("links", { avatar })}
           />
-          <Field label="Tiêu đề" required>
+          <Field label="Tiêu đề trang" required>
             <Input
               value={contents.links.title}
               onChange={(e) => patch("links", { title: e.target.value })}
             />
           </Field>
-          <Field label="Mô tả">
+          <Field label="Mô tả trang">
             <textarea
               className={textareaClass}
               value={contents.links.description}
               onChange={(e) => patch("links", { description: e.target.value })}
             />
           </Field>
+          <Field
+            label="Màu nền header"
+            hint="Màu sẽ cập nhật ngay trong bản xem trước."
+          >
+            <ColorPicker
+              label="Màu nền header"
+              value={contents.links.headerColor}
+              recentColors={LINKS_HEADER_COLORS}
+              onChange={(headerColor) => patch("links", { headerColor })}
+            />
+          </Field>
         </FormSection>
         <FormSection
           title="Danh sách liên kết"
-          description="Các nút xuất hiện theo đúng thứ tự bên dưới."
+          description="Nhập tên hiển thị và URL đích cho từng nút. Các nút xuất hiện đúng theo thứ tự bên dưới."
         >
           <LinkList
             items={contents.links.links}
@@ -1053,24 +1247,129 @@ export function ContentForm({
     ];
     return (
       <div className="grid gap-4" data-testid="content-form-bio">
-        <FormSection title="Hồ sơ BIO" description="Avatar và cover giúp trang BIO có điểm nhận diện rõ ràng trên điện thoại.">
+        <FormSection title="Hồ sơ BIO" description="Nếu không tải ảnh, preview sẽ dùng avatar-default.png và cover-default.png.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Avatar"><SingleAssetField workspaceId={workspaceId} value={contents.bio.avatar} accept="image/*" label="Tải avatar" image onChange={(avatar) => patch("bio", { avatar })} /></Field>
-            <Field label="Cover / banner"><SingleAssetField workspaceId={workspaceId} value={contents.bio.cover} accept="image/*" label="Tải cover" image onChange={(cover) => patch("bio", { cover })} /></Field>
+            <Field label="Avatar">
+              <SingleAssetField
+                workspaceId={workspaceId}
+                value={contents.bio.avatar}
+                accept="image/*"
+                label="Tải avatar"
+                image
+                onChange={(avatar) => patch("bio", { avatar })}
+              />
+            </Field>
+            <Field label="Cover / banner">
+              <SingleAssetField
+                workspaceId={workspaceId}
+                value={contents.bio.cover}
+                accept="image/*"
+                label="Tải cover"
+                image
+                onChange={(cover) => patch("bio", { cover })}
+              />
+            </Field>
           </div>
-          <Field label="Tên hoặc tiêu đề" required><Input value={contents.bio.title} onChange={(e) => patch("bio", { title: e.target.value })} /></Field>
-          <Field label="Giới thiệu"><textarea className={textareaClass} value={contents.bio.description} onChange={(e) => patch("bio", { description: e.target.value })} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tên" required>
+              <Input
+                placeholder="Xuân Anh"
+                value={contents.bio.title}
+                onChange={(e) => patch("bio", { title: e.target.value })}
+              />
+            </Field>
+            <Field label="Nghề nghiệp">
+              <Input
+                placeholder="Nhà sáng tạo nội dung."
+                value={contents.bio.profession}
+                onChange={(e) => patch("bio", { profession: e.target.value })}
+              />
+            </Field>
+          </div>
+          <Field label="Mô tả">
+            <textarea
+              className={textareaClass}
+              placeholder="Lorem ipsum dolor sit amet..."
+              value={contents.bio.description}
+              onChange={(e) => patch("bio", { description: e.target.value })}
+            />
+          </Field>
+        </FormSection>
+        <FormSection title="Thông tin liên hệ" description="Các nút liên hệ và danh sách bên dưới chỉ xuất hiện khi có dữ liệu hợp lệ.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Số điện thoại">
+              <Input
+                type="tel"
+                placeholder="+84 96 8888 1996"
+                value={contents.bio.phone}
+                onChange={(e) => patch("bio", { phone: e.target.value })}
+              />
+            </Field>
+            <Field label="Email">
+              <Input
+                type="email"
+                placeholder="contact@qrstudio.com"
+                value={contents.bio.email}
+                onChange={(e) => patch("bio", { email: e.target.value })}
+              />
+            </Field>
+            <Field label="Địa chỉ">
+              <Input
+                placeholder="L7-22 Đại Kim, Hoàng Mai, Hà Nội"
+                value={contents.bio.address}
+                onChange={(e) => patch("bio", { address: e.target.value })}
+              />
+            </Field>
+            <Field label="Website">
+              <Input
+                type="url"
+                placeholder="https://qrstudio.com"
+                value={contents.bio.website}
+                onChange={(e) => patch("bio", { website: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Màu nền nút liên hệ" hint="Màu nền của nhóm icon liên hệ trong preview.">
+              <ColorPicker
+                label="Màu nền nút liên hệ"
+                value={contents.bio.contactButtonColor}
+                recentColors={BIO_CONTACT_BUTTON_COLORS}
+                onChange={(contactButtonColor) => patch("bio", { contactButtonColor })}
+              />
+            </Field>
+            <Field label="Màu icon liên hệ" hint="Màu icon bên trong nhóm nút liên hệ.">
+              <ColorPicker
+                label="Màu icon liên hệ"
+                value={contents.bio.contactIconColor}
+                recentColors={BIO_CONTACT_ICON_COLORS}
+                onChange={(contactIconColor) => patch("bio", { contactIconColor })}
+              />
+            </Field>
+          </div>
+          <Field label="Thông tin bổ sung" hint="Tự đặt nhãn và giá trị; mỗi dòng hoàn chỉnh sẽ hiển thị bên dưới thông tin liên hệ.">
+            <ContactList
+              type="text"
+              items={contents.bio.contactFields}
+              onChange={(contactFields) => patch("bio", { contactFields })}
+            />
+          </Field>
         </FormSection>
         <FormSection title="Tham khảo BIO" description="Chọn một cấu trúc để điền nhanh, sau đó chỉnh lại theo nội dung của bạn.">
           <div className="grid gap-2 sm:grid-cols-3">
             {bioExamples.map((example) => <button key={example.title} type="button" className="rounded-lg border p-3 text-left transition hover:border-primary/60" onClick={() => patch("bio", { title: example.title, description: example.description, links: example.links.map((link, index) => ({ ...link, id: `bio-example-${index}` })) })}><span className="block text-sm font-semibold">{example.title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{example.description}</span><span className="mt-2 block text-xs font-semibold text-primary">Dùng cấu trúc này</span></button>)}
           </div>
         </FormSection>
-        <FormSection title="Nhiều liên kết">
-          <LinkList items={contents.bio.links} onChange={(links) => patch("bio", { links })} />
+        <FormSection title="Liên kết khác" description="Không bắt buộc. Nhập đủ nhãn và URL để thêm từng dòng vào preview.">
+          <LinkList required={false} items={contents.bio.links} onChange={(links) => patch("bio", { links })} />
         </FormSection>
-        <FormSection title="Mạng xã hội">
-          <SocialList items={contents.bio.socials} onChange={(socials) => patch("bio", { socials })} />
+        <FormSection title="Mạng xã hội" description="Bốn social đầu tiên hiển thị sẵn theo thiết kế; URL để trống nếu chưa muốn hiển thị.">
+          <SocialList
+            items={contents.bio.socials}
+            platforms={BIO_SOCIAL_PLATFORMS}
+            initialUrl=""
+            onChange={(socials) => patch("bio", { socials })}
+          />
         </FormSection>
       </div>
     );

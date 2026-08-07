@@ -38,6 +38,145 @@ function safeColor(value: unknown, fallback: string): string {
     : fallback;
 }
 
+const BIO_SOCIAL_ASSETS: Record<string, string> = {
+  behance: "behance.svg",
+  facebook: "facebook.svg",
+  instagram: "instagram.svg",
+  linkedin: "linkedin.svg",
+  messenger: "messenger.svg",
+  pinterest: "pinterest.svg",
+  soundcloud: "soundcloud.svg",
+  spotify: "spotify.svg",
+  telegram: "telegram.svg",
+  tiktok: "tiktok.svg",
+  vimeo: "vimeo.svg",
+  wechat: "wechat.svg",
+  whatsapp: "whatsapp.svg",
+  youtube: "youtube.svg",
+};
+
+const BIO_CONTACT_ICONS: Record<string, string> = {
+  phone: "Call.svg",
+  email: "Message.svg",
+  location: "Location.svg",
+  globe: "globe-02.svg",
+};
+
+function bioText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function bioSocialKey(value: unknown): string {
+  return bioText(value).toLowerCase().replace(/[\s_-]/g, "");
+}
+
+function bioContactHref(protocol: string, value: string): string {
+  return escapeHtml(`${protocol}${encodeURIComponent(value)}`);
+}
+
+function renderBioIcon(type: string): string {
+  const asset = BIO_CONTACT_ICONS[type] ?? BIO_CONTACT_ICONS.globe!;
+  return `<span class="bio-contact-icon-asset" style="--bio-icon-asset:url('/icon/${asset}')" aria-hidden="true"></span>`;
+}
+
+function renderBioSocialIcon(platform: string): string {
+  const asset = BIO_SOCIAL_ASSETS[bioSocialKey(platform)];
+  if (asset) {
+    return `<img class="bio-social-icon" src="/social/${asset}" alt="" loading="lazy">`;
+  }
+  return `<span class="bio-social-icon bio-social-fallback" aria-hidden="true">${escapeHtml(platform.slice(0, 1).toUpperCase())}</span>`;
+}
+
+function renderBioSocials(content: ContentFields): string {
+  const socials = Array.isArray(content.socials) ? content.socials : [];
+  const cards = socials
+    .map((item) => {
+      if (!item || typeof item !== "object") return "";
+      const social = item as Record<string, unknown>;
+      const platform = bioText(social.platform);
+      const href = safeHref(social.url);
+      if (!platform || href === "#") return "";
+      return `<a class="bio-social-card" href="${href}" rel="noopener noreferrer">
+        ${renderBioSocialIcon(platform)}
+        <span>${escapeHtml(platform)}</span>
+        <img class="bio-row-arrow" src="/icon/circle-arrow-right-02.svg" alt="" aria-hidden="true">
+      </a>`;
+    })
+    .join("");
+  return cards
+    ? `<section class="bio-section" aria-labelledby="bio-social-title"><h2 id="bio-social-title">Mạng xã hội</h2><div class="bio-social-list">${cards}</div></section>`
+    : "";
+}
+
+function renderBioContacts(content: ContentFields): string {
+  const phone = bioText(content.phone);
+  const email = bioText(content.email);
+  const address = bioText(content.address);
+  const website = bioText(content.website);
+  const rows = [
+    phone
+      ? { label: "Điện thoại", value: phone, icon: "phone", href: bioContactHref("tel:", phone) }
+      : undefined,
+    email
+      ? { label: "Email", value: email, icon: "email", href: bioContactHref("mailto:", email) }
+      : undefined,
+    address
+      ? {
+          label: "Địa chỉ",
+          value: address,
+          icon: "location",
+          href: safeHref(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`),
+        }
+      : undefined,
+    website && safeHref(website) !== "#"
+      ? { label: "Website", value: website, icon: "globe", href: safeHref(website) }
+      : undefined,
+  ].filter(Boolean) as Array<{ label: string; value: string; icon: string; href: string }>;
+
+  const customFields = Array.isArray(content.contactFields)
+    ? content.contactFields
+        .map((item) => {
+          if (!item || typeof item !== "object") return "";
+          const field = item as Record<string, unknown>;
+          const label = bioText(field.label);
+          const value = bioText(field.value);
+          if (!label || !value) return "";
+          return `<div class="bio-contact-row"><span class="bio-contact-icon" aria-hidden="true">${renderBioIcon("globe")}</span><span class="bio-contact-copy"><small>${escapeHtml(label)}</small><span>${escapeHtml(value)}</span></span></div>`;
+        })
+        .join("")
+    : "";
+
+  const contactRows = rows
+    .map(
+      (row) => `<a class="bio-contact-row" href="${row.href}"${row.icon === "globe" ? ' rel="noopener noreferrer"' : ""}>
+        <span class="bio-contact-icon">${renderBioIcon(row.icon)}</span>
+        <span class="bio-contact-copy"><small>${row.label}</small><span>${escapeHtml(row.value)}</span></span>
+      </a>`,
+    )
+    .join("");
+  const body = contactRows + customFields;
+  return body
+    ? `<section class="bio-section" aria-labelledby="bio-contact-title"><h2 id="bio-contact-title">Thông tin liên hệ</h2><div class="bio-contact-list">${body}</div></section>`
+    : "";
+}
+
+function renderBioLinks(content: ContentFields): string {
+  const links = Array.isArray(content.links) ? content.links : [];
+  const cards = links
+    .map((item) => {
+      if (!item || typeof item !== "object") return "";
+      const link = item as Record<string, unknown>;
+      const label = bioText(link.label);
+      const href = safeHref(link.url);
+      if (!label || href === "#") return "";
+      return `<a class="bio-link-card" href="${href}" rel="noopener noreferrer"><span>${escapeHtml(label)}</span><img class="bio-row-arrow" src="/icon/circle-arrow-right-02.svg" alt="" aria-hidden="true"></a>`;
+    })
+    .join("");
+  return cards
+    ? `<section class="bio-section" aria-labelledby="bio-links-title"><h2 id="bio-links-title">Liên kết khác</h2><div class="bio-link-list">${cards}</div></section>`
+    : "";
+}
+
 function renderSocials(value: unknown): string {
   if (!Array.isArray(value) || value.length === 0) return "";
   return `<nav class="socials" aria-label="Mạng xã hội">${value
@@ -49,27 +188,41 @@ function renderSocials(value: unknown): string {
     .join("")}</nav>`;
 }
 
+function renderLinkAvatar(
+  qrId: string,
+  fileId: unknown,
+  resolveAssetUrl?: HostedPageOptions["resolveAssetUrl"],
+): string {
+  if (fileId) {
+    return `<img class="link-avatar" src="${assetUrl(qrId, fileId, resolveAssetUrl)}" alt="">`;
+  }
+  return `<div class="link-avatar link-avatar-placeholder" role="img" aria-label="Ảnh đại diện mặc định"><span class="link-avatar-globe" aria-hidden="true"></span></div>`;
+}
+
 function renderLinks(
   qrId: string,
   content: ContentFields,
   resolveAssetUrl?: HostedPageOptions["resolveAssetUrl"],
 ): string {
   const links = Array.isArray(content.links) ? content.links : [];
-  return `<header class="hero">
-    ${content.avatarFileId ? `<img class="link-avatar" src="${assetUrl(qrId, content.avatarFileId, resolveAssetUrl)}" alt="">` : ""}
+  const headerColor = safeColor(content.headerColor, "#82CD00");
+  return `<header class="links-hero" style="background:${headerColor}">
+    ${renderLinkAvatar(qrId, content.avatarFileId, resolveAssetUrl)}
+  </header>
+  <section class="links-content">
     <h1>${escapeHtml(content.title)}</h1>
     ${content.description ? `<p>${escapeHtml(content.description)}</p>` : ""}
-  </header>
-  <section class="link-list" aria-label="Danh sách liên kết">
-    ${links
-      .map((item) => {
-        if (!item || typeof item !== "object") return "";
-        const link = item as Record<string, unknown>;
-        return `<a class="link-card" href="${safeHref(link.url)}" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`;
-      })
-      .join("")}
-  </section>
-  ${renderSocials(content.socials)}`;
+    <section class="link-list" aria-label="Danh sách liên kết">
+      ${links
+        .map((item) => {
+          if (!item || typeof item !== "object") return "";
+          const link = item as Record<string, unknown>;
+          return `<a class="link-card" href="${safeHref(link.url)}" rel="noopener noreferrer"><span>${escapeHtml(link.label)}</span><span class="link-card-arrow" aria-hidden="true">→</span></a>`;
+        })
+        .join("")}
+    </section>
+    ${renderSocials(content.socials)}
+  </section>`;
 }
 
 function renderBio(
@@ -77,25 +230,45 @@ function renderBio(
   content: ContentFields,
   resolveAssetUrl?: HostedPageOptions["resolveAssetUrl"],
 ): string {
-  const cover = content.coverFileId
-    ? `<img class="bio-cover" src="${assetUrl(qrId, content.coverFileId, resolveAssetUrl)}" alt="" loading="eager">`
-    : "";
-  return `${cover}
-  <header class="hero bio-hero">
-    ${content.avatarFileId ? `<img class="link-avatar" src="${assetUrl(qrId, content.avatarFileId, resolveAssetUrl)}" alt="">` : ""}
-    <h1>${escapeHtml(content.title)}</h1>
-    ${content.description ? `<p>${escapeHtml(content.description)}</p>` : ""}
-  </header>
-  <section class="link-list" aria-label="Danh sách liên kết">
-    ${(Array.isArray(content.links) ? content.links : [])
-      .map((item) => {
-        if (!item || typeof item !== "object") return "";
-        const link = item as Record<string, unknown>;
-        return `<a class="link-card" href="${safeHref(link.url)}" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`;
-      })
-      .join("")}
-  </section>
-  ${renderSocials(content.socials)}`;
+  const buttonColor = safeColor(content.contactButtonColor, "#82CD00");
+  const iconColor = safeColor(content.contactIconColor, "#141B34");
+  const coverSrc = content.coverFileId
+    ? assetUrl(qrId, content.coverFileId, resolveAssetUrl)
+    : "/cover-default.png";
+  const avatarSrc = content.avatarFileId
+    ? assetUrl(qrId, content.avatarFileId, resolveAssetUrl)
+    : "/avatar-default.png";
+  const actions = [
+    bioText(content.phone)
+      ? { label: "Điện thoại", href: bioContactHref("tel:", bioText(content.phone)), icon: "phone" }
+      : undefined,
+    bioText(content.email)
+      ? { label: "Email", href: bioContactHref("mailto:", bioText(content.email)), icon: "email" }
+      : undefined,
+    bioText(content.address)
+      ? {
+          label: "Địa chỉ",
+          href: safeHref(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(bioText(content.address))}`),
+          icon: "location",
+        }
+      : undefined,
+    bioText(content.website) && safeHref(content.website) !== "#"
+      ? { label: "Website", href: safeHref(content.website), icon: "globe" }
+      : undefined,
+  ].filter(Boolean) as Array<{ label: string; href: string; icon: string }>;
+  return `<article class="bio-profile" style="--bio-button:${buttonColor};--bio-icon:${iconColor}">
+    <img class="bio-cover" src="${coverSrc}" alt="" loading="eager">
+    <header class="bio-header">
+      <img class="bio-avatar" src="${avatarSrc}" alt="" loading="eager">
+      <h1>${escapeHtml(content.title)}</h1>
+      ${content.profession ? `<p class="bio-profession">${escapeHtml(content.profession)}</p>` : ""}
+    </header>
+    ${actions.length ? `<nav class="bio-contact-actions" aria-label="Liên hệ">${actions.map((action) => `<a href="${action.href}" aria-label="${action.label}">${renderBioIcon(action.icon)}</a>`).join("")}</nav>` : ""}
+    ${content.description ? `<p class="bio-description">${escapeHtml(content.description)}</p>` : ""}
+    ${renderBioSocials(content)}
+    ${renderBioContacts(content)}
+    ${renderBioLinks(content)}
+  </article>`;
 }
 
 function assetUrl(
@@ -114,13 +287,49 @@ function renderPdf(
   qrId: string,
   content: ContentFields,
   resolveAssetUrl?: HostedPageOptions["resolveAssetUrl"],
+  previewMode = false,
 ): string {
-  return `<article class="document-card">
-    ${content.company ? `<p class="eyebrow">${escapeHtml(content.company)}</p>` : ""}
-    <h1>${escapeHtml(content.title || "Tài liệu PDF")}</h1>
-    ${content.description ? `<p class="lede">${escapeHtml(content.description)}</p>` : ""}
-    <a class="primary-action" href="${assetUrl(qrId, content.fileId, resolveAssetUrl)}">${escapeHtml(content.buttonLabel || "Xem PDF")}</a>
-    ${content.websiteUrl ? `<a class="text-link" href="${safeHref(content.websiteUrl)}" rel="noopener noreferrer">${escapeHtml(content.websiteUrl)}</a>` : ""}
+  const title = typeof content.title === "string" && content.title.trim()
+    ? content.title.trim()
+    : "Tài liệu PDF";
+  const shortDescription = typeof content.shortDescription === "string"
+    ? content.shortDescription.trim()
+    : typeof content.company === "string"
+      ? content.company.trim()
+      : "";
+  const description = typeof content.description === "string"
+    ? content.description.trim()
+    : "";
+  const backgroundColor = safeColor(content.backgroundColor, "#ED714F");
+  const buttonColor = safeColor(content.buttonColor, "#ED714F");
+  const thumbnailSrc = typeof content.thumbnailFileId === "string" && content.thumbnailFileId
+    ? assetUrl(qrId, content.thumbnailFileId, resolveAssetUrl)
+    : "/pdf-default.png";
+  const buttonLabel = typeof content.buttonLabel === "string" && content.buttonLabel.trim()
+    ? content.buttonLabel.trim()
+    : "Xem PDF";
+  const website = typeof content.websiteUrl === "string" && safeHref(content.websiteUrl) !== "#"
+    ? `<a class="pdf-legacy-link" href="${safeHref(content.websiteUrl)}" rel="noopener noreferrer">${escapeHtml(content.websiteUrl)}</a>`
+    : "";
+
+  return `<article class="pdf-preview" style="--pdf-background:${backgroundColor};--pdf-button:${buttonColor}">
+    <header class="pdf-header">
+      <h1>${escapeHtml(title)}</h1>
+      ${shortDescription ? `<p class="pdf-short-description">${escapeHtml(shortDescription)}</p>` : ""}
+      ${description ? `<p class="pdf-description">${escapeHtml(description)}</p>` : ""}
+    </header>
+    <section class="pdf-card" aria-label="Tài liệu PDF">
+      <img class="pdf-thumbnail" src="${thumbnailSrc}" alt="Ảnh xem trước ${escapeHtml(title)}" loading="eager">
+      <a class="pdf-open-button" data-pdf-open href="${assetUrl(qrId, content.fileId, resolveAssetUrl)}"${previewMode ? "" : ' rel="noopener noreferrer"'}>
+        <img class="pdf-open-icon" src="/icon/show.svg" alt="" aria-hidden="true">
+        <span>${escapeHtml(buttonLabel)}</span>
+      </a>
+      ${website}
+    </section>
+    <div class="pdf-loading" role="status" aria-live="polite" aria-busy="true">
+      <span class="pdf-loading-spinner" aria-hidden="true"></span>
+      <span>Đang mở PDF...</span>
+    </div>
   </article>`;
 }
 
@@ -421,7 +630,12 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
       );
       break;
     case "pdf":
-      body = renderPdf(options.qrId, options.content, options.resolveAssetUrl);
+      body = renderPdf(
+        options.qrId,
+        options.content,
+        options.resolveAssetUrl,
+        options.previewMode,
+      );
       break;
     case "links":
       body = renderLinks(
@@ -451,18 +665,79 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
     :root{color-scheme:light;--accent:${foreground};--paper:${background};--ink:#17202a;--muted:#657078}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:linear-gradient(160deg,var(--paper),#fff 70%);color:var(--ink);font-family:${fontFamily}}
+    body[data-content-type="links"]{background:#fff}
     .page{width:min(100%,680px);min-height:100vh;margin:0 auto;padding:clamp(28px,7vw,64px) 20px 48px}
     .hero{text-align:center;margin:0 auto 28px;max-width:560px}
     h1{margin:0;font-size:clamp(30px,8vw,52px);line-height:1.05;letter-spacing:-.04em}
     .hero p{margin:14px 0 0;color:var(--muted);font-size:16px;line-height:1.6}
     .link-avatar{width:104px;height:104px;margin:0 auto 20px;border:6px solid #fff;border-radius:30px;object-fit:cover;box-shadow:0 18px 42px rgba(23,32,42,.14)}
-    .bio-cover{display:block;width:calc(100% + 40px);height:180px;margin:-64px -20px 26px;object-fit:cover;background:#e8e8e8}
-    .bio-hero{position:relative}
+    body[data-content-type="bio"]{background:#fff}
+    .page-bio{width:min(100%,390px);padding:0 0 40px;background:#fff}
+    .bio-profile{--bio-button:#82CD00;--bio-icon:#141B34;overflow:hidden;background:#fff;color:#141414}
+    .bio-cover{display:block;width:100%;height:188px;margin:0;object-fit:cover;background:#e8e8e8}
+    .bio-header{padding:0 24px;text-align:center}
+    .bio-avatar{display:block;width:96px;height:96px;margin:-48px auto 14px;border:6px solid #fff;border-radius:50%;object-fit:cover;box-shadow:0 7px 18px rgba(20,27,52,.12)}
+    .bio-header h1{margin:0;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.025em}
+    .bio-profession{margin:7px 0 0;color:#6f6f6f;font-size:14px;line-height:1.45}
+    .bio-contact-actions{display:flex;justify-content:center;gap:10px;width:max-content;max-width:calc(100% - 48px);margin:22px auto 0;padding:8px 12px;border:1px solid #ededed;border-radius:999px;background:#fff;box-shadow:0 6px 18px rgba(20,27,52,.06)}
+    .bio-contact-actions a{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--bio-button);color:var(--bio-icon);text-decoration:none;transition:transform .15s ease,filter .15s ease}
+    .bio-contact-actions a:hover,.bio-contact-actions a:focus-visible{filter:brightness(.96);outline:3px solid color-mix(in srgb,var(--bio-button) 30%,transparent);outline-offset:2px;transform:translateY(-1px)}
+    .bio-contact-icon-asset{display:block;width:20px;height:20px;background:currentColor;-webkit-mask-image:var(--bio-icon-asset);mask-image:var(--bio-icon-asset);-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:contain;mask-size:contain}
+    .bio-contact-actions .bio-contact-icon-asset{width:24px;height:24px}
+    .bio-description{margin:22px 24px 0;color:#656565;font-size:14px;line-height:1.65;text-align:center}
+    .bio-section{margin:30px 24px 0}
+    .bio-section h2{margin:0 0 13px;font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.02em}
+    .bio-social-list,.bio-link-list,.bio-contact-list{display:grid;gap:10px}
+    .bio-social-card,.bio-link-card{display:grid;grid-template-columns:32px minmax(0,1fr) 24px;align-items:center;gap:12px;min-height:58px;border:1px solid #ececec;border-radius:13px;background:#fff;padding:10px 12px;color:#202020;text-align:left;text-decoration:none;box-shadow:0 3px 10px rgba(20,27,52,.025)}
+    .bio-social-card:focus-visible,.bio-link-card:focus-visible{outline:3px solid color-mix(in srgb,var(--bio-button) 30%,transparent);outline-offset:2px}
+    .bio-link-card{grid-template-columns:minmax(0,1fr) 24px;padding:0 14px}
+    .bio-social-card>span,.bio-link-card>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+    .bio-social-icon{display:block;width:32px;height:32px;object-fit:contain}
+    .bio-social-fallback{display:grid;place-items:center;border-radius:50%;background:#f1f1f1;color:#555;font-size:14px;font-weight:700}
+    .bio-row-arrow{display:block;width:24px;height:24px;opacity:.72}
+    .bio-contact-list{gap:0;border:1px solid #ececec;border-radius:13px;overflow:hidden;background:#fff}
+    .bio-contact-row{display:flex;align-items:center;gap:11px;min-height:60px;padding:10px 12px;color:#202020;text-align:left;text-decoration:none}
+    .bio-contact-row+.bio-contact-row{border-top:1px solid #eeeeee}
+    .bio-contact-icon{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:50%;background:#f2f2f2;color:#141b34}
+    .bio-contact-copy{display:grid;min-width:0;gap:3px}
+    .bio-contact-copy small{color:#737373;font-size:11px;font-weight:600;line-height:1.2}
+    .bio-contact-copy>span{overflow-wrap:anywhere;font-size:14px;line-height:1.35}
     .link-list{display:grid;gap:12px}
     .link-card{display:block;padding:17px 20px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:16px;background:rgba(255,255,255,.86);color:var(--ink);font-weight:700;text-align:center;text-decoration:none;box-shadow:0 12px 30px rgba(23,32,42,.07)}
     .link-card:focus-visible,.link-card:hover{outline:3px solid color-mix(in srgb,var(--accent) 28%,transparent);outline-offset:2px}
+    .page-links{width:min(100%,680px);padding:0 0 32px;background:#fff}
+    .links-hero{position:relative;height:106px;background:#82CD00}
+    .page-links .link-avatar{position:absolute;left:50%;bottom:-53px;width:106px;height:106px;margin:0;transform:translateX(-50%);border:10px solid #fff;border-radius:50%;box-shadow:0 8px 18px rgba(23,32,42,.12)}
+    .link-avatar-placeholder{display:grid;place-items:center;background:#dedede;color:#26303a}
+    .link-avatar-globe{position:relative;width:31px;height:31px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
+    .link-avatar-globe::before{content:"";position:absolute;inset:2px 8px;border:2px solid currentColor;border-top:0;border-bottom:0;border-radius:50%}
+    .links-content{padding:78px 24px 0;text-align:center}
+    .links-content h1{margin:0;color:#151515;font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.025em}
+    .links-content>p{max-width:280px;margin:10px auto 0;color:#727272;font-size:14px;line-height:1.35}
+    .page-links .link-list{gap:16px;margin-top:32px}
+    .page-links .link-card{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:0 16px;border:1px solid #d7d7d7;border-radius:9px;background:#fbfbfb;color:#2f2f2f;font-size:16px;font-weight:400;text-align:left;box-shadow:none}
+    .page-links .link-card>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .link-card-arrow{display:grid;flex:none;place-items:center;width:22px;height:22px;border:1px solid #bdbdbd;border-radius:50%;color:#8a8a8a;font-family:Arial,sans-serif;font-size:18px;line-height:1}
+    .page-links .socials{margin-top:24px}
     .socials{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
     .socials a{border-radius:999px;background:var(--accent);color:#fff;padding:9px 14px;font-size:13px;font-weight:700;text-decoration:none}
+    body[data-content-type="pdf"]{background:#fff}
+    .page-pdf{width:min(100%,320px);min-height:693px;padding:0 0 32px;background:#fff}
+    .pdf-preview{position:relative;min-height:693px;overflow:hidden;background:#fff;color:#141414;--pdf-background:#ED714F;--pdf-button:#ED714F}
+    .pdf-preview::before{content:"";position:absolute;inset:0 0 auto;height:315px;background:var(--pdf-background);clip-path:polygon(0 0,100% 0,100% 77%,50% 100%,0 77%)}
+    .pdf-header{position:relative;z-index:1;padding:56px 32px 0;color:#fff;text-align:center}
+    .pdf-header h1{margin:0;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.025em}
+    .pdf-short-description{margin:9px 0 0;font-size:14px;line-height:1.35}
+    .pdf-description{margin:14px auto 0;max-width:256px;font-size:12px;line-height:1.45;opacity:.92}
+    .pdf-card{position:relative;z-index:1;display:grid;justify-items:center;width:256px;margin:44px auto 0;border:1px solid #dedede;border-radius:8px;background:#fff;padding:20px 16px 18px;box-shadow:0 7px 18px rgba(20,20,20,.08)}
+    .pdf-thumbnail{display:block;width:139px;height:172px;object-fit:contain;background:#fff}
+    .pdf-open-button{display:flex;align-items:center;justify-content:center;gap:8px;width:208px;height:48px;margin-top:20px;border-radius:7px;background:var(--pdf-button);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+    .pdf-open-icon{display:block;width:20px;height:20px}
+    .pdf-legacy-link{margin-top:12px;color:#707070;font-size:12px;overflow-wrap:anywhere}
+    .pdf-loading{display:none;position:fixed;inset:0;z-index:10;place-items:center;gap:10px;background:color-mix(in srgb,var(--pdf-background) 92%,#fff);color:#fff;font-size:15px;font-weight:700}
+    .pdf-loading-spinner{width:24px;height:24px;border:3px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:pdf-spin .8s linear infinite}
+    .pdf-is-loading .pdf-loading{display:grid}
+    @keyframes pdf-spin{to{transform:rotate(360deg)}}
     .document-card{margin:8vh auto 0;max-width:560px;border:1px solid rgba(23,32,42,.1);border-radius:28px;background:rgba(255,255,255,.9);padding:clamp(28px,7vw,52px);text-align:center;box-shadow:0 24px 70px rgba(23,32,42,.1)}
     .eyebrow{margin:0 0 14px;color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
     .lede{color:var(--muted);font-size:16px;line-height:1.65}
@@ -528,10 +803,10 @@ export function renderHostedQrPage(options: HostedPageOptions): string {
     .social-gallery{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
     .social-gallery img{display:block;width:100%;grid-column:span 3;aspect-ratio:1;border-radius:18px;object-fit:cover;background:#e8e8e8}
     .social-gallery img:nth-child(3n+1){grid-column:span 6;aspect-ratio:16/9}
-    ${options.previewMode ? 'body[data-preview="true"] .page,body[data-preview="true"] .page *{font-size:15px!important;font-weight:500!important}body[data-preview="true"] .page h1{font-size:24px!important}.page a{pointer-events:none}' : ""}
+    ${options.previewMode ? 'body[data-preview="true"] .page,body[data-preview="true"] .page *{font-size:15px!important;font-weight:500!important}body[data-preview="true"] .page h1{font-size:24px!important}body[data-preview="true"] .page-links .links-content h1{font-size:24px!important;font-weight:700!important}body[data-preview="true"] .page-links .link-card{font-size:16px!important;font-weight:400!important}body[data-preview="true"] .page-bio .bio-header h1{font-size:24px!important;font-weight:700!important}body[data-preview="true"] .page-bio .bio-section h2{font-size:18px!important;font-weight:700!important}body[data-preview="true"] .page-pdf .pdf-header h1{font-size:24px!important;font-weight:700!important}body[data-preview="true"] .page-pdf .pdf-short-description{font-size:14px!important}body[data-preview="true"] .page-pdf .pdf-description{font-size:12px!important}.page a{pointer-events:none}' : ""}
     @media(max-width:420px){.menu-item>img{width:72px;height:72px}.menu-item-title{display:block}.menu-item-title strong{display:block;margin-top:4px}}
   </style>
 </head>
-<body${options.previewMode ? ' data-preview="true"' : ""}><main class="page">${body}</main></body>
+<body${options.previewMode ? ' data-preview="true"' : ""} data-content-type="${escapeHtml(options.contentType)}"><main class="page page-${escapeHtml(options.contentType)}">${body}</main>${options.contentType === "pdf" && !options.previewMode ? '<script src="/pdf-open.js" defer></script>' : ""}</body>
 </html>`;
 }

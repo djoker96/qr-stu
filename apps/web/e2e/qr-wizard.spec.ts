@@ -337,13 +337,13 @@ test("tạo Danh sách liên kết, sắp xếp và mở trang đích mobile", a
   await next(page);
   const form = page.getByTestId("content-form-links");
   await form.locator('input:not([type="file"])').first().fill("Kênh Acme");
-  await form.getByLabel("Nhãn liên kết 1").fill("Trang chủ");
+  await form.getByLabel("Tên liên kết 1").fill("Trang chủ");
   await form.getByLabel("URL liên kết 1").fill("https://example.com");
   await form.getByRole("button", { name: "Thêm liên kết" }).click();
-  await form.getByLabel("Nhãn liên kết 2").fill("Cửa hàng");
+  await form.getByLabel("Tên liên kết 2").fill("Cửa hàng");
   await form.getByLabel("URL liên kết 2").fill("https://shop.example.com");
   await form.getByLabel("Đưa liên kết 2 lên").click();
-  await expect(form.getByLabel("Nhãn liên kết 1")).toHaveValue("Cửa hàng");
+  await expect(form.getByLabel("Tên liên kết 1")).toHaveValue("Cửa hàng");
 
   await next(page);
   await next(page);
@@ -384,6 +384,83 @@ test("tạo Danh sách liên kết, sắp xếp và mở trang đích mobile", a
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBeTruthy();
+});
+
+test("tạo BIO với liên hệ, màu, social và liên kết động trong preview", async ({
+  page,
+}) => {
+  await openWizard(page);
+  await page.getByRole("button", { name: /^BIO/ }).click();
+  await next(page);
+
+  const form = page.getByTestId("content-form-bio");
+  await form.getByLabel("Tên").fill("Xuân Anh");
+  await form.getByLabel("Nghề nghiệp").fill("Nhà sáng tạo nội dung.");
+  await form.getByLabel("Mô tả").fill("Mô tả hồ sơ BIO");
+  await form.getByLabel("Số điện thoại").fill("+84 96 8888 1996");
+  await form.getByLabel("Email").fill("contact@qrstudio.com");
+  await form.getByLabel("Địa chỉ").fill("L7-22 Đại Kim, Hoàng Mai, Hà Nội");
+  await form.getByLabel("Website").fill("https://qrstudio.com");
+
+  await form.getByRole("button", { name: "Màu nền nút liên hệ" }).click();
+  await form.getByRole("button", { name: "#2563eb", exact: true }).click();
+  await form.getByRole("button", { name: "Màu icon liên hệ" }).click();
+  await form.getByRole("button", { name: "#ffffff", exact: true }).click();
+
+  await form.getByRole("button", { name: "Thêm thông tin" }).click();
+  await form.getByLabel("Nhãn thông tin 1").fill("Mã số thuế");
+  await form.getByLabel("thông tin 1").fill("0123456789");
+
+  await form.getByLabel("Tên liên kết 1").fill("Link 01");
+  await form.getByLabel("URL liên kết 1").fill("https://example.com/link-01");
+  for (const [index, url] of [
+    "https://facebook.com/example",
+    "https://instagram.com/example",
+    "https://tiktok.com/@example",
+    "https://youtube.com/@example",
+  ].entries()) {
+    await form.getByLabel(`URL social ${index + 1}`).fill(url);
+  }
+
+  await page.getByRole("tab", { name: "Sau khi quét" }).click();
+  const frame = page.frameLocator('[data-testid="scan-preview-frame"]');
+  await expect(frame.locator(".bio-profile")).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Xuân Anh" })).toBeVisible();
+  await expect(frame.locator(".bio-contact-actions a")).toHaveCount(4);
+  await expect(frame.locator(".bio-social-card")).toHaveCount(4);
+  await expect(frame.locator(".bio-contact-row")).toHaveCount(5);
+  await expect(frame.locator(".bio-link-card")).toHaveCount(1);
+  await expect(frame.locator(".bio-social-icon[src$='facebook.svg']")).toBeVisible();
+});
+
+test("tạo PDF cập nhật nội dung và màu theme tức thời trong preview", async ({
+  page,
+}) => {
+  await openWizard(page);
+  await page.getByRole("button", { name: /^PDF/ }).click();
+  await next(page);
+
+  const form = page.getByTestId("content-form-pdf");
+  await form.getByLabel("Tiêu đề PDF").fill("Catalogue mùa hè");
+  await form.getByLabel("Mô tả ngắn").fill("Bảng sản phẩm kèm giá");
+  await form.getByLabel("Mô tả dài").fill("Thông tin chi tiết cho khách hàng.");
+
+  await form.getByRole("button", { name: "Màu nền", exact: true }).click();
+  await form.getByRole("button", { name: "#2563eb", exact: true }).click();
+  await form.getByRole("button", { name: "Màu nút", exact: true }).click();
+  await form.getByRole("button", { name: "#7c3aed", exact: true }).click();
+
+  await page.getByRole("tab", { name: "Sau khi quét" }).click();
+  const frame = page.frameLocator('[data-testid="scan-preview-frame"]');
+  await expect(frame.locator(".pdf-preview")).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Catalogue mùa hè" })).toBeVisible();
+  await expect(frame.getByText("Bảng sản phẩm kèm giá")).toBeVisible();
+  await expect(frame.getByText("Thông tin chi tiết cho khách hàng.")).toBeVisible();
+  await expect(frame.locator(".pdf-thumbnail")).toHaveAttribute("src", "/pdf-default.png");
+  await expect(frame.locator(".pdf-preview")).toHaveAttribute(
+    "style",
+    /--pdf-background:#2563eb;--pdf-button:#7c3aed/,
+  );
 });
 
 test("smoke 10 form, validation bắt buộc và preview mobile", async ({

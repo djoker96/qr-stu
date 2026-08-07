@@ -101,12 +101,25 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
 
   const form = page.getByTestId("content-form-links");
+  await page.getByRole("tab", { name: "Sau khi quét" }).click();
+  const preview = page.frameLocator('[data-testid="scan-preview-frame"]');
+  await expect(preview.locator(".links-hero")).toHaveCSS(
+    "background-color",
+    "rgb(130, 205, 0)",
+  );
+  await form.getByRole("button", { name: "Màu nền header" }).click();
+  await page.getByLabel("Mã hex").fill("123456");
+  await expect(preview.locator(".links-hero")).toHaveCSS(
+    "background-color",
+    "rgb(18, 52, 86)",
+  );
+  await form.getByRole("button", { name: "Màu nền header" }).click();
   await form.locator("input").first().fill("Link hub");
   await form.locator("textarea").fill("Mô tả đầy đủ");
-  await form.getByLabel("Nhãn liên kết 1").fill("Trang chủ");
+  await form.getByLabel("Tên liên kết 1").fill("Trang chủ");
   await form.getByLabel("URL liên kết 1").fill("https://example.com");
   await form.getByRole("button", { name: "Thêm liên kết" }).click();
-  await form.getByLabel("Nhãn liên kết 2").fill("Blog");
+  await form.getByLabel("Tên liên kết 2").fill("Blog");
   await form.getByLabel("URL liên kết 2").fill("https://example.com/blog");
   await form.getByRole("button", { name: "Thêm mạng xã hội" }).click();
   await form.getByLabel("URL social 1").fill("https://instagram.com/demo");
@@ -139,7 +152,7 @@ test("guest PDF can defer its upload until after authentication", async ({ page 
   await page.locator("#tao-qr button").filter({ hasText: /^PDF/ }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await expect(page.getByTestId("content-form-pdf")).toContainText("cần đăng nhập");
-  await page.getByTestId("content-form-pdf").locator("input").nth(1).fill("Tài liệu demo");
+  await page.getByTestId("content-form-pdf").getByLabel("Tiêu đề PDF").fill("Tài liệu demo");
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByTestId("confirm-step").locator("input").first().fill("PDF draft");

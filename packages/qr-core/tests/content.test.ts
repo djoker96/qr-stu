@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  collectContentFileIds,
   encodeContent,
   validateHostedContent,
   UnsupportedContentTypeError,
@@ -67,6 +68,29 @@ describe("encodeContent (7 loại MVP)", () => {
 });
 
 describe("validateHostedContent", () => {
+  test("PDF thumbnail được cấp quyền public cùng file chính", () => {
+    expect(
+      collectContentFileIds({
+        fileId: "pdf-1",
+        thumbnailFileId: "thumb-1",
+      }),
+    ).toEqual(["pdf-1", "thumb-1"]);
+  });
+
+  test("headerColor của links chỉ nhận mã hex 6 ký tự", () => {
+    const base = {
+      title: "Liên kết",
+      links: [{ label: "Trang chủ", url: "https://example.com" }],
+    };
+
+    expect(() => validateHostedContent("links", { ...base, headerColor: "red" })).toThrow(ContentValidationError);
+    expect(() => validateHostedContent("links", { ...base, headerColor: "#123456" })).not.toThrow();
+  });
+
+  test("links vẫn yêu cầu ít nhất một liên kết", () => {
+    expect(() => validateHostedContent("links", { title: "Liên kết", links: [] })).toThrow(ContentValidationError);
+  });
+
   test("từ chối ngày hết hạn coupon không tồn tại trên lịch", () => {
     expect(() =>
       validateHostedContent("coupon", {
@@ -75,5 +99,76 @@ describe("validateHostedContent", () => {
         validUntil: "2026-02-31",
       }),
     ).toThrow(ContentValidationError);
+  });
+
+  test("BIO chấp nhận dữ liệu hồ sơ, màu sắc và trường liên hệ mở rộng", () => {
+    expect(() =>
+      validateHostedContent("bio", {
+        title: "Xuân Anh",
+        profession: "Nhà sáng tạo nội dung.",
+        description: "Mô tả hồ sơ",
+        phone: "+84 96 8888 1996",
+        email: "contact@qrstudio.com",
+        address: "Hà Nội",
+        website: "https://qrstudio.com",
+        contactButtonColor: "#82CD00",
+        contactIconColor: "#141B34",
+        contactFields: [{ label: "Mã số thuế", value: "0123456789" }],
+        links: [],
+        socials: [{ platform: "Facebook", url: "https://facebook.com/example" }],
+      }),
+    ).not.toThrow();
+  });
+
+  test("BIO không bắt buộc liên kết nhưng vẫn chặn trường mở rộng chưa đầy đủ", () => {
+    expect(() =>
+      validateHostedContent("bio", {
+        title: "Xuân Anh",
+        links: [],
+        contactFields: [{ label: "", value: "0123456789" }],
+      }),
+    ).toThrow(ContentValidationError);
+  });
+
+  test("BIO chặn email, website và màu không hợp lệ", () => {
+    expect(() =>
+      validateHostedContent("bio", {
+        title: "Xuân Anh",
+        email: "not-an-email",
+        website: "ftp://qrstudio.com",
+        contactButtonColor: "lime",
+        links: [],
+      }),
+    ).toThrow(ContentValidationError);
+  });
+
+  test("PDF mới yêu cầu tiêu đề và màu theme, payload cũ vẫn tương thích", () => {
+    expect(() =>
+      validateHostedContent("pdf", {
+        fileId: "pdf-1",
+        company: "Acme",
+        description: "Tài liệu cũ",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      validateHostedContent("pdf", {
+        fileId: "pdf-1",
+        backgroundColor: "#ED714F",
+        buttonColor: "#ED714F",
+      }),
+    ).toThrow("thiếu field 'title'");
+
+    expect(() =>
+      validateHostedContent("pdf", {
+        fileId: "pdf-1",
+        title: "Catalogue",
+        shortDescription: "Bảng sản phẩm kèm giá",
+        description: "Mô tả dài",
+        backgroundColor: "#ED714F",
+        buttonColor: "#123456",
+        thumbnailFileId: "thumb-1",
+      }),
+    ).not.toThrow();
   });
 });

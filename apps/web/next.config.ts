@@ -16,6 +16,9 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@qr/billing-core", "@qr/db", "@qr/qr", "@qr/qr-core"],
+  experimental: {
+    proxyClientMaxBodySize: "15mb",
+  },
   async headers() {
     return [{
       source: "/(.*)",

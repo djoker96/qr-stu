@@ -1888,7 +1888,7 @@ export default function QrWizard({
         <Eye /> {previewOpen ? "Ẩn xem trước" : "Hiện xem trước"}
       </Button>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_362px]">
         <Content className="min-w-0 rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
           {step === 1 && (
             <TypeSelector

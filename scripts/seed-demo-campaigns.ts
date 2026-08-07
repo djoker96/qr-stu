@@ -1,6 +1,7 @@
 import postgres from "../packages/db/node_modules/postgres/src/index.js";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@xqrcode.local";
 const sql = postgres(DATABASE_URL);
 
 async function main() {
@@ -9,7 +10,7 @@ async function main() {
   const [ws] = await sql`
     select w.id from workspaces w
     join users u on u.id = w.owner_id
-    where u.email = 'datjoker96@gmail.com'
+    where u.email = ${DEMO_EMAIL}
     order by w.created_at limit 1
   `;
   if (!ws) throw new Error("Demo workspace not found — run seed-demo-account.ts first");

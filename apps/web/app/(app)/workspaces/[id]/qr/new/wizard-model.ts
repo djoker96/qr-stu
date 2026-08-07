@@ -35,6 +35,28 @@ export interface SocialItem {
   url: string;
 }
 
+export const DEFAULT_LINKS_HEADER_COLOR = "#82CD00";
+export const DEFAULT_BIO_CONTACT_BUTTON_COLOR = "#82CD00";
+export const DEFAULT_BIO_CONTACT_ICON_COLOR = "#141B34";
+export const DEFAULT_PDF_BACKGROUND_COLOR = "#ED714F";
+export const DEFAULT_PDF_BUTTON_COLOR = "#ED714F";
+export const BIO_SOCIAL_PLATFORMS = [
+  "Behance",
+  "Facebook",
+  "Instagram",
+  "LinkedIn",
+  "Messenger",
+  "Pinterest",
+  "SoundCloud",
+  "Spotify",
+  "Telegram",
+  "TikTok",
+  "Vimeo",
+  "Wechat",
+  "WhatsApp",
+  "Youtube",
+] as const;
+
 export type LandingWidget =
   | { id: string; type: "hero"; title: string; subtitle: string; background: string; textColor: string }
   | { id: string; type: "text"; content: string; align: "left" | "center" | "right" }
@@ -83,11 +105,12 @@ export interface WizardContents {
   url: { url: string };
   pdf: {
     file?: UploadedAsset;
-    company: string;
+    thumbnail?: UploadedAsset;
     title: string;
+    shortDescription: string;
     description: string;
-    websiteUrl: string;
-    buttonLabel: string;
+    backgroundColor: string;
+    buttonColor: string;
   };
   gallery: {
     title: string;
@@ -97,6 +120,7 @@ export interface WizardContents {
   };
   links: {
     avatar?: UploadedAsset;
+    headerColor: string;
     title: string;
     description: string;
     links: LinkItem[];
@@ -106,7 +130,15 @@ export interface WizardContents {
     avatar?: UploadedAsset;
     cover?: UploadedAsset;
     title: string;
+    profession: string;
     description: string;
+    phone: string;
+    email: string;
+    address: string;
+    website: string;
+    contactButtonColor: string;
+    contactIconColor: string;
+    contactFields: ContactItem[];
     links: LinkItem[];
     socials: SocialItem[];
   };
@@ -229,27 +261,42 @@ export function createInitialWizardState(): WizardState {
       url: { url: "https://" },
       pdf: {
         file: undefined,
-        company: "",
+        thumbnail: undefined,
         title: "",
+        shortDescription: "",
         description: "",
-        websiteUrl: "",
-        buttonLabel: "Xem PDF",
+        backgroundColor: DEFAULT_PDF_BACKGROUND_COLOR,
+        buttonColor: DEFAULT_PDF_BUTTON_COLOR,
       },
       gallery: { title: "", description: "", websiteUrl: "", images: [] },
       links: {
         title: "",
         description: "",
         avatar: undefined,
-        links: [{ id: "link-1", label: "Trang chủ", url: "https://" }],
+        headerColor: DEFAULT_LINKS_HEADER_COLOR,
+        links: [{ id: "link-1", label: "", url: "" }],
         socials: [],
       },
       bio: {
         title: "",
+        profession: "",
         description: "",
+        phone: "",
+        email: "",
+        address: "",
+        website: "",
+        contactButtonColor: DEFAULT_BIO_CONTACT_BUTTON_COLOR,
+        contactIconColor: DEFAULT_BIO_CONTACT_ICON_COLOR,
+        contactFields: [],
         avatar: undefined,
         cover: undefined,
-        links: [{ id: "bio-link-1", label: "Trang chủ", url: "https://" }],
-        socials: [],
+        links: [{ id: "bio-link-1", label: "", url: "" }],
+        socials: [
+          { id: "bio-social-facebook", platform: "Facebook", url: "" },
+          { id: "bio-social-instagram", platform: "Instagram", url: "" },
+          { id: "bio-social-tiktok", platform: "TikTok", url: "" },
+          { id: "bio-social-youtube", platform: "Youtube", url: "" },
+        ],
       },
       landing: {
         title: "",
@@ -381,6 +428,10 @@ function invalidOptionalUrl(value: string): boolean {
   return Boolean(value.trim()) && !isHttpUrl(value);
 }
 
+function isEmail(value: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+}
+
 function isAllowedEmbedUrl(value: string, provider: string): boolean {
   try {
     const url = new URL(value);
@@ -407,8 +458,11 @@ export function validateWizardContent(
   if (type === "pdf") {
     if (!contents.pdf.file && !options?.allowPendingUploads)
       errors.push("Tải lên một tệp PDF.");
-    if (invalidOptionalUrl(contents.pdf.websiteUrl))
-      errors.push("Website của tài liệu chưa hợp lệ.");
+    if (!contents.pdf.title.trim()) errors.push("Nhập tiêu đề tài liệu PDF.");
+    if (!/^#[0-9a-f]{6}$/i.test(contents.pdf.backgroundColor))
+      errors.push("Màu nền PDF phải là mã hex hợp lệ.");
+    if (!/^#[0-9a-f]{6}$/i.test(contents.pdf.buttonColor))
+      errors.push("Màu nút PDF phải là mã hex hợp lệ.");
   }
   if (type === "gallery") {
     if (!contents.gallery.title.trim()) errors.push("Nhập tiêu đề bộ sưu tập.");
@@ -420,6 +474,8 @@ export function validateWizardContent(
   if (type === "links") {
     if (!contents.links.title.trim())
       errors.push("Nhập tiêu đề trang liên kết.");
+    if (!/^#[0-9a-f]{6}$/i.test(contents.links.headerColor))
+      errors.push("Màu nền header phải là mã hex hợp lệ.");
     if (contents.links.links.length === 0)
       errors.push("Thêm ít nhất một liên kết.");
     if (
@@ -427,7 +483,7 @@ export function validateWizardContent(
         (item) => !item.label.trim() || !isHttpUrl(item.url),
       )
     )
-      errors.push("Mỗi liên kết cần nhãn và URL HTTP/HTTPS hợp lệ.");
+      errors.push("Mỗi liên kết cần tên và URL HTTP/HTTPS hợp lệ.");
     if (
       contents.links.socials.some(
         (item) => !item.platform.trim() || !isHttpUrl(item.url),
@@ -437,9 +493,12 @@ export function validateWizardContent(
   }
   if (type === "bio") {
     if (!contents.bio.title.trim()) errors.push("Nhập tên hoặc tiêu đề BIO.");
-    if (contents.bio.links.length === 0) errors.push("Thêm ít nhất một liên kết BIO.");
-    if (contents.bio.links.some((item) => !item.label.trim() || !isHttpUrl(item.url))) errors.push("Mỗi liên kết BIO cần nhãn và URL HTTP/HTTPS hợp lệ.");
-    if (contents.bio.socials.some((item) => !item.platform.trim() || !isHttpUrl(item.url))) errors.push("Kiểm tra lại các liên kết mạng xã hội của BIO.");
+    if (contents.bio.email.trim() && !isEmail(contents.bio.email.trim())) errors.push("Email BIO chưa hợp lệ.");
+    if (invalidOptionalUrl(contents.bio.website)) errors.push("Website BIO chưa hợp lệ.");
+    if (!/^#[0-9a-f]{6}$/i.test(contents.bio.contactButtonColor)) errors.push("Màu nền nút liên hệ phải là mã hex hợp lệ.");
+    if (!/^#[0-9a-f]{6}$/i.test(contents.bio.contactIconColor)) errors.push("Màu icon liên hệ phải là mã hex hợp lệ.");
+    if (contents.bio.links.some((item) => item.label.trim() && item.url.trim() && !isHttpUrl(item.url))) errors.push("Liên kết khác của BIO chưa hợp lệ.");
+    if (contents.bio.socials.some((item) => item.platform.trim() && item.url.trim() && !isHttpUrl(item.url))) errors.push("Kiểm tra lại các liên kết mạng xã hội của BIO.");
   }
   if (type === "landing") {
     const landing = contents.landing;
@@ -551,6 +610,24 @@ function socialPayload(items: SocialItem[]) {
     }));
 }
 
+function bioContactPayload(items: ContactItem[]) {
+  return items
+    .filter((item) => item.label.trim() && item.value.trim())
+    .map(({ label, value }) => ({ label: label.trim(), value: value.trim() }));
+}
+
+function bioLinkPayload(items: LinkItem[]) {
+  return items
+    .filter((item) => item.label.trim() && isHttpUrl(item.url))
+    .map(({ label, url }) => ({ label: label.trim(), url: url.trim() }));
+}
+
+function bioSocialPayload(items: SocialItem[]) {
+  return items
+    .filter((item) => item.platform.trim() && isHttpUrl(item.url))
+    .map(({ platform, url }) => ({ platform: platform.trim(), url: url.trim() }));
+}
+
 export function buildContentPayload(
   type: QrContentType,
   contents: WizardContents,
@@ -559,11 +636,12 @@ export function buildContentPayload(
   if (type === "pdf")
     return {
       fileId: contents.pdf.file?.id,
-      company: contents.pdf.company.trim(),
+      thumbnailFileId: contents.pdf.thumbnail?.id,
       title: contents.pdf.title.trim(),
+      shortDescription: contents.pdf.shortDescription.trim(),
       description: contents.pdf.description.trim(),
-      websiteUrl: contents.pdf.websiteUrl.trim(),
-      buttonLabel: contents.pdf.buttonLabel.trim(),
+      backgroundColor: contents.pdf.backgroundColor,
+      buttonColor: contents.pdf.buttonColor,
     };
   if (type === "gallery")
     return {
@@ -575,6 +653,7 @@ export function buildContentPayload(
   if (type === "links")
     return {
       avatarFileId: contents.links.avatar?.id,
+      headerColor: contents.links.headerColor,
       title: contents.links.title.trim(),
       description: contents.links.description.trim(),
       links: contents.links.links.map(({ label, url }) => ({
@@ -588,9 +667,17 @@ export function buildContentPayload(
       avatarFileId: contents.bio.avatar?.id,
       coverFileId: contents.bio.cover?.id,
       title: contents.bio.title.trim(),
+      profession: contents.bio.profession.trim(),
       description: contents.bio.description.trim(),
-      links: contents.bio.links.map(({ label, url }) => ({ label: label.trim(), url: url.trim() })),
-      socials: socialPayload(contents.bio.socials),
+      phone: contents.bio.phone.trim(),
+      email: contents.bio.email.trim(),
+      address: contents.bio.address.trim(),
+      website: contents.bio.website.trim(),
+      contactButtonColor: contents.bio.contactButtonColor,
+      contactIconColor: contents.bio.contactIconColor,
+      contactFields: bioContactPayload(contents.bio.contactFields),
+      links: bioLinkPayload(contents.bio.links),
+      socials: bioSocialPayload(contents.bio.socials),
     };
   if (type === "landing")
     return {

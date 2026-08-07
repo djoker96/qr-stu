@@ -35,6 +35,7 @@ export async function GET(
   try {
     const contentType = qr.contentType ?? "";
     validateHostedContent(contentType, qr.content);
+    const scriptSource = contentType === "pdf" ? "script-src 'self'; " : "";
     const html = contentType === "landing"
       ? renderLandingPage(qr.content as unknown as LandingPage, { qrId })
       : renderHostedQrPage({
@@ -49,7 +50,7 @@ export async function GET(
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
         "content-security-policy":
-          "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://*.typeform.com https://docs.google.com https://google.com https://www.google.com https://maps.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+          `default-src 'none'; ${scriptSource}img-src 'self' https: data:; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://*.typeform.com https://docs.google.com https://google.com https://www.google.com https://maps.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
         "x-content-type-options": "nosniff",
       },
     });

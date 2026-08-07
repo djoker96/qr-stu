@@ -92,6 +92,33 @@ function optionalText(value: unknown, field: string, max = 4000): void {
   }
 }
 
+function optionalHexColor(value: unknown, field: string): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
+    throw new ContentValidationError(`field '${field}' phải là màu hex`);
+  }
+}
+
+function optionalEmail(value: unknown, field: string): void {
+  if (value === undefined || value === null || value === "") return;
+  if (typeof value !== "string" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    throw new ContentValidationError(`field '${field}' không phải email hợp lệ`);
+  }
+}
+
+function validateContactFields(value: unknown): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value) || value.length > 30) {
+    throw new ContentValidationError("contactFields phải là danh sách tối đa 30 phần tử");
+  }
+  for (const [index, item] of value.entries()) {
+    if (!item || typeof item !== "object") throw new ContentValidationError(`contactFields[${index}] không hợp lệ`);
+    const field = item as Record<string, unknown>;
+    requiredText(field.label, `contactFields[${index}].label`, 120);
+    requiredText(field.value, `contactFields[${index}].value`, 1000);
+  }
+}
+
 function isValidIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -117,10 +144,30 @@ export function validateHostedContent(contentType: string, fields: ContentFields
     optionalText(fields.description, "description");
     optionalText(fields.avatarFileId, "avatarFileId", 80);
     optionalText(fields.coverFileId, "coverFileId", 80);
-    if (!Array.isArray(fields.links) || fields.links.length < 1 || fields.links.length > 50) {
-      throw new ContentValidationError("links phải có từ 1 đến 50 phần tử");
+    if (contentType === "links") optionalHexColor(fields.headerColor, "headerColor");
+    if (contentType === "bio") {
+      optionalText(fields.profession, "profession", 160);
+      optionalText(fields.phone, "phone", 80);
+      optionalEmail(fields.email, "email");
+      optionalText(fields.address, "address", 500);
+      if (fields.website !== undefined && fields.website !== "") httpUrl(fields.website, "website");
+      optionalHexColor(fields.contactButtonColor, "contactButtonColor");
+      optionalHexColor(fields.contactIconColor, "contactIconColor");
+      validateContactFields(fields.contactFields);
     }
-    for (const [index, item] of fields.links.entries()) {
+    const links = fields.links === undefined && contentType === "bio" ? [] : fields.links;
+    if (
+      !Array.isArray(links) ||
+      (contentType === "links" && links.length < 1) ||
+      links.length > 50
+    ) {
+      throw new ContentValidationError(
+        contentType === "links"
+          ? "links phải có từ 1 đến 50 phần tử"
+          : "links phải là danh sách tối đa 50 phần tử",
+      );
+    }
+    for (const [index, item] of links.entries()) {
       if (!item || typeof item !== "object") throw new ContentValidationError(`links[${index}] không hợp lệ`);
       const link = item as Record<string, unknown>;
       requiredText(link.label, `links[${index}].label`, 120);
@@ -397,10 +444,26 @@ export function validateHostedContent(contentType: string, fields: ContentFields
   }
 
   if (contentType === "pdf") {
+    const isPdfV2 =
+      fields.backgroundColor !== undefined ||
+      fields.buttonColor !== undefined ||
+      fields.shortDescription !== undefined ||
+      fields.thumbnailFileId !== undefined;
+
     requiredText(fields.fileId, "fileId", 80);
+    optionalText(fields.thumbnailFileId, "thumbnailFileId", 80);
+    if (isPdfV2) {
+      requiredText(fields.title, "title", 160);
+      requiredText(fields.backgroundColor, "backgroundColor", 7);
+      requiredText(fields.buttonColor, "buttonColor", 7);
+    } else {
+      optionalText(fields.title, "title", 160);
+    }
+    optionalText(fields.shortDescription, "shortDescription", 240);
     optionalText(fields.company, "company", 160);
-    optionalText(fields.title, "title", 160);
     optionalText(fields.description, "description");
+    optionalHexColor(fields.backgroundColor, "backgroundColor");
+    optionalHexColor(fields.buttonColor, "buttonColor");
     optionalText(fields.buttonLabel, "buttonLabel", 80);
     if (fields.websiteUrl !== undefined && fields.websiteUrl !== "") {
       httpUrl(fields.websiteUrl, "websiteUrl");

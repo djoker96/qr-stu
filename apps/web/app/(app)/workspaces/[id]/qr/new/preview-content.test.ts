@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildContentPayload,
   createInitialWizardState,
+  validateWizardContent,
 } from "./wizard-model.ts";
 import { buildPreviewContent } from "./preview-content.ts";
 
@@ -26,8 +27,14 @@ describe("buildPreviewContent", () => {
 
   test("không trộn danh sách mẫu khi đã có liên kết thật", () => {
     const state = createInitialWizardState();
-    state.contents.links.title = "Kênh chính thức";
 
+    const sample = buildPreviewContent("links", state.contents);
+    expect(sample.content.headerColor).toBe("#82CD00");
+    expect(sample.content.title).toBe("Title Heading Here");
+    expect(sample.content.links).toHaveLength(6);
+    expect(sample.content.socials).toEqual([]);
+
+    state.contents.links.title = "Kênh chính thức";
     const withSamples = buildPreviewContent("links", state.contents);
     expect(withSamples.content.title).toBe("Kênh chính thức");
     expect(withSamples.content.description).toBeTruthy();
@@ -41,6 +48,86 @@ describe("buildPreviewContent", () => {
     expect(withActualList.content.links).toEqual([
       { label: "Cửa hàng", url: "https://shop.xqr.vn" },
     ]);
+
+    state.contents.links.headerColor = "#123456";
+    expect(buildPreviewContent("links", state.contents).content.headerColor).toBe(
+      "#123456",
+    );
+    expect(buildContentPayload("links", state.contents).headerColor).toBe(
+      "#123456",
+    );
+  });
+
+  test("PDF dùng mẫu Figma, fallback thumbnail và payload field mới", () => {
+    const state = createInitialWizardState();
+    const preview = buildPreviewContent("pdf", state.contents);
+
+    expect(preview.content.title).toBe("Catalogue");
+    expect(preview.content.shortDescription).toBe("Bảng sản phẩm kèm giá");
+    expect(preview.content.description).toContain("Lorem ipsum");
+    expect(preview.content.backgroundColor).toBe("#ED714F");
+    expect(preview.content.buttonColor).toBe("#ED714F");
+    expect(preview.assetUrls[String(preview.content.thumbnailFileId)]).toBe(
+      "/pdf-default.png",
+    );
+
+    expect(buildContentPayload("pdf", state.contents)).toMatchObject({
+      title: "",
+      shortDescription: "",
+      description: "",
+      backgroundColor: "#ED714F",
+      buttonColor: "#ED714F",
+    });
+    expect(buildContentPayload("pdf", state.contents)).not.toHaveProperty(
+      "company",
+    );
+  });
+
+  test("PDF dùng thumbnail thật và yêu cầu tiêu đề khi kiểm tra wizard", () => {
+    const state = createInitialWizardState();
+    state.contents.pdf.file = {
+      id: "pdf-real",
+      name: "catalog.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 128,
+      url: "/api/files/pdf-real",
+    };
+    state.contents.pdf.thumbnail = {
+      id: "thumb-real",
+      name: "catalog-thumbnail.png",
+      mimeType: "image/png",
+      sizeBytes: 64,
+      url: "/api/files/thumb-real",
+    };
+
+    const preview = buildPreviewContent("pdf", state.contents);
+    expect(preview.content.thumbnailFileId).toBe("thumb-real");
+    expect(preview.assetUrls["thumb-real"]).toBe("/api/files/thumb-real");
+    expect(validateWizardContent("pdf", state.contents)).toContain(
+      "Nhập tiêu đề tài liệu PDF.",
+    );
+
+    state.contents.pdf.title = "Catalogue";
+    expect(validateWizardContent("pdf", state.contents)).toEqual([]);
+    expect(buildContentPayload("pdf", state.contents)).toMatchObject({
+      fileId: "pdf-real",
+      thumbnailFileId: "thumb-real",
+      title: "Catalogue",
+    });
+  });
+
+  test("kiểm tra màu nền header của links", () => {
+    const state = createInitialWizardState();
+    state.contents.links.title = "Liên kết";
+    state.contents.links.links = [
+      { id: "link-real", label: "Trang chủ", url: "https://example.com" },
+    ];
+
+    expect(validateWizardContent("links", state.contents)).toEqual([]);
+    state.contents.links.headerColor = "#123";
+    expect(validateWizardContent("links", state.contents)).toContain(
+      "Màu nền header phải là mã hex hợp lệ.",
+    );
   });
 
   test("ảnh thật đầu tiên thay toàn bộ gallery mẫu và giữ URL riêng tư", () => {
@@ -92,14 +179,49 @@ describe("buildPreviewContent", () => {
     });
   });
 
-  test("BIO ban đầu dùng ảnh thật làm avatar và cover mẫu", () => {
+  test("BIO ban đầu dùng ảnh mặc định local làm avatar và cover mẫu", () => {
     const state = createInitialWizardState();
     const preview = buildPreviewContent("bio", state.contents);
     const avatarFileId = String(preview.content.avatarFileId);
     const coverFileId = String(preview.content.coverFileId);
 
-    expect(preview.assetUrls[avatarFileId]).toStartWith("https://images.unsplash.com/");
-    expect(preview.assetUrls[coverFileId]).toStartWith("https://images.unsplash.com/");
+    expect(preview.assetUrls[avatarFileId]).toBe("/avatar-default.png");
+    expect(preview.assetUrls[coverFileId]).toBe("/cover-default.png");
+    expect(preview.content.title).toBe("Xuân Anh");
+    expect(preview.content.profession).toBe("Nhà sáng tạo nội dung.");
+    expect(preview.content.socials).toHaveLength(4);
+  });
+
+  test("BIO chỉ đưa các dòng liên hệ, link và social đã nhập đủ vào payload", () => {
+    const state = createInitialWizardState();
+    state.contents.bio.title = "Hồ sơ của tôi";
+    state.contents.bio.contactFields = [
+      { id: "complete", label: "Mã số thuế", value: "0123456789" },
+      { id: "incomplete", label: "", value: "bỏ qua" },
+    ];
+    state.contents.bio.links = [
+      { id: "complete", label: "Website", url: "https://example.com" },
+      { id: "incomplete", label: "", url: "https://example.com/ignored" },
+    ];
+    state.contents.bio.socials = [
+      { id: "complete", platform: "Facebook", url: "https://facebook.com/me" },
+      { id: "incomplete", platform: "Instagram", url: "" },
+    ];
+
+    expect(buildContentPayload("bio", state.contents)).toMatchObject({
+      contactFields: [{ label: "Mã số thuế", value: "0123456789" }],
+      links: [{ label: "Website", url: "https://example.com" }],
+      socials: [{ platform: "Facebook", url: "https://facebook.com/me" }],
+    });
+  });
+
+  test("BIO bỏ qua dòng link và social chưa hoàn chỉnh khi kiểm tra wizard", () => {
+    const state = createInitialWizardState();
+    state.contents.bio.title = "Hồ sơ của tôi";
+    state.contents.bio.links = [{ id: "partial-link", label: "", url: "https://example.com" }];
+    state.contents.bio.socials = [{ id: "partial-social", platform: "Facebook", url: "" }];
+
+    expect(validateWizardContent("bio", state.contents)).toEqual([]);
   });
 
   test("Landing ban đầu có nhiều widget mẫu và ảnh thật", () => {
