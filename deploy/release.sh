@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
 
-image=${1:?Usage: release.sh ghcr.io/OWNER/qr-stu:sha-COMMIT}
-case "$image" in
-  *:sha-*) ;;
-  *) echo "Release image must use an immutable sha-* tag" >&2; exit 1 ;;
-esac
+image=${1:?Usage: release.sh ghcr.io/djoker96/qr-stu:sha-COMMIT}
+printf '%s\n' "$image" | grep -Eq '^ghcr\.io/djoker96/qr-stu:sha-[0-9a-f]{40}$' || {
+  echo "Release image must use the full immutable QR-Stu SHA tag" >&2
+  exit 1
+}
 
 deploy_dir=${DEPLOY_DIR:-/opt/qrstu}
 compose_file="$deploy_dir/compose.yml"

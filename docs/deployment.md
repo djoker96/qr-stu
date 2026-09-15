@@ -14,13 +14,13 @@ For the Worker API token, grant only Workers Scripts, Workers KV Storage and Que
 
 ## 2. GitHub settings
 
-Create a protected `production` environment and require approval for releases. Add these secrets:
+Create a `production` environment for release secrets. Add these secrets:
 
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`
 - `VPS_HOST`, `VPS_USER`, `VPS_SSH_PRIVATE_KEY`, `VPS_SSH_KNOWN_HOSTS`
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_KV_NAMESPACE_ID`, `INTERNAL_SECRET`
 
-Protect `main`: require CI, disallow force pushes, and require one review. The VPS deployment user needs permission to run Docker and read `/opt/qrstu`; its SSH key should be dedicated to this repository. Log the VPS into GHCR once using a read-only classic PAT:
+GitHub Free does not provide branch protection for this private repository. The release workflow compensates by accepting only a full SHA reachable from `main` with a successful completed `CI` push run for that exact SHA. Restrict repository write access to the owner and do not push directly to `main` without review. The VPS deployment user uses a dedicated forced-command SSH key. Log that user into GHCR once using a read-only classic PAT:
 
 ```sh
 printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u GITHUB_OWNER --password-stdin
@@ -32,7 +32,7 @@ Run `deploy/preflight.sh` and confirm there is enough free RAM/disk and no confl
 
 ```sh
 sudo install -d -m 750 -o "$USER" -g "$USER" /opt/qrstu
-cp deploy/compose.yml deploy/release.sh deploy/rollback.sh deploy/backup.sh deploy/promote-admin.sh /opt/qrstu/
+cp deploy/compose.yml deploy/release.sh deploy/ci-release.sh deploy/rollback.sh deploy/backup.sh deploy/promote-admin.sh /opt/qrstu/
 cp -R deploy/cron /opt/qrstu/cron
 cp deploy/crontab /opt/qrstu/crontab
 cp deploy/.env.example /opt/qrstu/.env
