@@ -127,7 +127,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const created = results.filter((r) => r.id).length;
     const failed = results.length - created;
     if (created > 0) {
-      recordAudit(db, {
+      await recordAudit(db, {
         workspaceId: id,
         actorUserId: user.id,
         action: "qr:bulk_create",
