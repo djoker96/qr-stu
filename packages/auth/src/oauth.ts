@@ -3,81 +3,64 @@ import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { createSession, type CreatedSession, type SessionContext } from "./session.ts";
 
-// Profile đã resolve từ provider (route gọi arctic; core nhận kết quả → dễ test).
-export interface OAuthProfile {
-  providerUserId: string;
-  email: string;
-  name?: string | null;
-}
+// Only pass a profile verified against Google's userinfo endpoint.
+export interface OAuthProfile { providerUserId: string; email: string; name?: string | null }
+export interface OAuthResult { userId: string; session: CreatedSession; linked: boolean; created: boolean }
+export class GoogleAccountError extends Error {}
 
-export interface OAuthResult {
-  userId: string;
-  session: CreatedSession;
-  linked: boolean; // true nếu link vào user email sẵn có
-  created: boolean; // true nếu tạo user mới
-}
-
-// Google callback: match oauth_accounts → match email (link) → tạo mới. Rồi cấp session.
-export async function loginWithOAuthGoogle(
-  db: Db,
-  profile: OAuthProfile,
-  ctx: SessionContext = {},
-  now: Date = new Date(),
-): Promise<OAuthResult> {
-  const email = profile.email.trim().toLowerCase();
-
-  // 1. đã có liên kết oauth
-  const [acct] = await db
-    .select()
-    .from(schema.oauthAccounts)
-    .where(
-      and(
-        eq(schema.oauthAccounts.provider, "google"),
-        eq(schema.oauthAccounts.providerUserId, profile.providerUserId),
-      ),
-    )
-    .limit(1);
-
-  if (acct) {
-    const session = await issue(db, acct.userId, ctx, now);
-    return { userId: acct.userId, session, linked: false, created: false };
+function validateProfile(profile: OAuthProfile) {
+  if (!profile.providerUserId || profile.providerUserId.length > 255 || !profile.email || profile.email.length > 254) {
+    throw new GoogleAccountError("invalid_profile");
   }
-
-  // 2. email trùng → link
-  const [existing] = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.email, email))
-    .limit(1);
-
-  if (existing) {
-    await db
-      .insert(schema.oauthAccounts)
-      .values({ userId: existing.id, provider: "google", providerUserId: profile.providerUserId });
-    const session = await issue(db, existing.id, ctx, now);
-    return { userId: existing.id, session, linked: true, created: false };
-  }
-
-  // 3. tạo user mới — Google đã verify email
-  const [user] = await db
-    .insert(schema.users)
-    .values({ email, name: profile.name ?? null, emailVerifiedAt: now })
-    .returning({ id: schema.users.id });
-  await db
-    .insert(schema.oauthAccounts)
-    .values({ userId: user!.id, provider: "google", providerUserId: profile.providerUserId });
-  const session = await issue(db, user!.id, ctx, now);
-  return { userId: user!.id, session, linked: false, created: true };
+  return profile.email.trim().toLowerCase();
 }
 
-async function issue(db: Db, userId: string, ctx: SessionContext, now: Date) {
-  const session = await createSession(db, userId, ctx, now);
-  await db.insert(schema.loginHistory).values({
-    userId,
-    success: true,
-    method: "oauth_google",
-    ipAddress: ctx.ipAddress ?? null,
-    userAgent: ctx.userAgent ?? null,
+export async function loginWithOAuthGoogle(db: Db, profile: OAuthProfile, ctx: SessionContext = {}, now = new Date()): Promise<OAuthResult> {
+  const email = validateProfile(profile);
+  return db.transaction(async (tx) => {
+    const findAccount = () => tx.select().from(schema.oauthAccounts).where(and(
+      eq(schema.oauthAccounts.provider, "google"), eq(schema.oauthAccounts.providerUserId, profile.providerUserId),
+    )).limit(1);
+    let [account] = await findAccount();
+    let created = false;
+    if (!account) {
+      const [user] = await tx.insert(schema.users).values({ email, name: profile.name ?? null, emailVerifiedAt: now })
+        .onConflictDoNothing().returning({ id: schema.users.id });
+      if (!user) {
+        // A concurrent first login may have completed the same Google identity.
+        [account] = await findAccount();
+        if (!account) throw new GoogleAccountError("account_exists");
+      } else {
+        [account] = await tx.insert(schema.oauthAccounts).values({
+          userId: user.id, provider: "google", providerUserId: profile.providerUserId,
+        }).onConflictDoNothing().returning();
+        if (!account) throw new GoogleAccountError("google_already_linked");
+        created = true;
+      }
+    }
+    const session = await createSession(tx, account!.userId, ctx, now);
+    await tx.insert(schema.loginHistory).values({
+      userId: account!.userId, success: true, method: "oauth_google", ipAddress: ctx.ipAddress, userAgent: ctx.userAgent,
+    });
+    return { userId: account!.userId, session, linked: false, created };
   });
-  return session;
+}
+
+export async function linkGoogleAccount(db: Db, userId: string, sessionId: string, profile: OAuthProfile, now = new Date()): Promise<void> {
+  const email = validateProfile(profile);
+  await db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    const [session] = await tx.select().from(schema.userSessions).where(and(
+      eq(schema.userSessions.id, sessionId), eq(schema.userSessions.userId, userId),
+    )).limit(1);
+    if (!user || user.status !== "active" || !user.emailVerifiedAt || !session || session.expiresAt <= now) {
+      throw new GoogleAccountError("link_session_expired");
+    }
+    if (email !== user.email) throw new GoogleAccountError("google_email_mismatch");
+    await tx.insert(schema.oauthAccounts).values({ userId, provider: "google", providerUserId: profile.providerUserId }).onConflictDoNothing();
+    const [account] = await tx.select().from(schema.oauthAccounts).where(and(
+      eq(schema.oauthAccounts.provider, "google"), eq(schema.oauthAccounts.providerUserId, profile.providerUserId),
+    )).limit(1);
+    if (account?.userId !== userId) throw new GoogleAccountError("google_already_linked");
+  });
 }

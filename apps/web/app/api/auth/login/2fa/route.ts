@@ -2,26 +2,27 @@ import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import { complete2faLogin } from "@qr/auth";
 import { getAuthSecret, getRateStore, requestContext } from "@/lib/auth/deps.ts";
-import { setSessionCookie } from "@/lib/auth/cookie.ts";
+import { cookies } from "next/headers";
+import { acceptSession, PENDING_2FA_COOKIE } from "@/lib/auth/complete";
+import { readAuthBody, authString } from "@/lib/auth/input";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { challenge?: string; code?: string };
-  if (!body.challenge || !body.code) {
-    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
-  }
+  const body = await readAuthBody(req);
+  const challenge = body?.challenge ?? (await cookies()).get(PENDING_2FA_COOKIE)?.value;
+  if (!authString(challenge, 2048) || !authString(body?.code, 32)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const ctx = requestContext(req);
   const r = await complete2faLogin(
     getDb(),
-    body.challenge,
+    challenge,
     body.code,
     { ctx },
     { store: getRateStore(), challengeSecret: getAuthSecret() },
   );
 
   if (r.status === "ok") {
-    await setSessionCookie(r.session.token, r.session.expiresAt);
+    await acceptSession(r.session);
     return NextResponse.json({ status: "ok" });
   }
   if (r.status === "rate_limited") {

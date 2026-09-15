@@ -42,7 +42,7 @@ beforeEach(async () => {
   await sql`TRUNCATE password_reset_tokens, magic_link_tokens, user_sessions, users RESTART IDENTITY CASCADE`;
   const [u] = await db
     .insert(schema.users)
-    .values({ email: "u@x.vn", passwordHash: await hashPassword("oldpassword") })
+    .values({ emailVerifiedAt: new Date(), email: "u@x.vn", passwordHash: await hashPassword("oldpassword") })
     .returning();
   userId = u!.id;
 });
@@ -60,11 +60,11 @@ d("reset password (revoke-all)", () => {
     await requestPasswordReset(db, "u@x.vn", { email });
     expect(email.resets.length).toBe(1);
 
-    const r = await resetPassword(db, email.resets[0]!, "brandnewpass");
+    const r = await resetPassword(db, email.resets[0]!, "Brandnewpass1!");
     expect(r.status).toBe("ok");
 
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, userId));
-    expect(await verifyPassword(u!.passwordHash!, "brandnewpass")).toBe(true);
+    expect(await verifyPassword(u!.passwordHash!, "Brandnewpass1!")).toBe(true);
     // revoke-all
     expect(await validateSession(db, s1.token)).toBeNull();
     expect(await validateSession(db, s2.token)).toBeNull();
@@ -81,17 +81,17 @@ d("reset password (revoke-all)", () => {
     const email = new SpyEmail();
     await requestPasswordReset(db, "u@x.vn", { email });
     const raw = email.resets[0]!;
-    expect((await resetPassword(db, raw, "brandnewpass")).status).toBe("ok");
-    expect((await resetPassword(db, raw, "anotherpass")).status).toBe("consumed");
+    expect((await resetPassword(db, raw, "Brandnewpass1!")).status).toBe("ok");
+    expect((await resetPassword(db, raw, "Anotherpass1!")).status).toBe("consumed");
 
     const email2 = new SpyEmail();
     const past = new Date(Date.now() - RESET_TTL_MS - 1000);
     await requestPasswordReset(db, "u@x.vn", { email: email2, now: past });
-    expect((await resetPassword(db, email2.resets[0]!, "xpassword")).status).toBe("expired");
+    expect((await resetPassword(db, email2.resets[0]!, "Xpassword1!")).status).toBe("expired");
   });
 
   test("bad token → invalid; weak pass rejected", async () => {
-    expect((await resetPassword(db, "nope", "brandnewpass")).status).toBe("invalid");
+    expect((await resetPassword(db, "nope", "Brandnewpass1!")).status).toBe("invalid");
     const email = new SpyEmail();
     await requestPasswordReset(db, "u@x.vn", { email });
     expect((await resetPassword(db, email.resets[0]!, "short")).status).toBe("weak_password");

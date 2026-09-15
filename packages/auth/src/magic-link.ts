@@ -2,7 +2,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { generateToken, hashToken, checkToken, type StoredToken } from "./tokens.ts";
-import { createSession, type CreatedSession, type SessionContext } from "./session.ts";
+import { invalidateAllSessions, createSession, type CreatedSession, type SessionContext } from "./session.ts";
 import type { EmailSender } from "./email.ts";
 
 export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000; // 15'
@@ -56,21 +56,20 @@ export async function consumeMagicLink(
   const status = checkToken(stored, rawToken, now);
   if (status !== "valid") return { status };
 
-  // Consume atomic — chỉ 1 request thắng race, tránh cấp 2 session.
-  const consumed = await db
-    .update(schema.magicLinkTokens)
-    .set({ consumedAt: now })
-    .where(
-      and(eq(schema.magicLinkTokens.id, row!.id), isNull(schema.magicLinkTokens.consumedAt)),
-    )
-    .returning({ id: schema.magicLinkTokens.id });
-  if (consumed.length === 0) return { status: "consumed" };
-
-  // magic link chứng minh sở hữu email → verify luôn nếu chưa
-  await db
-    .update(schema.users)
-    .set({ emailVerifiedAt: now })
-    .where(eq(schema.users.id, row!.userId));
+  const consumed = await db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, row!.userId)).for("update");
+    if (!user || user.status !== "active") return "invalid" as const;
+    const changed = await tx.update(schema.magicLinkTokens).set({ consumedAt: now })
+      .where(and(eq(schema.magicLinkTokens.id, row!.id), isNull(schema.magicLinkTokens.consumedAt)))
+      .returning({ id: schema.magicLinkTokens.id });
+    if (!changed.length) return "consumed" as const;
+    if (!user.emailVerifiedAt) {
+      await tx.update(schema.users).set({ emailVerifiedAt: now }).where(eq(schema.users.id, user.id));
+      await invalidateAllSessions(tx, user.id);
+    }
+    return "ok" as const;
+  });
+  if (consumed !== "ok") return { status: consumed };
 
   const session = await createSession(db, row!.userId, ctx, now);
   return { status: "ok", session };

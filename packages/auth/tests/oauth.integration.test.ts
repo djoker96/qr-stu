@@ -40,13 +40,11 @@ d("OAuth Google", () => {
     expect(accts.length).toBe(1);
   });
 
-  test("existing email → link, no new user", async () => {
+  test("existing email requires explicit linking and never creates a session", async () => {
     await db.insert(schema.users).values({ email: "e@x.vn", passwordHash: await hashPassword("longenough") });
-    const r = await loginWithOAuthGoogle(db, { providerUserId: "g-2", email: "e@x.vn" });
-    expect(r.linked).toBe(true);
-    expect(r.created).toBe(false);
-    const users = await db.select().from(schema.users).where(eq(schema.users.email, "e@x.vn"));
-    expect(users.length).toBe(1);
+    await expect(loginWithOAuthGoogle(db, { providerUserId: "g-2", email: "e@x.vn" })).rejects.toThrow("account_exists");
+    expect(await db.select().from(schema.oauthAccounts)).toHaveLength(0);
+    expect(await db.select().from(schema.userSessions)).toHaveLength(0);
   });
 
   test("returning oauth user → same user, no dup account", async () => {

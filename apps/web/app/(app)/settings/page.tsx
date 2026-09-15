@@ -1,3 +1,5 @@
+import { eq, and } from "drizzle-orm";
+import { schema } from "@qr/db";
 import { getDb } from "@qr/db";
 import { listUserSessions, getLoginHistory } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
@@ -16,6 +18,7 @@ export default async function SettingsPage() {
   const tx = (value: string) => dashboardText(locale, value);
   const db = getDb();
   const sessions = await listUserSessions(db, user.id, user.sessionId);
+  const [google] = await db.select({ id: schema.oauthAccounts.id }).from(schema.oauthAccounts).where(and(eq(schema.oauthAccounts.userId, user.id), eq(schema.oauthAccounts.provider, "google"))).limit(1);
   const history = await getLoginHistory(db, user.id, 10);
 
   return (
@@ -38,7 +41,7 @@ export default async function SettingsPage() {
           <p className="mb-1 text-sm text-muted-foreground">
             2FA: {user.twoFactorEnabled ? tx("Đang bật") : tx("Đang tắt")}
           </p>
-          <SettingsActions twoFactorEnabled={user.twoFactorEnabled} />
+          <SettingsActions twoFactorEnabled={user.twoFactorEnabled} googleLinked={Boolean(google)} />
         </CardContent>
       </Card>
 

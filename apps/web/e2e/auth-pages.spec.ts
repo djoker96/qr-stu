@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
+  if (process.env.QRSTU_AUTH_E2E === "1") await page.addInitScript(() => {
+    window.turnstile = { render: (_container, options) => { setTimeout(() => options.callback("e2e-captcha"), 0); return "test-widget"; }, remove: () => {} };
+  });
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
   await page.context().addCookies([{
     name: "NEXT_LOCALE",
@@ -64,7 +67,7 @@ test("đăng ký hiển thị tiến độ chính sách mật khẩu và xác nh
     expect(route.request().postDataJSON()).toEqual({
       email: "user@example.com",
       password: "Abcdef1!",
-      captchaToken: "dev",
+      captchaToken: process.env.QRSTU_AUTH_E2E === "1" ? "e2e-captcha" : "dev",
       next: "/dashboard",
     });
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) });

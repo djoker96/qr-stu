@@ -1,13 +1,14 @@
 import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import { isPasswordValid } from "./password-policy.ts";
 import { hashPassword } from "./password.ts";
-import { generateToken, hashToken, checkToken, type StoredToken } from "./tokens.ts";
+import { generateToken, hashToken, checkToken } from "./tokens.ts";
 import { invalidateAllSessions } from "./session.ts";
 import type { EmailSender } from "./email.ts";
 
 export const RESET_TTL_MS = 60 * 60 * 1000; // 1h
-const MIN_PASSWORD_LEN = 8;
+
 
 // Request reset — luôn trả ok generic (chống enumeration). Chỉ gửi mail nếu user tồn tại.
 export async function requestPasswordReset(
@@ -46,39 +47,22 @@ export async function resetPassword(
   newPassword: string,
   now: Date = new Date(),
 ): Promise<ResetResult> {
-  if (newPassword.length < MIN_PASSWORD_LEN) return { status: "weak_password" };
+  if (!isPasswordValid(newPassword)) return { status: "weak_password" };
 
-  const [row] = await db
-    .select()
-    .from(schema.passwordResetTokens)
-    .where(eq(schema.passwordResetTokens.tokenHash, hashToken(rawToken)))
-    .limit(1);
-
-  const stored: StoredToken | null = row
-    ? { tokenHash: row.tokenHash, expiresAt: row.expiresAt, consumedAt: row.consumedAt }
-    : null;
-  const status = checkToken(stored, rawToken, now);
-  if (status !== "valid") return { status };
-
-  // Consume atomic trước khi đổi pass — chống reuse race.
-  const consumed = await db
-    .update(schema.passwordResetTokens)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(schema.passwordResetTokens.id, row!.id),
-        isNull(schema.passwordResetTokens.consumedAt),
-      ),
-    )
-    .returning({ id: schema.passwordResetTokens.id });
-  if (consumed.length === 0) return { status: "consumed" };
-
+  const hash = hashToken(rawToken);
+  const [token] = await db.select().from(schema.passwordResetTokens).where(eq(schema.passwordResetTokens.tokenHash, hash)).limit(1);
+  if (!token) return { status: "invalid" };
   const passwordHash = await hashPassword(newPassword);
-  await db
-    .update(schema.users)
-    .set({ passwordHash })
-    .where(eq(schema.users.id, row!.userId));
-  await invalidateAllSessions(db, row!.userId);
-
-  return { status: "ok" };
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, token.userId)).for("update");
+    if (!user || user.status !== "active") return { status: "invalid" };
+    const [row] = await tx.select().from(schema.passwordResetTokens).where(eq(schema.passwordResetTokens.id, token.id));
+    const status = checkToken(row ?? null, rawToken, now);
+    if (status !== "valid") return { status };
+    await tx.update(schema.passwordResetTokens).set({ consumedAt: now })
+      .where(and(eq(schema.passwordResetTokens.userId, user.id), isNull(schema.passwordResetTokens.consumedAt)));
+    await tx.update(schema.users).set({ passwordHash }).where(eq(schema.users.id, user.id));
+    await invalidateAllSessions(tx, user.id);
+    return { status: "ok" };
+  });
 }

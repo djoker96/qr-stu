@@ -66,6 +66,8 @@ Do not run any demo seed script in production.
 
 ## 5. Provider go-live
 
+For email, Google and Turnstile setup and acceptance, follow [production authentication](auth-production.md).
+
 - Turnstile: authorize `qr-stu.com` and store the production site/secret keys.
 - Resend: verify an isolated sending subdomain using SPF and DKIM; add DMARC after delivery is confirmed.
 - Google OAuth: register `https://qr-stu.com/api/auth/oauth/google/callback` exactly.

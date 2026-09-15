@@ -32,7 +32,7 @@ let userId: string;
 beforeAll(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE user_sessions, users RESTART IDENTITY CASCADE`;
-  const [u] = await db.insert(schema.users).values({ email: `sess${Date.now()}@x.vn` }).returning();
+  const [u] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `sess${Date.now()}@x.vn` }).returning();
   userId = u!.id;
 });
 

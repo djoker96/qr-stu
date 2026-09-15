@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   const db = drizzle(sql, { schema });
   try {
     email = `qr-wizard-${Date.now()}@e2e.test`;
-    const [user] = await db.insert(schema.users).values({ email }).returning();
+    const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email }).returning();
     const [workspace] = await db
       .insert(schema.workspaces)
       .values({ name: "QR Wizard E2E", ownerId: user!.id })

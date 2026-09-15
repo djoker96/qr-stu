@@ -42,8 +42,8 @@ beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE ab_test_variants, ab_tests, campaigns, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
 
-  const [attacker] = await db.insert(schema.users).values({ email: "ab-attacker@x.vn" }).returning();
-  const [victim] = await db.insert(schema.users).values({ email: "ab-victim@x.vn" }).returning();
+  const [attacker] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "ab-attacker@x.vn" }).returning();
+  const [victim] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "ab-victim@x.vn" }).returning();
   const [attackerWorkspace] = await db.insert(schema.workspaces).values({
     name: "Attacker",
     ownerId: attacker!.id,

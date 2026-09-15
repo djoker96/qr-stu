@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword, verifyPassword } from "./password.ts";
-import { createSession, type CreatedSession, type SessionContext } from "./session.ts";
+import { createSession, SessionPolicyError, type CreatedSession, type SessionContext } from "./session.ts";
 import { verifyUserTotp } from "./totp.ts";
 import { checkRateLimit, rateLimitKey, type RateStore } from "./ratelimit.ts";
 import {
@@ -38,6 +38,7 @@ export interface LoginDeps {
 export type LoginResult =
   | { status: "ok"; session: CreatedSession }
   | { status: "needs_2fa"; challenge: string }
+  | { status: "verification_required" }
   | { status: "invalid"; attemptsRemaining: number }
   | { status: "rate_limited"; retryAfterMs: number };
 
@@ -104,6 +105,7 @@ export async function loginWithPassword(
     return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
+  if (!user.emailVerifiedAt) return { status: "verification_required" };
   if (user.twoFactorEnabled) {
     // password đúng nhưng cần mã 2FA — chưa cấp session
     return {
@@ -112,7 +114,13 @@ export async function loginWithPassword(
     };
   }
 
-  const session = await createSession(db, user.id, input.ctx ?? {}, now);
+  let session: CreatedSession;
+  try {
+    session = await createSession(db, user.id, input.ctx ?? {}, now);
+  } catch (error) {
+    if (error instanceof SessionPolicyError) return { status: "invalid", attemptsRemaining: 0 };
+    throw error;
+  }
   await recordLogin(db, user.id, true, "password", input.ctx);
   return { status: "ok", session };
 }
@@ -128,7 +136,11 @@ export async function complete2faLogin(
   const now = deps.now ?? new Date();
   const verifiedChallenge = verifyTwoFactorChallenge(challenge, deps.challengeSecret, now);
   if (!verifiedChallenge) return { status: "invalid", attemptsRemaining: 0 };
-  const { userId, nonce, expiresAt } = verifiedChallenge;
+  const { userId, nonce, expiresAt, method } = verifiedChallenge;
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!user || user.status !== "active" || !user.emailVerifiedAt || !user.twoFactorEnabled) {
+    return { status: "invalid", attemptsRemaining: 0 };
+  }
 
   // Rate-limit số lần thử mã 2FA (chống brute-force 6-digit sau khi pass đúng).
   const rl = await checkRateLimit(deps.store, rateLimitKey("2fa", userId), {
@@ -139,7 +151,7 @@ export async function complete2faLogin(
 
   const ok = await verifyUserTotp(db, userId, code, now);
   if (!ok) {
-    await recordLogin(db, userId, false, "password+2fa", input.ctx);
+    await recordLogin(db, userId, false, `${method}+2fa`, input.ctx);
     return { status: "invalid", attemptsRemaining: 0 };
   }
 
@@ -153,7 +165,13 @@ export async function complete2faLogin(
     return { status: "invalid", attemptsRemaining: 0 };
   }
 
-  const session = await createSession(db, userId, input.ctx ?? {}, now);
-  await recordLogin(db, userId, true, "password+2fa", input.ctx);
+  let session: CreatedSession;
+  try {
+    session = await createSession(db, userId, input.ctx ?? {}, now, true);
+  } catch (error) {
+    if (error instanceof SessionPolicyError) return { status: "invalid", attemptsRemaining: 0 };
+    throw error;
+  }
+  await recordLogin(db, userId, true, `${method}+2fa`, input.ctx);
   return { status: "ok", session };
 }

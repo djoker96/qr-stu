@@ -56,7 +56,7 @@ beforeEach(async () => {
 
   const [user] = await db
     .insert(schema.users)
-    .values({ email: "qr-create@x.vn" })
+    .values({ emailVerifiedAt: new Date(), email: "qr-create@x.vn" })
     .returning();
   const [workspace] = await db
     .insert(schema.workspaces)
@@ -741,7 +741,7 @@ d("QR create HTTP API", () => {
   test("từ chối file thuộc workspace khác", async () => {
     const [foreignUser] = await db
       .insert(schema.users)
-      .values({ email: "foreign-file@x.vn" })
+      .values({ emailVerifiedAt: new Date(), email: "foreign-file@x.vn" })
       .returning();
     const [foreignWorkspace] = await db
       .insert(schema.workspaces)
@@ -798,7 +798,7 @@ d("QR create HTTP API", () => {
   test("từ chối thư mục thuộc workspace khác", async () => {
     const [foreignUser] = await db
       .insert(schema.users)
-      .values({ email: "foreign-folder@x.vn" })
+      .values({ emailVerifiedAt: new Date(), email: "foreign-folder@x.vn" })
       .returning();
     const [foreignWorkspace] = await db
       .insert(schema.workspaces)
@@ -860,7 +860,7 @@ d("QR create HTTP API", () => {
   test("từ chối logo thiết kế thuộc workspace khác", async () => {
     const [foreignUser] = await db
       .insert(schema.users)
-      .values({ email: "foreign-logo@x.vn" })
+      .values({ emailVerifiedAt: new Date(), email: "foreign-logo@x.vn" })
       .returning();
     const [foreignWorkspace] = await db
       .insert(schema.workspaces)

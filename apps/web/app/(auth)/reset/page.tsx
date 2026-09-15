@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { isPasswordValid } from "@qr/auth/password-policy";
+import { AuthCaptcha } from "@/components/auth-captcha";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ResetPage() {
   const t = useTranslations("Auth");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,13 +30,17 @@ export default function ResetPage() {
 
   async function requestReset(e: React.FormEvent) {
     e.preventDefault();
-    await fetch("/api/auth/reset/request", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    setMsgKind("info");
-    setMsg(t("resetRequestSent"));
+    setBusy(true);
+    try {
+      const response = await fetch("/api/auth/reset/request", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, captchaToken }),
+      });
+      const data = await response.json();
+      setMsgKind(response.ok ? "info" : "error");
+      setMsg(response.ok ? t("resetRequestSent") : response.status === 429
+        ? t("emailRateLimited", { seconds: Math.ceil((data.retryAfterMs ?? 60_000) / 1000) }) : t("emailSendFailed"));
+    } catch { setMsgKind("error"); setMsg(t("emailSendFailed")); }
+    finally { setBusy(false); setCaptchaReset((n) => n + 1); }
   }
 
   async function confirmReset(e: React.FormEvent) {
@@ -42,6 +50,8 @@ export default function ResetPage() {
       setMsg(t("weakPassword"));
       return;
     }
+    setBusy(true);
+    try {
     const res = await fetch("/api/auth/reset/confirm", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -57,6 +67,8 @@ export default function ResetPage() {
           ? t("weakPassword")
         : t("resetInvalid"),
     );
+    } catch { setMsgKind("error"); setMsg(t("loginFailed")); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -89,7 +101,8 @@ export default function ResetPage() {
                 <Label htmlFor="email">{t("emailAddress")}</Label>
                 <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
               </div>
-              <Button type="submit" className="w-full">{t("sendLink")}</Button>
+              <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
+              <Button type="submit" className="w-full" disabled={busy || !captchaToken}>{t("sendLink")}</Button>
             </form>
           ) : (
             <form onSubmit={confirmReset} className="flex flex-col gap-4">
@@ -99,6 +112,7 @@ export default function ResetPage() {
                   id="pw"
                   type="password"
                   autoComplete="new-password"
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-describedby="pw-hint"
@@ -108,7 +122,7 @@ export default function ResetPage() {
                   {t("passwordHint")}
                 </p>
               </div>
-              <Button type="submit" className="w-full" disabled={!passwordValid}>{t("changePassword")}</Button>
+              <Button type="submit" className="w-full" disabled={busy || !passwordValid}>{t("changePassword")}</Button>
             </form>
           )}
         </CardContent>

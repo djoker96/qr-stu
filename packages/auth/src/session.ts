@@ -23,25 +23,38 @@ export interface ValidatedSession {
   expiresAt: Date;
 }
 
+export class SessionPolicyError extends Error {
+  constructor(public status: "invalid" | "verification_required" | "needs_2fa", public userId: string) {
+    super(status);
+  }
+}
+
 export async function createSession(
   db: Db,
   userId: string,
   ctx: SessionContext = {},
   now: Date = new Date(),
+  secondFactorVerified = false,
 ): Promise<CreatedSession> {
-  const { raw, hash } = generateToken(32);
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
-  const [row] = await db
-    .insert(schema.userSessions)
-    .values({
-      userId,
-      tokenHash: hash,
-      expiresAt,
-      ipAddress: ctx.ipAddress ?? null,
-      userAgent: ctx.userAgent ?? null,
-    })
-    .returning();
-  return { token: raw, sessionId: row!.id, expiresAt };
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user || user.status !== "active") throw new SessionPolicyError("invalid", userId);
+    if (!user.emailVerifiedAt) throw new SessionPolicyError("verification_required", userId);
+    if (user.twoFactorEnabled && !secondFactorVerified) throw new SessionPolicyError("needs_2fa", userId);
+    const { raw, hash } = generateToken(32);
+    const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+    const [row] = await tx
+      .insert(schema.userSessions)
+      .values({
+        userId,
+        tokenHash: hash,
+        expiresAt,
+        ipAddress: ctx.ipAddress ?? null,
+        userAgent: ctx.userAgent ?? null,
+      })
+      .returning();
+    return { token: raw, sessionId: row!.id, expiresAt };
+  });
 }
 
 // Validate + sliding renewal. Hết hạn → xóa + trả null.
@@ -57,7 +70,8 @@ export async function validateSession(
     .where(eq(schema.userSessions.tokenHash, hash))
     .limit(1);
   if (!row) return null;
-  if (row.expiresAt.getTime() <= now.getTime()) {
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, row.userId)).limit(1);
+  if (row.expiresAt.getTime() <= now.getTime() || !user || user.status !== "active" || !user.emailVerifiedAt) {
     await db.delete(schema.userSessions).where(eq(schema.userSessions.id, row.id));
     return null;
   }

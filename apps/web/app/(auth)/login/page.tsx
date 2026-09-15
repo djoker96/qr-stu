@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ResendVerification } from "@/components/resend-verification";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -35,8 +38,12 @@ export default function LoginPage() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    setNext(safeReturnTo(new URLSearchParams(window.location.search).get("next")));
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    setNext(safeReturnTo(params.get("next")));
+    if (params.get("twoFactor") === "1") setChallenge("cookie");
+    const code = params.get("error");
+    if (code) setError(code === "account_exists" ? t("googleAccountExists") : code === "oauth_cancelled" ? t("googleCancelled") : code === "oauth_not_configured" ? t("googleUnavailable") : t("googleFailed"));
+  }, [t]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -52,13 +59,15 @@ export default function LoginPage() {
       .then((data) => {
         if (data.status === "ok") {
           window.location.href = safeReturnTo(params.get("next"));
+        } else if (data.status === "needs_2fa") {
+          setChallenge("cookie");
         } else {
           setError(t("emailLinkInvalid"));
         }
       })
       .catch(() => setError(t("emailLinkError")))
       .finally(() => setMagicLoading(false));
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (retryAfterSec <= 0) return;
@@ -78,6 +87,9 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setAttemptsRemaining(null);
+    setVerificationRequired(false);
+    setSubmitting(true);
+    try {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -86,6 +98,7 @@ export default function LoginPage() {
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = next);
     if (data.status === "needs_2fa") return setChallenge(data.challenge);
+    if (data.status === "verification_required") { setVerificationRequired(true); return; }
     if (data.status === "rate_limited") {
       const secs = Math.ceil((data.retryAfterMs ?? 60000) / 1000);
       setRetryAfterSec(secs);
@@ -95,6 +108,8 @@ export default function LoginPage() {
     }
     setAttemptsRemaining(data.attemptsRemaining ?? null);
     setError(t("invalidCredentials"));
+    } catch { setError(t("loginFailed")); }
+    finally { setSubmitting(false); }
   }
 
   async function findSso() {
@@ -124,15 +139,19 @@ export default function LoginPage() {
 
   async function submit2fa(e: React.FormEvent) {
     e.preventDefault();
+    setSubmitting(true);
+    try {
     setError("");
     const res = await fetch("/api/auth/login/2fa", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ challenge, code }),
+      body: JSON.stringify({ ...(challenge === "cookie" ? {} : { challenge }), code }),
     });
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = next);
     setError(t("invalidTwoFactor"));
+    } catch { setError(t("loginFailed")); }
+    finally { setSubmitting(false); }
   }
 
   return (
@@ -181,6 +200,10 @@ export default function LoginPage() {
         </div>
       )}
 
+      {verificationRequired && <section className="mb-5 rounded-lg border p-3">
+        <p className="text-sm">{t("verificationRequired")}</p>
+        <ResendVerification email={email} />
+      </section>}
       {!challenge ? (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div>
@@ -190,6 +213,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                maxLength={254}
                 autoComplete="email"
                 placeholder={t("emailAddress")}
                 value={email}
@@ -232,7 +256,7 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
-            <Button type="submit" className="mt-1 h-12 w-full" disabled={retryAfterSec > 0}>
+            <Button type="submit" className="mt-1 h-12 w-full" disabled={submitting || retryAfterSec > 0}>
             {retryAfterSec > 0 ? t("retryAfter", { time: fmtCountdown(retryAfterSec) }) : t("login")}
           </Button>
         </form>
@@ -249,7 +273,7 @@ export default function LoginPage() {
             className="h-12 text-[15px]"
             required
           />
-          <Button type="submit" className="h-12 w-full">{t("confirm")}</Button>
+          <Button type="submit" className="h-12 w-full" disabled={submitting}>{t("confirm")}</Button>
         </form>
       )}
 

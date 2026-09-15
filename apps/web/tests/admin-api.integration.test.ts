@@ -28,11 +28,11 @@ beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE user_sessions, workspace_members, workspaces, subscriptions, users RESTART IDENTITY CASCADE`;
 
-  const [admin] = await db.insert(schema.users).values({ email: "admin@x.vn", isAdmin: true }).returning();
+  const [admin] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "admin@x.vn", isAdmin: true }).returning();
   adminUserId = admin!.id;
   adminToken = (await createSession(db, adminUserId)).token;
 
-  const [reg] = await db.insert(schema.users).values({ email: "user@x.vn" }).returning();
+  const [reg] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "user@x.vn" }).returning();
   regularUserId = reg!.id;
   regularToken = (await createSession(db, regularUserId)).token;
 

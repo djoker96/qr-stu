@@ -57,3 +57,15 @@ export async function resetRateLimit(store: RateStore, scope: string, id: string
   const key = rateLimitKey(scope, id);
   await store.del(key);
 }
+// Shared across registration, resend, reset and magic-link requests.
+export async function checkEmailRateLimit(store: RateStore, email: string, ip: string): Promise<RateLimitResult> {
+  for (const [scope, id, max, windowMs] of [
+    ["email:ip", ip, 30, 900_000],
+    ["email:address", email.trim().toLowerCase(), 5, 900_000],
+    ["email:cooldown", email.trim().toLowerCase(), 1, 60_000],
+  ] as const) {
+    const result = await checkRateLimit(store, rateLimitKey(scope, id), { max, windowMs });
+    if (!result.allowed) return result;
+  }
+  return { allowed: true, count: 1, remaining: 0, retryAfterMs: 0 };
+}

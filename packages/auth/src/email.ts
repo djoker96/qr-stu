@@ -18,6 +18,7 @@ export class ResendEmailSender implements EmailSender {
   private async send(to: string, subject: string, text: string): Promise<void> {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         authorization: `Bearer ${this.apiKey}`,
         "content-type": "application/json",

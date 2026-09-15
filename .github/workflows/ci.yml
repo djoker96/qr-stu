@@ -94,6 +94,15 @@ jobs:
       INTERNAL_SECRET: ci-internal-secret-with-at-least-32-characters
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:4000
       NODE_ENV: test
+      QRSTU_AUTH_E2E: "1"
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: e2e-sitekey
+      TURNSTILE_SECRET_KEY: e2e-turnstile-only
+      QRSTU_TEST_MAIL_DIR: /tmp/qrstu-e2e-mail
+      RESEND_API_KEY: e2e-resend-only
+      RESEND_FROM_EMAIL: QR-Stu <noreply@e2e.test>
+      GOOGLE_CLIENT_ID: e2e-google-client
+      GOOGLE_CLIENT_SECRET: e2e-google-only
+      GOOGLE_REDIRECT_URI: http://127.0.0.1:4000/api/auth/oauth/google/callback
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -104,7 +113,7 @@ jobs:
       - run: bunx playwright install --with-deps chrome
       - run: bun run --filter '@qr/web' build
       - name: Start web
-        run: bun run --filter '@qr/web' start -- -p 4000 -H 127.0.0.1 > /tmp/qrstu-web.log 2>&1 &
+        run: node --import ./apps/web/e2e/mock-auth-providers.mjs ./apps/web/node_modules/next/dist/bin/next start apps/web -p 4000 -H 127.0.0.1 > /tmp/qrstu-web.log 2>&1 &
       - name: Wait for web
         run: |
           for attempt in $(seq 1 30); do

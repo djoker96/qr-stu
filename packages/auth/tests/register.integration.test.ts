@@ -51,7 +51,7 @@ d("register + email verify", () => {
     const email = new SpyEmail();
     const r = await registerUser(
       db,
-      { email: "New@X.vn", password: "longenough", captchaToken: "t" },
+      { email: "New@X.vn", password: "Longenough1!", captchaToken: "t" },
       { captcha, email },
     );
     expect(r.ok).toBe(true);
@@ -66,7 +66,7 @@ d("register + email verify", () => {
     const email = new SpyEmail();
     const r = await registerUser(
       db,
-      { email: "x@x.vn", password: "longenough", captchaToken: "t" },
+      { email: "x@x.vn", password: "Longenough1!", captchaToken: "t" },
       { captcha: { verify: async () => false }, email },
     );
     expect(r).toEqual({ ok: false, reason: "captcha" });
@@ -85,8 +85,8 @@ d("register + email verify", () => {
 
   test("duplicate email → generic ok, no dup, no second email (anti-enumeration)", async () => {
     const email = new SpyEmail();
-    await registerUser(db, { email: "dup@x.vn", password: "longenough", captchaToken: "t" }, { captcha, email });
-    const r = await registerUser(db, { email: "dup@x.vn", password: "longenough", captchaToken: "t" }, { captcha, email });
+    await registerUser(db, { email: "dup@x.vn", password: "Longenough1!", captchaToken: "t" }, { captcha, email });
+    const r = await registerUser(db, { email: "dup@x.vn", password: "Longenough1!", captchaToken: "t" }, { captcha, email });
     expect(r).toEqual({ ok: true });
     const rows = await db.select().from(schema.users).where(eq(schema.users.email, "dup@x.vn"));
     expect(rows.length).toBe(1);
@@ -95,7 +95,7 @@ d("register + email verify", () => {
 
   test("verify token → emailVerifiedAt set, token consumed (one-time)", async () => {
     const email = new SpyEmail();
-    await registerUser(db, { email: "v@x.vn", password: "longenough", captchaToken: "t" }, { captcha, email });
+    await registerUser(db, { email: "v@x.vn", password: "Longenough1!", captchaToken: "t" }, { captcha, email });
     const raw = email.verifications[0]!.raw;
     const r1 = await verifyEmail(db, raw);
     expect(r1.status).toBe("verified");
@@ -115,7 +115,7 @@ d("register + email verify", () => {
     const past = new Date(Date.now() - EMAIL_VERIFY_TTL_MS - 1000);
     await registerUser(
       db,
-      { email: "e@x.vn", password: "longenough", captchaToken: "t" },
+      { email: "e@x.vn", password: "Longenough1!", captchaToken: "t" },
       { captcha, email, now: past },
     );
     expect((await verifyEmail(db, email.verifications[0]!.raw)).status).toBe("expired");

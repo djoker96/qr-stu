@@ -12,7 +12,7 @@ import { createClient, type RedisClientType } from "redis";
 // Captcha: Turnstile khi có secret, else AllowAll (dev). KHÔNG dùng AllowAll ở prod.
 export function getCaptcha(): CaptchaVerifier {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (secret) return new TurnstileVerifier(secret);
+  if (secret) return new TurnstileVerifier(secret, process.env.NODE_ENV === "production" ? "qr-stu.com" : undefined);
   if (process.env.NODE_ENV === "production") {
     throw new Error("TURNSTILE_SECRET_KEY required in production");
   }
@@ -160,6 +160,6 @@ export function resetRateStoreForTests(): void {
 // Ngữ cảnh request (IP + UA) cho session/login_history.
 export function requestContext(req: Request): { ipAddress: string | null; userAgent: string | null } {
   const fwd = req.headers.get("x-forwarded-for");
-  const ip = fwd ? fwd.split(",")[0]!.trim() : req.headers.get("x-real-ip");
+  const ip = req.headers.get("cf-connecting-ip") ?? (fwd ? fwd.split(",")[0]!.trim() : req.headers.get("x-real-ip"));
   return { ipAddress: ip ?? null, userAgent: req.headers.get("user-agent") };
 }

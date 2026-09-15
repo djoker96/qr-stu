@@ -40,7 +40,7 @@ let workspaceId: string;
 beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE qr_destinations, qr_codes, folders, subscriptions, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
-  const [user] = await db.insert(schema.users).values({ email: "qr-bulk@x.vn" }).returning();
+  const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "qr-bulk@x.vn" }).returning();
   const [workspace] = await db
     .insert(schema.workspaces)
     .values({ name: "QR Bulk", ownerId: user!.id })

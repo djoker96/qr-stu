@@ -22,7 +22,7 @@ test.beforeAll(async () => {
   const db = drizzle(sql, { schema });
   try {
     await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
-    const [user] = await db.insert(schema.users).values({
+    const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(),
       email: `qr-analytics-${Date.now()}@e2e.test`, locale: "vi", timezone: "Asia/Ho_Chi_Minh",
     }).returning();
     const workspace = await createWorkspace(db, "QR Analytics E2E", user!.id);

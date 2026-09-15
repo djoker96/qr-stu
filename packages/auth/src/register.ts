@@ -2,115 +2,79 @@ import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword } from "./password.ts";
-import { generateToken, hashToken, checkToken, type StoredToken } from "./tokens.ts";
+import { isPasswordValid } from "./password-policy.ts";
+import { generateToken, hashToken, checkToken } from "./tokens.ts";
+import { invalidateAllSessions } from "./session.ts";
 import type { CaptchaVerifier } from "./turnstile.ts";
 import type { EmailSender } from "./email.ts";
 
-export const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24h
-const MIN_PASSWORD_LEN = 8;
-
+export const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 export interface RegisterInput {
   email: string;
   password: string;
   captchaToken: string;
   remoteIp?: string | null;
 }
-
 export interface RegisterDeps {
   captcha: CaptchaVerifier;
   email: EmailSender;
   now?: Date;
 }
+export type RegisterResult = { ok: true } | { ok: false; reason: "captcha" | "weak_password" };
 
-export type RegisterResult =
-  | { ok: true }
-  | { ok: false; reason: "captcha" | "weak_password" };
-
-// Đăng ký: Turnstile → tạo user chưa verify → gửi token verify.
-// Email đã tồn tại → trả {ok:true} generic (chống enumeration), KHÔNG tạo trùng.
-export async function registerUser(
-  db: Db,
-  input: RegisterInput,
-  deps: RegisterDeps,
-): Promise<RegisterResult> {
+export async function registerUser(db: Db, input: RegisterInput, deps: RegisterDeps): Promise<RegisterResult> {
+  if (!(await deps.captcha.verify(input.captchaToken, input.remoteIp))) return { ok: false, reason: "captcha" };
+  if (!isPasswordValid(input.password)) return { ok: false, reason: "weak_password" };
   const now = deps.now ?? new Date();
-
-  if (!(await deps.captcha.verify(input.captchaToken, input.remoteIp))) {
-    return { ok: false, reason: "captcha" };
-  }
-  if (input.password.length < MIN_PASSWORD_LEN) {
-    return { ok: false, reason: "weak_password" };
-  }
-
   const email = input.email.trim().toLowerCase();
-  const [existing] = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.email, email))
-    .limit(1);
-
-  if (existing) {
-    // không lộ tồn tại — phản hồi generic, không tạo trùng
-    return { ok: true };
-  }
-
   const passwordHash = await hashPassword(input.password);
-  const [user] = await db
-    .insert(schema.users)
-    .values({ email, passwordHash })
-    .returning({ id: schema.users.id });
-
-  const { raw, hash } = generateToken(32);
-  await db.insert(schema.emailVerificationTokens).values({
-    userId: user!.id,
-    tokenHash: hash,
-    expiresAt: new Date(now.getTime() + EMAIL_VERIFY_TTL_MS),
+  const raw = await db.transaction(async (tx) => {
+    const [user] = await tx.insert(schema.users).values({ email, passwordHash })
+      .onConflictDoNothing().returning({ id: schema.users.id });
+    if (!user) return null; // Never replace an existing account's password.
+    const token = generateToken(32);
+    await tx.insert(schema.emailVerificationTokens).values({
+      userId: user.id, tokenHash: token.hash, expiresAt: new Date(now.getTime() + EMAIL_VERIFY_TTL_MS),
+    });
+    return token.raw;
   });
-  await deps.email.sendVerification(email, raw);
-
+  // A delivery failure leaves a recoverable account: use resendVerification.
+  if (raw) await deps.email.sendVerification(email, raw);
   return { ok: true };
 }
 
-export type VerifyEmailResult =
-  | { status: "verified"; userId: string }
-  | { status: "invalid" | "expired" | "consumed" };
+export async function resendVerification(db: Db, email: string, deps: { email: EmailSender; now?: Date }): Promise<{ ok: true }> {
+  const now = deps.now ?? new Date();
+  const normalized = email.trim().toLowerCase();
+  const raw = await db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.email, normalized)).for("update");
+    if (!user || user.status !== "active" || user.emailVerifiedAt) return null;
+    const token = generateToken(32);
+    await tx.update(schema.emailVerificationTokens).set({ consumedAt: now })
+      .where(and(eq(schema.emailVerificationTokens.userId, user.id), isNull(schema.emailVerificationTokens.consumedAt)));
+    await tx.insert(schema.emailVerificationTokens).values({
+      userId: user.id, tokenHash: token.hash, expiresAt: new Date(now.getTime() + EMAIL_VERIFY_TTL_MS),
+    });
+    return token.raw;
+  });
+  if (raw) await deps.email.sendVerification(normalized, raw);
+  return { ok: true };
+}
 
-// Verify token → set emailVerifiedAt + consume (one-time).
-export async function verifyEmail(
-  db: Db,
-  rawToken: string,
-  now: Date = new Date(),
-): Promise<VerifyEmailResult> {
+export type VerifyEmailResult = { status: "verified"; userId: string } | { status: "invalid" | "expired" | "consumed" };
+export async function verifyEmail(db: Db, rawToken: string, now = new Date()): Promise<VerifyEmailResult> {
   const hash = hashToken(rawToken);
-  const [row] = await db
-    .select()
-    .from(schema.emailVerificationTokens)
-    .where(eq(schema.emailVerificationTokens.tokenHash, hash))
-    .limit(1);
-
-  const stored: StoredToken | null = row
-    ? { tokenHash: row.tokenHash, expiresAt: row.expiresAt, consumedAt: row.consumedAt }
-    : null;
-  const status = checkToken(stored, rawToken, now);
-  if (status !== "valid") return { status: status === "invalid" ? "invalid" : status };
-
-  // Consume atomic: chỉ 1 request thắng race (WHERE consumed_at IS NULL).
-  const consumed = await db
-    .update(schema.emailVerificationTokens)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(schema.emailVerificationTokens.id, row!.id),
-        isNull(schema.emailVerificationTokens.consumedAt),
-      ),
-    )
-    .returning({ id: schema.emailVerificationTokens.id });
-  if (consumed.length === 0) return { status: "consumed" }; // thua race
-
-  await db
-    .update(schema.users)
-    .set({ emailVerifiedAt: now })
-    .where(eq(schema.users.id, row!.userId));
-
-  return { status: "verified", userId: row!.userId };
+  const [token] = await db.select().from(schema.emailVerificationTokens).where(eq(schema.emailVerificationTokens.tokenHash, hash)).limit(1);
+  if (!token) return { status: "invalid" };
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, token.userId)).for("update");
+    if (!user || user.status !== "active") return { status: "invalid" };
+    const [row] = await tx.select().from(schema.emailVerificationTokens).where(eq(schema.emailVerificationTokens.id, token.id));
+    const status = checkToken(row ?? null, rawToken, now);
+    if (status !== "valid") return { status };
+    await tx.update(schema.emailVerificationTokens).set({ consumedAt: now }).where(eq(schema.emailVerificationTokens.id, token.id));
+    await tx.update(schema.users).set({ emailVerifiedAt: user.emailVerifiedAt ?? now }).where(eq(schema.users.id, user.id));
+    await invalidateAllSessions(tx, user.id);
+    return { status: "verified", userId: user.id };
+  });
 }

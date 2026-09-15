@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    const [user] = await db.insert(schema.users).values({ email: `qr-detail-${Date.now()}@e2e.test`, locale: "vi" }).returning();
+    const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `qr-detail-${Date.now()}@e2e.test`, locale: "vi" }).returning();
     const workspace = await createWorkspace(db, "QR Detail E2E", user!.id);
     const [qr] = await db.insert(schema.qrCodes).values({
       workspaceId: workspace.id,

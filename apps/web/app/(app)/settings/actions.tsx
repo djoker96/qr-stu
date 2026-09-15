@@ -1,19 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LogOut, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 
-export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
+export default function SettingsActions({ twoFactorEnabled, googleLinked = false }: { twoFactorEnabled: boolean; googleLinked?: boolean }) {
+  const t = useTranslations("Auth");
+  const [linking, setLinking] = useState(false);
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const [setup, setSetup] = useState<{ otpauthUrl: string; backupCodes: string[] } | null>(null);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("google") === "linked") setMsg(t("googleLinked"));
+    const error = params.get("error");
+    if (error) setMsg(error === "google_email_mismatch" ? t("googleEmailMismatch") : error === "link_session_expired" || error === "invalid_state" ? t("googleLinkExpired") : t("googleFailed"));
+  }, [t]);
+  async function linkGoogle() {
+    setLinking(true);
+    try {
+      const response = await fetch("/api/auth/oauth/google/link", { method: "POST" });
+      const data = await response.json();
+      if (response.ok && data.url) window.location.assign(data.url);
+      else setMsg(t("googleUnavailable"));
+    } catch { setMsg(t("googleFailed")); }
+    finally { setLinking(false); }
+  }
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
@@ -51,6 +70,7 @@ export default function SettingsActions({ twoFactorEnabled }: { twoFactorEnabled
     <div className="mt-3 flex flex-col gap-3">
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={linkGoogle} disabled={googleLinked || linking}>{googleLinked ? t("googleLinked") : t("linkGoogle")}</Button>
         <Button variant="outline" size="sm" onClick={logout}>
           <LogOut /> {tx("Đăng xuất")}
         </Button>

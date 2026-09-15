@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDb } from "@qr/db";
 import { getSsoProviderById, exchangeOidcCode, loginWithOidc } from "@qr/auth";
-import { setSessionCookie } from "@/lib/auth/cookie.ts";
+import { acceptSession, requireSecondFactor } from "@/lib/auth/complete";
+import { authAppUrl } from "@/lib/auth/google-flow";
+import { SessionPolicyError } from "@qr/auth";
 import { ssoErrorStatus } from "@/lib/sso/deps.ts";
 import { safeReturnTo } from "@/lib/auth/return-to";
 
@@ -55,11 +57,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     const result = await loginWithOidc(db, providerId, profile);
 
     // Set session cookie
-    await setSessionCookie(result.session.token, result.session.expiresAt);
+    await acceptSession(result.session);
 
     // Redirect to dashboard
     return NextResponse.redirect(new URL(next, url.origin));
   } catch (e) {
+    if (await requireSecondFactor(e, "oauth_oidc")) return NextResponse.redirect(authAppUrl("/login?twoFactor=1"));
+    if (e instanceof SessionPolicyError) return NextResponse.redirect(authAppUrl("/login?error=oauth_failed"));
     const m = ssoErrorStatus(e);
     if (m) {
       return NextResponse.json({ error: m.error }, { status: m.status });

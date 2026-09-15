@@ -1,4 +1,5 @@
 export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
 
 export function getPasswordRules(password: string) {
   return {
@@ -10,5 +11,5 @@ export function getPasswordRules(password: string) {
 }
 
 export function isPasswordValid(password: string): boolean {
-  return Object.values(getPasswordRules(password)).every(Boolean);
+  return password.length <= PASSWORD_MAX_LENGTH && Object.values(getPasswordRules(password)).every(Boolean);
 }

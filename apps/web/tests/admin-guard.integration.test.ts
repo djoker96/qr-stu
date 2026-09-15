@@ -22,9 +22,9 @@ let adminUserId: string;
 beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE user_sessions, users RESTART IDENTITY CASCADE`;
-  const [u] = await db.insert(schema.users).values({ email: "user@x.vn" }).returning();
+  const [u] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "user@x.vn" }).returning();
   regularUserId = u!.id;
-  const [a] = await db.insert(schema.users).values({ email: "admin@x.vn", isAdmin: true }).returning();
+  const [a] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "admin@x.vn", isAdmin: true }).returning();
   adminUserId = a!.id;
 });
 

@@ -114,3 +114,14 @@ export async function deleteWorkspace(db: Db, workspaceId: string) {
   if (active.length > 0) throw new WorkspaceHasActiveSubError(workspaceId);
   await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
 }
+
+// The user row serializes onboarding across verification and all login methods.
+export async function ensurePersonalWorkspace(db: Db, userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user || user.status !== "active" || !user.emailVerifiedAt) return;
+    if ((await listForUser(tx, userId)).length === 0) {
+      await createWorkspace(tx, `${user.email.split("@")[0]}'s workspace`, userId);
+    }
+  });
+}

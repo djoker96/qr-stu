@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, Circle, Eye, EyeOff, LockKeyhole, Mail, MailCheck } from "lucide-react";
 import { getPasswordRules, isPasswordValid } from "@qr/auth/password-policy";
+import { AuthCaptcha } from "@/components/auth-captcha";
+import { ResendVerification } from "@/components/resend-verification";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,17 +23,6 @@ const PASSWORD_RULES = [
   { key: "special", labelKey: "passwordRuleSpecial" },
 ] as const;
 
-type TurnstileApi = {
-  render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; "expired-callback": () => void; "error-callback": () => void }) => string;
-  reset: (widgetId?: string) => void;
-};
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
 export default function RegisterPage() {
   const t = useTranslations("Auth");
   const [email, setEmail] = useState("");
@@ -44,42 +35,15 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [next, setNext] = useState("/dashboard");
   const [captchaToken, setCaptchaToken] = useState("");
-  const captchaRef = useRef<HTMLDivElement>(null);
-  const captchaWidgetRef = useRef<string | null>(null);
-  const captchaSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
+  const [captchaReset, setCaptchaReset] = useState(0);
   useEffect(() => {
     setNext(safeReturnTo(new URLSearchParams(window.location.search).get("next")));
   }, []);
 
-  useEffect(() => {
-    if (!captchaSiteKey || !captchaRef.current) return;
-    const render = () => {
-      if (!captchaRef.current || !window.turnstile || captchaWidgetRef.current) return;
-      captchaWidgetRef.current = window.turnstile.render(captchaRef.current, {
-        sitekey: captchaSiteKey,
-        callback: setCaptchaToken,
-        "expired-callback": () => setCaptchaToken(""),
-        "error-callback": () => setCaptchaToken(""),
-      });
-    };
-    if (window.turnstile) {
-      render();
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.addEventListener("load", render);
-    document.head.appendChild(script);
-    return () => script.removeEventListener("load", render);
-  }, [captchaSiteKey]);
-
   const rules = getPasswordRules(password);
   const passwordsMatch = password === confirmPassword;
   const confirmationMismatch = confirmPassword.length > 0 && !passwordsMatch;
-  const canSubmit = EMAIL_PATTERN.test(email) && isPasswordValid(password) && passwordsMatch && (!captchaSiteKey || Boolean(captchaToken));
+  const canSubmit = EMAIL_PATTERN.test(email) && isPasswordValid(password) && passwordsMatch && Boolean(captchaToken);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -90,17 +54,20 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password, captchaToken: captchaToken || "dev", next }),
+        body: JSON.stringify({ email, password, captchaToken, next }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; retryAfterMs?: number };
       if (data.ok) return setDone(true);
       if (data.error === "weak_password") {
         setError(t("weakPassword"));
         return;
       }
-      setError(t("registrationFailed"));
+      setError(res.status === 429 ? t("emailRateLimited", { seconds: Math.ceil((data.retryAfterMs ?? 60_000) / 1000) }) : t("emailSendFailed"));
+    } catch {
+      setError(t("emailSendFailed"));
     } finally {
       setSubmitting(false);
+      setCaptchaReset((n) => n + 1);
     }
   }
 
@@ -130,6 +97,7 @@ export default function RegisterPage() {
               {t("checkEmailDescription", { email })}
             </p>
           </div>
+          <ResendVerification email={email} />
           <Link className="text-sm font-medium text-foreground underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(next)}`}>
             {t("backToLogin")}
           </Link>
@@ -146,7 +114,7 @@ export default function RegisterPage() {
               role="alert"
               className="mb-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
             >
-              {error}
+              {error} <Link className="underline" href="/verify">{t("resendVerification")}</Link>
             </p>
           )}
 
@@ -158,6 +126,7 @@ export default function RegisterPage() {
                 <Input
                   id="email"
                   type="email"
+                  maxLength={254}
                   autoComplete="email"
                   placeholder={t("emailAddress")}
                   value={email}
@@ -176,6 +145,7 @@ export default function RegisterPage() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
+                  maxLength={128}
                   placeholder={t("password")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -221,6 +191,7 @@ export default function RegisterPage() {
                   id="password-confirmation"
                   type={showConfirmation ? "text" : "password"}
                   autoComplete="new-password"
+                  maxLength={128}
                   placeholder={t("confirmPassword")}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -249,7 +220,7 @@ export default function RegisterPage() {
             <Button type="submit" className="mt-1 h-12 w-full" disabled={!canSubmit || submitting}>
               {submitting ? t("submitting") : t("register")}
             </Button>
-            {captchaSiteKey && <div ref={captchaRef} className="min-h-[65px]" aria-label={t("securityVerification")} />}
+            <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
           </form>
 
           <div className="my-5 flex items-center gap-3">

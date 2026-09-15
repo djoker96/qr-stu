@@ -76,3 +76,23 @@ describe("ratelimit (fixed window)", () => {
     expect((await checkRateLimit(r, rateLimitKey("login", "y"), opts)).allowed).toBe(true);
   });
 });
+
+test("email quotas are shared across all sending flows with cooldown and IP limits", async () => {
+  const { checkEmailRateLimit } = await import("../src/ratelimit");
+  let now = 0;
+  const entries = new Map<string, { n: number; expires: number }>();
+  const store = {
+    async incr(key: string) { let e = entries.get(key); if (!e || e.expires <= now) { e = { n: 0, expires: Infinity }; entries.set(key, e); } return ++e.n; },
+    async pexpire(key: string, ms: number) { entries.get(key)!.expires = now + ms; return 1; },
+    async pttl(key: string) { return (entries.get(key)?.expires ?? now) - now; },
+    async del(key: string) { return entries.delete(key); },
+  };
+  expect((await checkEmailRateLimit(store, "owner@example.com", "ip")).allowed).toBe(true);
+  expect((await checkEmailRateLimit(store, "OWNER@example.com", "ip")).retryAfterMs).toBe(60_000);
+  for (let i = 0; i < 3; i++) { now += 60_001; expect((await checkEmailRateLimit(store, "owner@example.com", "ip")).allowed).toBe(true); }
+  now += 60_001;
+  expect((await checkEmailRateLimit(store, "owner@example.com", "ip")).allowed).toBe(false);
+  entries.clear();
+  for (let i = 0; i < 30; i++) expect((await checkEmailRateLimit(store, `user${i}@example.com`, "ip")).allowed).toBe(true);
+  expect((await checkEmailRateLimit(store, "another@example.com", "ip")).allowed).toBe(false);
+});

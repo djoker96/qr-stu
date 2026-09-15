@@ -8,6 +8,7 @@ import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ResendVerification } from "@/components/resend-verification";
 import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function VerifyPage() {
@@ -25,7 +26,8 @@ export default function VerifyPage() {
       body: JSON.stringify({ token }),
     })
       .then((r) => r.json())
-      .then((d) => setStatus(d.status === "verified" ? "verified" : "error"));
+      .then((d) => setStatus(d.status === "verified" ? "verified" : "error"))
+      .catch(() => setStatus("error"));
   }, []);
 
   return (
@@ -58,6 +60,7 @@ export default function VerifyPage() {
               <p className="measure text-sm text-muted-foreground">
                 {t("verifyErrorDescription")}
               </p>
+              <ResendVerification />
               <div className="mt-1 flex items-center gap-4">
                 <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
                   {t("verifyBackLogin")}

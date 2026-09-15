@@ -1,46 +1,42 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDb } from "@qr/db";
-import { loginWithOAuthGoogle } from "@qr/auth";
-import { getGoogleConfig, exchangeGoogleCode } from "@/lib/auth/google.ts";
-import { requestContext } from "@/lib/auth/deps.ts";
-import { setSessionCookie } from "@/lib/auth/cookie.ts";
-import { safeReturnTo } from "@/lib/auth/return-to";
-
+import { loginWithOAuthGoogle, linkGoogleAccount, GoogleAccountError } from "@qr/auth";
+import { getGoogleConfig, exchangeGoogleCode } from "@/lib/auth/google";
+import { getAuthSecret, requestContext } from "@/lib/auth/deps";
+import { acceptSession, requireSecondFactor } from "@/lib/auth/complete";
+import { decodeGoogleFlow, GOOGLE_FLOW_COOKIE, authAppUrl } from "@/lib/auth/google-flow";
+import { getCurrentUser } from "@/lib/auth-guard";
 export const runtime = "nodejs";
-
-const STATE_COOKIE = "qr_oauth_state";
-const NEXT_COOKIE = "qr_oauth_next";
-
 export async function GET(req: Request) {
-  const cfg = getGoogleConfig();
-  if (!cfg) return NextResponse.json({ error: "oauth_not_configured" }, { status: 501 });
-
-  const url = new URL(req.url);
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
-
-  // Verify state (CSRF).
   const jar = await cookies();
-  const expected = jar.get(STATE_COOKIE)?.value;
-  const next = safeReturnTo(jar.get(NEXT_COOKIE)?.value, "/settings");
-  jar.delete(STATE_COOKIE);
-  jar.delete(NEXT_COOKIE);
-  if (!code || !state || !expected || state !== expected) {
-    return NextResponse.json({ error: "invalid_state" }, { status: 400 });
+  const url = new URL(req.url);
+  const flow = decodeGoogleFlow(jar.get(GOOGLE_FLOW_COOKIE)?.value, url.searchParams.get("state"), getAuthSecret());
+  jar.delete(GOOGLE_FLOW_COOKIE);
+  const errorPage = flow?.link ? "/settings" : "/login";
+  const fail = (error: string) => NextResponse.redirect(authAppUrl(`${errorPage}?error=${error}&next=${encodeURIComponent(flow?.next ?? "/dashboard")}`));
+  if (!flow) return fail("invalid_state");
+  if (url.searchParams.has("error")) return fail("oauth_cancelled");
+  const cfg = getGoogleConfig();
+  if (!cfg) return fail("oauth_not_configured");
+  const code = url.searchParams.get("code");
+  if (!code || code.length > 4096) return fail("invalid_state");
+  try {
+    const google = await exchangeGoogleCode(cfg, code);
+    const profile = { providerUserId: google.sub, email: google.email, name: google.name };
+    if (flow.link) {
+      const user = await getCurrentUser();
+      if (!user || user.id !== flow.link.userId || user.sessionId !== flow.link.sessionId) return fail("link_session_expired");
+      await linkGoogleAccount(getDb(), user.id, user.sessionId, profile);
+      return NextResponse.redirect(authAppUrl("/settings?google=linked"));
+    }
+    const result = await loginWithOAuthGoogle(getDb(), profile, requestContext(req));
+    await acceptSession(result.session);
+    return NextResponse.redirect(authAppUrl(flow.next));
+  } catch (error) {
+    if (!flow.link && await requireSecondFactor(error, "oauth_google")) {
+      return NextResponse.redirect(authAppUrl(`/login?twoFactor=1&next=${encodeURIComponent(flow.next)}`));
+    }
+    return fail(error instanceof GoogleAccountError ? error.message : "oauth_failed");
   }
-
-  const profile = await exchangeGoogleCode(cfg, code);
-  if (!profile.email || profile.email_verified !== true) {
-    return NextResponse.json({ error: "email_unverified" }, { status: 400 });
-  }
-
-  const ctx = requestContext(req);
-  const r = await loginWithOAuthGoogle(
-    getDb(),
-    { providerUserId: profile.sub, email: profile.email, name: profile.name ?? null },
-    ctx,
-  );
-  await setSessionCookie(r.session.token, r.session.expiresAt);
-  return NextResponse.redirect(new URL(next, url.origin));
 }

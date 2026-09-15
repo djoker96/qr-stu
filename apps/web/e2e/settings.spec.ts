@@ -25,8 +25,8 @@ test.beforeAll(async () => {
   const db = drizzle(sql, { schema });
   try {
     await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
-    const [owner] = await db.insert(schema.users).values({ email: `settings-owner-${Date.now()}@e2e.test` }).returning();
-    const [editor] = await db.insert(schema.users).values({ email: `settings-editor-${Date.now()}@e2e.test` }).returning();
+    const [owner] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-owner-${Date.now()}@e2e.test` }).returning();
+    const [editor] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-editor-${Date.now()}@e2e.test` }).returning();
     const workspace = await createWorkspace(db, "Settings E2E", owner!.id);
     await db.insert(schema.workspaceMembers).values({ workspaceId: workspace.id, userId: editor!.id, role: "editor" });
     ownerId = owner!.id;

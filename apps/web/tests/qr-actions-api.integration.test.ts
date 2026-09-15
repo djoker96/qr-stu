@@ -41,7 +41,7 @@ beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE qr_destinations, qr_codes, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
 
-  const [user] = await db.insert(schema.users).values({ email: "qr-api@x.vn" }).returning();
+  const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "qr-api@x.vn" }).returning();
   const [workspace] = await db.insert(schema.workspaces).values({ name: "QR API", ownerId: user!.id }).returning();
   await db.insert(schema.workspaceMembers).values({
     workspaceId: workspace!.id,
@@ -106,7 +106,7 @@ d("QR item HTTP API", () => {
 
 d("QR redirect rules HTTP API", () => {
   test("không cho workspace A tạo rule trên QR của workspace B", async () => {
-    const [otherUser] = await db.insert(schema.users).values({ email: "other-qr-api@x.vn" }).returning();
+    const [otherUser] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "other-qr-api@x.vn" }).returning();
     const [otherWorkspace] = await db.insert(schema.workspaces).values({
       name: "Other QR API",
       ownerId: otherUser!.id,

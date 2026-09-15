@@ -57,7 +57,7 @@ beforeEach(async () => {
   await sql`TRUNCATE login_history, two_factor_secrets, user_sessions, users RESTART IDENTITY CASCADE`;
   const [u] = await db
     .insert(schema.users)
-    .values({ email: "u@x.vn", passwordHash: await hashPassword(PASS) })
+    .values({ emailVerifiedAt: new Date(), email: "u@x.vn", passwordHash: await hashPassword(PASS) })
     .returning();
   userId = u!.id;
 });
