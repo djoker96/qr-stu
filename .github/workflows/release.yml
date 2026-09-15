@@ -83,7 +83,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           IMAGE: ${{ needs.build.outputs.image }}
-        run: ssh "$VPS_USER@$VPS_HOST" "release '$IMAGE'"
+        run: ssh "$VPS_USER@$VPS_HOST" "release $IMAGE"
 
   deploy-redirect:
     needs: [build, deploy-vps]
