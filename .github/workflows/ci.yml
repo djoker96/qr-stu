@@ -57,7 +57,7 @@ jobs:
       - run: bun run db:migrate
       - run: bun run lint
       - run: bun run typecheck
-      - run: bun test --isolate --max-concurrency=1 --reporter=dots --path-ignore-patterns='apps/web/e2e/**'
+      - run: bun run test
       - run: bun run build
       - run: bun audit
 
