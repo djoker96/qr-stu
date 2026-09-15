@@ -14,7 +14,12 @@ env_file="$deploy_dir/.env"
 cd "$deploy_dir"
 export QR_STU_IMAGE="$image"
 export QR_STU_ENV_FILE=.env
-"$deploy_dir/backup.sh" >/dev/null
+postgres_container=$(docker compose --env-file "$env_file" -f "$compose_file" ps -q postgres)
+if [ -n "$postgres_container" ] && [ "$(docker inspect -f '{{.State.Running}}' "$postgres_container")" = true ]; then
+  "$deploy_dir/backup.sh" >/dev/null
+else
+  echo "No running QR-Stu PostgreSQL container; skipping pre-release backup" >&2
+fi
 docker compose --env-file "$env_file" -f "$compose_file" pull
 docker compose --env-file "$env_file" -f "$compose_file" run --rm web bun run db:migrate
 docker compose --env-file "$env_file" -f "$compose_file" up -d --remove-orphans

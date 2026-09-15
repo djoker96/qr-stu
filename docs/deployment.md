@@ -52,7 +52,7 @@ This runs at 01:15 Asia/Ho_Chi_Minh on a UTC host. Configure `BACKUP_REMOTE` as 
 
 ## 4. First release
 
-Run CI and fix every failed gate. Trigger **Release production** with the full reviewed commit SHA. The workflow builds and publishes an immutable GHCR image, then the VPS script performs backup, pulls the image, migrates, restarts the stack and checks `/api/health`. Finally it updates the Worker secret and deploys the redirect Worker.
+Run CI and fix every failed gate. Trigger **Release production** with the full reviewed commit SHA. The workflow builds and publishes an immutable GHCR image, then the VPS script backs up an existing running database (the first deployment has nothing to back up), pulls the image, migrates, restarts the stack and checks `/api/health`. Finally it updates the Worker secret and deploys the redirect Worker.
 
 For the first Worker deployment, verify the `INTERNAL_SECRET` exists after the workflow and that its value equals the VPS value. Verify `qr.qr-stu.com` has no pre-existing CNAME before attaching it as a Worker Custom Domain.
 

@@ -15,13 +15,17 @@ output="$backup_dir/qrstu-$timestamp.dump.enc"
 
 mkdir -p "$backup_dir"
 umask 077
-docker compose -f "$compose_file" exec -T postgres \
-  pg_dump -U qr_app -d qr_saas -Fc \
-  | openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
-  > "$output"
+dump_file=$(mktemp "$backup_dir/qrstu.XXXXXX.dump")
+encrypted_file="$output.tmp"
+trap 'rm -f "$dump_file" "$encrypted_file"' EXIT HUP INT TERM
 
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in "$output" \
-  | docker compose -f "$compose_file" exec -T postgres pg_restore --list >/dev/null
+docker compose -f "$compose_file" exec -T postgres pg_dump -U qr_app -d qr_saas -Fc > "$dump_file"
+openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
+  -in "$dump_file" -out "$encrypted_file"
+mv "$encrypted_file" "$output"
+openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
+  -in "$output" -out "$dump_file"
+docker compose -f "$compose_file" exec -T postgres pg_restore --list < "$dump_file" >/dev/null
 
 find "$backup_dir" -type f -name 'qrstu-*.dump.enc' -mtime +14 -delete
 if [ -n "${BACKUP_REMOTE:-}" ]; then
