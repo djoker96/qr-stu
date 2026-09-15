@@ -14,7 +14,7 @@ env_file="$deploy_dir/.env"
 cd "$deploy_dir"
 export QR_STU_IMAGE="$image"
 export QR_STU_ENV_FILE=.env
-postgres_container=$(docker compose --env-file "$env_file" -f "$compose_file" ps -q postgres)
+postgres_container=$(docker compose --env-file "$env_file" -f "$compose_file" ps -q postgres 2>/dev/null || true)
 if [ -n "$postgres_container" ] && [ "$(docker inspect -f '{{.State.Running}}' "$postgres_container")" = true ]; then
   "$deploy_dir/backup.sh" >/dev/null
 else
