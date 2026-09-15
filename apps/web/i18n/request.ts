@@ -28,7 +28,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const explicit = localeFromLanguageTag(requestHeaders.get("x-locale"));
   const surface = requestHeaders.get("x-surface");
 
-  let locale: Locale | null = requested ?? explicit;
+  let locale: Locale | null = explicit ?? requested;
   if (!locale && surface === "app") {
     locale = resolveAppLocale(
       (await getCurrentUser())?.locale,

@@ -66,7 +66,17 @@ describe("mutation origin guard", () => {
     const response = proxy(new NextRequest("https://app.example/fr/privacy"));
 
     expect(response.headers.get("x-middleware-rewrite")).toContain("https://app.example/privacy");
+    expect(response.headers.get("x-middleware-request-x-locale")).toBe("fr");
     expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=fr");
+  });
+
+  test("does not redirect the internal pass of a localized rewrite", () => {
+    const response = proxy(new NextRequest("https://app.example/privacy", {
+      headers: { cookie: "NEXT_LOCALE=vi", "x-locale": "fr" },
+    }));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-x-locale")).toBe("fr");
   });
 
   test("redirects /vi to the unprefixed canonical route", () => {

@@ -111,9 +111,10 @@ export function proxy(request: NextRequest) {
 
   const localeAwareUnprefixed = isPublicPath(pathname) || isPublicQrPath(pathname);
   if (localeAwareUnprefixed) {
-    const locale = localeFromRequest(request);
+    const rewrittenLocale = request.headers.get("x-locale");
+    const locale = isLocale(rewrittenLocale) ? rewrittenLocale : localeFromRequest(request);
     requestHeaders.set("x-locale", locale);
-    if (isPublicPath(pathname) && locale !== DEFAULT_LOCALE) {
+    if (isPublicPath(pathname) && locale !== DEFAULT_LOCALE && !isLocale(rewrittenLocale)) {
       const url = request.nextUrl.clone();
       url.pathname = localizedPath(locale, pathname);
       const response = NextResponse.redirect(url, 307);
