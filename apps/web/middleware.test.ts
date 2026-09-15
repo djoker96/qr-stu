@@ -50,6 +50,18 @@ describe("mutation origin guard", () => {
     expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=en");
   });
 
+  test("allows locale cookies on an HTTP test origin", () => {
+    const previous = process.env.PUBLIC_APP_URL;
+    process.env.PUBLIC_APP_URL = "http://127.0.0.1:4000";
+    try {
+      const response = proxy(new NextRequest("http://127.0.0.1:4000/"));
+      expect(response.headers.get("set-cookie")).not.toContain("Secure");
+    } finally {
+      if (previous === undefined) delete process.env.PUBLIC_APP_URL;
+      else process.env.PUBLIC_APP_URL = previous;
+    }
+  });
+
   test("rewrites a prefixed public route and keeps the locale header", () => {
     const response = proxy(new NextRequest("https://app.example/fr/privacy"));
 

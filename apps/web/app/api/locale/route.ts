@@ -31,7 +31,8 @@ export async function POST(request: Request) {
     maxAge: LOCALE_COOKIE_MAX_AGE,
     path: "/",
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: (process.env.PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL)?.startsWith("https://")
+      ?? process.env.NODE_ENV === "production",
   });
   return response;
 }
