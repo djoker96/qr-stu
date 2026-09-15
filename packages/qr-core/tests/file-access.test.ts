@@ -56,14 +56,9 @@ describe("file access token", () => {
   });
 
   test("rejects expired token", () => {
-    // Create a token that's already expired
-    const token = createFileAccessToken("file-old", TEST_SECRET);
-    // Wait a tiny bit... actually we need a token with past expiry
-    // Since TOKEN_TTL_MS is 5 min, all freshly created tokens are valid.
-    // We'll verify non-expiry instead
-    const payload = verifyFileAccessToken(token, TEST_SECRET);
-    expect(payload).not.toBeNull();
-    expect(payload!.exp).toBeGreaterThan(Date.now());
+    const issuedAt = Date.now() - 6 * 60 * 1000;
+    const token = createFileAccessToken("file-old", TEST_SECRET, issuedAt);
+    expect(verifyFileAccessToken(token, TEST_SECRET)).toBeNull();
   });
 });
 

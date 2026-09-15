@@ -17,6 +17,8 @@ import { isNavItemActive, navGroups } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle.tsx";
 import TopbarSearch from "./TopbarSearch.tsx";
+import LanguageSwitcher from "./LanguageSwitcher";
+import { useOptionalTranslations } from "@/lib/intl-client";
 
 export default function AppTopbar({
   userInitial,
@@ -29,6 +31,7 @@ export default function AppTopbar({
   defaultWorkspaceId?: string;
   isAdmin?: boolean;
 }) {
+  const t = useOptionalTranslations("App");
   const router = useRouter();
   const path = usePathname();
   const wsId = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
@@ -51,15 +54,15 @@ export default function AppTopbar({
             size: "icon",
             className: "cursor-pointer outline-none md:hidden",
           })}
-          aria-label="Mở menu điều hướng"
+          aria-label={t("openMenu")}
         >
           <Menu />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={8} className="w-56">
+        <DropdownMenuContent align="start" sideOffset={8}>
           {groups.map((g, gi) => (
             <div key={g.title}>
               {gi > 0 && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>{g.title}</DropdownMenuLabel>
+              <DropdownMenuLabel>{t(g.titleKey)}</DropdownMenuLabel>
               {g.items.map((it) => (
                 <DropdownMenuItem
                   key={it.label}
@@ -68,7 +71,7 @@ export default function AppTopbar({
                   className={cn(isNavItemActive(path, it) && "font-semibold text-foreground")}
                 >
                   <it.icon className={cn("size-4", isNavItemActive(path, it) && "text-primary")} />
-                  {it.label}
+                  {t(it.labelKey)}
                 </DropdownMenuItem>
               ))}
             </div>
@@ -78,11 +81,18 @@ export default function AppTopbar({
 
       <TopbarSearch workspaceId={searchWsId} />
       <div className="ml-auto flex items-center gap-2.5">
-        <Link href={createHref} className={buttonVariants()}>
+        <Link
+          href={createHref}
+          className={cn(buttonVariants(), "max-[420px]:px-2")}
+          aria-label={t("createQr")}
+        >
           <Plus />
-          <span>Tạo QR</span>
+          <span className="max-[420px]:hidden">{t("createQr")}</span>
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-2.5 md:hidden">
+          <ThemeToggle />
+          <LanguageSwitcher compact />
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger
             className={buttonVariants({
@@ -90,17 +100,17 @@ export default function AppTopbar({
               size: "icon",
               className: "relative cursor-pointer outline-none",
             })}
-            aria-label="Thông báo"
+            aria-label={t("notifications")}
           >
             <Bell />
             <span className="absolute right-2 top-2 size-[7px] rounded-full border-[1.5px] border-card bg-destructive" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={8} className="w-72">
-            <div className="px-2 py-1.5 text-[13px] font-medium text-muted-foreground">Thông báo</div>
+            <div className="px-2 py-1.5 text-[13px] font-medium text-muted-foreground">{t("notifications")}</div>
             <DropdownMenuSeparator />
             <div className="flex flex-col items-center gap-2 py-8 text-center text-[13px] text-muted-foreground">
               <Bell className="size-5 opacity-40" />
-              <span>Chưa có thông báo</span>
+              <span>{t("noNotifications")}</span>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -113,12 +123,12 @@ export default function AppTopbar({
           <DropdownMenuContent align="end" sideOffset={8}>
             <DropdownMenuItem onClick={() => router.push(wsId ? `/workspaces/${wsId}/settings` : "/settings")}>
               <Settings className="size-4" />
-              Cài đặt tài khoản
+              {t("accountSettings")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
               <LogOut className="size-4" />
-              Đăng xuất
+              {t("signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

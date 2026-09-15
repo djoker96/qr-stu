@@ -3,6 +3,19 @@ import { NextRequest } from "next/server";
 import { proxy } from "./proxy.ts";
 
 describe("mutation origin guard", () => {
+  test("gắn cùng CSP nonce cho response và request headers", () => {
+    const response = proxy(new NextRequest("https://app.example/"));
+    const policy = response.headers.get("content-security-policy");
+    const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+    const requestNonce = response.headers.get("x-middleware-request-x-nonce");
+
+    expect(nonce).toBeTruthy();
+    if (!nonce) throw new Error("CSP nonce missing");
+    expect(requestNonce).toBe(nonce);
+    expect(policy).toContain(`script-src 'self' 'nonce-${nonce}'`);
+    expect(policy).not.toContain("script-src 'self' 'unsafe-inline'");
+  });
+
   test("chặn POST cross-site vào API dùng cookie", () => {
     const response = proxy(new NextRequest("https://app.example/api/checkout", {
       method: "POST",
@@ -13,5 +26,41 @@ describe("mutation origin guard", () => {
     }));
 
     expect(response.status).toBe(403);
+  });
+
+  test("cho phép webhook gateway cross-site để adapter kiểm tra chữ ký", () => {
+    const response = proxy(new NextRequest("https://app.example/api/webhooks/paddle", {
+      method: "POST",
+      headers: {
+        origin: "https://paddle.com",
+        "sec-fetch-site": "cross-site",
+      },
+    }));
+
+    expect(response.status).not.toBe(403);
+  });
+
+  test("redirects an English public route to the locale prefix", () => {
+    const response = proxy(new NextRequest("https://app.example/login", {
+      headers: { "accept-language": "en-US,en;q=0.9" },
+    }));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://app.example/en/login");
+    expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=en");
+  });
+
+  test("rewrites a prefixed public route and keeps the locale header", () => {
+    const response = proxy(new NextRequest("https://app.example/fr/privacy"));
+
+    expect(response.headers.get("x-middleware-rewrite")).toContain("https://app.example/privacy");
+    expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=fr");
+  });
+
+  test("redirects /vi to the unprefixed canonical route", () => {
+    const response = proxy(new NextRequest("https://app.example/vi?from=menu"));
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("https://app.example/?from=menu");
   });
 });

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function VerifyPage() {
+  const t = useTranslations("Auth");
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
   const [next, setNext] = useState("/dashboard");
 
@@ -29,40 +32,41 @@ export default function VerifyPage() {
     <main id="content" className="grid min-h-dvh place-items-center bg-muted/30 p-6">
       <Card className="w-full max-w-sm">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto" priority />
           {status === "loading" && (
             <>
               <Loader2 className="size-7 animate-spin text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Đang xác minh…</p>
+              <p className="text-sm text-muted-foreground">{t("verifyPending")}</p>
             </>
           )}
           {status === "verified" && (
             <>
               <CheckCircle2 className="size-9 text-success" />
-              <CardTitle className="text-xl">Email đã xác minh</CardTitle>
+              <CardTitle className="text-xl">{t("verifySuccess")}</CardTitle>
               <p className="measure text-sm text-muted-foreground">
-                Tài khoản đã sẵn sàng. Đăng nhập để tạo mã QR đầu tiên.
+                {t("verifyDescription")}
               </p>
               <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
-                Đăng nhập
+                {t("login")}
               </Link>
             </>
           )}
           {status === "error" && (
             <>
               <XCircle className="size-9 text-destructive" />
-              <CardTitle className="text-xl">Liên kết không hợp lệ</CardTitle>
+              <CardTitle className="text-xl">{t("verifyInvalid")}</CardTitle>
               <p className="measure text-sm text-muted-foreground">
-                Liên kết xác minh sai hoặc đã quá 24 giờ. Đăng nhập để chúng tôi gửi lại liên kết mới.
+                {t("verifyErrorDescription")}
               </p>
               <div className="mt-1 flex items-center gap-4">
                 <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
-                  Về đăng nhập
+                  {t("verifyBackLogin")}
                 </Link>
                 <Link
                   href="/"
                   className="text-[13px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
-                  Trang chủ
+                  {t("home")}
                 </Link>
               </div>
             </>

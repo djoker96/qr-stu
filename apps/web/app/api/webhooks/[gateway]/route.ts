@@ -5,6 +5,7 @@ import {
   isGatewayName,
   ingestWebhook,
   InvalidSignatureError,
+  GatewayNotConfiguredError,
 } from "@qr/billing-core";
 
 export const runtime = "nodejs";
@@ -28,13 +29,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ gateway: strin
   }
 
   try {
-    const event = getGateway(gateway).verifyWebhook({ headers, body });
+    const event = getGateway(gateway).verifyWebhook({ headers, body, rawBody: bodyText });
     const result = await ingestWebhook(getDb(), event);
     // Idempotent: duplicate vẫn trả 200 (cổng không retry vô hạn).
     return NextResponse.json(result, { status: 200 });
   } catch (e) {
     if (e instanceof InvalidSignatureError) {
       return NextResponse.json({ error: "invalid_signature" }, { status: 400 });
+    }
+    if (e instanceof GatewayNotConfiguredError) {
+      return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
     }
     throw e;
   }

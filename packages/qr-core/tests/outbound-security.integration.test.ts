@@ -5,7 +5,7 @@ import { schema } from "@qr/db";
 import { createConnection, testConnection } from "../src/integration.ts";
 import { createWebhookEndpoint, testWebhookEndpoint } from "../src/webhook.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 const originalFetch = globalThis.fetch;

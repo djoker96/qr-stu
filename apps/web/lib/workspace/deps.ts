@@ -21,6 +21,7 @@ export function workspaceErrorStatus(e: unknown): { status: number; error: strin
     case "SeatLimitError":
     case "LastOwnerError":
     case "WorkspaceHasActiveSubError":
+    case "WorkspaceNameError":
       return { status: 400, error: e.name };
     default:
       return null;

@@ -42,9 +42,8 @@ export interface FileAccessPayload {
  * Create a short-lived access token for a file.
  * Format: base64url(payload) . base64url(signature)
  */
-export function createFileAccessToken(fileId: string, secret: string = defaultSecret()): string {
+export function createFileAccessToken(fileId: string, secret: string = defaultSecret(), now = Date.now()): string {
   const key = secret;
-  const now = Date.now();
   const payload: FileAccessPayload = {
     fileId,
     iat: now,
@@ -64,7 +63,7 @@ export function createFileAccessToken(fileId: string, secret: string = defaultSe
 /**
  * Validate an access token and return the payload if valid, or null.
  */
-export function verifyFileAccessToken(token: string, secret: string = defaultSecret()): FileAccessPayload | null {
+export function verifyFileAccessToken(token: string, secret: string = defaultSecret(), now = Date.now()): FileAccessPayload | null {
   const key = secret;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -93,11 +92,17 @@ export function verifyFileAccessToken(token: string, secret: string = defaultSec
   try {
     // Convert base64url back to standard base64 for decoding
     const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - encodedPayload.length % 4) % 4);
-    const payload: FileAccessPayload = JSON.parse(
+    const payload = JSON.parse(
       Buffer.from(base64, "base64").toString("utf8"),
-    );
-    if (Date.now() > payload.exp) return null;
-    return payload;
+    ) as Record<string, unknown>;
+    if (
+      typeof payload.fileId !== "string" || !payload.fileId ||
+      typeof payload.iat !== "number" || !Number.isFinite(payload.iat) ||
+      typeof payload.exp !== "number" || !Number.isFinite(payload.exp) ||
+      payload.exp < payload.iat || payload.exp - payload.iat !== TOKEN_TTL_MS ||
+      payload.iat > now || now > payload.exp
+    ) return null;
+    return payload as unknown as FileAccessPayload;
   } catch {
     return null;
   }

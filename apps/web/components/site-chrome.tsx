@@ -1,40 +1,46 @@
 import Link from "next/link";
-import { QrCode } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import ThemeToggle from "@/components/ThemeToggle";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { getLocale, getTranslations } from "next-intl/server";
+import { localizedPath, type Locale } from "@/i18n/config.ts";
 
 // Chrome dùng chung cho trang giới thiệu và các trang pháp lý.
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const locale = (await getLocale()) as Locale;
+  const t = await getTranslations("Common");
   return (
     <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <QrCode className="size-4.5" />
-          </span>
-          <b className="text-[15px] font-semibold tracking-tight">QRStudio</b>
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-8 sm:px-6">
+        <Link href={localizedPath(locale, "/")} className="flex shrink-0 items-center gap-2.5">
+          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-5 w-auto dark:hidden" priority />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-5 w-auto hidden dark:block" priority />
         </Link>
-        <nav aria-label="Điều hướng chính" className="flex items-center gap-6 text-sm max-md:hidden">
-          <Link href="/#tinh-nang" className="text-muted-foreground transition-colors hover:text-foreground">
-            Tính năng
+        <nav aria-label={t("mainNavigation")} className="flex items-center gap-6 text-sm max-lg:hidden">
+          <Link href={`${localizedPath(locale, "/")}#tinh-nang`} className="text-muted-foreground transition-colors hover:text-foreground">
+            {t("features")}
           </Link>
-          <Link href="/#bang-gia" className="text-muted-foreground transition-colors hover:text-foreground">
-            Bảng giá
+          <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="text-muted-foreground transition-colors hover:text-foreground">
+            {t("pricing")}
           </Link>
-          <Link href="/#cau-hoi" className="text-muted-foreground transition-colors hover:text-foreground">
-            Câu hỏi
+          <Link href={`${localizedPath(locale, "/")}#cau-hoi`} className="text-muted-foreground transition-colors hover:text-foreground">
+            {t("faq")}
           </Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <LanguageSwitcher compact />
+          <ThemeToggle />
           <Link
-            href="/login"
+            href={localizedPath(locale, "/login")}
             className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "max-sm:hidden")}
           >
-            Đăng nhập
+            {t("signIn")}
           </Link>
-          <Link href="/register" className={cn(buttonVariants({ size: "lg" }))}>
-            Tạo tài khoản
+          <Link href={localizedPath(locale, "/register")} className={cn(buttonVariants({ size: "lg" }), "max-sm:px-2 max-sm:text-xs")}>
+            {t("createAccount")}
           </Link>
         </div>
       </div>
@@ -42,35 +48,35 @@ export function SiteHeader() {
   );
 }
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const locale = (await getLocale()) as Locale;
+  const t = await getTranslations("Common");
   return (
     <footer className="border-t bg-muted/40">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-4 px-6 py-10 text-[13px]">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
-            <QrCode className="size-4" />
-          </span>
-          <span className="font-medium">QRStudio</span>
+          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto dark:hidden" />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto hidden dark:block" />
         </div>
-        <nav aria-label="Liên kết chân trang" className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">
-          <Link href="/#tinh-nang" className="transition-colors hover:text-foreground">
-            Tính năng
+        <nav aria-label={t("footerNavigation")} className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">
+          <Link href={`${localizedPath(locale, "/")}#tinh-nang`} className="transition-colors hover:text-foreground">
+            {t("features")}
           </Link>
-          <Link href="/#bang-gia" className="transition-colors hover:text-foreground">
-            Bảng giá
+          <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="transition-colors hover:text-foreground">
+            {t("pricing")}
           </Link>
-          <Link href="/login" className="transition-colors hover:text-foreground">
-            Đăng nhập
+          <Link href={localizedPath(locale, "/login")} className="transition-colors hover:text-foreground">
+            {t("signIn")}
           </Link>
-          <Link href="/privacy" className="transition-colors hover:text-foreground">
-            Chính sách bảo mật
+          <Link href={localizedPath(locale, "/privacy")} className="transition-colors hover:text-foreground">
+            {t("privacy")}
           </Link>
-          <Link href="/terms" className="transition-colors hover:text-foreground">
-            Điều khoản dịch vụ
+          <Link href={localizedPath(locale, "/terms")} className="transition-colors hover:text-foreground">
+            {t("terms")}
           </Link>
         </nav>
         <p className="ml-auto text-muted-foreground max-md:ml-0">
-          © {new Date().getFullYear()} QRStudio
+          © {new Date().getFullYear()} QR-Stu
         </p>
       </div>
     </footer>

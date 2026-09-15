@@ -5,7 +5,7 @@ import {
   InvalidTransitionError,
   GRACE_PERIOD_DAYS,
 } from "../src/subscription/state-machine.ts";
-import { getLimits, priceFor } from "../src/plans.ts";
+import { getLimits, isTier, priceFor, yearlyDiscountPercent } from "../src/plans.ts";
 
 describe("subscription state machine", () => {
   test("allows valid transition active -> past_due", () => {
@@ -39,7 +39,14 @@ describe("plans", () => {
   });
 
   test("yearly price = 12 × giá tháng khi trả năm", () => {
-    expect(priceFor("pro", "yearly")).toBe(159_000 * 12);
-    expect(priceFor("business", "yearly")).toBe(239_000 * 12);
+    expect(priceFor("pro", "yearly")).toBe(99_000 * 12);
+    expect(priceFor("premium", "yearly")).toBe(159_000 * 12);
+  });
+
+  test("Premium thay thế hoàn toàn mã Business", () => {
+    expect(isTier("premium")).toBe(true);
+    expect(isTier("business")).toBe(false);
+    expect(yearlyDiscountPercent("pro")).toBe(34);
+    expect(yearlyDiscountPercent("premium")).toBe(31);
   });
 });

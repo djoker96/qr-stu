@@ -16,7 +16,7 @@ import { getLimits } from "../src/plans.ts";
 
 const free = getLimits("free");
 const pro = getLimits("pro");
-const business = getLimits("business");
+const premium = getLimits("premium");
 const ent = getLimits("enterprise");
 
 describe("quota enforce", () => {
@@ -28,37 +28,37 @@ describe("quota enforce", () => {
     expect(canCreateQr(3, free)).toBe(false);
   });
 
-  test("tổng QR: Pro 50, Business ∞, Enterprise ∞", () => {
+  test("tổng QR: Pro 50, Premium ∞, Enterprise ∞", () => {
     expect(canCreateQr(49, pro)).toBe(true);
     expect(canCreateQr(50, pro)).toBe(false);
-    expect(canCreateQr(100_000, business)).toBe(true);
+    expect(canCreateQr(100_000, premium)).toBe(true);
     expect(canCreateQr(100_000, ent)).toBe(true);
   });
 
-  test("workspace: Free 1, Pro 5, Business 10, Enterprise tuỳ chỉnh", () => {
+  test("workspace: Free 1, Pro 5, Premium 10, Enterprise tuỳ chỉnh", () => {
     expect(canCreateWorkspace(0, free)).toBe(true);
     expect(canCreateWorkspace(1, free)).toBe(false);
     expect(canCreateWorkspace(4, pro)).toBe(true);
     expect(canCreateWorkspace(5, pro)).toBe(false);
-    expect(canCreateWorkspace(9, business)).toBe(true);
-    expect(canCreateWorkspace(10, business)).toBe(false);
+    expect(canCreateWorkspace(9, premium)).toBe(true);
+    expect(canCreateWorkspace(10, premium)).toBe(false);
     expect(canCreateWorkspace(999, ent)).toBe(true);
   });
 
-  test("chiến dịch: Free 1, Pro 5, Business 20", () => {
+  test("chiến dịch: Free 1, Pro 5, Premium 20", () => {
     expect(canCreateCampaign(0, free)).toBe(true);
     expect(canCreateCampaign(1, free)).toBe(false);
     expect(canCreateCampaign(5, pro)).toBe(false);
-    expect(canCreateCampaign(19, business)).toBe(true);
-    expect(canCreateCampaign(20, business)).toBe(false);
+    expect(canCreateCampaign(19, premium)).toBe(true);
+    expect(canCreateCampaign(20, premium)).toBe(false);
   });
 
-  test("thành viên: Free 1, Pro 5, Business 20", () => {
+  test("thành viên: Free 1, Pro 5, Premium 20", () => {
     expect(canInviteMember(1, free)).toBe(false);
     expect(canInviteMember(4, pro)).toBe(true);
     expect(canInviteMember(5, pro)).toBe(false);
-    expect(canInviteMember(19, business)).toBe(true);
-    expect(canInviteMember(20, business)).toBe(false);
+    expect(canInviteMember(19, premium)).toBe(true);
+    expect(canInviteMember(20, premium)).toBe(false);
     expect(canInviteMember(500, ent)).toBe(true);
   });
 
@@ -69,8 +69,8 @@ describe("quota enforce", () => {
     expect(shouldCountScan({ scanCount: 100_000 }, pro)).toBe(false);
   });
 
-  test("business + enterprise scan unlimited luôn tính", () => {
-    expect(shouldCountScan({ scanCount: 10_000_000 }, business)).toBe(true);
+  test("premium + enterprise scan unlimited luôn tính", () => {
+    expect(shouldCountScan({ scanCount: 10_000_000 }, premium)).toBe(true);
     expect(shouldCountScan({ scanCount: 10_000_000 }, ent)).toBe(true);
   });
 
@@ -90,7 +90,7 @@ describe("loại QR theo gói", () => {
   });
 
   test("Pro trở lên mở tất cả loại", () => {
-    for (const limits of [pro, business, ent]) {
+    for (const limits of [pro, premium, ent]) {
       for (const t of ["url", "vcard", "wifi", "social"]) {
         expect(allowsContentType(t, limits)).toBe(true);
       }
@@ -108,7 +108,7 @@ describe("xuất file theo gói", () => {
   });
 
   test("Pro trở lên: mọi định dạng, mọi size", () => {
-    for (const limits of [pro, business, ent]) {
+    for (const limits of [pro, premium, ent]) {
       expect(allowsExport("eps", 4096, limits)).toBe(true);
       expect(allowsExport("svg", 2048, limits)).toBe(true);
     }
@@ -126,7 +126,7 @@ describe("khoảng ngày thống kê", () => {
   });
 
   test("Pro trở lên: mọi khoảng, clamp giữ nguyên", () => {
-    for (const limits of [pro, business, ent]) {
+    for (const limits of [pro, premium, ent]) {
       for (const p of ["1", "7", "30", "all", "custom"] as const) {
         expect(allowsPeriod(p, limits)).toBe(true);
       }
@@ -140,7 +140,7 @@ describe("feature flag theo gói", () => {
     for (const f of ["bulk_create", "analytics_advanced", "report_export"] as const) {
       expect(hasFeature(free, f)).toBe(false);
       expect(hasFeature(pro, f)).toBe(true);
-      expect(hasFeature(business, f)).toBe(true);
+      expect(hasFeature(premium, f)).toBe(true);
       expect(hasFeature(ent, f)).toBe(true);
     }
   });
@@ -149,7 +149,7 @@ describe("feature flag theo gói", () => {
     for (const f of ["custom_domain", "white_label", "integrations"] as const) {
       expect(hasFeature(free, f)).toBe(false);
       expect(hasFeature(pro, f)).toBe(false);
-      expect(hasFeature(business, f)).toBe(false);
+      expect(hasFeature(premium, f)).toBe(false);
       expect(hasFeature(ent, f)).toBe(true);
     }
   });

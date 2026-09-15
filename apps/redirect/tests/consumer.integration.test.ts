@@ -5,10 +5,12 @@ import postgres from "postgres";
 import { schema } from "@qr/db";
 import { processScanEvents } from "../src/scan-consumer.ts";
 import type { ScanEvent } from "../src/index.ts";
+import { processScanEnvelopes } from "@qr/qr-core";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
+const IS_DEDICATED_TEST_DB = /qr_saas_test(?:\?|$)/.test(url);
 
 async function reachable() {
   try {
@@ -18,7 +20,7 @@ async function reachable() {
     return false;
   }
 }
-const HAS_DB = await reachable();
+const HAS_DB = IS_DEDICATED_TEST_DB && await reachable();
 const d = HAS_DB ? describe : describe.skip;
 
 let wsId: string;
@@ -74,6 +76,16 @@ d("scan consumer (Task 6, real Postgres)", () => {
     const bots = await db.select().from(schema.qrScanEvents).where(and(eq(schema.qrScanEvents.qrId, qrId), eq(schema.qrScanEvents.isBot, true)));
     expect(bots.length).toBe(1);
     expect(await scanCount()).toBe(before); // không đổi
+  });
+
+  test("retry cùng message id chỉ lưu và tính quota một lần", async () => {
+    const before = await scanCount();
+    const envelope = { messageId: `dedupe-${Date.now()}`, event: ev({ ts: "2026-06-15T10:00:00.000Z" }) };
+    await processScanEnvelopes(db, [envelope]);
+    await processScanEnvelopes(db, [envelope]);
+    const rows = await db.select().from(schema.qrScanEvents).where(eq(schema.qrScanEvents.messageId, envelope.messageId));
+    expect(rows).toHaveLength(1);
+    expect(await scanCount()).toBe(before + 1);
   });
 
   test("vượt quota free (1000) -> không tăng counter nữa", async () => {

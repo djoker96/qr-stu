@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
@@ -11,6 +12,8 @@ export interface CurrentUser {
   emailVerifiedAt: Date | null;
   twoFactorEnabled: boolean;
   isAdmin: boolean;
+  locale: string | null;
+  timezone: string | null;
   sessionId: string;
 }
 
@@ -31,6 +34,8 @@ export async function resolveUserFromToken(
       emailVerifiedAt: schema.users.emailVerifiedAt,
       twoFactorEnabled: schema.users.twoFactorEnabled,
       isAdmin: schema.users.isAdmin,
+      locale: schema.users.locale,
+      timezone: schema.users.timezone,
       status: schema.users.status,
     })
     .from(schema.users)
@@ -44,9 +49,9 @@ export async function resolveUserFromToken(
 }
 
 // Đọc session cookie → validate → trả user (hoặc null). Dùng trong server component / route.
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return resolveUserFromToken(getDb(), await readSessionCookie());
-}
+});
 
 // Bắt buộc đăng nhập — chưa login thì redirect /login.
 export async function requireUser(redirectTo = "/login"): Promise<CurrentUser> {

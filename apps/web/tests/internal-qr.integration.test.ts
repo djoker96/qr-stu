@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { schema } from "@qr/db";
 
 process.env.INTERNAL_SECRET = "testsecret";
-process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
 
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 const db = drizzle(sql, { schema });

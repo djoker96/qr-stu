@@ -7,17 +7,18 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PLANS } from "@/lib/plan-copy";
 
 type WorkspaceRow = {
   id: string; name: string; ownerEmail: string;
-  planTier: "free" | "pro" | "business" | "enterprise" | null;
+  planTier: "free" | "pro" | "premium" | "enterprise" | null;
   memberCount: number; createdAt: Date;
 };
 
 const TIER_CLS: Record<string, string> = {
   free: "border-muted bg-muted/50 text-muted-foreground",
   pro: "border-primary/40 bg-primary/10 text-primary",
-  business: "border-primary/60 bg-primary/15 text-primary",
+  premium: "border-primary/60 bg-primary/15 text-primary",
   enterprise: "border-primary bg-primary/20 text-primary font-semibold",
 };
 
@@ -106,7 +107,7 @@ export default function AdminWorkspacesClient({
                   <TableCell className="text-[12.5px] text-muted-foreground">{ws.ownerEmail}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn("text-[11.5px]", TIER_CLS[ws.planTier ?? "free"])}>
-                      {ws.planTier ?? "free"}
+                      {PLANS[ws.planTier ?? "free"].name}
                     </Badge>
                   </TableCell>
                   <TableCell className="mono text-[12.5px]">{ws.memberCount}</TableCell>

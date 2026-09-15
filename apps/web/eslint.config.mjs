@@ -13,7 +13,7 @@ const eslintConfig = [
       "react-hooks/static-components": "off",
     },
   },
-  { ignores: [".next/**", "node_modules/**"] },
+  { ignores: [".next/**", "node_modules/**", ".ua/**", ".playwright-mcp/**"] },
 ];
 
 export default eslintConfig;

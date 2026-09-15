@@ -1,17 +1,20 @@
 // PaymentGateway abstraction — billing core phụ thuộc interface, KHÔNG gateway cụ thể.
 // Thêm gateway mới (vd Stripe) = thêm adapter, không sửa core.
-import type { Tier, BillingCycle } from "../plans.ts";
+import type { Currency, Tier, BillingCycle } from "../plans.ts";
 
-export type GatewayName = "vnpay" | "momo" | "zalopay";
+export type GatewayName = "vnpay" | "momo" | "zalopay" | "sepay" | "paddle";
 
 export interface CheckoutInput {
   workspaceId: string;
   amount: number; // integer minor unit (đồng)
+  currency?: Currency;
   orderId: string;
   payContent: string;
   returnUrl?: string;       // MoMo/ZaloPay redirect URL sau user xác nhận
   planTier?: Tier;
   billingCycle?: BillingCycle;
+  customerEmail?: string;
+  billingCountry?: string;
 }
 
 export interface CheckoutSession {
@@ -21,11 +24,19 @@ export interface CheckoutSession {
   gatewayOrderId: string;   // orderId từ gateway (khác our sessionId)
   expiresAt: Date;
   raw: Record<string, unknown>;
+  checkoutType?: "qr" | "redirect" | "form_post" | "paddle";
+  formAction?: string;
+  formFields?: Record<string, string>;
+  providerTransactionId?: string;
+  providerCustomerId?: string;
+  providerSubscriptionId?: string;
 }
 
 export interface RawWebhook {
   headers: Record<string, string>;
   body: unknown;
+  /** Exact request bytes/text, required by providers signing the raw payload. */
+  rawBody?: string;
 }
 
 export interface WebhookEvent {
@@ -33,12 +44,27 @@ export interface WebhookEvent {
   eventId: string; // dùng cho idempotency unique (gateway, eventId)
   orderId: string;
   amount: number;
+  currency?: Currency;
   success: boolean;
   raw: Record<string, unknown>;
+  eventType?: string;
+  occurredAt?: Date;
+  providerTransactionId?: string;
+  subscription?: {
+    providerSubscriptionId?: string;
+    providerCustomerId?: string;
+    providerPriceId?: string;
+    status?: string;
+    currentPeriodEnd?: Date;
+    cancelAtPeriodEnd?: boolean;
+  };
 }
 
 export interface StatusCheckResult {
   status: "paid" | "pending" | "unknown";
+  amount?: number;
+  currency?: Currency;
+  providerTransactionId?: string;
 }
 
 export class InvalidSignatureError extends Error {

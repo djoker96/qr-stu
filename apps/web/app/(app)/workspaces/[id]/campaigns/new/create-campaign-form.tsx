@@ -12,6 +12,8 @@ import {
   ScanLine, MessageSquare, ShoppingCart, X, Plus, ChevronLeft,
   QrCode,
 } from "lucide-react";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 const OBJECTIVES = [
   {
@@ -66,6 +68,8 @@ interface OwnerEntry { userId: string; name: string; isLead: boolean; }
 
 export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
 
   // Form state
   const [name, setName] = useState("");
@@ -153,7 +157,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   }
 
   async function handleSubmit(asDraft: boolean) {
-    if (!name.trim()) { setError("Vui lòng nhập tên chiến dịch."); return; }
+    if (!name.trim()) { setError(tx("Vui lòng nhập tên chiến dịch.")); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -176,11 +180,11 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error((d as { error?: string }).error ?? "Tạo chiến dịch thất bại.");
+        throw new Error((d as { error?: string }).error ?? tx("Tạo chiến dịch thất bại."));
       }
       router.push(`/workspaces/${workspaceId}/campaigns`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi không xác định.");
+      setError(e instanceof Error ? e.message : tx("Lỗi không xác định."));
       setSubmitting(false);
     }
   }
@@ -194,14 +198,14 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           className="hover:text-foreground transition-colors flex items-center gap-1"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
-          Chiến dịch
+          {tx("Chiến dịch")}
         </Link>
         <span>/</span>
-        <span className="text-foreground font-medium">Tạo mới</span>
+        <span className="text-foreground font-medium">{tx("Tạo mới")}</span>
       </div>
 
       <h1 className="text-[23px] font-semibold tracking-tight -mt-2">
-        Tạo chiến dịch
+        {tx("Tạo chiến dịch")}
       </h1>
 
       {error && (
@@ -217,25 +221,25 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           {/* Section 1 — Thông tin cơ bản */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Thông tin cơ bản
+              {tx("Thông tin cơ bản")}
             </h2>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Tên chiến dịch</label>
+              <label className="text-sm font-medium">{tx("Tên chiến dịch")}</label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="VD: Khuyến mãi Tết 2026"
+                placeholder={tx("VD: Khuyến mãi Tết 2026")}
                 className="h-9"
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium">
-                Mô tả <span className="text-muted-foreground font-normal">(tuỳ chọn)</span>
+                {tx("Mô tả")} <span className="text-muted-foreground font-normal">{tx("(tuỳ chọn)")}</span>
               </label>
               <textarea
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
-                placeholder="Mục đích, ghi chú nội bộ về chiến dịch…"
+                placeholder={tx("Mục đích, ghi chú nội bộ về chiến dịch…")}
                 rows={3}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
               />
@@ -245,7 +249,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           {/* Section 2 — Mục tiêu */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Mục tiêu chiến dịch
+              {tx("Mục tiêu chiến dịch")}
             </h2>
             <div className="grid grid-cols-2 gap-2.5">
               {OBJECTIVES.map((obj) => {
@@ -270,8 +274,8 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                       <Icon className="h-4 w-4" />
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium">{obj.label}</div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5">{obj.desc}</div>
+                      <div className="text-sm font-medium">{tx(obj.label)}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">{tx(obj.desc)}</div>
                     </div>
                     {selected && (
                       <span className="absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -287,11 +291,11 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           {/* Section 3 — Thời gian chạy */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Thời gian chạy
+              {tx("Thời gian chạy")}
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">Bắt đầu</label>
+                <label className="text-sm font-medium">{tx("Bắt đầu")}</label>
                 <Input
                   type="date"
                   value={startDate}
@@ -300,7 +304,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 />
               </div>
               <div className={["flex flex-col gap-1.5 transition-opacity", noLimit ? "opacity-40" : ""].join(" ")}>
-                <label className="text-sm font-medium">Kết thúc</label>
+                <label className="text-sm font-medium">{tx("Kết thúc")}</label>
                 <Input
                   type="date"
                   value={endDate}
@@ -314,8 +318,8 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               id="noLimit"
               checked={noLimit}
               onChange={setNoLimit}
-              label="Không giới hạn thời gian"
-              description="Chiến dịch chạy liên tục cho đến khi tắt thủ công"
+              label={tx("Không giới hạn thời gian")}
+              description={tx("Chiến dịch chạy liên tục cho đến khi tắt thủ công")}
             />
           </div>
 
@@ -323,9 +327,9 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <div className="flex items-baseline gap-2">
               <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Kênh phân phối
+                {tx("Kênh phân phối")}
               </h2>
-              <span className="text-[11px] text-muted-foreground">(Chọn nhiều)</span>
+              <span className="text-[11px] text-muted-foreground">{tx("(Chọn nhiều)")}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {CHANNELS.map((ch) => {
@@ -344,7 +348,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                     ].join(" ")}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    {ch.label}
+                    {tx(ch.label)}
                     {on && <Check className="h-3 w-3 ml-0.5" />}
                   </button>
                 );
@@ -355,10 +359,10 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           {/* Section 5 — Chỉ tiêu KPI */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Chỉ tiêu (KPI)
+              {tx("Chỉ tiêu (KPI)")}
             </h2>
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium">Đo lường theo</label>
+              <label className="text-sm font-medium">{tx("Đo lường theo")}</label>
               <div className="flex flex-wrap gap-2">
                 {METRICS.map((m) => {
                   const Icon = m.icon;
@@ -376,7 +380,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                       ].join(" ")}
                     >
                       <Icon className="h-3.5 w-3.5" />
-                      {m.label}
+                      {tx(m.label)}
                     </button>
                   );
                 })}
@@ -384,7 +388,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">Mục tiêu</label>
+                <label className="text-sm font-medium">{tx("Mục tiêu")}</label>
                 <Input
                   type="number"
                   value={kpiTarget}
@@ -394,9 +398,9 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">Đơn vị</label>
+                <label className="text-sm font-medium">{tx("Đơn vị")}</label>
                 <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">
-                  {METRICS.find((m) => m.id === metric)?.label ?? metric}
+                  {tx(METRICS.find((m) => m.id === metric)?.label ?? metric)}
                 </div>
               </div>
             </div>
@@ -406,7 +410,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Gắn mã QR
+                {tx("Gắn mã QR")}
               </h2>
               <span className="text-sm text-muted-foreground">{attachedQrIds.length} QR</span>
             </div>
@@ -447,16 +451,16 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 className="gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Thêm QR vào chiến dịch
+                {tx("Thêm QR")}
               </Button>
 
               {qrPickerOpen && (
                 <div className="absolute left-0 top-full mt-1 z-10 w-72 rounded-xl border bg-popover shadow-md p-2">
                   <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Chọn mã QR
+                    {tx("Mã QR")}
                   </div>
                   {availableQrs.filter((q) => !attachedQrIds.includes(q.id)).length === 0 ? (
-                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">Đã thêm hết</div>
+                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">{tx("Đã thêm hết")}</div>
                   ) : (
                     availableQrs
                       .filter((q) => !attachedQrIds.includes(q.id))
@@ -486,7 +490,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           {/* Section 7 — Người phụ trách */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Người phụ trách
+              {tx("Phụ trách")}
             </h2>
 
             {owners.length > 0 && (
@@ -504,7 +508,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                     </span>
                     {owner.name}
                     {owner.isLead && (
-                      <span className="text-[11px] font-semibold text-primary">(chính)</span>
+                      <span className="text-[11px] font-semibold text-primary">{tx("(chính)")}</span>
                     )}
                     <button
                       type="button"
@@ -527,16 +531,16 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 className="gap-1.5"
               >
                 <UserPlus className="h-3.5 w-3.5" />
-                Thêm người
+                {tx("Thêm thành viên")}
               </Button>
 
               {ownerPickerOpen && (
                 <div className="absolute left-0 top-full mt-1 z-10 w-64 rounded-xl border bg-popover shadow-md p-2">
                   <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Chọn thành viên
+                    {tx("Chọn thành viên")}
                   </div>
                   {availableMembers.filter((m) => !owners.find((o) => o.userId === m.userId)).length === 0 ? (
-                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">Đã thêm hết</div>
+                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">{tx("Đã thêm hết")}</div>
                   ) : (
                     availableMembers
                       .filter((m) => !owners.find((o) => o.userId === m.userId))
@@ -552,7 +556,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                           </span>
                           <div className="flex-1">
                             <div className="text-sm font-medium">{member.name}</div>
-                            <div className="text-[11px] text-muted-foreground">Thành viên</div>
+                            <div className="text-[11px] text-muted-foreground">{tx("Thành viên")}</div>
                           </div>
                           <Plus className="h-3.5 w-3.5 text-muted-foreground" />
                         </button>
@@ -571,7 +575,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               onClick={() => handleSubmit(true)}
               disabled={submitting}
             >
-              Lưu nháp
+              {tx("Tạo bản nháp")}
             </Button>
             <Button
               type="button"
@@ -579,7 +583,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               disabled={submitting}
               className="gap-1.5"
             >
-              {submitting ? "Đang tạo…" : "Tạo chiến dịch"}
+              {submitting ? tx("Đang tạo…") : tx("Tạo chiến dịch")}
             </Button>
           </div>
         </div>
@@ -588,7 +592,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
         <div className="w-[280px] shrink-0 sticky top-6">
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Tóm tắt
+              {tx("Tóm tắt")}
             </h3>
 
             {/* Campaign name + objective icon */}
@@ -604,10 +608,10 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               })()}
               <div>
                 <div className={["text-sm font-medium", !name ? "text-muted-foreground" : ""].join(" ")}>
-                  {name || "Chiến dịch chưa đặt tên"}
+                  {name || tx("Chiến dịch chưa đặt tên")}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {OBJECTIVES.find((o) => o.id === objective)?.label ?? "Chưa chọn mục tiêu"}
+                  {tx(OBJECTIVES.find((o) => o.id === objective)?.label ?? "Chưa chọn mục tiêu")}
                 </div>
               </div>
             </div>
@@ -618,47 +622,47 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
             <div className="flex flex-col gap-2.5 text-[13px]">
               {/* Period */}
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground shrink-0">Thời gian</span>
+                <span className="text-muted-foreground shrink-0">{tx("Thời gian")}</span>
                 <span className="text-right">
                   {startDate
-                    ? `${startDate.split("-").reverse().join("/")} ${noLimit ? "· Không giới hạn" : endDate ? `→ ${endDate.split("-").reverse().join("/")}` : ""}`
-                    : <span className="text-muted-foreground">Chưa chọn</span>}
+                    ? `${startDate.split("-").reverse().join("/")} ${noLimit ? `· ${tx("Không giới hạn thời gian")}` : endDate ? `→ ${endDate.split("-").reverse().join("/")}` : ""}`
+                    : <span className="text-muted-foreground">{tx("Chưa chọn")}</span>}
                 </span>
               </div>
 
               {/* Channels */}
               <div className="flex justify-between gap-2 items-start">
-                <span className="text-muted-foreground shrink-0">Kênh</span>
+                <span className="text-muted-foreground shrink-0">{tx("Kênh")}</span>
                 {channels.length > 0 ? (
                   <div className="flex flex-wrap justify-end gap-1">
                     {channels.map((ch) => (
                       <span key={ch} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
-                        {CHANNELS.find((c) => c.id === ch)?.label}
+                        {tx(CHANNELS.find((c) => c.id === ch)?.label ?? ch)}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <span className="text-muted-foreground">Chưa chọn</span>
+                  <span className="text-muted-foreground">{tx("Chưa chọn")}</span>
                 )}
               </div>
 
               {/* KPI */}
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground shrink-0">Chỉ tiêu</span>
+                <span className="text-muted-foreground shrink-0">{tx("Chỉ tiêu")}</span>
                 <span>
-                  {kpiTarget || "—"} {METRICS.find((m) => m.id === metric)?.label}
+                  {kpiTarget || "—"} {tx(METRICS.find((m) => m.id === metric)?.label ?? metric)}
                 </span>
               </div>
 
               {/* QR */}
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground shrink-0">Mã QR</span>
+                <span className="text-muted-foreground shrink-0">{tx("Mã QR")}</span>
                 <span>{attachedQrIds.length} QR</span>
               </div>
 
               {/* Owners */}
               <div className="flex justify-between gap-2 items-center">
-                <span className="text-muted-foreground shrink-0">Phụ trách</span>
+                <span className="text-muted-foreground shrink-0">{tx("Phụ trách")}</span>
                 {owners.length > 0 ? (
                   <div className="flex -space-x-1">
                     {owners.map((o) => (
@@ -671,7 +675,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                     ))}
                   </div>
                 ) : (
-                  <span className="text-muted-foreground">Chưa chọn</span>
+                  <span className="text-muted-foreground">{tx("Chưa chọn")}</span>
                 )}
               </div>
             </div>

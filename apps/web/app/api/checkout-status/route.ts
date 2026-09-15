@@ -56,21 +56,31 @@ export async function POST(req: Request) {
   if (body.force) {
     try {
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.id);
-      if (result.status === "paid") {
-        // Tạo webhook event giả để ingest (chạy cùng logic webhook thật)
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id);
+      if (
+        result.status === "paid" &&
+        result.amount === session.amount &&
+        result.currency === session.currency &&
+        result.providerTransactionId
+      ) {
+        // Reconcile only with provider-returned identifiers and money values.
         const event: WebhookEvent = {
           gateway: session.gateway,
-          eventId: `force-${session.id}-${Date.now()}`,
+          eventId: `force-${result.providerTransactionId}`,
           orderId: session.id,
-          amount: session.amount,
+          amount: result.amount,
+          currency: result.currency,
           success: true,
-          raw: { force: true },
+          providerTransactionId: result.providerTransactionId,
+          raw: { force: true, provider: result },
         };
-        await ingestWebhook(db, event);
-        return NextResponse.json({ status: "paid" });
+        const ingested = await ingestWebhook(db, event);
+        if (ingested.status === "processed" || ingested.status === "duplicate") {
+          return NextResponse.json({ status: "paid" });
+        }
+        return NextResponse.json({ status: "unknown" });
       }
-      return NextResponse.json({ status: result.status });
+      return NextResponse.json({ status: result.status === "paid" ? "unknown" : result.status });
     } catch {
       // Gateway error, trả unknown
       return NextResponse.json({ status: "unknown" });

@@ -7,6 +7,12 @@ import type { LandingPage } from "../src/landing.ts";
 import { ContentValidationError, validateHostedContent } from "../src/content.ts";
 
 describe("renderLandingPage", () => {
+  test("renders a localized public landing shell", () => {
+    const html = renderLandingPage({ title: "Customer page", blocks: [{ type: "social", links: [] }], theme: { fontFamily: "Arial", bgColor: "#fff", textColor: "#000" } }, { locale: "ja" });
+    expect(html).toContain('<html lang="ja">');
+    expect(html).toContain("ソーシャルメディア");
+  });
+
   test("renders empty page with title", () => {
     const page: LandingPage = { title: "Test", blocks: [], theme: { fontFamily: "Arial", bgColor: "#fff", textColor: "#000" } };
     const html = renderLandingPage(page);

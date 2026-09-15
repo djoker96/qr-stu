@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { schema } from "@qr/db";
 
-process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
 
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 const db = drizzle(sql, { schema });
@@ -20,7 +20,8 @@ async function reachable() {
 
 const HAS_DB = await reachable();
 const d = HAS_DB ? describe : describe.skip;
-const { GET } = await import("../app/p/[qrId]/route.ts");
+const { hashQrPassword } = await import("@qr/qr-core");
+const { GET, POST } = await import("../app/p/[qrId]/route.ts");
 
 let qrId: string;
 let workspaceId: string;
@@ -124,6 +125,25 @@ d("Public hosted QR page", () => {
 
     expect(response.status).toBe(410);
     expect(html).not.toContain("Các kênh chính thức");
+  });
+
+  test("QR có mật khẩu chặn URL trực tiếp và cấp cookie ngắn hạn", async () => {
+    const password = hashQrPassword("secret");
+    await db.update(schema.qrCodes).set({ passwordHash: password.hash, passwordSalt: password.salt }).where(eq(schema.qrCodes.id, qrId));
+    const url = `http://localhost/p/${qrId}`;
+
+    const denied = await GET(new Request(url), { params: Promise.resolve({ qrId }) });
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("cache-control")).toBe("private, no-store");
+
+    const login = await POST(new Request(url, { method: "POST", body: "password=secret", headers: { "content-type": "application/x-www-form-urlencoded" } }), { params: Promise.resolve({ qrId }) });
+    expect(login.status).toBe(303);
+    const cookie = login.headers.get("set-cookie")!;
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("SameSite=Lax");
+
+    const allowed = await GET(new Request(url, { headers: { cookie: cookie.split(";")[0]! } }), { params: Promise.resolve({ qrId }) });
+    expect(allowed.status).toBe(200);
   });
 
   test("render trang PDF với thông tin và đường dẫn file công khai", async () => {

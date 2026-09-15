@@ -111,7 +111,7 @@ describe("validateHostedContent", () => {
         email: "contact@qrstudio.com",
         address: "Hà Nội",
         website: "https://qrstudio.com",
-        contactButtonColor: "#82CD00",
+        contactButtonColor: "#15C654",
         contactIconColor: "#141B34",
         contactFields: [{ label: "Mã số thuế", value: "0123456789" }],
         links: [],

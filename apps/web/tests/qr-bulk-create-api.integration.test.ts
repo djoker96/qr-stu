@@ -5,7 +5,7 @@ import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
 
-process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
 process.env.PUBLIC_APP_URL = "https://app.example.test";
 process.env.REDIRECT_BASE_URL = "https://go.example.test";
 process.env.INTERNAL_SECRET = "qr-bulk-secret";

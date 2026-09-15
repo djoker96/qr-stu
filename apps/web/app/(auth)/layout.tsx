@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { getLocale, getTranslations } from "next-intl/server";
+import { LOCALES, OG_LOCALES, localizedPath, type Locale } from "@/i18n/config.ts";
+
+const PAGE_COPY: Record<string, { title: string; description: string }> = {
+  login: { title: "login", description: "loginPrompt" },
+  register: { title: "registerTitle", description: "registerDescription" },
+  reset: { title: "resetPassword", description: "passwordHint" },
+  invite: { title: "register", description: "invitePending" },
+  verify: { title: "verifySuccess", description: "verifyDescription" },
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = (await getLocale()) as Locale;
+  const pathname = (await headers()).get("x-pathname") ?? "/login";
+  const page = pathname.split("/").filter(Boolean).at(-1) ?? "login";
+  const copy = PAGE_COPY[page] ?? PAGE_COPY.login!;
+  const t = await getTranslations("Auth");
+  const title = t(copy.title);
+  const description = t(copy.description);
+  const canonical = localizedPath(locale, `/${page}`);
+  return {
+    title,
+    description,
+    alternates: {
+      canonical,
+      languages: Object.fromEntries([
+        ...LOCALES.map((item) => [item, localizedPath(item, `/${page}`)]),
+        ["x-default", `/${page}`],
+      ]),
+    },
+    openGraph: {
+      type: "website",
+      locale: OG_LOCALES[locale],
+      siteName: "QR-Stu",
+      title: `${title} | QR-Stu`,
+      description,
+      url: canonical,
+    },
+  };
+}
+
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}

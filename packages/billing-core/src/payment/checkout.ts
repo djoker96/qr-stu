@@ -1,7 +1,8 @@
 import { eq, and } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { priceFor, type Tier, type BillingCycle } from "../plans.ts";
+import { type Tier, type BillingCycle, type Currency } from "../plans.ts";
+import { checkoutPolicy, normalizeCountry, priceForCurrency } from "./currency.ts";
 import { PAYMENT_SESSION_TTL_MINUTES } from "../subscription/state-machine.ts";
 import { buildPayContent } from "./session.ts";
 import type { GatewayName } from "./gateway.ts";
@@ -16,6 +17,13 @@ export interface CheckoutRequest {
   couponCode?: string;
   subscriptionId?: string;
   returnUrl?: string;
+  billingCountry?: string;
+  residencyConfirmed?: boolean;
+  customerEmail?: string;
+  /** Server-computed VND proration only; never accept this from a client body. */
+  creditApplied?: number;
+  /** New API routes set this; legacy internal callers can keep their old gateway. */
+  enforceRouting?: boolean;
 }
 
 export interface CheckoutResult {
@@ -23,19 +31,40 @@ export interface CheckoutResult {
   gateway: GatewayName;
   originalAmount: number;
   discountAmount: number;
+  creditApplied: number;
   amount: number;
+  currency: Currency;
   couponCode?: string;
   payContent: string;
   qrPayload: string;
   gatewayOrderId: string;
   expiresAt: Date;
   subscriptionId?: string;
+  checkoutType: "qr" | "redirect" | "form_post" | "paddle";
+  payUrl?: string;
+  formAction?: string;
+  formFields?: Record<string, string>;
+  providerTransactionId?: string;
 }
 
 export class NotCheckoutableError extends Error {
   constructor(tier: Tier) {
     super(`Tier không thể checkout trực tiếp: ${tier}`);
     this.name = "NotCheckoutableError";
+  }
+}
+
+export class CheckoutRoutingError extends Error {
+  constructor() {
+    super("Gateway is not available for this billing country");
+    this.name = "CheckoutRoutingError";
+  }
+}
+
+export class CouponsDisabledError extends Error {
+  constructor() {
+    super("Coupons are temporarily disabled for new checkout sessions");
+    this.name = "CouponsDisabledError";
   }
 }
 
@@ -46,18 +75,33 @@ export async function prepareCheckout(
   input: CheckoutRequest,
   now: Date,
 ): Promise<CheckoutResult> {
-  const originalAmount = priceFor(input.planTier, input.billingCycle);
+  const billingCountry = normalizeCountry(input.billingCountry);
+  if (
+    input.enforceRouting &&
+    (typeof input.billingCountry !== "string" || !input.billingCountry.trim() || !/^[A-Z]{2}$/.test(billingCountry) || input.residencyConfirmed !== true)
+  ) {
+    throw new CheckoutRoutingError();
+  }
+  const policy = checkoutPolicy(billingCountry, input.gateway);
+  if (input.enforceRouting && !policy.allowed) throw new CheckoutRoutingError();
+  const currency = policy.currency;
+  if (input.couponCode && currency === "USD") throw new CouponsDisabledError();
+  const originalAmount = priceForCurrency(input.planTier, input.billingCycle, currency);
   // Free = 0, Enterprise = -1 (báo giá riêng) → không checkout tự phục vụ.
   if (originalAmount <= 0) throw new NotCheckoutableError(input.planTier);
 
-  let discountAmount = 0;
+  const requestedCredit = Number.isSafeInteger(input.creditApplied) ? input.creditApplied! : 0;
+  const creditApplied = currency === "VND"
+    ? Math.min(originalAmount, Math.max(0, requestedCredit))
+    : 0;
+  let discountAmount = creditApplied;
   let couponId: string | undefined;
   let couponCode: string | undefined;
 
   if (input.couponCode) {
     const result = await validateCoupon(db, input.couponCode, originalAmount, now);
     if (result.valid) {
-      discountAmount = result.discountAmount;
+      discountAmount = creditApplied + Math.min(result.discountAmount, originalAmount - creditApplied);
       couponId = result.couponId;
       couponCode = result.code;
     }
@@ -86,11 +130,14 @@ export async function prepareCheckout(
       planTier: input.planTier,
       billingCycle: input.billingCycle,
       amount,
+      currency,
       discountAmount,
       couponId: couponId ?? null,
       payContent: "PENDING",
       expiresAt,
       subscriptionId: input.subscriptionId ?? null,
+      billingCountry: input.billingCountry ? billingCountry : null,
+      residencyConfirmedAt: input.residencyConfirmed ? now : null,
     })
     .returning({ id: schema.paymentSessions.id });
 
@@ -106,19 +153,32 @@ export async function prepareCheckout(
 
   // Gọi adapter thật để lấy QR payload + gatewayOrderId
   const adapter = getGateway(input.gateway);
-  const checkoutSession = await adapter.createCheckout({
-    workspaceId: input.workspaceId,
-    amount,
-    orderId: sessionId,
-    payContent,
-    returnUrl: input.returnUrl,
-    planTier: input.planTier,
-    billingCycle: input.billingCycle,
-  });
+  let checkoutSession;
+  try {
+    checkoutSession = await adapter.createCheckout({
+      workspaceId: input.workspaceId,
+      amount,
+      currency,
+      orderId: sessionId,
+      payContent,
+      returnUrl: input.returnUrl,
+      planTier: input.planTier,
+      billingCycle: input.billingCycle,
+      customerEmail: input.customerEmail,
+      billingCountry: input.billingCountry,
+    });
+  } catch (error) {
+    await db.update(schema.paymentSessions).set({ status: "expired" }).where(eq(schema.paymentSessions.id, sessionId));
+    throw error;
+  }
 
   await db
     .update(schema.paymentSessions)
-    .set({ payContent, qrPayload: checkoutSession.qrPayload })
+    .set({
+      payContent,
+      qrPayload: checkoutSession.qrPayload || null,
+      gatewayOrderId: checkoutSession.gatewayOrderId,
+    })
     .where(eq(schema.paymentSessions.id, sessionId));
 
   return {
@@ -126,12 +186,19 @@ export async function prepareCheckout(
     gateway: input.gateway,
     originalAmount,
     discountAmount,
+    creditApplied,
     amount,
+    currency,
     couponCode,
     payContent,
     qrPayload: checkoutSession.qrPayload,
     gatewayOrderId: checkoutSession.gatewayOrderId,
     expiresAt,
     subscriptionId: input.subscriptionId,
+    checkoutType: checkoutSession.checkoutType ?? (checkoutSession.payUrl ? "redirect" : "qr"),
+    payUrl: checkoutSession.payUrl,
+    formAction: checkoutSession.formAction,
+    formFields: checkoutSession.formFields,
+    providerTransactionId: checkoutSession.providerTransactionId,
   };
 }

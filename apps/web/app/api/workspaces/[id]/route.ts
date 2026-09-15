@@ -11,15 +11,25 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
-  const body = (await req.json().catch(() => ({}))) as { name?: string; logoUrl?: string | null };
+  const parsed = await req.json().catch(() => null);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
+  const body = parsed as { name?: unknown; logoUrl?: unknown };
+  if (
+    ("name" in body && (typeof body.name !== "string" || !body.name.trim())) ||
+    ("logoUrl" in body && body.logoUrl !== null && typeof body.logoUrl !== "string")
+  ) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
   try {
     if (body.name !== undefined) {
       await requireMembership(user.id, id, "workspace:rename");
-      await renameWorkspace(getDb(), id, body.name);
+      await renameWorkspace(getDb(), id, body.name as string);
     }
     if (body.logoUrl !== undefined) {
       await requireMembership(user.id, id, "workspace:logo");
-      await setLogo(getDb(), id, body.logoUrl);
+      await setLogo(getDb(), id, body.logoUrl as string | null);
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

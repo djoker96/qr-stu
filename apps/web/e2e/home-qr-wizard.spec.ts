@@ -1,25 +1,89 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "accept-language": "vi" });
+  await page.context().addCookies([
+    {
+      name: "NEXT_LOCALE",
+      value: "vi",
+      url: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000",
+    },
+  ]);
+});
+
+test("homepage SSR exposes all supported locale metadata", async ({ request }) => {
+  const locales = [
+    ["vi", "vi_VN", "/", "Chọn ngôn ngữ"],
+    ["en", "en_US", "/en", "Choose language"],
+    ["fr", "fr_FR", "/fr", "Choisir la langue"],
+    ["es", "es_ES", "/es", "Elegir idioma"],
+    ["de", "de_DE", "/de", "Sprache auswählen"],
+    ["ja", "ja_JP", "/ja", "言語を選択"],
+    ["ko", "ko_KR", "/ko", "언어 선택"],
+    ["ru", "ru_RU", "/ru", "Выбрать язык"],
+  ] as const;
+  for (const [locale, ogLocale, route, languageLabel] of locales) {
+    const response = await request.get(route, { headers: { "accept-language": locale } });
+    expect(response.ok()).toBeTruthy();
+    const html = await response.text();
+    expect(html).toContain(`<html lang="${locale}"`);
+    expect(html).toContain(`property="og:locale" content="${ogLocale}"`);
+    expect(html).toContain(`hrefLang="${locale}"`);
+    expect(html).toContain('hrefLang="x-default"');
+    expect(html).toContain('rel="canonical"');
+    expect(html).toContain(languageLabel);
+  }
+});
+
+test("language switcher shows flags and filters names without accents", async ({ page }) => {
+  await page.goto("/");
+
+  const trigger = page.getByRole("button", { name: "Chọn ngôn ngữ" }).first();
+  await expect(trigger.locator("img")).toHaveAttribute("src", /\/flag\/VN\.svg/);
+  await trigger.click();
+
+  const search = page.getByRole("textbox", { name: "Tìm ngôn ngữ…" });
+  await expect(search).toBeFocused();
+  await expect(page.getByText("Tiếng Việt (VI)", { exact: true })).toBeVisible();
+  await expect(page.getByText("English (EN)", { exact: true })).toBeVisible();
+
+  await search.fill("viet");
+  await expect(page.getByText("Tiếng Việt (VI)", { exact: true })).toBeVisible();
+  await expect(page.getByText("English (EN)", { exact: true })).toBeHidden();
+
+  await search.fill("unknown");
+  await expect(page.getByText("Không tìm thấy ngôn ngữ", { exact: true })).toBeVisible();
+
+  await search.fill("en");
+  await page.getByText("English (EN)", { exact: true }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByRole("button", { name: "Choose language" }).first().locator("img"))
+    .toHaveAttribute("src", /\/flag\/US\.svg/);
+});
 
 test("homepage SSR renders the full public wizard without duplicate landmarks", async ({
   page,
   request,
 }) => {
-  const response = await request.get("/");
+  const response = await request.get("/", { headers: { "accept-language": "vi" } });
   expect(response.ok()).toBeTruthy();
   const html = await response.text();
-  expect((html.match(/aria-pressed=/g) ?? []).length).toBe(12);
+  expect((html.match(/aria-pressed=/g) ?? []).length).toBe(11);
   expect((html.match(/<h1\b/g) ?? []).length).toBe(1);
   expect((html.match(/<main\b/g) ?? []).length).toBe(1);
   expect(html).toContain("<title>Tạo mã QR miễn phí trực tuyến</title>");
   expect(html).toContain(
-    'name="description" content="Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí. Tùy chỉnh thiết kế, xem trước trực tuyến và quản lý QR động bằng QRStudio."',
+    'name="description" content="Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí; hoặc chọn Wi‑Fi, danh thiếp, menu, ứng dụng và nhiều nội dung khác ở gói phù hợp. Tùy chỉnh màu sắc, logo, khung và xem trước trực tuyến, sau đó đăng ký để lưu và tải file."',
   );
-  expect(html).toContain('property="og:title" content="Tạo mã QR miễn phí trực tuyến | QRStudio"');
+  expect(html).toContain('property="og:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
   expect(html).toContain('property="og:type" content="website"');
   expect(html).toContain('property="og:locale" content="vi_VN"');
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
-  expect(html).toContain('name="twitter:title" content="Tạo mã QR miễn phí trực tuyến | QRStudio"');
+  expect(html).toContain('name="twitter:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
   expect(html).toContain('rel="canonical"');
+  expect(html).toContain('id="faq-structured-data"');
+  expect(html).toContain('"@type":"FAQPage"');
   for (const heading of [
     "Trình tạo mã QR trực tuyến dễ sử dụng",
     "Tạo mã QR cho mọi loại nội dung",
@@ -50,19 +114,23 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
 
   await page.goto("/");
   await expect(page.locator("#tao-qr")).toBeVisible();
-  await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(9);
+  await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
   await expect(page.locator("#bang-gia")).toHaveCount(1);
   await expect(page.locator("#cau-hoi")).toHaveCount(1);
   await expect(page.getByRole("radio", { name: "Theo tháng" })).toBeChecked();
   await expect(page.locator("#pricing-monthly-panel")).toBeVisible();
   await expect(page.locator("#pricing-yearly-panel")).toBeHidden();
-  await expect(page.locator("#pricing-monthly-panel")).toContainText("199.000đ");
-  await expect(page.locator('label[for="pricing-yearly"]')).toContainText("(-20%)");
+  await expect(page.locator("#pricing-monthly-panel")).toContainText("149.000đ");
+  await expect(page.locator("#pricing-monthly-panel")).toContainText("229.000đ");
+  await expect(page.locator("#pricing-monthly-panel")).toContainText("Premium");
+  await expect(page.locator('label[for="pricing-yearly"]')).toContainText("(-34%)");
   await page.locator('label[for="pricing-yearly"]').click();
   await expect(page.locator("#pricing-yearly-panel")).toBeVisible();
   await expect(page.locator("#pricing-monthly-panel")).toBeHidden();
+  await expect(page.locator("#pricing-yearly-panel")).toContainText("99.000đ");
   await expect(page.locator("#pricing-yearly-panel")).toContainText("159.000đ");
+  await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.188.000đ");
   await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.908.000đ");
 
   const heroBox = await page.locator("main > section").first().boundingBox();
@@ -85,6 +153,31 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
     expect(responsiveCreator).not.toBeNull();
     expect(responsiveCreator!.y).toBeLessThan(viewport.height);
   }
+
+  await page.getByRole("radio", { name: "Theo tháng" }).focus();
+  await expect(page.locator('label[for="pricing-monthly"]')).not.toHaveCSS("box-shadow", "none");
+});
+
+test("homepage publishes a crawlable robots.txt", async ({ request }) => {
+  const response = await request.get("/robots.txt");
+
+  expect(response.ok()).toBeTruthy();
+  const body = await response.text();
+  expect(body).toContain("User-Agent: *");
+  expect(body).toContain("Allow: /");
+  expect(body).toContain(
+    `Sitemap: ${new URL(
+      "/sitemap.xml",
+      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000",
+    ).toString()}`,
+  );
+});
+
+test("homepage passes the automated accessibility scan", async ({ page }) => {
+  await page.goto("/");
+  const results = await new AxeBuilder({ page }).analyze();
+
+  expect(results.violations).toEqual([]);
 });
 
 test("guest wizard keeps a complete links draft before authentication", async ({ page }) => {
@@ -101,11 +194,12 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
 
   const form = page.getByTestId("content-form-links");
+  await expect(form.getByLabel("URL liên kết 1")).toHaveValue("https://qr-stu.com");
   await page.getByRole("tab", { name: "Sau khi quét" }).click();
   const preview = page.frameLocator('[data-testid="scan-preview-frame"]');
   await expect(preview.locator(".links-hero")).toHaveCSS(
     "background-color",
-    "rgb(130, 205, 0)",
+    "rgb(21, 198, 84)",
   );
   await form.getByRole("button", { name: "Màu nền header" }).click();
   await page.getByLabel("Mã hex").fill("123456");
@@ -119,6 +213,7 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   await form.getByLabel("Tên liên kết 1").fill("Trang chủ");
   await form.getByLabel("URL liên kết 1").fill("https://example.com");
   await form.getByRole("button", { name: "Thêm liên kết" }).click();
+  await expect(form.getByLabel("URL liên kết 2")).toHaveValue("https://qr-stu.com");
   await form.getByLabel("Tên liên kết 2").fill("Blog");
   await form.getByLabel("URL liên kết 2").fill("https://example.com/blog");
   await form.getByRole("button", { name: "Thêm mạng xã hội" }).click();
@@ -152,7 +247,7 @@ test("guest PDF can defer its upload until after authentication", async ({ page 
   await page.locator("#tao-qr button").filter({ hasText: /^PDF/ }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await expect(page.getByTestId("content-form-pdf")).toContainText("cần đăng nhập");
-  await page.getByTestId("content-form-pdf").getByLabel("Tiêu đề PDF").fill("Tài liệu demo");
+  await page.getByTestId("content-form-pdf").locator("input").first().fill("Tài liệu demo");
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByTestId("confirm-step").locator("input").first().fill("PDF draft");
@@ -165,6 +260,7 @@ test("switches back to the QR preview when design geometry changes", async ({ pa
   await page.locator("#tao-qr button").filter({ hasText: "Trang web" }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/preview");
+  await expect(page.getByTestId("utm-builder")).toHaveCount(0);
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
 
   const qrTab = page.getByRole("tab", { name: "Mã QR" });

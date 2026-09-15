@@ -49,15 +49,27 @@ async function main() {
     const scans = 10 + Math.floor(Math.random() * 25);
     for (let s = 0; s < scans; s++) {
       await sql`
-        insert into qr_scan_events (qr_id, visitor_hash, is_bot, country, device, os, browser, scanned_at)
+        insert into qr_scan_events (
+          message_id, qr_id, visitor_hash, is_bot, country, region, city, language,
+          device, os, browser, utm_source, utm_medium, utm_campaign, utm_term, utm_content, scanned_at
+        )
         values (
+          ${`demo-campaign-${qrId}-${d}-${s}`},
           ${qrId},
           'visitor-demo-' || floor(random()*1000000),
           false,
           'VN',
+          'Hồ Chí Minh',
+          'Thành phố Hồ Chí Minh',
+          'vi-VN',
           'Mobile',
           'iOS',
           'Safari',
+          'facebook',
+          'social',
+          'tet-2026',
+          'buffet-tet',
+          'social-post',
           ${new Date(dayStart.getTime() + (8 + Math.random()*14) * 3600000)}
         )
       `;
@@ -76,4 +88,4 @@ async function main() {
   await sql.end();
 }
 
-main().catch(console.error);
+main().catch((error) => { console.error(error); process.exit(1); });

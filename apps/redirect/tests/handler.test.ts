@@ -40,12 +40,15 @@ function req(slug: string, opts: { method?: string; ua?: string; password?: stri
   h.set("user-agent", opts.ua ?? REAL_UA);
   h.set("cf-connecting-ip", "1.2.3.4");
   h.set("cf-ipcountry", "VN");
+  h.set("accept-language", "en-US;q=0.7,vi-VN;q=0.9");
   if (opts.password !== undefined) h.set("content-type", "application/x-www-form-urlencoded");
-  return new Request(`https://q.vn/${slug}`, {
+  const request = new Request(`https://q.vn/${slug}`, {
     method: opts.method ?? "GET",
     headers: h,
     body: opts.password === undefined ? undefined : new URLSearchParams({ password: opts.password }),
   });
+  Object.defineProperty(request, "cf", { value: { region: "Ho Chi Minh", city: "Ho Chi Minh City" } });
+  return request;
 }
 
 describe("redirect hot path (Task 5)", () => {
@@ -62,6 +65,40 @@ describe("redirect hot path (Task 5)", () => {
     expect(sent[0]!.isBot).toBe(false);
     expect(sent[0]!.visitorHash).toHaveLength(64);
     expect(sent[0]!.country).toBe("VN");
+    expect(sent[0]!.region).toBe("Ho Chi Minh");
+    expect(sent[0]!.city).toBe("Ho Chi Minh City");
+    expect(sent[0]!.language).toBe("vi-VN");
+  });
+
+  test("records UTM from the destination selected by a redirect rule", async () => {
+    const { env, ctx, sent, flush } = setup({
+      campaign: {
+        qrId: "q-campaign",
+        destination: "https://default.vn/?utm_source=default",
+        status: "active",
+        rules: [{ conditions: { countries: ["VN"] }, destination: "https://rule.vn/?utm_source=facebook&utm_campaign=sale" }],
+      },
+    });
+    await handler.fetch(req("campaign"), env, ctx);
+    await flush();
+    expect(sent[0]!.utmSource).toBe("facebook");
+    expect(sent[0]!.utmCampaign).toBe("sale");
+  });
+
+  test("queue consumer forwards message ids and events to the internal endpoint", async () => {
+    let received: unknown;
+    const { env } = setup({});
+    env.fetcher = (async (_url: string | URL | Request, init?: RequestInit) => {
+      received = JSON.parse(String(init?.body));
+      return new Response(null, { status: 202 });
+    }) as typeof fetch;
+    const event: ScanEvent = {
+      qrId: "q1", isBot: false, visitorHash: "hash", country: "VN", ua: REAL_UA,
+      ts: "2026-09-11T00:00:00.000Z",
+    };
+    const batch = { messages: [{ id: "m1", body: event }] } as unknown as MessageBatch<ScanEvent>;
+    await handler.queue(batch, env);
+    expect(received).toEqual([{ messageId: "m1", event }]);
   });
 
   test("miss -> warm origin -> 302", async () => {

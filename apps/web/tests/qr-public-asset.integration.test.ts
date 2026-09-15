@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { schema } from "@qr/db";
 
-process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
 
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 const db = drizzle(sql, { schema });
@@ -27,7 +27,13 @@ async function reachable() {
 
 const HAS_DB = await reachable();
 const d = HAS_DB ? describe : describe.skip;
-const { getStorage } = await import("@qr/qr-core");
+const {
+  createFileAccessToken,
+  createQrAccessToken,
+  getStorage,
+  hashQrPassword,
+  qrAccessCookieName,
+} = await import("@qr/qr-core");
 const { GET } = await import(
   "../app/api/public/qr/[qrId]/files/[fileId]/route.ts"
 );
@@ -180,6 +186,55 @@ d("Public QR assets", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  test("QR có mật khẩu yêu cầu cookie hợp lệ và không cache công khai", async () => {
+    const password = hashQrPassword("secret");
+    await db.update(schema.qrCodes).set({ passwordHash: password.hash, passwordSalt: password.salt }).where(eq(schema.qrCodes.id, qrId));
+    const url = `http://localhost/api/public/qr/${qrId}/files/${referencedFileId}`;
+
+    const denied = await GET(new Request(url), { params: Promise.resolve({ qrId, fileId: referencedFileId }) });
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("cache-control")).toBe("private, no-store");
+
+    const token = createQrAccessToken(qrId, password.hash);
+    const allowed = await GET(new Request(url, { headers: { cookie: `${qrAccessCookieName(qrId)}=${token}` } }), { params: Promise.resolve({ qrId, fileId: referencedFileId }) });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  test("file có mật khẩu riêng yêu cầu token riêng và không cache công khai", async () => {
+    const password = hashQrPassword("file-secret");
+    await db.update(schema.files).set({
+      passwordHash: password.hash,
+      passwordSalt: password.salt,
+    }).where(eq(schema.files.id, referencedFileId));
+    const url = `http://localhost/api/public/qr/${qrId}/files/${referencedFileId}`;
+
+    const denied = await GET(new Request(url), {
+      params: Promise.resolve({ qrId, fileId: referencedFileId }),
+    });
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("cache-control")).toBe("private, no-store");
+
+    const token = createFileAccessToken(referencedFileId);
+    const allowed = await GET(new Request(`${url}?token=${token}`), {
+      params: Promise.resolve({ qrId, fileId: referencedFileId }),
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  test("file hết hạn trả 410 và không cache", async () => {
+    await db.update(schema.files).set({ expiresAt: new Date(Date.now() - 1_000) })
+      .where(eq(schema.files.id, referencedFileId));
+
+    const response = await GET(
+      new Request(`http://localhost/api/public/qr/${qrId}/files/${referencedFileId}`),
+      { params: Promise.resolve({ qrId, fileId: referencedFileId }) },
+    );
+    expect(response.status).toBe(410);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
   test("active content không được render inline trên origin ứng dụng", async () => {

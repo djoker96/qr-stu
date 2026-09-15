@@ -97,7 +97,9 @@ export class VnPayAdapter implements PaymentGateway {
       eventId: body.vnp_TxnRef ?? body.vnp_TransactionNo ?? "",
       orderId: body.vnp_TxnRef ?? "",
       amount: parseInt(body.vnp_Amount ?? "0") / 100,
+      currency: body.vnp_CurrCode === "USD" ? "USD" : "VND",
       success: body.vnp_ResponseCode === "00",
+      providerTransactionId: body.vnp_TransactionNo || undefined,
       raw: body as Record<string, unknown>,
     };
   }
@@ -132,7 +134,15 @@ export class VnPayAdapter implements PaymentGateway {
     if (!res.ok) return { status: "unknown" };
     const data = await res.json() as Record<string, string>;
     // vnp_ResponseCode = "00" → giao dịch thành công
-    if (data.vnp_ResponseCode === "00") return { status: "paid" };
+    if (data.vnp_ResponseCode === "00") {
+      const amount = Number(data.vnp_Amount);
+      return {
+        status: "paid",
+        amount: Number.isFinite(amount) ? amount / 100 : undefined,
+        currency: data.vnp_CurrCode === "USD" ? "USD" : "VND",
+        providerTransactionId: data.vnp_TransactionNo || undefined,
+      };
+    }
     return { status: "pending" };
   }
 }

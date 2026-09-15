@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+lock=/tmp/qrstu-billing-reminders.lock
+mkdir "$lock" 2>/dev/null || exit 0
+trap 'rmdir "$lock"' EXIT
+wget -qO- --post-data='' --header="X-Cron-Secret: $CRON_SECRET" http://web:4000/api/cron/billing-reminders >/dev/null

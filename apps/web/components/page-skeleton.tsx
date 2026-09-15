@@ -18,7 +18,7 @@ export default function PageSkeleton({
       className="flex w-full flex-col gap-5 p-6"
       style={{ maxWidth }}
       aria-busy="true"
-      aria-label="Đang tải nội dung"
+      aria-label="Loading content"
     >
       <div className="flex flex-col gap-2">
         <Skeleton className="h-4 w-28" />

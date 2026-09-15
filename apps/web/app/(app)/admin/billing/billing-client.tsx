@@ -7,10 +7,11 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PLANS } from "@/lib/plan-copy";
 
 type SubRow = {
   id: string; workspaceId: string; workspaceName: string;
-  planTier: "free" | "pro" | "business" | "enterprise";
+  planTier: "free" | "pro" | "premium" | "enterprise";
   status: "trialing" | "active" | "past_due" | "grace" | "cancelled" | "expired";
   currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean; createdAt: Date;
 };
@@ -18,7 +19,7 @@ type SubRow = {
 const TIER_CLS: Record<string, string> = {
   free: "border-muted bg-muted/50 text-muted-foreground",
   pro: "border-primary/40 bg-primary/10 text-primary",
-  business: "border-primary/60 bg-primary/15 text-primary",
+  premium: "border-primary/60 bg-primary/15 text-primary",
   enterprise: "border-primary bg-primary/20 text-primary font-semibold",
 };
 
@@ -81,8 +82,8 @@ function OverrideCell({ sub, onOverride }: { sub: SubRow; onOverride: () => void
     <div className="flex items-center gap-1.5">
       <select value={val} onChange={(e) => setVal(e.target.value as SubRow["planTier"])}
         className="h-[28px] rounded-[6px] border border-input bg-card px-2 text-[12px] outline-none focus:ring-1 focus:ring-primary">
-        {(["free", "pro", "business", "enterprise"] as const).map((t) => (
-          <option key={t} value={t}>{t}</option>
+        {(["free", "pro", "premium", "enterprise"] as const).map((t) => (
+          <option key={t} value={t}>{PLANS[t].name}</option>
         ))}
       </select>
       {val !== sub.planTier && (
@@ -117,7 +118,7 @@ export default function AdminBillingClient({
       <div className="flex flex-wrap gap-3">
         <div className="flex items-center gap-1.5">
           <span className="text-[12px] text-muted-foreground">Tier:</span>
-          {(["", "free", "pro", "business", "enterprise"] as const).map((t) => (
+          {(["", "free", "pro", "premium", "enterprise"] as const).map((t) => (
             <button key={t} type="button"
               onClick={() => pushParams({ tier: t, page: "1" })}
               className={cn(
@@ -126,7 +127,7 @@ export default function AdminBillingClient({
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}>
-              {t === "" ? "All" : t}
+              {t === "" ? "All" : PLANS[t].name}
             </button>
           ))}
         </div>
@@ -163,7 +164,7 @@ export default function AdminBillingClient({
                 <TableRow key={sub.id}>
                   <TableCell className="pl-[18px] font-medium">{sub.workspaceName}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={cn("text-[11.5px]", TIER_CLS[sub.planTier])}>{sub.planTier}</Badge>
+                    <Badge variant="outline" className={cn("text-[11.5px]", TIER_CLS[sub.planTier])}>{PLANS[sub.planTier].name}</Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn("text-[11.5px]", STATUS_CLS[sub.status])}>{sub.status}</Badge>

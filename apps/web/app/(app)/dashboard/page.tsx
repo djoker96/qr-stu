@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getDb } from "@qr/db";
+import { getLocale, getTranslations } from "next-intl/server";
 import { listForUser } from "@qr/workspace";
 import { accountTier, getLimits } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
@@ -36,9 +37,9 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function fmt(n: number): string {
+function fmt(n: number, locale = "vi-VN"): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-  return n.toLocaleString("vi-VN");
+  return n.toLocaleString(locale);
 }
 function pct(cur: number, prev: number): number {
   if (prev <= 0) return cur > 0 ? 100 : 0;
@@ -89,11 +90,11 @@ function StatCard({
   );
 }
 
-function getGreeting(): string {
+function getGreeting(t: (key: string) => string): string {
   const hour = new Date().getHours();
-  if (hour < 12) return "Chào buổi sáng";
-  if (hour < 18) return "Chào buổi chiều";
-  return "Chào buổi tối";
+  if (hour < 12) return t("greetingMorning");
+  if (hour < 18) return t("greetingAfternoon");
+  return t("greetingEvening");
 }
 
 export default async function DashboardPage({
@@ -102,6 +103,8 @@ export default async function DashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const locale = await getLocale();
+  const t = await getTranslations("App");
   const sp = await searchParams;
   const db = getDb();
   const workspaces = await listForUser(db, user.id);
@@ -129,7 +132,7 @@ export default async function DashboardPage({
     to = undefined;
   }
   const d = await getDashboardData(active.id, tier, { period, from, to });
-  const greeting: string = getGreeting();
+  const greeting: string = getGreeting(t);
   const userName = user.name || user.email.split("@")[0] || "User";
 
   const scanTrend = d.scansPreviousRange === null ? null : pct(d.scansInRange, d.scansPreviousRange);
@@ -137,21 +140,21 @@ export default async function DashboardPage({
   const qrPct = d.quota.qrLimit < 0 ? 0 : Math.min(100, Math.round((d.quota.qrUsed / Math.max(1, d.quota.qrLimit)) * 100));
   const scanPct = d.quota.scanQuota < 0 ? 0 : Math.min(100, Math.round((d.quota.scansThisMonth / Math.max(1, d.quota.scanQuota)) * 100));
   const rangeLabel = period === "1"
-    ? "hôm qua"
+    ? t("periodYesterday")
     : period === "7"
-      ? "7 ngày qua"
+      ? t("period7")
       : period === "30"
-        ? "30 ngày qua"
+        ? t("period30")
         : period === "all"
-          ? "toàn bộ thời gian"
-          : `${from} đến ${to}`;
+          ? t("periodAll")
+          : t("periodCustom", { from: from ?? "—", to: to ?? "—" });
 
   const alerts: { kind: "warn" | "danger" | "primary"; text: string; tt: string }[] = [];
-  if (scanPct >= 80) alerts.push({ kind: "warn", text: `Đã dùng ${scanPct}% hạn mức quét tháng này`, tt: "Cân nhắc nâng gói" });
-  if (qrPct >= 80) alerts.push({ kind: "primary", text: `Mã QR sắp đầy (${d.quota.qrUsed}/${d.quota.qrLimit})`, tt: "Nâng gói để tạo thêm" });
-  if (d.pausedQr > 0) alerts.push({ kind: "warn", text: `${d.pausedQr} QR đang tạm dừng`, tt: "Kiểm tra & kích hoạt lại" });
-  if (d.totalQr === 0) alerts.push({ kind: "primary", text: "Chưa có QR nào — tạo QR đầu tiên", tt: "Bắt đầu ngay" });
-  if (alerts.length === 0) alerts.push({ kind: "primary", text: "Mọi thứ đang chạy tốt 🎉", tt: "Không có cảnh báo" });
+  if (scanPct >= 80) alerts.push({ kind: "warn", text: t("quotaWarning", { percent: scanPct }), tt: t("considerUpgrade") });
+  if (qrPct >= 80) alerts.push({ kind: "primary", text: t("qrQuotaWarning", { used: d.quota.qrUsed, limit: d.quota.qrLimit }), tt: t("upgradeToCreate") });
+  if (d.pausedQr > 0) alerts.push({ kind: "warn", text: t("pausedQrWarning", { count: d.pausedQr }), tt: t("checkAndReactivate") });
+  if (d.totalQr === 0) alerts.push({ kind: "primary", text: t("emptyQrWarning"), tt: t("startNow") });
+  if (alerts.length === 0) alerts.push({ kind: "primary", text: t("allGood"), tt: t("noWarnings") });
 
   const statusBadge = (s: string) =>
     s === "active"
@@ -175,19 +178,19 @@ export default async function DashboardPage({
 
       {/* stats */}
       <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">
-        <StatCard label="Tổng QR" value={fmt(d.totalQr)} icon={QrCode}>
+        <StatCard label={t("dashboardQrTotal")} value={fmt(d.totalQr, locale)} icon={QrCode}>
           <Trend value={d.newThisMonth} suffix="" />
-          <span>tháng này</span>
+          <span>{t("thisMonth")}</span>
         </StatCard>
-        <StatCard label="Tổng lượt quét" value={fmt(d.scansInRange)} icon={ScanLine}>
-          {scanTrend === null ? <span>{rangeLabel}</span> : <><Trend value={scanTrend} /><span>so với kỳ trước</span></>}
+        <StatCard label={t("dashboardScansTotal")} value={fmt(d.scansInRange, locale)} icon={ScanLine}>
+          {scanTrend === null ? <span>{rangeLabel}</span> : <><Trend value={scanTrend} /><span>{t("vsPrevious")}</span></>}
         </StatCard>
-        <StatCard label="Quét hôm nay" value={fmt(d.scansToday)} icon={Clock}>
+        <StatCard label={t("dashboardScansToday")} value={fmt(d.scansToday, locale)} icon={Clock}>
           <Trend value={todayTrend} />
-          <span>so với hôm qua</span>
+          <span>{t("vsYesterday")}</span>
         </StatCard>
-        <StatCard label="QR đang chạy" value={fmt(d.activeQr)} icon={Activity}>
-          <span>{d.pausedQr} tạm dừng</span>
+        <StatCard label={t("dashboardQrRunning")} value={fmt(d.activeQr, locale)} icon={Activity}>
+          <span>{d.pausedQr} {t("paused")}</span>
         </StatCard>
       </div>
 
@@ -195,22 +198,22 @@ export default async function DashboardPage({
       <div className="grid grid-cols-[1.8fr_1fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Lượt quét theo thời gian</CardTitle>
-            <p className="text-[12.5px] text-muted-foreground">Tổng lượt quét trên tất cả QR · {rangeLabel}</p>
+            <CardTitle className="text-sm">{t("scansOverTime")}</CardTitle>
+            <p className="text-[12.5px] text-muted-foreground">{t("dashboardScansTotal")} · {rangeLabel}</p>
           </CardHeader>
           <CardContent className="px-[18px] pb-[18px] pt-2">
-            <AreaChart data={d.daily} />
+            <AreaChart data={d.daily} locale={locale} />
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Hạn mức (quota)</CardTitle>
+            <CardTitle className="text-sm">{t("quota")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 px-[18px] pb-[18px]">
             <div>
               <div className="mb-1.5 flex justify-between text-[12.5px]">
-                <span>Mã QR</span>
-                <span className="mono text-muted-foreground">{d.quota.qrUsed} / {d.quota.qrLimit < 0 ? "∞" : d.quota.qrLimit}</span>
+                <span>{t("navQr")}</span>
+                <span className="mono text-muted-foreground">{fmt(d.quota.qrUsed, locale)} / {d.quota.qrLimit < 0 ? "∞" : fmt(d.quota.qrLimit, locale)}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
                 <div className="h-full rounded-full bg-primary" style={{ width: `${qrPct}%` }} />
@@ -218,8 +221,8 @@ export default async function DashboardPage({
             </div>
             <div>
               <div className="mb-1.5 flex justify-between text-[12.5px]">
-                <span>Lượt quét / tháng</span>
-                <span className="mono text-muted-foreground">{fmt(d.quota.scansThisMonth)} / {d.quota.scanQuota < 0 ? "∞" : fmt(d.quota.scanQuota)}</span>
+                <span>{t("scans")}</span>
+                <span className="mono text-muted-foreground">{fmt(d.quota.scansThisMonth, locale)} / {d.quota.scanQuota < 0 ? "∞" : fmt(d.quota.scanQuota, locale)}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
                 <div className="h-full rounded-full bg-primary" style={{ width: `${scanPct}%` }} />
@@ -227,7 +230,7 @@ export default async function DashboardPage({
             </div>
             <Link href={`/workspaces/${active.id}/billing`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               <Sparkles />
-              <span>Nâng cấp gói</span>
+              <span>{t("upgradePlan")}</span>
             </Link>
           </CardContent>
         </Card>
@@ -237,9 +240,9 @@ export default async function DashboardPage({
       <div className="grid grid-cols-[1.8fr_1fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
           <CardHeader className="flex-row items-center">
-            <CardTitle className="text-sm">Top QR theo lượt quét · {rangeLabel}</CardTitle>
+            <CardTitle className="text-sm">{t("topQr")} · {rangeLabel}</CardTitle>
             <Link href={`/workspaces/${active.id}/qr`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-primary">
-              <span>Xem tất cả</span> <ArrowRight className="size-3.5" />
+              <span>{t("viewAll")}</span> <ArrowRight className="size-3.5" />
             </Link>
           </CardHeader>
           <CardContent className="px-0 pb-0">
@@ -247,9 +250,9 @@ export default async function DashboardPage({
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-[18px]">QR</TableHead>
-                  <TableHead>Loại</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="pr-[18px] text-right">Lượt quét</TableHead>
+                  <TableHead>{t("type")}</TableHead>
+                  <TableHead>{t("status")}</TableHead>
+                  <TableHead className="pr-[18px] text-right">{t("scans")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -269,10 +272,10 @@ export default async function DashboardPage({
                     <TableCell className="text-muted-foreground">{q.type}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("font-medium", statusBadge(q.status))}>
-                        {q.status}
+                        {q.status === "active" ? t("active") : q.status === "paused" ? t("paused") : t("statusUnknown")}
                       </Badge>
                     </TableCell>
-                    <TableCell className="mono pr-[18px] text-right">{fmt(q.scans)}</TableCell>
+                    <TableCell className="mono pr-[18px] text-right">{fmt(q.scans, locale)}</TableCell>
                   </TableRow>
                 ))}
                 {d.topQr.length === 0 && (
@@ -282,16 +285,15 @@ export default async function DashboardPage({
                         <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
                           <QrCode className="size-5" />
                         </span>
-                        <p className="mt-0.5 text-[15px] font-medium">Chưa có mã QR nào</p>
+                        <p className="mt-0.5 text-[15px] font-medium">{t("noQr")}</p>
                         <p className="measure text-[13px] leading-relaxed text-muted-foreground">
-                          Tạo mã đầu tiên, dán vào tờ rơi hoặc bao bì, rồi quay lại đây xem lượt quét
-                          đổ về theo thời gian thực.
+                          {t("noQrBody")}
                         </p>
                         <Link
                           href={`/workspaces/${active.id}/qr/new`}
                           className={cn(buttonVariants({ size: "sm" }), "mt-2")}
                         >
-                          Tạo mã QR đầu tiên
+                          {t("firstQr")}
                         </Link>
                       </div>
                     </TableCell>
@@ -304,7 +306,7 @@ export default async function DashboardPage({
 
         <Card>
           <CardHeader className="flex-row items-center">
-            <CardTitle className="text-sm">Cần chú ý</CardTitle>
+            <CardTitle className="text-sm">{t("attention")}</CardTitle>
             <Badge variant="secondary" className="ml-auto">{alerts.length}</Badge>
           </CardHeader>
           <CardContent className="flex flex-col px-0 pb-0">

@@ -9,6 +9,13 @@ export interface BulkResult {
   skipped: number; // id không thuộc workspace
 }
 
+export class BulkTargetNotFoundError extends Error {
+  constructor(target: "folder" | "campaign") {
+    super(`${target} not found`);
+    this.name = "BulkTargetNotFoundError";
+  }
+}
+
 // Lấy các QR thuộc đúng workspace (lọc id ngoài ws → skipped).
 async function scopedQrs(db: Db, workspaceId: string, ids: string[]) {
   if (ids.length === 0) return [];
@@ -76,6 +83,48 @@ export async function bulkArchive(
   const qrs = await scopedQrs(db, workspaceId, ids);
   for (const qr of qrs) {
     await setStatus(db, cache, workspaceId, qr.id, "archived");
+  }
+  return { affected: qrs.length, skipped: ids.length - qrs.length };
+}
+
+export async function bulkMoveToFolder(
+  db: Db,
+  workspaceId: string,
+  ids: string[],
+  folderId: string,
+): Promise<BulkResult> {
+  const folder = await db.query.folders.findFirst({
+    where: and(eq(schema.folders.id, folderId), eq(schema.folders.workspaceId, workspaceId)),
+  });
+  if (!folder) throw new BulkTargetNotFoundError("folder");
+
+  const qrs = await scopedQrs(db, workspaceId, ids);
+  if (qrs.length > 0) {
+    await db
+      .update(schema.qrCodes)
+      .set({ folderId, updatedAt: new Date() })
+      .where(inArray(schema.qrCodes.id, qrs.map((qr) => qr.id)));
+  }
+  return { affected: qrs.length, skipped: ids.length - qrs.length };
+}
+
+export async function bulkAssignToCampaign(
+  db: Db,
+  workspaceId: string,
+  ids: string[],
+  campaignId: string,
+): Promise<BulkResult> {
+  const campaign = await db.query.campaigns.findFirst({
+    where: and(eq(schema.campaigns.id, campaignId), eq(schema.campaigns.workspaceId, workspaceId)),
+  });
+  if (!campaign) throw new BulkTargetNotFoundError("campaign");
+
+  const qrs = await scopedQrs(db, workspaceId, ids);
+  if (qrs.length > 0) {
+    await db
+      .update(schema.qrCodes)
+      .set({ campaignId, updatedAt: new Date() })
+      .where(inArray(schema.qrCodes.id, qrs.map((qr) => qr.id)));
   }
   return { affected: qrs.length, skipped: ids.length - qrs.length };
 }

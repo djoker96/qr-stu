@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 
 // POST /api/cron/reconcile  header: X-Cron-Secret: <env CRON_SECRET>
 // Defensive: viết sẵn, không trigger ngay. Khi có cron infra → set CRON_SECRET + schedule.
-// Reconciliation: query pending sessions quá 30 phút (grace) → check gateway API → activate hoặc mark expired.
+// Reconciliation: query pending sessions quá 30 phút → check provider truth;
+// only a confirmed pending response may expire the local session.
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "cron_disabled" }, { status: 404 });
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const now = new Date();
-  // Sessions pending quá 30 phút (grace) → check hoặc mark expired
+  // Sessions pending quá 30 phút → check provider or leave unknown untouched.
   const grace = new Date(now.getTime() - 30 * 60_000);
   const stale = await db
     .select()
@@ -33,20 +34,28 @@ export async function POST(req: Request) {
   for (const session of stale) {
     try {
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.id);
-      if (result.status === "paid") {
-        // Tạo webhook event giả để ingest (chạy cùng logic webhook thật)
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id);
+      if (
+        result.status === "paid" &&
+        result.amount === session.amount &&
+        result.currency === session.currency &&
+        result.providerTransactionId
+      ) {
+        // Reconcile only from provider truth; local session values are used
+        // for matching, never to manufacture a successful webhook.
         const event: WebhookEvent = {
           gateway: session.gateway,
-          eventId: `cron-${session.id}-${now.getTime()}`,
+          eventId: `cron-${result.providerTransactionId}`,
           orderId: session.id,
-          amount: session.amount,
+          amount: result.amount,
+          currency: result.currency,
           success: true,
-          raw: { cron: true },
+          providerTransactionId: result.providerTransactionId,
+          raw: { cron: true, provider: result },
         };
-        await ingestWebhook(db, event);
-        processed++;
-      } else {
+        const ingested = await ingestWebhook(db, event);
+        if (ingested.status === "processed" || ingested.status === "duplicate") processed++;
+      } else if (result.status === "pending") {
         // Vẫn pending sau grace → mark expired
         await db
           .update(schema.paymentSessions)

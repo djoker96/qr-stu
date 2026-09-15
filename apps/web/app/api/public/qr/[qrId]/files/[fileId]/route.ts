@@ -1,6 +1,13 @@
 import { and, eq } from "drizzle-orm";
+import { Readable } from "node:stream";
 import { getDb, schema } from "@qr/db";
-import { collectContentFileIds, getStorage } from "@qr/qr-core";
+import {
+  collectContentFileIds,
+  getFileAccessTokenFromUrl,
+  getStorage,
+  qrAccessCookieName,
+  verifyQrAccessToken,
+} from "@qr/qr-core";
 import { fileResponseHeaders } from "@/lib/file-response.ts";
 
 export const runtime = "nodejs";
@@ -13,7 +20,7 @@ function notFound() {
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ qrId: string; fileId: string }> },
 ) {
   const { qrId, fileId } = await params;
@@ -41,6 +48,19 @@ export async function GET(
   if (typeof logoFileId === "string") referencedIds.add(logoFileId);
   if (!referencedIds.has(fileId)) return notFound();
 
+  const protectedQr = Boolean(qr.passwordHash && qr.passwordSalt);
+  if (protectedQr) {
+    const name = qrAccessCookieName(qrId);
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const token = req.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]+)`))?.[1];
+    if (!verifyQrAccessToken(token, qrId, qr.passwordHash!)) {
+      return Response.json({ error: "password_required" }, {
+        status: 401,
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+  }
+
   const [file] = await db
     .select()
     .from(schema.files)
@@ -51,33 +71,35 @@ export async function GET(
       ),
     )
     .limit(1);
-  if (!file || (file.expiresAt && file.expiresAt <= new Date()))
-    return notFound();
+  if (!file) return notFound();
+  if (file.expiresAt && file.expiresAt <= new Date()) {
+    return Response.json({ error: "file has expired" }, {
+      status: 410,
+      headers: { "cache-control": "private, no-store" },
+    });
+  }
+
+  const protectedFile = Boolean(file.passwordHash && file.passwordSalt);
+  if (protectedFile && !getFileAccessTokenFromUrl(req.url, fileId)) {
+    return Response.json(
+      { error: "file is password protected", protected: true, fileId },
+      { status: 401, headers: { "cache-control": "private, no-store" } },
+    );
+  }
 
   const storage = getStorage();
   if (!(await storage.stat(file.storageKey))) return notFound();
   const stream = await storage.getStream(file.storageKey);
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      stream.on("data", (chunk: string | Buffer) => {
-        controller.enqueue(
-          typeof chunk === "string" ? Buffer.from(chunk) : chunk,
-        );
-      });
-      stream.on("end", () => controller.close());
-      stream.on("error", (error) => controller.error(error));
-    },
-    cancel() {
-      stream.destroy();
-    },
-  });
+  const body = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
 
   return new Response(body, {
     headers: fileResponseHeaders({
       mimeType: file.mimeType,
       originalName: file.originalName,
       sizeBytes: file.sizeBytes,
-      cacheControl: "public, max-age=31536000, immutable",
+      cacheControl: protectedQr || protectedFile
+        ? "private, no-store"
+        : "public, max-age=300, must-revalidate",
     }),
   });
 }

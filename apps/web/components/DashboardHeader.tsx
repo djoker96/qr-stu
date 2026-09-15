@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Calendar, Download, ChevronDown, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 type Period = "1" | "7" | "30" | "all" | "custom";
 
@@ -46,6 +48,8 @@ export default function DashboardHeader({
   allowedPeriods = "all",
   canExportReport = true,
 }: DashboardHeaderProps) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const periodAllowed = (v: Period) => allowedPeriods === "all" || allowedPeriods.includes(v);
   const router = useRouter();
   const pathname = usePathname();
@@ -89,18 +93,18 @@ export default function DashboardHeader({
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Export error:", err);
-      setExportError("Không xuất được báo cáo. Thử lại sau ít phút.");
+      setExportError(tx("Không xuất được báo cáo. Thử lại sau ít phút."));
     } finally {
       setExporting(null);
     }
   }
 
-  const selectedPeriod = periods.find((p) => p.value === period)?.label ?? "30 ngày qua";
+  const selectedPeriod = tx(periods.find((p) => p.value === period)?.label ?? "30 ngày qua");
 
   return (
     <div className="flex flex-wrap items-end gap-x-3.5 gap-y-3">
       <div>
-        <div className="mb-0.5 text-[13px] text-muted-foreground">Workspace</div>
+        <div className="mb-0.5 text-[13px] text-muted-foreground">{tx("Workspace")}</div>
         <h1 className="text-[23px] font-semibold tracking-tight">
           {greeting}, {userName} 👋
         </h1>
@@ -130,7 +134,7 @@ export default function DashboardHeader({
                     type="button"
                     key={p.value}
                     disabled={locked}
-                    title={locked ? "Nâng gói để mở khoảng thời gian này" : undefined}
+                    title={locked ? tx("Nâng gói để mở khoảng thời gian này") : undefined}
                     onClick={() => {
                       if (locked) return;
                       if (p.value === "custom") setShowCustom(true);
@@ -145,7 +149,7 @@ export default function DashboardHeader({
                           : "hover:bg-accent",
                     )}
                   >
-                    <span>{p.label}</span>
+                    <span>{tx(p.label)}</span>
                     {locked && <Lock className="h-3.5 w-3.5" />}
                   </button>
                 );
@@ -159,7 +163,7 @@ export default function DashboardHeader({
                     const nextFrom = String(data.get("from") ?? "");
                     const nextTo = String(data.get("to") ?? "");
                     if (!nextFrom || !nextTo || nextFrom > nextTo) {
-                      setCustomError("Khoảng ngày không hợp lệ");
+                      setCustomError(tx("Khoảng ngày không hợp lệ"));
                       return;
                     }
                     setCustomError("");
@@ -167,7 +171,7 @@ export default function DashboardHeader({
                   }}
                 >
                   <label className="grid gap-1 text-[12px] text-muted-foreground">
-                    Từ ngày
+                    {tx("Từ ngày")}
                     <input
                       type="date"
                       name="from"
@@ -177,7 +181,7 @@ export default function DashboardHeader({
                     />
                   </label>
                   <label className="grid gap-1 text-[12px] text-muted-foreground">
-                    Đến ngày
+                    {tx("Đến ngày")}
                     <input
                       type="date"
                       name="to"
@@ -188,7 +192,7 @@ export default function DashboardHeader({
                   </label>
                   {customError && <p role="alert" className="text-[12px] text-destructive">{customError}</p>}
                   <Button type="submit" size="sm">
-                    Áp dụng
+                    {tx("Áp dụng")}
                   </Button>
                 </form>
               )}
@@ -201,10 +205,10 @@ export default function DashboardHeader({
             variant="outline"
             size="sm"
             disabled={exporting !== null || !canExportReport}
-            title={canExportReport ? undefined : "Nâng lên Pro để xuất báo cáo"}
+            title={canExportReport ? undefined : tx("Nâng lên Pro để xuất báo cáo")}
           >
             {canExportReport ? <Download className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-            <span>{exporting ? "Đang xuất…" : "Báo cáo"}</span>
+            <span>{exporting ? tx("Đang xuất…") : tx("Báo cáo")}</span>
             <ChevronDown className="h-3.5 w-3.5 ml-1" />
           </Button>
           <div
@@ -218,14 +222,14 @@ export default function DashboardHeader({
               disabled={exporting !== null}
               className="px-3 py-2 text-left text-[12px] rounded transition-colors hover:bg-accent disabled:opacity-50"
             >
-              {exporting === "pdf" ? "Đang xuất PDF…" : "Xuất PDF"}
+              {exporting === "pdf" ? tx("Đang xuất PDF…") : tx("Xuất PDF")}
             </button>
             <button
               onClick={() => exportReport("excel")}
               disabled={exporting !== null}
               className="px-3 py-2 text-left text-[12px] rounded transition-colors hover:bg-accent disabled:opacity-50"
             >
-              {exporting === "excel" ? "Đang xuất Excel…" : "Xuất Excel"}
+              {exporting === "excel" ? tx("Đang xuất Excel…") : tx("Xuất Excel")}
             </button>
           </div>
         </div>

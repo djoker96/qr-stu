@@ -7,7 +7,7 @@ import { createSession } from "@qr/auth";
 import { PATCH as patchUser } from "../app/api/admin/users/[id]/route.ts";
 import { PATCH as patchBilling } from "../app/api/admin/workspaces/[id]/billing/route.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 process.env.DATABASE_URL = url;
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });

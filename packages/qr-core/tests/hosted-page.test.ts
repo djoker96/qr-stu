@@ -10,6 +10,21 @@ const content = {
 };
 
 describe("renderHostedQrPage preview", () => {
+  test("dịch lang và nhãn hệ thống theo locale mà không đổi nội dung QR", () => {
+    const html = renderHostedQrPage({
+      qrId: "localized-links",
+      contentType: "bio",
+      locale: "en",
+      content: {
+        title: "Tên workspace của khách",
+        socials: [{ platform: "Instagram", url: "https://instagram.com/example" }],
+      },
+    });
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("Social media");
+    expect(html).toContain("Tên workspace của khách");
+  });
+
   test("renders the links layout with a default avatar and directional cards", () => {
     const html = renderHostedQrPage({
       qrId: "links-1",
@@ -30,7 +45,7 @@ describe("renderHostedQrPage preview", () => {
     expect(html).toContain('class="links-hero"');
     expect(html).toContain('class="link-avatar link-avatar-placeholder"');
     expect(html.match(/class="link-card-arrow"/g)).toHaveLength(2);
-    expect(html).toContain("background:#82CD00");
+    expect(html).toContain("background:#15C654");
   });
 
   test("đổi màu nền header theo content", () => {

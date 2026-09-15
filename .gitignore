@@ -8,6 +8,7 @@ dist/
 .env
 .env.local
 .env.*.local
+.backup.env
 .DS_Store
 coverage/
 playwright-report/
@@ -24,3 +25,8 @@ agent-skills/
 next-env.d.ts
 # Added by code-review-graph
 .code-review-graph/
+
+# Generated tool output and local backups
+.playwright-mcp/
+.ua/
+*.bak

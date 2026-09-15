@@ -7,6 +7,7 @@ import {
 } from "@/lib/qr-scan-preview";
 import { cn } from "@/lib/utils";
 import type { QrDesign } from "@qr/qr-core";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 /** Giờ cố định: lấy giờ thật sẽ lệch hydration giữa server và client. */
 const MOCK_CLOCK = "10:24";
@@ -28,6 +29,7 @@ export function QrScanPreview({
   content,
   assetUrls,
   design,
+  locale,
   data,
   label,
   className,
@@ -36,17 +38,21 @@ export function QrScanPreview({
   content: Record<string, unknown>;
   assetUrls: Record<string, string>;
   design?: QrDesign | Record<string, unknown>;
+  locale?: string;
   /** Chuỗi mã hoá trong QR — dùng dựng thanh địa chỉ cho đúng đích thật. */
   data?: string;
   /** Tên loại QR bằng tiếng Việt cho nhãn trợ năng của iframe. */
   label?: string;
   className?: string;
 }) {
+  const tx = (value: string, vars?: Record<string, string | number>) =>
+    dashboardText(locale ?? "vi", value, vars);
   const srcDoc = buildQrScanPreviewDocument({
     type,
     content,
     assetUrls,
     design,
+    locale,
   });
   // Wi‑Fi không mở trình duyệt: hệ điều hành hiện hộp thoại kết nối.
   const address = type === "wifi" ? undefined : browserAddress(data);
@@ -101,12 +107,12 @@ export function QrScanPreview({
               className="flex items-center gap-1.5 bg-zinc-100 px-4 pt-1.5 pb-2.5 text-[11px] font-medium text-zinc-600"
             >
               <WifiHigh className="size-3.5 shrink-0 text-zinc-500" />
-              Hộp thoại hệ thống, không mở trình duyệt
+              {tx("Hộp thoại hệ thống, không mở trình duyệt")}
             </div>
           )}
 
           <iframe
-            title={`Mô phỏng sau khi quét - ${label ?? type}`}
+            title={tx("Mô phỏng sau khi quét - {label}", { label: label ?? type })}
             srcDoc={srcDoc}
             sandbox="allow-same-origin"
             referrerPolicy="no-referrer"

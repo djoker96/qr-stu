@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from "../src/password.ts";
 import { createSession, validateSession } from "../src/session.ts";
 import type { EmailSender } from "../src/email.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 async function reachable() {

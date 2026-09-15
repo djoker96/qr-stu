@@ -32,9 +32,26 @@ function parseExpiresIn(value: string): Date | null {
   const match = value.match(/^(\d+)\s*(h|d|m)$/);
   if (!match) return null;
   const num = parseInt(match[1] ?? "0", 10);
+  if (!Number.isSafeInteger(num) || num <= 0) return null;
   const unit = match[2] ?? "h";
   const ms = unit === "h" ? num * 3600000 : unit === "d" ? num * 86400000 : num * 60000;
-  return new Date(Date.now() + ms);
+  const expiresAt = new Date(Date.now() + ms);
+  return Number.isFinite(expiresAt.getTime()) ? expiresAt : null;
+}
+
+function validName(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 255;
+}
+
+function decodeBase64(value: unknown): Buffer | null {
+  if (typeof value !== "string" || !value || value.length % 4 === 1 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return null;
+  const decoded = Buffer.from(value, "base64");
+  return decoded.toString("base64").replace(/=+$/, "") === value.replace(/=+$/, "") ? decoded : null;
+}
+
+function validExpiry(value: string): Date | null {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) || date <= new Date() ? null : date;
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -65,6 +82,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ error: "file field required" }, { status: 400 });
     }
+    if (!validName(file.name)) {
+      return NextResponse.json({ error: "file name invalid" }, { status: 400 });
+    }
     if (isFileTooLarge(file)) {
       return NextResponse.json({ error: "file exceeds 10MB limit" }, { status: 413 });
     }
@@ -74,17 +94,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     mimeType = file.type || "application/octet-stream";
 
     const pw = formData.get("password");
-    if (pw && typeof pw === "string") password = pw;
+    if (pw !== null && (typeof pw !== "string" || pw.length > 200)) return NextResponse.json({ error: "password invalid" }, { status: 400 });
+    if (pw) password = pw;
 
     const exp = formData.get("expiresIn");
     if (exp && typeof exp === "string") {
       expiresAt = parseExpiresIn(exp) ?? undefined;
+      if (!expiresAt) return NextResponse.json({ error: "expiresIn invalid" }, { status: 400 });
     }
 
     const expAt = formData.get("expiresAt");
     if (expAt && typeof expAt === "string" && !expiresAt) {
-      const d = new Date(expAt);
-      if (!isNaN(d.getTime())) expiresAt = d;
+      expiresAt = validExpiry(expAt) ?? undefined;
+      if (!expiresAt) return NextResponse.json({ error: "expiresAt invalid" }, { status: 400 });
     }
   } else {
     // Fallback: JSON with base64
@@ -96,20 +118,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       expiresIn?: string;
       expiresAt?: string;
     };
-    if (!body.data || !body.name) {
+    const decoded = decodeBase64(body.data);
+    if (!decoded || !validName(body.name)) {
       return NextResponse.json({ error: "name and data (base64) required" }, { status: 400 });
     }
-    buffer = Buffer.from(body.data, "base64");
-    originalName = body.name;
-    mimeType = body.mime || "application/octet-stream";
-    password = body.password;
+    if (body.mime !== undefined && (typeof body.mime !== "string" || !body.mime || body.mime.length > 127)) return NextResponse.json({ error: "mime invalid" }, { status: 400 });
+    if (body.password !== undefined && (typeof body.password !== "string" || body.password.length > 200)) return NextResponse.json({ error: "password invalid" }, { status: 400 });
+    buffer = decoded;
+    originalName = body.name.trim();
+    mimeType = body.mime ?? "application/octet-stream";
+    password = body.password || undefined;
 
     if (body.expiresIn) {
       expiresAt = parseExpiresIn(body.expiresIn) ?? undefined;
+      if (!expiresAt) return NextResponse.json({ error: "expiresIn invalid" }, { status: 400 });
     }
     if (body.expiresAt && !expiresAt) {
-      const d = new Date(body.expiresAt);
-      if (!isNaN(d.getTime())) expiresAt = d;
+      expiresAt = validExpiry(body.expiresAt) ?? undefined;
+      if (!expiresAt) return NextResponse.json({ error: "expiresAt invalid" }, { status: 400 });
     }
   }
 

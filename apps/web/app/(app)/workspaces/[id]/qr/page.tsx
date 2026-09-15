@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Layers, Lock, Plus } from "lucide-react";
 import { getDb } from "@qr/db";
+import { getTranslations } from "next-intl/server";
 import { getMembership } from "@qr/workspace";
 import { listQr, listTags, listFolders, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
@@ -21,6 +22,7 @@ export default async function QrListPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const t = await getTranslations("App");
   const { id } = await params;
   const sp = await searchParams;
 
@@ -66,26 +68,26 @@ export default async function QrListPage({
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Mã QR</h1>
-          <p className="text-sm text-muted-foreground">Tạo & quản lý mã QR của workspace.</p>
+          <h1 className="text-[23px] font-semibold tracking-tight">{t("navQr")}</h1>
+          <p className="text-sm text-muted-foreground">{t("qrManage")}</p>
         </div>
         {canWrite && (
           <div className="flex items-center gap-2">
             <CreateFolderButton workspaceId={id} />
             <Link
               href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
-              title={canBulk ? undefined : "Nâng lên Pro để tạo hàng loạt"}
+              title={canBulk ? undefined : t("upgradeToCreate")}
               className={cn(
                 buttonVariants({ size: "sm", variant: "outline" }),
                 !canBulk && "opacity-60",
               )}
             >
               {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-              Tạo hàng loạt
+              {t("bulkCreate")}
             </Link>
             <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>
               <Plus className="h-4 w-4" />
-              Tạo QR
+              {t("create")}
             </Link>
           </div>
         )}

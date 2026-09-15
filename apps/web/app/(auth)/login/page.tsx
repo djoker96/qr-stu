@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +18,7 @@ function fmtCountdown(s: number): string {
 }
 
 export default function LoginPage() {
+  const t = useTranslations("Auth");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,10 +53,10 @@ export default function LoginPage() {
         if (data.status === "ok") {
           window.location.href = safeReturnTo(params.get("next"));
         } else {
-          setError("Liên kết đăng nhập không còn hiệu lực.");
+          setError(t("emailLinkInvalid"));
         }
       })
-      .catch(() => setError("Không thể xác thực liên kết đăng nhập."))
+      .catch(() => setError(t("emailLinkError")))
       .finally(() => setMagicLoading(false));
   }, []);
 
@@ -92,13 +94,13 @@ export default function LoginPage() {
       return;
     }
     setAttemptsRemaining(data.attemptsRemaining ?? null);
-    setError("Email hoặc mật khẩu không đúng.");
+    setError(t("invalidCredentials"));
   }
 
   async function findSso() {
     setSsoNotFound(false);
     if (!email.includes("@")) {
-      setError("Nhập email công ty để tìm cấu hình SSO.");
+      setError(t("ssoEmailRequired"));
       return;
     }
     setError("");
@@ -130,30 +132,30 @@ export default function LoginPage() {
     });
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = next);
-    setError("Mã 2FA không đúng.");
+    setError(t("invalidTwoFactor"));
   }
 
   return (
     <AuthShell
       footer={
         <>
-          Chưa có tài khoản?{" "}
+          {t("noAccount")} {" "}
           <Link href={`/register?next=${encodeURIComponent(next)}`} className="font-medium text-foreground underline-offset-4 hover:underline">
-            Tạo tài khoản
+            {t("register")}
           </Link>
           <span className="mx-2 text-border">·</span>
           <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
-            Về trang chủ
+            {t("home")}
           </Link>
         </>
       }
     >
       <header className="mb-7">
         <h1 className="text-4xl font-semibold tracking-tight">
-          {challenge ? "Xác thực 2 lớp" : "Đăng nhập"}
+          {challenge ? t("twoFactor") : t("login")}
         </h1>
         <p className="mt-2 text-[15px] text-muted-foreground">
-          {magicLoading ? "Đang xác thực liên kết đăng nhập…" : challenge ? "Nhập mã từ ứng dụng xác thực của bạn." : "Nhập email và mật khẩu để truy cập QRStudio."}
+          {magicLoading ? t("loading") : challenge ? t("twoFactorPrompt") : t("loginPrompt")}
         </p>
       </header>
 
@@ -164,14 +166,14 @@ export default function LoginPage() {
         >
           {error === "rate_limited" ? (
             retryAfterSec > 0
-              ? `Tài khoản tạm khoá. Thử lại sau ${fmtCountdown(retryAfterSec)}.`
-              : "Tài khoản đã mở khoá. Bạn có thể thử lại."
+              ? t("rateLimited", { time: fmtCountdown(retryAfterSec) })
+              : t("rateLimitOpen")
           ) : (
             <>
               {error}
               {attemptsRemaining !== null && attemptsRemaining <= 2 && attemptsRemaining > 0 && (
                 <span className="mt-0.5 block text-[12px] font-medium">
-                  Còn {attemptsRemaining} lần thử trước khi bị khoá 15 phút.
+                  {t("attemptsRemaining", { count: attemptsRemaining })}
                 </span>
               )}
             </>
@@ -182,14 +184,14 @@ export default function LoginPage() {
       {!challenge ? (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div>
-            <Label htmlFor="email" className="sr-only">Email</Label>
+            <Label htmlFor="email" className="sr-only">{t("emailAddress")}</Label>
             <div className="relative">
               <Mail aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
-                placeholder="Địa chỉ email ..."
+                placeholder={t("emailAddress")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="h-12 pl-10 text-[15px]"
@@ -199,13 +201,13 @@ export default function LoginPage() {
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <Label htmlFor="pw" className="sr-only">Mật khẩu</Label>
+              <Label htmlFor="pw" className="sr-only">{t("passwordLabel")}</Label>
               <span aria-hidden="true" />
               <Link
                 href="/reset"
                 className="text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Quên mật khẩu?
+                {t("forgotPassword")}
               </Link>
             </div>
             <div className="relative">
@@ -214,7 +216,7 @@ export default function LoginPage() {
                 id="pw"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                placeholder="Mật khẩu ..."
+                placeholder={t("password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="h-12 px-10 text-[15px]"
@@ -224,30 +226,30 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
           </div>
-          <Button type="submit" className="mt-1 h-12 w-full" disabled={retryAfterSec > 0}>
-            {retryAfterSec > 0 ? `Thử lại sau ${fmtCountdown(retryAfterSec)}` : "Đăng nhập"}
+            <Button type="submit" className="mt-1 h-12 w-full" disabled={retryAfterSec > 0}>
+            {retryAfterSec > 0 ? t("retryAfter", { time: fmtCountdown(retryAfterSec) }) : t("login")}
           </Button>
         </form>
       ) : (
         <form onSubmit={submit2fa} className="flex flex-col gap-3">
-          <Label htmlFor="two-factor-code" className="sr-only">Mã xác thực 2 lớp</Label>
+          <Label htmlFor="two-factor-code" className="sr-only">{t("twoFactorCode")}</Label>
           <Input
             id="two-factor-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            placeholder="Mã 6 số"
+            placeholder={t("code6")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             className="h-12 text-[15px]"
             required
           />
-          <Button type="submit" className="h-12 w-full">Xác nhận</Button>
+          <Button type="submit" className="h-12 w-full">{t("confirm")}</Button>
         </form>
       )}
 
@@ -255,14 +257,14 @@ export default function LoginPage() {
         <>
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-border" />
-            <span className="text-[11.5px] text-muted-foreground">hoặc</span>
+            <span className="text-[11.5px] text-muted-foreground">{t("or")}</span>
             <span className="h-px flex-1 bg-border" />
           </div>
           <a
             href={`/api/auth/oauth/google?next=${encodeURIComponent(next)}`}
             className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full")}
           >
-            Đăng nhập với Google
+            {t("googleSignIn")}
           </a>
         </>
       )}
@@ -277,25 +279,25 @@ export default function LoginPage() {
                   href={`/api/auth/sso/${provider.id}?next=${encodeURIComponent(next)}`}
                   className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full")}
                 >
-                  Đăng nhập với {provider.label}
+                  {t("ssoSignIn")} · {provider.label}
                 </a>
               ))}
             </div>
           )}
           {ssoNotFound && (
             <p className="mb-2 text-center text-[12px] text-muted-foreground">
-              Không tìm thấy cấu hình SSO cho domain email này.
+              {t("ssoNotFound")}
             </p>
           )}
           <p className="text-center text-[12px] text-muted-foreground">
-            Doanh nghiệp?{" "}
+            {t("businessPrompt")} {" "}
             <button
               type="button"
               onClick={findSso}
               disabled={ssoChecking}
               className="font-medium text-primary hover:underline disabled:opacity-60"
             >
-              {ssoChecking ? "Đang tìm SSO…" : "Đăng nhập SSO"}
+              {ssoChecking ? t("ssoLoading") : t("ssoSignIn")}
             </button>
           </p>
         </div>

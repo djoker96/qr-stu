@@ -1,26 +1,63 @@
 import { expect, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
+import { createWorkspace } from "@qr/workspace";
 
-const email = process.env.E2E_EMAIL;
-const workspaceId = process.env.E2E_WORKSPACE_ID;
-const qrId = process.env.E2E_QR_ID;
-const databaseUrl = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
+const isDedicatedTestDatabase = /qr_saas_test(?:\?|$)/.test(databaseUrl);
+let userId = "";
+let workspaceId = "";
+let qrId = "";
 
-test.skip(!email || !workspaceId || !qrId, "Thiếu thông tin tài khoản/QR E2E");
+test.skip(!isDedicatedTestDatabase, "QR detail E2E chỉ chạy trên database qr_saas_test");
+
+test.beforeAll(async () => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    const [user] = await db.insert(schema.users).values({ email: `qr-detail-${Date.now()}@e2e.test`, locale: "vi" }).returning();
+    const workspace = await createWorkspace(db, "QR Detail E2E", user!.id);
+    const [qr] = await db.insert(schema.qrCodes).values({
+      workspaceId: workspace.id,
+      type: "dynamic",
+      status: "active",
+      name: "QR Detail E2E",
+      contentType: "url",
+      content: { url: "https://example.com" },
+      slug: `detail-${Date.now()}`,
+    }).returning();
+    await db.insert(schema.qrDestinations).values({ qrId: qr!.id, url: "https://example.com" });
+    userId = user!.id;
+    workspaceId = workspace.id;
+    qrId = qr!.id;
+  } finally {
+    await sql.end();
+  }
+});
+
+test.afterAll(async () => {
+  if (!userId) return;
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await sql`delete from workspaces where id = ${workspaceId}`;
+    await sql`delete from users where id = ${userId}`;
+  } finally {
+    await sql.end();
+  }
+});
 
 test.beforeEach(async ({ context }) => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    const [user] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email!)).limit(1);
-    expect(user).toBeDefined();
-    const session = await createSession(db, user!.id);
-    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }]);
+    const session = await createSession(db, userId);
+    await context.addCookies([
+      { name: "qr_session", value: session.token, url: baseURL },
+      { name: "NEXT_LOCALE", value: "vi", url: baseURL },
+    ]);
   } finally {
     await sql.end();
   }

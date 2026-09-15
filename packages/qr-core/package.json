@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./scan-event": "./src/scan-event.ts",
     "./hosted-page": "./src/hosted-page.ts",
     "./landing": "./src/landing.ts"
   },

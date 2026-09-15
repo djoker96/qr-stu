@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getStorage, getFileAccessTokenFromUrl } from "@qr/qr-core";
@@ -72,14 +73,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ fileId: 
   const url = new URL(req.url);
   const isDownload = url.searchParams.get("download") === "1";
 
-  // Create a ReadableStream from the file stream
-  const readableStream = new ReadableStream({
-    start(controller) {
-      stream.on("data", (chunk: string | Buffer) => controller.enqueue(chunk));
-      stream.on("end", () => controller.close());
-      stream.on("error", (err) => controller.error(err));
-    },
-  });
+  const readableStream = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
 
   return new NextResponse(readableStream, {
     headers: fileResponseHeaders({

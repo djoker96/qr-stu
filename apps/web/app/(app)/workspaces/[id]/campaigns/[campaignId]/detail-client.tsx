@@ -14,6 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 interface Campaign {
   id: string;
@@ -39,9 +41,9 @@ interface QrItem {
   type: string;
 }
 
-const fmt = (n: number) => n.toLocaleString("vi-VN");
-const fmtDate = (d: string | null | undefined) =>
-  d ? new Date(d).toLocaleDateString("vi-VN") : "—";
+const fmt = (n: number, locale = "vi") => n.toLocaleString(locale);
+const fmtDate = (d: string | null | undefined, locale = "vi") =>
+  d ? new Date(d).toLocaleDateString(locale) : "—";
 
 const STATUS_MAP = {
   draft: { label: "Nháp", variant: "outline" as const },
@@ -50,10 +52,12 @@ const STATUS_MAP = {
 };
 
   function MiniChart({ data }: { data: { date: string; scanCount: number; uniqueCount: number }[] }) {
+    const locale = useOptionalLocale();
+    const tx = (value: string) => dashboardText(locale, value);
     if (data.length < 2)
       return (
         <div className="text-[13px] text-muted-foreground py-8 text-center">
-          Chưa đủ dữ liệu để hiển thị biểu đồ.
+          {tx("Không đủ dữ liệu")}
         </div>
       );
 
@@ -84,11 +88,11 @@ const STATUS_MAP = {
         <div className="flex items-center gap-4 text-[12px]">
           <span className="flex items-center gap-1.5">
             <span className="inline-block size-3 rounded-sm bg-primary" />
-            Tổng lượt quét
+            {tx("Tổng lượt quét")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block size-3 rounded-sm" style={{ backgroundColor: '#6366f1' }} />
-            Lượt quét duy nhất
+            {tx("Lượt quét duy nhất")}
           </span>
         </div>
 
@@ -163,10 +167,11 @@ const STATUS_MAP = {
   }
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
+  const locale = useOptionalLocale();
   return (
     <div className="rounded-[var(--radius)] border p-4">
       <div className="text-[11.5px] text-muted-foreground mb-1">{label}</div>
-      <div className="text-2xl font-semibold">{typeof value === "number" ? fmt(value) : value}</div>
+      <div className="text-2xl font-semibold">{typeof value === "number" ? fmt(value, locale) : value}</div>
     </div>
   );
 }
@@ -181,6 +186,8 @@ export default function CampaignDetailClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [report, setReport] = useState<CampaignReport | null>(null);
   const [qrs, setQrs] = useState<QrItem[]>([]);
@@ -259,7 +266,7 @@ export default function CampaignDetailClient({
     setLoading(true);
     const dates = getPeriodDates(period);
     Promise.all([fetchCampaign(), fetchReport(dates.from, dates.to), fetchQrs()])
-      .catch(() => setError("Không tải được dữ liệu chiến dịch."))
+      .catch(() => setError(tx("Không tải được dữ liệu chiến dịch.")))
       .finally(() => setLoading(false));
   }, [fetchCampaign, fetchReport, fetchQrs, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -274,7 +281,7 @@ export default function CampaignDetailClient({
     if (!campaign) return;
     // Không cho phép chuyển về Nháp nếu chiến dịch đã có dữ liệu
     if (newStatus === "draft" && (report?.totalScans ?? 0) > 0) {
-      setError("Không thể chuyển về Nháp vì chiến dịch đã có dữ liệu.");
+      setError(tx("Không thể chuyển về Nháp vì chiến dịch đã có dữ liệu."));
       return;
     }
     await fetch(base, {
@@ -306,7 +313,7 @@ export default function CampaignDetailClient({
       await fetchCampaign();
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lưu thất bại.");
+      setError(err instanceof Error ? err.message : tx("Lưu thất bại."));
     } finally {
       setSaving(false);
     }
@@ -349,7 +356,7 @@ export default function CampaignDetailClient({
       }
 
       if (!qrId) {
-        setError(`Không tìm thấy QR: ${input}`);
+        setError(`${tx("Không tìm thấy QR")}: ${input}`);
         return;
       }
 
@@ -366,18 +373,18 @@ export default function CampaignDetailClient({
   }
 
   if (loading)
-    return <div className="p-6 text-[13px] text-muted-foreground">Đang tải...</div>;
+    return <div className="p-6 text-[13px] text-muted-foreground">{tx("Đang tải...")}</div>;
   if (!campaign)
-    return <div className="p-6 text-[13px] text-destructive">Không tìm thấy chiến dịch.</div>;
+    return <div className="p-6 text-[13px] text-destructive">{tx("Không tìm thấy chiến dịch.")}</div>;
 
-  const statusInfo = STATUS_MAP[campaign.status];
+  const statusInfo = { ...STATUS_MAP[campaign.status], label: tx(STATUS_MAP[campaign.status].label) };
 
   return (
     <div className="flex flex-col gap-5 p-6">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1 text-[12.5px] text-muted-foreground">
         <Link href={`/workspaces/${workspaceId}/campaigns`} className="hover:underline">
-          Chiến dịch
+          {tx("Chiến dịch")}
         </Link>
         <span>/</span>
         <span className="font-medium text-[13px]">{campaign.name}</span>
@@ -386,7 +393,7 @@ export default function CampaignDetailClient({
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
           {error}
-          <button className="ml-3 underline text-[12px]" onClick={() => setError(null)}>Đóng</button>
+          <button className="ml-3 underline text-[12px]" onClick={() => setError(null)}>{tx("Đóng")}</button>
         </div>
       )}
 
@@ -410,16 +417,16 @@ export default function CampaignDetailClient({
                   <p className="text-[13px] text-muted-foreground">{campaign.description}</p>
                 )}
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[12.5px]">
-                  <span className="text-muted-foreground">Bắt đầu</span>
-                  <span>{fmtDate(campaign.startDate)}</span>
-                  <span className="text-muted-foreground">Kết thúc</span>
-                  <span>{fmtDate(campaign.endDate)}</span>
-                  <span className="text-muted-foreground">Tạo lúc</span>
-                  <span>{fmtDate(campaign.createdAt)}</span>
+                  <span className="text-muted-foreground">{tx("Bắt đầu")}</span>
+                  <span>{fmtDate(campaign.startDate, locale)}</span>
+                  <span className="text-muted-foreground">{tx("Kết thúc")}</span>
+                  <span>{fmtDate(campaign.endDate, locale)}</span>
+                  <span className="text-muted-foreground">{tx("Tạo lúc")}</span>
+                  <span>{fmtDate(campaign.createdAt, locale)}</span>
                 </div>
                 {canWrite && (
                   <Button variant="outline" size="sm" className="w-full" onClick={() => setEditing(true)}>
-                    Chỉnh sửa
+                    {tx("Chỉnh sửa")}
                   </Button>
                 )}
               </>
@@ -428,24 +435,24 @@ export default function CampaignDetailClient({
                 <Input
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Tên chiến dịch *"
+                  placeholder={`${tx("Tên chiến dịch")} *`}
                   required
                 />
                 <Input
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  placeholder="Mô tả (tuỳ chọn)"
+                  placeholder={`${tx("Mô tả")} ${tx("(tuỳ chọn)")}`}
                 />
-                <label className="text-[11.5px] text-muted-foreground">Bắt đầu</label>
+                <label className="text-[11.5px] text-muted-foreground">{tx("Bắt đầu")}</label>
                 <Input type="date" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
-                <label className="text-[11.5px] text-muted-foreground">Kết thúc</label>
+                <label className="text-[11.5px] text-muted-foreground">{tx("Kết thúc")}</label>
                 <Input type="date" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} />
                 <div className="flex gap-2">
                   <Button type="submit" size="sm" disabled={saving} className="flex-1">
-                    {saving ? "Đang lưu..." : "Lưu"}
+                    {saving ? tx("Đang lưu...") : tx("Lưu")}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
-                    Huỷ
+                    {tx("Huỷ")}
                   </Button>
                 </div>
               </form>
@@ -455,34 +462,34 @@ export default function CampaignDetailClient({
           {/* Status change */}
           {canWrite && campaign.status === "draft" && (
             <Button variant="outline" size="sm" onClick={() => changeStatus("active")}>
-              Kích hoạt
+              {tx("Kích hoạt")}
             </Button>
           )}
           {canWrite && campaign.status === "active" && (
             <Button variant="outline" size="sm" onClick={() => setShowEndModal(true)}>
-              Kết thúc
+              {tx("Kết thúc")}
             </Button>
           )}
           {canWrite && campaign.status === "ended" && (
             <Button variant="outline" size="sm" onClick={() => changeStatus("active")}>
-              Chạy lại
+              {tx("Chạy lại")}
             </Button>
           )}
 
           {/* Danger zone */}
           {canWrite && (
             <div className="rounded-[var(--radius)] border border-destructive/30 p-4">
-              <div className="text-[12px] font-medium text-destructive mb-2">Vùng nguy hiểm</div>
+              <div className="text-[12px] font-medium text-destructive mb-2">{tx("Vùng nguy hiểm")}</div>
               <Button
                 variant="destructive"
                 size="sm"
                 className="w-full"
                 onClick={() => setShowDeleteModal(true)}
               >
-                Xóa chiến dịch
+                {tx("Xoá chiến dịch")}
               </Button>
               <p className="text-[11px] text-muted-foreground mt-2">
-                QR codes không bị xóa, chỉ tách khỏi chiến dịch.
+                {tx("QR codes không bị xóa, chỉ tách khỏi chiến dịch.")}
               </p>
             </div>
           )}
@@ -492,8 +499,8 @@ export default function CampaignDetailClient({
         <div className="flex flex-col gap-4">
           {/* Stat cards */}
           <div className="grid grid-cols-2 gap-4">
-            <StatCard label="Tổng lượt quét" value={report?.totalScans ?? 0} />
-            <StatCard label="Lượt quét duy nhất" value={report?.uniqueScans ?? 0} />
+            <StatCard label={tx("Tổng lượt quét")} value={report?.totalScans ?? 0} />
+            <StatCard label={tx("Lượt quét duy nhất")} value={report?.uniqueScans ?? 0} />
           </div>
 
           {/* Tabs */}
@@ -509,7 +516,7 @@ export default function CampaignDetailClient({
                     : "border-transparent text-muted-foreground hover:text-foreground",
                 ].join(" ")}
               >
-                {t === "report" ? "Báo cáo" : "QR Codes"}
+                {t === "report" ? tx("Báo cáo") : tx("Mã QR")}
               </button>
             ))}
           </div>
@@ -520,7 +527,7 @@ export default function CampaignDetailClient({
               {/* Period selector */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[12.5px] text-muted-foreground">Khoảng thời gian:</span>
+                  <span className="text-[12.5px] text-muted-foreground">{tx("Khoảng thời gian:")}</span>
                   {(["7", "30", "all", "custom"] as const).map((p) => (
                     <button
                       key={p}
@@ -532,7 +539,7 @@ export default function CampaignDetailClient({
                           : "border-border text-muted-foreground hover:border-foreground",
                       ].join(" ")}
                     >
-                      {p === "all" ? "Toàn bộ" : p === "custom" ? "Tuỳ chỉnh" : `${p}N`}
+                      {p === "all" ? tx("Toàn thời gian") : p === "custom" ? tx("Tuỳ chỉnh ngày") : `${p} ${tx("Ngày").toLowerCase()}`}
                     </button>
                   ))}
                 </div>
@@ -560,7 +567,7 @@ export default function CampaignDetailClient({
                         fetchReport(dates.from, dates.to);
                       }}
                     >
-                      Áp dụng
+                      {tx("Áp dụng")}
                     </Button>
                   </div>
                 )}
@@ -569,13 +576,13 @@ export default function CampaignDetailClient({
               {/* Daily trend chart */}
               <div className="rounded-[var(--radius)] border p-4">
                 <div className="text-[12.5px] font-medium mb-3">
-                  Lượt quét theo ngày
+                  {tx("Lượt quét theo ngày")}
                   <span className="font-normal text-muted-foreground">
                     {period === "all"
-                      ? "Toàn bộ thời gian"
+                      ? tx("Toàn bộ thời gian")
                       : period === "custom"
-                        ? `${new Date(customFrom).toLocaleDateString("vi-VN")} – ${new Date(customTo).toLocaleDateString("vi-VN")}`
-                        : `${period} ngày qua`}
+                        ? `${new Date(customFrom).toLocaleDateString(locale)} – ${new Date(customTo).toLocaleDateString(locale)}`
+                        : `${period} ${tx("Ngày").toLowerCase()}`}
                   </span>
                 </div>
                 <MiniChart data={report?.dailyTrend ?? []} />
@@ -584,12 +591,12 @@ export default function CampaignDetailClient({
               {/* Top QRs */}
               {report && report.topQrs.length > 0 && (
                 <div className="rounded-[var(--radius)] border">
-                  <div className="px-4 pt-3 pb-2 text-[12.5px] font-medium">Top QR Codes</div>
+                  <div className="px-4 pt-3 pb-2 text-[12.5px] font-medium">{tx("Top QR Codes")}</div>
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Tên QR</TableHead>
-                        <TableHead className="text-right">Lượt quét</TableHead>
+                        <TableHead>{tx("Tên QR")}</TableHead>
+                        <TableHead className="text-right">{tx("Lượt quét")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -606,7 +613,7 @@ export default function CampaignDetailClient({
 
               {report && report.topQrs.length === 0 && (
                 <div className="text-center text-[13px] text-muted-foreground py-8">
-                  Chưa có dữ liệu quét trong khoảng thời gian này.
+                  {tx("Chưa có dữ liệu quét trong khoảng thời gian này.")}
                 </div>
               )}
             </div>
@@ -620,27 +627,27 @@ export default function CampaignDetailClient({
                   <Input
                     value={attachInput}
                     onChange={(e) => setAttachInput(e.target.value)}
-                    placeholder="Nhập ID hoặc tên QR để thêm vào chiến dịch"
+                    placeholder={tx("Nhập ID hoặc tên QR để thêm vào chiến dịch")}
                     className="flex-1"
                   />
                   <Button type="submit" disabled={attaching || !attachInput.trim()} size="sm">
-                    {attaching ? "Đang thêm..." : "Thêm"}
+                    {attaching ? tx("Đang thêm...") : tx("Thêm")}
                   </Button>
                 </form>
               )}
 
               {qrs.length === 0 ? (
                 <div className="text-center text-[13px] text-muted-foreground py-8">
-                  Chưa có QR code nào trong chiến dịch.
+                  {tx("Chưa có QR code nào trong chiến dịch.")}
                 </div>
               ) : (
                 <div className="rounded-[var(--radius)] border">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Tên</TableHead>
-                        <TableHead>Loại</TableHead>
-                        <TableHead>Slug</TableHead>
+                        <TableHead>{tx("Tên")}</TableHead>
+                        <TableHead>{tx("Loại")}</TableHead>
+                        <TableHead>{tx("Slug")}</TableHead>
                         {canWrite && <TableHead />}
                       </TableRow>
                     </TableHeader>
@@ -669,7 +676,7 @@ export default function CampaignDetailClient({
                                 className="text-destructive hover:text-destructive text-[12px]"
                                 onClick={() => detachQr(qr.id)}
                               >
-                                Tách
+                                {tx("Tách")}
                               </Button>
                             </TableCell>
                           )}
@@ -691,13 +698,13 @@ export default function CampaignDetailClient({
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowEndModal(false)} />
           {/* Modal */}
           <div className="relative bg-background rounded-xl border shadow-xl p-6 w-full max-w-sm mx-4">
-            <h2 className="text-[15px] font-semibold mb-2">Kết thúc chiến dịch</h2>
+            <h2 className="text-[15px] font-semibold mb-2">{tx("Kết thúc chiến dịch")}</h2>
             <p className="text-[13px] text-muted-foreground mb-6">
-              Bạn có chắc muốn kết thúc chiến dịch này không?
+              {tx("Bạn có chắc muốn kết thúc chiến dịch này không?")}
             </p>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" size="sm" onClick={() => setShowEndModal(false)}>
-                Huỷ
+                {tx("Huỷ")}
               </Button>
               <Button
                 variant="default"
@@ -707,7 +714,7 @@ export default function CampaignDetailClient({
                   changeStatus("ended");
                 }}
               >
-                Xác nhận
+                {tx("Xác nhận")}
               </Button>
             </div>
           </div>
@@ -719,16 +726,16 @@ export default function CampaignDetailClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowDeleteModal(false)} />
           <div className="relative bg-background rounded-xl border shadow-xl p-6 w-full max-w-sm mx-4">
-            <h2 className="text-[15px] font-semibold mb-2">Xoá chiến dịch</h2>
+            <h2 className="text-[15px] font-semibold mb-2">{tx("Xoá chiến dịch")}</h2>
             <p className="text-[13px] text-muted-foreground mb-1">
-              Bạn có chắc muốn xoá chiến dịch này không?
+              {tx("Bạn có chắc muốn xoá chiến dịch này không?")}
             </p>
             <p className="text-[12px] text-muted-foreground mb-6">
-              QR codes sẽ không bị xoá, chỉ tách khỏi chiến dịch.
+              {tx("QR codes sẽ không bị xoá, chỉ tách khỏi chiến dịch.")}
             </p>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" size="sm" onClick={() => setShowDeleteModal(false)}>
-                Huỷ
+                {tx("Huỷ")}
               </Button>
               <Button
                 variant="destructive"
@@ -738,7 +745,7 @@ export default function CampaignDetailClient({
                   deleteCampaign();
                 }}
               >
-                Xác nhận
+                {tx("Xác nhận")}
               </Button>
             </div>
           </div>

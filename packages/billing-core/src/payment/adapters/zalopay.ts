@@ -96,8 +96,10 @@ export class ZaloPayAdapter implements PaymentGateway {
       gateway: this.name,
       eventId: (body.app_trans_id as string) ?? (data.app_trans_id as string) ?? "",
       orderId: (data.app_trans_id as string) ?? (body.app_trans_id as string) ?? "",
-      amount: data.amount as number,
+      amount: Number(data.amount),
+      currency: "VND",
       success: body.return_code === 1,
+      providerTransactionId: typeof data.zp_trans_id === "string" ? data.zp_trans_id : undefined,
       raw: body as Record<string, unknown>,
     };
   }
@@ -122,7 +124,15 @@ export class ZaloPayAdapter implements PaymentGateway {
     if (!res.ok) return { status: "unknown" };
     const data = await res.json() as Record<string, unknown>;
     // return_code = 1 → thành công
-    if (data.return_code === 1) return { status: "paid" };
+    if (data.return_code === 1) {
+      const amount = Number(data.amount);
+      return {
+        status: "paid",
+        amount: Number.isFinite(amount) ? amount : undefined,
+        currency: "VND",
+        providerTransactionId: typeof data.zp_trans_id === "string" ? data.zp_trans_id : undefined,
+      };
+    }
     return { status: "pending" };
   }
 }

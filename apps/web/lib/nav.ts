@@ -12,35 +12,39 @@ import {
 } from "lucide-react";
 
 export interface NavItem {
+  id: string;
   href: string;
   label: string;
+  labelKey: string;
   icon: LucideIcon;
   /** Cần một workspace mới vào được — khi chưa có thì hiển thị dạng vô hiệu hoá thay vì link chết. */
   disabled?: boolean;
 }
 
 // Nguồn duy nhất cho điều hướng: sidebar desktop và menu điều hướng trên mobile dùng chung.
-export function navGroups(ws: string | null, isAdmin: boolean): { title: string; items: NavItem[] }[] {
+export function navGroups(ws: string | null, isAdmin: boolean): { title: string; titleKey: string; items: NavItem[] }[] {
   const wsLink = (path: string): Pick<NavItem, "href" | "disabled"> =>
     ws ? { href: `/workspaces/${ws}${path}` } : { href: "/workspaces", disabled: true };
 
   const groups = [
     {
       title: "Làm việc",
+      titleKey: "navWork",
       items: [
-        { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
-        { ...wsLink("/qr"), label: "Mã QR", icon: QrCode },
-        { ...wsLink("/campaigns"), label: "Chiến dịch", icon: Flag },
-        { ...wsLink("/qr/bulk"), label: "Tạo hàng loạt", icon: Layers },
-        { ...wsLink("/analytics"), label: "Phân tích", icon: BarChart3 },
+        { id: "overview", href: "/dashboard", label: "Tổng quan", labelKey: "navOverview", icon: LayoutGrid },
+        { id: "qr", ...wsLink("/qr"), label: "Mã QR", labelKey: "navQr", icon: QrCode },
+        { id: "campaigns", ...wsLink("/campaigns"), label: "Chiến dịch", labelKey: "navCampaigns", icon: Flag },
+        { id: "bulk", ...wsLink("/qr/bulk"), label: "Tạo hàng loạt", labelKey: "navBulk", icon: Layers },
+        { id: "analytics", ...wsLink("/analytics"), label: "Phân tích", labelKey: "navAnalytics", icon: BarChart3 },
       ] as NavItem[],
     },
     {
       title: "Tài khoản",
+      titleKey: "navAccount",
       items: [
-        { href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", icon: Users },
-        { ...wsLink("/billing"), label: "Thanh toán", icon: CreditCard },
-        { href: ws ? `/workspaces/${ws}/settings` : "/settings", label: "Cài đặt", icon: Settings },
+        { id: "workspaces", href: ws ? `/workspaces/${ws}` : "/workspaces", label: "Nhóm", labelKey: "navWorkspaces", icon: Users },
+        { id: "billing", ...wsLink("/billing"), label: "Thanh toán", labelKey: "navBilling", icon: CreditCard },
+        { id: "settings", href: ws ? `/workspaces/${ws}/settings` : "/settings", label: "Cài đặt", labelKey: "navSettings", icon: Settings },
       ] as NavItem[],
     },
   ];
@@ -48,7 +52,8 @@ export function navGroups(ws: string | null, isAdmin: boolean): { title: string;
   if (isAdmin) {
     groups.push({
       title: "System",
-      items: [{ href: "/admin", label: "Admin Panel", icon: ShieldAlert }],
+      titleKey: "navSystem",
+      items: [{ id: "admin", href: "/admin", label: "Admin Panel", labelKey: "navAdmin", icon: ShieldAlert }],
     });
   }
 
@@ -59,6 +64,6 @@ export function isNavItemActive(path: string, item: NavItem): boolean {
   if (item.disabled) return false;
   if (path === item.href || path === item.href + "/") return true;
   // "Nhóm" trỏ tới workspace home nên không được match cả sub-page
-  if (item.label === "Nhóm") return false;
+  if (item.id === "workspaces") return false;
   return path.startsWith(item.href + "/");
 }

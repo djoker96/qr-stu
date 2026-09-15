@@ -576,7 +576,7 @@ Có thể định vị sản phẩm ở giữa hai nhóm:
 **Plan gợi ý:**
 - Free
 - Pro
-- Business
+- Premium
 - Enterprise
 
 **Giới hạn có thể cấu hình theo plan:**
@@ -1020,13 +1020,13 @@ Có thể định vị sản phẩm ở giữa hai nhóm:
 - Không có: tạo hàng loạt, thương hiệu & tên miền, tích hợp/API/webhook, analytics nâng cao, xuất báo cáo.
 - Thống kê chỉ 7 ngày gần nhất.
 
-### 16.2 Pro — 199.000đ/tháng (159.000đ/tháng khi trả năm)
+### 16.2 Pro — 149.000đ/tháng (99.000đ/tháng khi trả năm)
 - 5 workspace · 50 mã QR (động + tĩnh) · 5 chiến dịch · 100.000 lượt quét/tháng · 5 thành viên.
 - Đủ 10 loại QR, xuất mọi định dạng & kích thước.
 - Tạo hàng loạt, analytics nâng cao (realtime, quốc gia/thành phố, bản đồ), xuất báo cáo, mọi khoảng thời gian.
 - Chưa có: thương hiệu & tên miền, tích hợp/API/webhook.
 
-### 16.3 Business — 299.000đ/tháng (239.000đ/tháng khi trả năm)
+### 16.3 Premium — 229.000đ/tháng (159.000đ/tháng khi trả năm)
 - 10 workspace · mã QR không giới hạn · 20 chiến dịch · lượt quét không giới hạn · 20 thành viên.
 - Toàn bộ tính năng của Pro.
 - Chưa có: thương hiệu & tên miền, tích hợp/API/webhook.
@@ -1143,4 +1143,3 @@ Từ PRD này có thể tách tiếp thành:
 5. Plan matrix chi tiết theo pricing.
 6. Redirect service design.
 7. Billing architecture.
-

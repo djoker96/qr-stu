@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 // ---------- Enums ----------
-export const planTier = pgEnum("plan_tier", ["free", "pro", "business", "enterprise"]);
+export const planTier = pgEnum("plan_tier", ["free", "pro", "premium", "enterprise"]);
 export const subStatus = pgEnum("sub_status", [
   "trialing",
   "active",
@@ -35,7 +35,8 @@ export const memberRole = pgEnum("member_role", [
 ]);
 export const userStatus = pgEnum("user_status", ["active", "suspended", "deleted"]);
 export const oauthProvider = pgEnum("oauth_provider", ["google", "oidc", "saml"]);
-export const gatewayName = pgEnum("gateway_name", ["vnpay", "momo", "zalopay"]);
+export const gatewayName = pgEnum("gateway_name", ["vnpay", "momo", "zalopay", "sepay", "paddle"]);
+export const currencyCode = pgEnum("currency_code", ["VND", "USD"]);
 export const paySessionStatus = pgEnum("pay_session_status", ["pending", "paid", "expired"]);
 export const payStatus = pgEnum("pay_status", ["pending", "success", "failed", "refunded"]);
 export const couponDiscountType = pgEnum("coupon_discount_type", ["fixed", "percent"]);
@@ -262,6 +263,12 @@ export const subscriptions = pgTable("subscriptions", {
     .references(() => workspaces.id, { onDelete: "cascade" }),
   planTier: planTier("plan_tier").notNull().default("free"),
   billingCycle: text("billing_cycle").notNull().default("monthly"),
+  currency: currencyCode("currency").notNull().default("VND"),
+  paymentProvider: gatewayName("payment_provider"),
+  providerCustomerId: text("provider_customer_id"),
+  providerSubscriptionId: text("provider_subscription_id"),
+  providerPriceId: text("provider_price_id"),
+  providerUpdatedAt: timestamp("provider_updated_at", { withTimezone: true }),
   status: subStatus("status").notNull().default("active"),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
   graceEndsAt: timestamp("grace_ends_at", { withTimezone: true }),
@@ -271,7 +278,24 @@ export const subscriptions = pgTable("subscriptions", {
   credit: integer("credit").notNull().default(0), // proration credit pending
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("subscriptions_provider_subscription_uq").on(t.providerSubscriptionId).where(sql`${t.providerSubscriptionId} IS NOT NULL`),
+]);
+
+// Idempotency for the daily SePay renewal reminder job.
+export const billingReminderLogs = pgTable(
+  "billing_reminder_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => subscriptions.id, { onDelete: "cascade" }),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    kind: text("kind").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("billing_reminder_idem_uq").on(t.subscriptionId, t.periodEnd, t.kind)],
+);
 
 export const paymentSessions = pgTable("payment_sessions", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -281,6 +305,7 @@ export const paymentSessions = pgTable("payment_sessions", {
   gateway: gatewayName("gateway").notNull(),
   planTier: planTier("plan_tier").notNull(),
   billingCycle: text("billing_cycle").notNull(), // 'monthly' | 'yearly'
+  currency: currencyCode("currency").notNull().default("VND"),
   amount: integer("amount").notNull(), // integer minor unit
   status: paySessionStatus("status").notNull().default("pending"),
   payContent: text("pay_content").notNull(), // nội dung CK
@@ -289,6 +314,9 @@ export const paymentSessions = pgTable("payment_sessions", {
   discountAmount: integer("discount_amount").notNull().default(0),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), // now + 10'
   subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
+  gatewayOrderId: text("gateway_order_id"),
+  billingCountry: text("billing_country"),
+  residencyConfirmedAt: timestamp("residency_confirmed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -332,11 +360,19 @@ export const payments = pgTable("payments", {
     .notNull()
     .references(() => workspaces.id),
   gateway: gatewayName("gateway").notNull(),
+  currency: currencyCode("currency").notNull().default("VND"),
   amount: integer("amount").notNull(),
+  planTier: planTier("plan_tier"),
+  billingCycle: text("billing_cycle"),
   status: payStatus("status").notNull().default("pending"),
   gatewayTxnId: text("gateway_txn_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  // A session can only grant one successful payment, even if a provider
+  // retries with a different event id.
+  uniqueIndex("payments_session_success_uq").on(t.sessionId).where(sql`${t.sessionId} IS NOT NULL AND ${t.status} = 'success'`),
+  uniqueIndex("payments_gateway_txn_uq").on(t.gateway, t.gatewayTxnId).where(sql`${t.gatewayTxnId} IS NOT NULL AND ${t.gatewayTxnId} <> ''`),
+]);
 
 // idempotency: unique (gateway, event_id) — insert-first
 export const webhookLogs = pgTable(
@@ -346,6 +382,8 @@ export const webhookLogs = pgTable(
     gateway: gatewayName("gateway").notNull(),
     eventId: text("event_id").notNull(),
     payload: jsonb("payload").notNull(),
+    eventType: text("event_type"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }),
     processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("webhook_idem_uq").on(t.gateway, t.eventId)],
@@ -382,6 +420,7 @@ export const invoices = pgTable("invoices", {
     .references(() => payments.id),
   number: text("number").notNull().unique(),
   amount: integer("amount").notNull(), // integer minor unit
+  currency: currencyCode("currency").notNull().default("VND"),
   taxInfo: jsonb("tax_info").$type<InvoiceTaxInfo>().notNull().default({}),
   issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -502,18 +541,28 @@ export const qrScanEvents = pgTable(
   "qr_scan_events",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messageId: text("message_id"),
     qrId: uuid("qr_id")
       .notNull()
       .references(() => qrCodes.id, { onDelete: "cascade" }),
     visitorHash: text("visitor_hash"), // hash(IP+UA+salt theo ngày), KHÔNG IP thô
     isBot: boolean("is_bot").notNull().default(false),
     country: text("country"),
+    region: text("region"),
+    city: text("city"),
+    language: text("language"),
     device: text("device"),
     os: text("os"),
     browser: text("browser"),
+    utmSource: text("utm_source"),
+    utmMedium: text("utm_medium"),
+    utmCampaign: text("utm_campaign"),
+    utmTerm: text("utm_term"),
+    utmContent: text("utm_content"),
     scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("scan_message_uq").on(t.messageId),
     index("scan_qr_time_idx").on(t.qrId, t.scannedAt),
     // Analytics/dashboard/redirect luôn lọc is_bot = false; index đầy đủ ở trên phải
     // vào heap để check cờ đó. Partial index bỏ luôn row bot khỏi index.

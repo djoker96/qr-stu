@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { QrCode } from "lucide-react";
+import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { isPasswordValid } from "@qr/auth/password-policy";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ResetPage() {
+  const t = useTranslations("Auth");
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,14 +32,14 @@ export default function ResetPage() {
       body: JSON.stringify({ email }),
     });
     setMsgKind("info");
-    setMsg("Nếu email tồn tại, liên kết đặt lại đã được gửi. Liên kết có hiệu lực trong 1 giờ.");
+    setMsg(t("resetRequestSent"));
   }
 
   async function confirmReset(e: React.FormEvent) {
     e.preventDefault();
     if (!passwordValid) {
       setMsgKind("error");
-      setMsg("Mật khẩu cần tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt.");
+      setMsg(t("weakPassword"));
       return;
     }
     const res = await fetch("/api/auth/reset/confirm", {
@@ -50,10 +52,10 @@ export default function ResetPage() {
     setMsgKind(ok ? "info" : "error");
     setMsg(
       ok
-        ? "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới."
+        ? t("resetSuccess")
         : data.status === "weak_password"
-          ? "Mật khẩu cần tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt."
-        : "Liên kết không còn hiệu lực. Yêu cầu gửi lại liên kết mới.",
+          ? t("weakPassword")
+        : t("resetInvalid"),
     );
   }
 
@@ -62,10 +64,10 @@ export default function ResetPage() {
       <div className="w-full max-w-sm">
       <Card>
         <CardHeader className="items-center text-center">
-          <span className="mb-1 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <QrCode className="size-5" />
+          <span className="mb-1 inline-flex rounded-md bg-white p-1">
+            <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto" priority />
           </span>
-          <CardTitle className="text-xl">Đặt lại mật khẩu</CardTitle>
+          <CardTitle className="text-xl">{t("resetPassword")}</CardTitle>
         </CardHeader>
         <CardContent>
           {msg && (
@@ -84,15 +86,15 @@ export default function ResetPage() {
           {!token ? (
             <form onSubmit={requestReset} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t("emailAddress")}</Label>
                 <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
               </div>
-              <Button type="submit" className="w-full">Gửi liên kết</Button>
+              <Button type="submit" className="w-full">{t("sendLink")}</Button>
             </form>
           ) : (
             <form onSubmit={confirmReset} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="pw">Mật khẩu mới</Label>
+                <Label htmlFor="pw">{t("newPassword")}</Label>
                 <Input
                   id="pw"
                   type="password"
@@ -103,10 +105,10 @@ export default function ResetPage() {
                   required
                 />
                 <p id="pw-hint" className="text-[12px] text-muted-foreground">
-                  Tối thiểu 8 ký tự, có chữ viết hoa, số và ký tự đặc biệt.
+                  {t("passwordHint")}
                 </p>
               </div>
-              <Button type="submit" className="w-full" disabled={!passwordValid}>Đổi mật khẩu</Button>
+              <Button type="submit" className="w-full" disabled={!passwordValid}>{t("changePassword")}</Button>
             </form>
           )}
         </CardContent>
@@ -114,7 +116,7 @@ export default function ResetPage() {
 
       <p className="mt-5 text-center text-[13px] text-muted-foreground">
         <Link href="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
-          Về trang đăng nhập
+          {t("backToLogin")}
         </Link>
       </p>
       </div>

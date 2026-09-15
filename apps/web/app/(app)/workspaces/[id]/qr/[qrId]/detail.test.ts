@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 mock.module("next/navigation", () => ({
   useRouter: () => ({ push() {}, refresh() {} }),
+  usePathname: () => "/workspaces/ws-1/qr/qr-1",
 }));
 
 const { DownloadRow, saveQrDestination } = await import("./detail.tsx");

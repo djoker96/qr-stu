@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight,
-  ArrowDownRight,
   Copy,
   Download,
   ExternalLink,
@@ -14,19 +12,13 @@ import {
   Lock,
   Navigation,
   Pencil,
-  ScanLine,
   Trash2,
   Archive,
-  Clock,
-  Repeat2,
-  Fingerprint,
   Check,
   X,
   Pause,
   Play,
-  Smartphone,
   MapPin,
-  Tablet,
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -52,20 +44,24 @@ import {
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
 import { PLANS, type Tier } from "@/lib/plan-copy";
+import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
+import type { ReportPeriod } from "@/lib/report-export";
+import QrDetailAnalytics from "./qr-detail-analytics";
 
 /* ─── helpers ─── */
 function fmt(n: number) {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
-function fmtDate(d: Date | string | null | undefined) {
+function fmtDate(d: Date | string | null | undefined, locale = "vi") {
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
-  return dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return dt.toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 }
-function fmtDatetime(d: Date | string | null | undefined) {
+function fmtDatetime(d: Date | string | null | undefined, locale = "vi") {
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
-  return dt.toLocaleString("vi-VN", {
+  return dt.toLocaleString(locale, {
     day: "2-digit", month: "2-digit", year: "numeric",
     hour: "2-digit", minute: "2-digit",
   });
@@ -82,35 +78,18 @@ const STATUS_LABEL: Record<string, string> = {
   active: "Đang chạy", paused: "Tạm dừng", expired: "Hết hạn",
   draft: "Nháp", archived: "Lưu trữ",
 };
-
-/* ─── mini SVG area chart (same approach as AreaChart.tsx) ─── */
-function MiniChart({ data }: { data: { label: string; value: number }[] }) {
-  const W = 600, H = 140, PAD = { t: 12, b: 28, l: 8, r: 8 };
-  const maxV = Math.max(...data.map((d) => d.value), 1);
-  const xs = data.map((_, i) => PAD.l + (i / (data.length - 1)) * (W - PAD.l - PAD.r));
-  const ys = data.map((d) => PAD.t + (1 - d.value / maxV) * (H - PAD.t - PAD.b));
-  const pts = xs.map((x, i) => `${x},${ys[i]}`).join(" ");
-  const area = `M${xs[0]},${H - PAD.b} L${xs.map((x, i) => `${x},${ys[i]}`).join(" L")} L${xs[xs.length - 1]},${H - PAD.b} Z`;
-  const id = "qrd-grad";
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H }}>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.03" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${id})`} />
-      <polyline points={pts} fill="none" stroke="var(--color-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      {data.map((d, i) => (
-        <text key={i} x={xs[i]} y={H - 6} textAnchor="middle" fontSize="9" fill="var(--color-muted-foreground)">
-          {i % 2 === 0 ? d.label : ""}
-        </text>
-      ))}
-    </svg>
-  );
-}
+const QR_TYPE_APP_KEYS: Record<string, string> = {
+  url: "qrTypeUrlLabel", pdf: "qrTypePdfLabel", links: "qrTypeLinksLabel", bio: "qrTypeBioLabel",
+  landing: "qrTypeLandingLabel", vcard: "qrTypeVcardLabel", gallery: "qrTypeGalleryLabel",
+  menu: "qrTypeMenuLabel", app: "qrTypeAppLabel", coupon: "qrTypeCouponLabel",
+  wifi: "qrTypeWifiLabel", social: "qrTypeSocialLabel",
+};
+const QR_TYPE_COPY: Record<string, string> = {
+  url: "URL", pdf: "Thông tin PDF", links: "Danh sách liên kết", bio: "Hồ sơ BIO & VCard",
+  landing: "Trang landing", vcard: "vCard", gallery: "Hình ảnh", menu: "Thực đơn",
+  app: "Ứng dụng", coupon: "Ưu đãi", wifi: "Mạng Wi‑Fi", social: "Mạng xã hội",
+  text: "Nội dung text", dynamic: "Dynamic", static: "Static",
+};
 
 /* ─── Download buttons ─── */
 /** Nhãn gắn lên option ngoài gói — khớp wizard tạo QR. */
@@ -140,6 +119,8 @@ export function DownloadRow({
   tier: Tier;
   workspaceId?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   // Hiện đủ mọi option; cái ngoài gói khoá lại kèm nhãn PRO thay vì ẩn đi.
   const formats = downloadFormatOptions(tier);
   const sizes = downloadSizeOptions(tier);
@@ -158,9 +139,9 @@ export function DownloadRow({
 
   return (
     <div className="w-full">
-      <p className="mb-2 text-[13px] font-semibold">Tải QR xuống</p>
+      <p className="mb-2 text-[13px] font-semibold">{tx("Tải QR xuống")}</p>
       <p className="mb-2 text-[12px] font-medium text-muted-foreground">
-        Kích thước
+        {tx("Kích thước")}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {sizes.map((option) => {
@@ -171,7 +152,7 @@ export function DownloadRow({
               type="button"
               onClick={() => !option.locked && setSize(option.value)}
               aria-disabled={option.locked}
-              title={option.locked ? "Cần gói Pro trở lên" : undefined}
+              title={option.locked ? tx("Cần gói Pro trở lên") : undefined}
               className={cn(
                 "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border text-[11px] font-medium transition-colors",
                 option.locked && LOCKED_CLASS,
@@ -189,7 +170,7 @@ export function DownloadRow({
         })}
       </div>
       <p className="mb-2 mt-3 text-[12px] font-medium text-muted-foreground">
-        Định dạng
+        {tx("Định dạng")}
       </p>
       <div className="grid grid-cols-3 gap-2">
         {formats.map((format) => (
@@ -198,7 +179,7 @@ export function DownloadRow({
             type="button"
             onClick={() => !format.locked && void download(format.value)}
             aria-disabled={format.locked}
-            title={format.locked ? "Cần gói Pro trở lên" : undefined}
+            title={format.locked ? tx("Cần gói Pro trở lên") : undefined}
             disabled={!format.locked && loading !== null}
             className={cn(
               "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border border-border bg-card text-[12px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground disabled:cursor-wait disabled:opacity-50",
@@ -217,12 +198,12 @@ export function DownloadRow({
       </div>
       {hasLocked && workspaceId && (
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          Gói hiện tại xuất tối đa {PLANS[tier].exportMaxSize}px.{" "}
+          {tx("Gói hiện tại xuất tối đa {size}px.", { size: PLANS[tier].exportMaxSize })}{" "}
           <Link
             href={`/workspaces/${workspaceId}/billing`}
             className="font-medium text-primary underline"
           >
-            Nâng cấp gói
+            {tx("Nâng cấp gói")}
           </Link>
         </p>
       )}
@@ -260,11 +241,13 @@ function DangerZone({
   qrId, workspaceId, isDynamic, canWrite,
 }: { qrId: string; workspaceId: string; isDynamic: boolean; canWrite: boolean }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function doArchive() {
-    if (!confirm("Bạn có chắc muốn lưu trữ mã QR này?")) return;
+    if (!confirm(tx("Bạn có chắc muốn lưu trữ mã QR này?"))) return;
     setLoading(true);
     setError("");
     try {
@@ -277,13 +260,13 @@ function DangerZone({
       router.push(`/workspaces/${workspaceId}/qr`);
       router.refresh();
     } catch {
-      setError("Không thể lưu trữ mã QR. Vui lòng thử lại.");
+      setError(tx("Không thể lưu trữ mã QR. Vui lòng thử lại."));
     } finally {
       setLoading(false);
     }
   }
   async function doDelete() {
-    if (!confirm("Bạn có chắc muốn xoá vĩnh viễn mã QR này?")) return;
+    if (!confirm(tx("Bạn có chắc muốn xoá vĩnh viễn mã QR này?"))) return;
     setLoading(true);
     setError("");
     try {
@@ -292,7 +275,7 @@ function DangerZone({
       router.push(`/workspaces/${workspaceId}/qr`);
       router.refresh();
     } catch {
-      setError("Không thể xoá mã QR. Vui lòng thử lại.");
+      setError(tx("Không thể xoá mã QR. Vui lòng thử lại."));
     } finally {
       setLoading(false);
     }
@@ -305,7 +288,7 @@ function DangerZone({
       {isDynamic && (
         <Button variant="outline" size="sm" className="flex-1 justify-center text-[12px]" onClick={doArchive} disabled={loading}>
           <Archive className="h-3.5 w-3.5" />
-          Lưu trữ
+          {tx("Lưu trữ")}
         </Button>
       )}
       <Button
@@ -316,7 +299,7 @@ function DangerZone({
         disabled={loading}
       >
         <Trash2 className="h-3.5 w-3.5" />
-        {isDynamic ? "Xoá" : "Xoá vĩnh viễn"}
+        {isDynamic ? tx("Xoá") : tx("Xoá vĩnh viễn")}
       </Button>
       {error && <p className="w-full text-[11.5px] text-destructive">{error}</p>}
     </div>
@@ -333,6 +316,8 @@ function EditQrForm({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [name, setName] = useState(qr.name);
   const [description, setDescription] = useState(qr.description ?? "");
   const [tags, setTags] = useState(qr.tags.join(", "));
@@ -361,13 +346,13 @@ function EditQrForm({
         }),
       });
       if (!response.ok) {
-        setError("Không thể lưu thay đổi. Vui lòng kiểm tra dữ liệu và thử lại.");
+        setError(tx("Không thể lưu thay đổi. Vui lòng kiểm tra dữ liệu và thử lại."));
         return;
       }
       onClose();
       router.refresh();
     } catch {
-      setError("Không thể kết nối. Vui lòng thử lại.");
+      setError(tx("Không thể kết nối. Vui lòng thử lại."));
     } finally {
       setSaving(false);
     }
@@ -378,39 +363,39 @@ function EditQrForm({
       <form onSubmit={save} className="w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 id="edit-qr-title" className="text-lg font-semibold">Chỉnh sửa mã QR</h2>
-            <p className="text-[12.5px] text-muted-foreground">Cập nhật thông tin quản lý của mã QR.</p>
+            <h2 id="edit-qr-title" className="text-lg font-semibold">{tx("Chỉnh sửa mã QR")}</h2>
+            <p className="text-[12.5px] text-muted-foreground">{tx("Cập nhật thông tin quản lý của mã QR.")}</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Đóng">
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={tx("Đóng")}>
             <X className="h-4 w-4" />
           </Button>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2 text-[12.5px] font-medium">Tên mã QR
+          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tên mã QR")}
             <Input className="mt-1.5" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} autoFocus required />
           </label>
-          <label className="sm:col-span-2 text-[12.5px] font-medium">Mô tả
+          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Mô tả")}
             <textarea className="mt-1.5 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" value={description} onChange={(event) => setDescription(event.target.value)} />
           </label>
-          <label className="sm:col-span-2 text-[12.5px] font-medium">Tags
+          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
             <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
           </label>
-          <label className="text-[12.5px] font-medium">Ngày hết hạn
+          <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
             <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
           </label>
-          <label className="text-[12.5px] font-medium">Giới hạn lượt quét
-            <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder="Không giới hạn" />
+          <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
+            <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
           </label>
           {qr.type === "dynamic" && (
-            <label className="sm:col-span-2 text-[12.5px] font-medium">Fallback URL
+          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
               <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
             </label>
           )}
         </div>
         {error && <p className="mt-3 text-[12.5px] text-destructive">{error}</p>}
         <div className="mt-5 flex justify-end gap-2 border-t pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button type="submit" disabled={saving || !name.trim()}>{saving ? "Đang lưu…" : "Lưu thay đổi"}</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button>
+          <Button type="submit" disabled={saving || !name.trim()}>{saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}</Button>
         </div>
       </form>
     </div>
@@ -435,6 +420,8 @@ export async function saveQrDestination(
 function DestinationEdit({
   qrId, workspaceId, initial, canWrite,
 }: { qrId: string; workspaceId: string; initial: string; canWrite: boolean }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [val, setVal] = useState(initial);
   const [savedVal, setSavedVal] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -451,7 +438,7 @@ function DestinationEdit({
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch {
-      setError("Không thể cập nhật URL đích. Vui lòng thử lại.");
+      setError(tx("Không thể cập nhật URL đích. Vui lòng thử lại."));
     } finally {
       setSaving(false);
     }
@@ -477,7 +464,7 @@ function DestinationEdit({
       {canWrite && (
         <div className="mt-2.5 flex gap-2">
           <Button size="sm" onClick={save} disabled={!dirty || saving} className="text-[12px]">
-            {saved ? <Check className="h-3.5 w-3.5" /> : saving ? "Đang lưu…" : "Lưu thay đổi"}
+            {saved ? <Check className="h-3.5 w-3.5" /> : saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
           </Button>
           {dirty && (
             <Button variant="ghost" size="sm" onClick={() => setVal(savedVal)} className="text-[12px]">
@@ -491,64 +478,21 @@ function DestinationEdit({
   );
 }
 
-/* ─── Stat card ─── */
-function StatCard({
-  label, value, sub, icon: Icon, trend,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  trend?: { dir: "up" | "dn" | "flat"; text: string };
-}) {
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-1.5 p-4">
-        <div className="flex items-center justify-between">
-          <span className="whitespace-nowrap text-[12.5px] font-medium text-muted-foreground">{label}</span>
-          <span className="grid h-[30px] w-[30px] place-items-center rounded-[7px] bg-secondary">
-            <Icon className="h-[15px] w-[15px] text-muted-foreground" />
-          </span>
-        </div>
-        <div className="font-mono text-[26px] font-semibold leading-none tracking-tight">{value}</div>
-        {(sub || trend) && (
-          <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            {trend && trend.dir !== "flat" && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-0.5 rounded-[5px] px-[5px] py-[1px] text-[11.5px] font-semibold",
-                  trend.dir === "up"
-                    ? "bg-success/14 text-success"
-                    : "bg-destructive/12 text-destructive",
-                )}
-              >
-                {trend.dir === "up"
-                  ? <ArrowUpRight className="h-[11px] w-[11px]" />
-                  : <ArrowDownRight className="h-[11px] w-[11px]" />}
-                {trend.text}
-              </span>
-            )}
-            {sub && <span>{sub}</span>}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 /* ─── Scan table ─── */
 function ScanTable({
   scans,
 }: {
   scans: QrDetailData["recentScans"];
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="pl-0">Thời gian</TableHead>
-          <TableHead>Vị trí</TableHead>
-          <TableHead>Thiết bị</TableHead>
+          <TableHead className="pl-0">{tx("Thời gian")}</TableHead>
+          <TableHead>{tx("Vị trí")}</TableHead>
+          <TableHead>{tx("Thiết bị")}</TableHead>
           <TableHead>OS</TableHead>
           <TableHead className="pr-0 text-right">Bot</TableHead>
         </TableRow>
@@ -557,7 +501,7 @@ function ScanTable({
         {scans.map((s) => (
           <TableRow key={s.id}>
             <TableCell className="whitespace-nowrap pl-0 font-mono text-[12px] text-muted-foreground">
-              {fmtDatetime(s.scannedAt)}
+              {fmtDatetime(s.scannedAt, locale)}
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-1.5">
@@ -577,7 +521,7 @@ function ScanTable({
         {scans.length === 0 && (
           <TableRow>
             <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-              Chưa có lượt quét nào.
+              {tx("Chưa có lượt quét nào.")}
             </TableCell>
           </TableRow>
         )}
@@ -603,6 +547,8 @@ interface RuleItem {
 }
 
 function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qrId: string; canWrite: boolean }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [rules, setRules] = useState<RuleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -626,7 +572,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
   function resetForm() { setForm({ conditions: { ...emptyCond }, destination: "" }); setError(null); }
 
   async function handleCreate() {
-    if (!form.destination) { setError("Destination URL is required"); return; }
+    if (!form.destination) { setError(tx("Destination URL is required")); return; }
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules`, {
         method: "POST",
@@ -637,15 +583,15 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
           priority: rules.length,
         }),
       });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? tx("Failed")); }
       await fetchRules();
       setShowAdd(false);
       resetForm();
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to create rule"); }
+    } catch (e) { setError(e instanceof Error ? e.message : tx("Failed to create rule")); }
   }
 
   async function handleUpdate(ruleId: string) {
-    if (!form.destination) { setError("Destination URL is required"); return; }
+    if (!form.destination) { setError(tx("Destination URL is required")); return; }
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules/${ruleId}`, {
         method: "PATCH",
@@ -655,20 +601,20 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
           destination: form.destination,
         }),
       });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? tx("Failed")); }
       await fetchRules();
       setEditingId(null);
       resetForm();
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to update rule"); }
+    } catch (e) { setError(e instanceof Error ? e.message : tx("Failed to update rule")); }
   }
 
   async function handleDelete(ruleId: string) {
-    if (!confirm("Xóa rule này?")) return;
+    if (!confirm(tx("Xóa rule này?"))) return;
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules/${ruleId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete");
+      if (!res.ok) throw new Error(tx("Failed to delete"));
       await fetchRules();
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to delete rule"); }
+    } catch (e) { setError(e instanceof Error ? e.message : tx("Failed to delete rule")); }
   }
 
   function startEdit(rule: RuleItem) {
@@ -700,14 +646,14 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
     if (rule.conditions.devices?.length) parts.push(`📱 ${rule.conditions.devices.join(", ")}`);
     if (rule.conditions.os?.length) parts.push(`💻 ${rule.conditions.os.join(", ")}`);
     if (rule.conditions.browsers?.length) parts.push(`🌐 ${rule.conditions.browsers.join(", ")}`);
-    return parts.length ? parts.join(" | ") : "🔀 All traffic";
+    return parts.length ? parts.join(" | ") : `🔀 ${tx("All traffic")}`;
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <span className="text-[13px] text-muted-foreground">
-          {rules.length} rule{rules.length !== 1 ? "s" : ""}
+          {rules.length} {rules.length === 1 ? tx("rule") : tx("rules")}
         </span>
         {canWrite && (
           <Button
@@ -716,7 +662,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
             onClick={() => { setShowAdd(true); setEditingId(null); resetForm(); }}
           >
             <Plus className="h-4 w-4" />
-            Thêm rule
+            {tx("Thêm rule")}
           </Button>
         )}
       </div>
@@ -737,7 +683,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
               return (
                 <div key={field} className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase mr-1">
-                    {field === "countries" ? "Quốc gia" : field === "devices" ? "T.bị" : field === "os" ? "OS" : "Tr.dụy"}:
+                    {field === "countries" ? tx("Quốc gia") : field === "devices" ? tx("Thiết bị") : field === "os" ? "OS" : tx("Trình duyệt")}:
                   </span>
                   {options.map((opt) => (
                     <button
@@ -759,7 +705,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
             })}
           </div>
           <Input
-            placeholder="Destination URL (https://...)"
+            placeholder={tx("Destination URL (https://...)")}
             value={form.destination}
             onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value }))}
             className="text-[13px]"
@@ -767,10 +713,10 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
           {error && <p className="text-[12px] text-destructive">{error}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={editingId ? () => handleUpdate(editingId) : handleCreate}>
-              {editingId ? "Cập nhật" : "Tạo rule"}
+              {editingId ? tx("Cập nhật") : tx("Tạo rule")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => { setShowAdd(false); setEditingId(null); resetForm(); }}>
-              Hủy
+              {tx("Hủy")}
             </Button>
           </div>
         </div>
@@ -778,15 +724,15 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
 
       {/* Rules list */}
       {loading ? (
-        <p className="text-[13px] text-muted-foreground py-4 text-center">Đang tải...</p>
+        <p className="text-[13px] text-muted-foreground py-4 text-center">{tx("Đang tải...")}</p>
       ) : rules.length === 0 && !showAdd ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">
             <MapPin className="h-5 w-5 text-muted-foreground" />
           </span>
-          <div className="text-[14px] font-semibold">Chưa có redirect rules</div>
+          <div className="text-[14px] font-semibold">{tx("Chưa có redirect rules")}</div>
           <p className="max-w-sm text-[12.5px] text-muted-foreground">
-            Tạo rule để chuyển hướng theo quốc gia, thiết bị, OS hoặc trình duyệt.
+            {tx("Tạo rule để chuyển hướng theo quốc gia, thiết bị, OS hoặc trình duyệt.")}
           </p>
         </div>
       ) : (
@@ -807,7 +753,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                         #{rule.priority}
                       </span>
                       {!rule.isActive && (
-                        <Badge variant="outline" className="text-[10px]">Tắt</Badge>
+                        <Badge variant="outline" className="text-[10px]">{tx("Tắt")}</Badge>
                       )}
                     </div>
                     <p className="text-[12.5px] font-medium truncate">{fmtRuleChip(rule)}</p>
@@ -851,13 +797,24 @@ export default function QrDetailView({
   workspaceId,
   canWrite,
   tier,
+  allowedPeriods,
+  advancedAnalytics,
+  from,
+  to,
 }: {
   data: QrDetailData;
   workspaceId: string;
   canWrite: boolean;
   tier: Tier;
+  allowedPeriods: readonly ReportPeriod[] | "all";
+  advancedAnalytics: boolean;
+  from?: string;
+  to?: string;
 }) {
-  const { qr, qrData, currentDestination, stats, daily30, breakdown, recentScans } = data;
+  const { qr, qrData, currentDestination, stats, recentScans } = data;
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
+  const appT = useOptionalTranslations("App");
   const [tab, setTab] = useState<"ana" | "detail" | "rules" | "log">("ana");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -869,12 +826,12 @@ export default function QrDetailView({
     setBusy(true);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qr.id}/duplicate`, { method: "POST" });
-      if (!res.ok) { setActionError("Nhân bản thất bại. Vui lòng thử lại."); return; }
+      if (!res.ok) { setActionError(tx("Nhân bản thất bại. Vui lòng thử lại.")); return; }
       const d = await res.json().catch(() => ({}));
       if (d?.id) router.push(`/workspaces/${workspaceId}/qr/${d.id}`);
       else router.refresh();
     } catch {
-      setActionError("Không thể kết nối. Vui lòng thử lại.");
+      setActionError(tx("Không thể kết nối. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -888,16 +845,22 @@ export default function QrDetailView({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) { setActionError("Cập nhật trạng thái thất bại. Vui lòng thử lại."); return; }
+      if (!res.ok) { setActionError(tx("Cập nhật trạng thái thất bại. Vui lòng thử lại.")); return; }
       router.refresh();
     } catch {
-      setActionError("Không thể kết nối. Vui lòng thử lại.");
+      setActionError(tx("Không thể kết nối. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
   }
 
   const isDynamic = qr.type === "dynamic";
+  const rawContentType = qr.contentType ?? qr.type;
+  const appTypeKey = QR_TYPE_APP_KEYS[rawContentType];
+  const appTypeLabel = appTypeKey ? appT(appTypeKey) : "";
+  const contentTypeLabel = appTypeLabel && !appTypeLabel.startsWith("App.")
+    ? appTypeLabel
+    : tx(QR_TYPE_COPY[rawContentType] ?? rawContentType);
   const isIntegratedHosted = Boolean(
     isDynamic
     && currentDestination
@@ -906,64 +869,55 @@ export default function QrDetailView({
       try { return new URL(currentDestination).pathname === `/p/${qr.id}`; } catch { return false; }
     })(),
   );
-  const repeat = Math.max(0, stats.totalScans - stats.uniqueScans);
   const logoFileId = typeof qr.design?.logoFileId === "string" ? qr.design.logoFileId : undefined;
   const logoUrl = logoFileId ? `/api/files/${logoFileId}` : undefined;
 
-  // trend: compare last7 vs prev7
-  const trend7 =
-    stats.prev7 === 0
-      ? { dir: "flat" as const, text: "—" }
-      : stats.last7 >= stats.prev7
-      ? { dir: "up" as const, text: `+${Math.round(((stats.last7 - stats.prev7) / stats.prev7) * 100)}%` }
-      : { dir: "dn" as const, text: `-${Math.round(((stats.prev7 - stats.last7) / stats.prev7) * 100)}%` };
-
   const TABS: { key: "ana" | "detail" | "rules" | "log"; label: string }[] = [
-    { key: "ana", label: "Phân tích" },
-    { key: "detail", label: "Chi tiết" },
-    ...(isDynamic ? [{ key: "rules" as const, label: "Redirect rules" }] : []),
-    { key: "log", label: "Scan log" },
+    { key: "ana", label: tx("Phân tích") },
+    { key: "detail", label: tx("Chi tiết") },
+    ...(isDynamic ? [{ key: "rules" as const, label: tx("Redirect rules") }] : []),
+    { key: "log", label: tx("Scan log") },
   ];
 
   return (
-    <div className="flex w-full max-w-[1100px] flex-col gap-5 p-6">
+    <div className="flex w-full flex-col gap-5 p-6">
       {/* page header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="mb-1 text-[12px] text-muted-foreground">
             <Link href={`/workspaces/${workspaceId}/qr`} className="hover:underline">
-              Mã QR
+              {tx("Mã QR")}
             </Link>
             {" / "}
             <span className="font-mono text-[11px]">#{qr.id.slice(0, 8).toUpperCase()}</span>
           </div>
           <h1 className="text-[23px] font-semibold tracking-tight">{qr.name}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className={cn("font-medium", STATUS_CLS[qr.status])}>
-            {STATUS_LABEL[qr.status] ?? qr.status}
+            {tx(STATUS_LABEL[qr.status] ?? qr.status)}
           </Badge>
           {canWrite && (
             <>
               <Button variant="outline" size="sm" onClick={duplicate} disabled={busy}>
                 <Copy className="h-4 w-4" />
-                Nhân bản
+                {tx("Nhân bản")}
               </Button>
               {isDynamic && qr.status === "active" && (
                 <Button variant="outline" size="sm" onClick={() => setStatus("paused")} disabled={busy}>
                   <Pause className="h-4 w-4" />
-                  Tạm dừng
+                  {tx("Tạm dừng")}
                 </Button>
               )}
               {isDynamic && qr.status === "paused" && (
                 <Button variant="outline" size="sm" onClick={() => setStatus("active")} disabled={busy}>
                   <Play className="h-4 w-4" />
-                  Tiếp tục
+                  {tx("Tiếp tục")}
                 </Button>
               )}
               <Button size="sm" onClick={() => setShowEdit(true)}>
                 <Pencil className="h-4 w-4" />
-                Chỉnh sửa
+                {tx("Chỉnh sửa")}
               </Button>
             </>
           )}
@@ -978,14 +932,14 @@ export default function QrDetailView({
 
       {showEdit && <EditQrForm qr={qr} workspaceId={workspaceId} onClose={() => setShowEdit(false)} />}
 
-      {/* 2-col layout */}
+      {/* Summary above, full-width detail tabs below. */}
       <div className="grid grid-cols-[300px_1fr] items-start gap-5 max-[850px]:grid-cols-1">
 
         {/* ─── LEFT PANEL ─── */}
-        <div className="flex flex-col gap-[14px]">
+        <div className="col-span-2 grid grid-cols-[300px_1fr] gap-[14px] max-[850px]:grid-cols-1">
 
           {/* QR + download + shortlink + danger */}
-          <Card>
+          <Card className="row-span-2">
             <CardContent className="flex flex-col items-center p-[22px]">
               <QrCodeRenderer
                 data={qrData}
@@ -1010,16 +964,16 @@ export default function QrDetailView({
             <CardContent className="p-[18px]">
               <div className="mb-[14px] flex items-center gap-2 text-[13px] font-semibold">
                 <Info className="h-[15px] w-[15px] text-muted-foreground" />
-                Thông tin
+                {tx("Thông tin")}
               </div>
               <div className="grid grid-cols-2 gap-x-6 gap-y-3">
                 {([
-                  ["Loại", isDynamic ? `Dynamic · ${qr.contentType ?? qr.type}` : `Static · ${qr.contentType ?? qr.type}`],
-                  ["Trạng thái", STATUS_LABEL[qr.status] ?? qr.status],
-                  ["Tạo lúc", fmtDate(qr.createdAt)],
-                  ["Hết hạn", qr.expiresAt ? fmtDate(qr.expiresAt) : "Không"],
-                  ["Giới hạn quét", qr.scanLimit ? String(qr.scanLimit) : "Không"],
-                  ["Mật khẩu", qr.hasPassword ? "Có" : "Không"],
+                  [tx("Loại"), `${tx(isDynamic ? "Dynamic" : "Static")} · ${contentTypeLabel}`],
+                  [tx("Trạng thái"), tx(STATUS_LABEL[qr.status] ?? qr.status)],
+                  [tx("Tạo lúc"), fmtDate(qr.createdAt, locale)],
+                  [tx("Hết hạn"), qr.expiresAt ? fmtDate(qr.expiresAt, locale) : tx("Không")],
+                  [tx("Giới hạn quét"), qr.scanLimit ? String(qr.scanLimit) : tx("Không")],
+                  [tx("Mật khẩu"), qr.hasPassword ? tx("Có") : tx("Không")],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="flex flex-col gap-[3px]">
                     <span className="text-[11.5px] font-medium text-muted-foreground">{k}</span>
@@ -1028,7 +982,7 @@ export default function QrDetailView({
                 ))}
                 {qr.tags.length > 0 && (
                   <div className="col-span-2 flex flex-col gap-[3px]">
-                    <span className="text-[11.5px] font-medium text-muted-foreground">Tags</span>
+                    <span className="text-[11.5px] font-medium text-muted-foreground">{tx("Tags")}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {qr.tags.map((t) => (
                         <span key={t} className="inline-flex items-center rounded-[5px] bg-secondary px-2 py-[2px] text-[11.5px] font-medium text-secondary-foreground">
@@ -1040,7 +994,7 @@ export default function QrDetailView({
                 )}
                 {qr.slug && (
                   <div className="col-span-2 flex flex-col gap-[3px]">
-                    <span className="text-[11.5px] font-medium text-muted-foreground">Short link</span>
+                    <span className="text-[11.5px] font-medium text-muted-foreground">{tx("Short link")}</span>
                     <a
                       href={qrData}
                       target="_blank"
@@ -1062,7 +1016,7 @@ export default function QrDetailView({
               <CardContent className="p-[18px]">
                 <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
                   <Navigation className="h-[15px] w-[15px] text-muted-foreground" />
-                  Link đích (Dynamic)
+                  {tx("Link đích (Dynamic)")}
                 </div>
                 <DestinationEdit
                   qrId={qr.id}
@@ -1076,25 +1030,19 @@ export default function QrDetailView({
         </div>
 
         {/* ─── RIGHT PANEL ─── */}
-        <div className="flex flex-col gap-4">
-
-          {/* 4 stat cards */}
-          <div className="grid grid-cols-4 gap-[14px] max-[1060px]:grid-cols-2">
-            <StatCard label="Tổng quét" value={fmt(stats.totalScans)} icon={ScanLine} trend={trend7} sub="so kỳ trước" />
-            <StatCard label="Độc nhất" value={fmt(stats.uniqueScans)} icon={Fingerprint} sub="phân biệt visitor" />
-            <StatCard label="Hôm nay" value={String(stats.today)} icon={Clock} sub={`7 ngày: ${stats.last7}`} />
-            <StatCard label="Quét lại" value={fmt(repeat)} icon={Repeat2} sub="tổng − độc nhất" />
-          </div>
+        <div className="contents">
 
           {/* tabs + content */}
-          <Card>
+          <Card className="col-span-2 max-[850px]:col-span-1">
             <CardContent className="p-0">
               {/* tab bar */}
-              <div className="flex gap-0 border-b border-border px-[18px]">
+              <div className="flex gap-0 overflow-x-auto border-b border-border px-[18px]" role="tablist" aria-label={tx("Chi tiết mã QR")}>
                 {TABS.map((t) => (
                   <button
                     key={t.key}
                     type="button"
+                    role="tab"
+                    aria-selected={tab === t.key}
                     onClick={() => setTab(t.key)}
                     className={cn(
                       "-mb-px whitespace-nowrap border-b-2 px-4 py-[9px] text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground",
@@ -1110,46 +1058,33 @@ export default function QrDetailView({
 
               <div className="p-[18px]">
                 {tab === "ana" && (
-                  <div>
-                    <div className="mb-2 text-[13px] font-semibold text-muted-foreground">Lượt quét 30 ngày</div>
-                    <MiniChart data={daily30} />
-                    <div className="mt-[18px] grid grid-cols-3 gap-3 border-t pt-4 max-[640px]:grid-cols-1">
-                      {([
-                        ["Di động", `${breakdown.mobilePct}%`, Smartphone],
-                        [breakdown.topCountry ? `Từ ${breakdown.topCountry.name}` : "Quốc gia", breakdown.topCountry ? `${breakdown.topCountry.pct}%` : "—", MapPin],
-                        ["iOS", `${breakdown.iosPct}%`, Tablet],
-                      ] as [string, string, React.ComponentType<{ className?: string }>][]).map(([l, v, Ic]) => (
-                        <div key={l} className="flex items-center gap-2.5">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary">
-                            <Ic className="h-[15px] w-[15px] text-muted-foreground" />
-                          </span>
-                          <div>
-                            <div className="text-[11.5px] text-muted-foreground">{l}</div>
-                            <div className="font-mono text-[16px] font-semibold">{v}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <QrDetailAnalytics
+                    data={data}
+                    logoUrl={logoUrl}
+                    allowedPeriods={allowedPeriods}
+                    advancedAnalytics={advancedAnalytics}
+                    from={from}
+                    to={to}
+                  />
                 )}
 
                 {tab === "detail" && (
                   <div className="grid grid-cols-2 gap-x-7 gap-y-0 max-[640px]:grid-cols-1">
                     {([
-                      ["Loại", `${isDynamic ? "Dynamic" : "Static"} · ${qr.contentType ?? qr.type}`, "badge"],
-                      ["Short link", qr.slug ? qrData.replace(/^https?:\/\//, "") : "—", "mono"],
-                      ["Link đích", currentDestination ?? "—", "mono"],
-                      ["Trạng thái", STATUS_LABEL[qr.status] ?? qr.status, "text"],
-                      ["Tags", qr.tags.length ? qr.tags.join(", ") : "—", "text"],
-                      ["Chiến dịch", String((qr.content as Record<string, unknown>)?.campaign ?? "—"), "text"],
-                      ["Thư mục", String((qr.content as Record<string, unknown>)?.folder ?? "—"), "text"],
-                      ["Người tạo", String((qr.content as Record<string, unknown>)?.createdByName ?? "—"), "text"],
-                      ["Tạo lúc", fmtDatetime(qr.createdAt), "mono"],
-                      ["Cập nhật", fmtDatetime(qr.updatedAt), "mono"],
-                      ["Hết hạn", qr.expiresAt ? fmtDate(qr.expiresAt) : "Không", "text"],
-                      ["Giới hạn quét", qr.scanLimit ? String(qr.scanLimit) : "Không", "text"],
-                      ["Mật khẩu", qr.hasPassword ? "Có" : "Không", "text"],
-                      ["Fallback", qr.fallbackUrl ?? "—", "mono"],
+                      [tx("Loại"), `${tx(isDynamic ? "Dynamic" : "Static")} · ${contentTypeLabel}`, "badge"],
+                      [tx("Short link"), qr.slug ? qrData.replace(/^https?:\/\//, "") : "—", "mono"],
+                      [tx("Link đích"), currentDestination ?? "—", "mono"],
+                      [tx("Trạng thái"), tx(STATUS_LABEL[qr.status] ?? qr.status), "text"],
+                      [tx("Tags"), qr.tags.length ? qr.tags.join(", ") : "—", "text"],
+                      [tx("Chiến dịch"), String((qr.content as Record<string, unknown>)?.campaign ?? "—"), "text"],
+                      [tx("Thư mục"), String((qr.content as Record<string, unknown>)?.folder ?? "—"), "text"],
+                      [tx("Người tạo"), String((qr.content as Record<string, unknown>)?.createdByName ?? "—"), "text"],
+                      [tx("Tạo lúc"), fmtDatetime(qr.createdAt, locale), "mono"],
+                      [tx("Cập nhật"), fmtDatetime(qr.updatedAt, locale), "mono"],
+                      [tx("Hết hạn"), qr.expiresAt ? fmtDate(qr.expiresAt, locale) : tx("Không"), "text"],
+                      [tx("Giới hạn quét"), qr.scanLimit ? String(qr.scanLimit) : tx("Không"), "text"],
+                      [tx("Mật khẩu"), qr.hasPassword ? tx("Có") : tx("Không"), "text"],
+                      [tx("Fallback"), qr.fallbackUrl ?? "—", "mono"],
                     ] as [string, string, string][]).map(([k, v, type]) => (
                       <div key={k} className="border-b py-3">
                         <div className="mb-1 text-[11.5px] text-muted-foreground">{k}</div>
@@ -1171,10 +1106,10 @@ export default function QrDetailView({
                   <div>
                     <ScanTable scans={recentScans} />
                     <div className="flex items-center justify-between border-t pt-3 text-[12.5px] text-muted-foreground">
-                      <span>Hiển thị {recentScans.length} / {fmt(stats.totalScans)} lượt</span>
+                      <span>{tx("Hiển thị {shown} / {total} lượt", { shown: recentScans.length, total: fmt(stats.totalScans) })}</span>
                       <Button variant="outline" size="sm" disabled>
                         <Download className="h-4 w-4" />
-                        Xuất CSV (sắp có)
+                        {tx("Xuất CSV (sắp có)")}
                       </Button>
                     </div>
                   </div>

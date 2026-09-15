@@ -4,6 +4,8 @@ import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { listUserSessions } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
+import { isLocale, type Locale } from "@/i18n/config.ts";
+import { getTranslations } from "next-intl/server";
 import SettingsPanel from "./settings-panel.tsx";
 
 export const runtime = "nodejs";
@@ -15,6 +17,7 @@ export default async function WorkspaceSettingsPage({
   params: Promise<{ id: string }>;
 }) {
   const user = await requireUser();
+  const t = await getTranslations("App");
   const { id } = await params;
   const db = getDb();
 
@@ -39,8 +42,8 @@ export default async function WorkspaceSettingsPage({
   return (
     <div className="flex w-full max-w-[960px] flex-col gap-5 p-6">
       <div>
-        <div className="mb-1 text-[13px] text-muted-foreground">Cài đặt · {ws.name}</div>
-        <h1 className="text-[23px] font-semibold tracking-tight leading-none">Cài đặt</h1>
+        <div className="mb-1 text-[13px] text-muted-foreground">{t("navSettings")} · {ws.name}</div>
+        <h1 className="text-[23px] font-semibold tracking-tight leading-none">{t("navSettings")}</h1>
       </div>
 
       <SettingsPanel
@@ -56,6 +59,8 @@ export default async function WorkspaceSettingsPage({
           expiresAt: s.expiresAt.toISOString(),
           current: s.current,
         }))}
+        initialLocale={(isLocale(user.locale) ? user.locale : "vi") as Locale}
+        initialTimezone={user.timezone}
       />
     </div>
   );

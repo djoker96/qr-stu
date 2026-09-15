@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+image=${1:?Usage: release.sh ghcr.io/OWNER/qr-stu:sha-COMMIT}
+case "$image" in
+  *:sha-*) ;;
+  *) echo "Release image must use an immutable sha-* tag" >&2; exit 1 ;;
+esac
+
+deploy_dir=${DEPLOY_DIR:-/opt/qrstu}
+compose_file="$deploy_dir/compose.yml"
+env_file="$deploy_dir/.env"
+
+cd "$deploy_dir"
+export QR_STU_IMAGE="$image"
+export QR_STU_ENV_FILE=.env
+"$deploy_dir/backup.sh" >/dev/null
+docker compose --env-file "$env_file" -f "$compose_file" pull
+docker compose --env-file "$env_file" -f "$compose_file" run --rm web bun run db:migrate
+docker compose --env-file "$env_file" -f "$compose_file" up -d --remove-orphans
+
+attempt=0
+until docker compose --env-file "$env_file" -f "$compose_file" exec -T web \
+  node -e "fetch('http://127.0.0.1:4000/api/health').then(async r=>{console.log(await r.text());process.exit(r.ok?0:1)}).catch(()=>process.exit(1))"
+do
+  attempt=$((attempt + 1))
+  [ "$attempt" -lt 12 ] || { docker compose -f "$compose_file" logs --tail=100 web; exit 1; }
+  sleep 5
+done
+
+printf '%s\n' "$image" > "$deploy_dir/current-image"
+echo "Released $image"

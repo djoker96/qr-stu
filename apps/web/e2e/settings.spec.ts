@@ -1,0 +1,173 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { createSession } from "@qr/auth";
+import { schema } from "@qr/db";
+import { createWorkspace } from "@qr/workspace";
+
+const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4100";
+const isDedicatedTestDatabase = /qr_saas_test(?:\?|$)/.test(databaseUrl);
+
+test.skip(
+  !isDedicatedTestDatabase,
+  "Settings E2E chỉ chạy trên database qr_saas_test",
+);
+test.describe.configure({ mode: "serial" });
+
+let workspaceId = "";
+let ownerId = "";
+let editorId = "";
+
+test.beforeAll(async () => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
+    const [owner] = await db.insert(schema.users).values({ email: `settings-owner-${Date.now()}@e2e.test` }).returning();
+    const [editor] = await db.insert(schema.users).values({ email: `settings-editor-${Date.now()}@e2e.test` }).returning();
+    const workspace = await createWorkspace(db, "Settings E2E", owner!.id);
+    await db.insert(schema.workspaceMembers).values({ workspaceId: workspace.id, userId: editor!.id, role: "editor" });
+    ownerId = owner!.id;
+    editorId = editor!.id;
+    workspaceId = workspace.id;
+  } finally {
+    await sql.end();
+  }
+});
+
+test.beforeEach(async () => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    await db.delete(schema.userSessions).where(inArray(schema.userSessions.userId, [ownerId, editorId]));
+    await db.update(schema.users).set({ locale: "vi", timezone: "Asia/Ho_Chi_Minh" }).where(eq(schema.users.id, ownerId));
+    await db.update(schema.workspaces).set({ name: "Settings E2E", logoUrl: null }).where(eq(schema.workspaces.id, workspaceId));
+  } finally {
+    await sql.end();
+  }
+});
+
+test.afterAll(async () => {
+  if (!workspaceId) return;
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+    await db.delete(schema.users).where(eq(schema.users.id, editorId));
+  } finally {
+    await sql.end();
+  }
+});
+
+async function authenticate(context: BrowserContext, userId: string, extraSession = false) {
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    const current = await createSession(db, userId, { userAgent: "settings-current" });
+    const extra = extraSession
+      ? await createSession(db, userId, { userAgent: "settings-secondary" })
+      : null;
+    await context.addCookies([
+      { name: "qr_session", value: current.token, url: baseURL },
+      { name: "NEXT_LOCALE", value: "vi", url: baseURL },
+    ]);
+    return extra;
+  } finally {
+    await sql.end();
+  }
+}
+
+async function openSettings(page: Page) {
+  await page.goto(`/workspaces/${workspaceId}/settings`);
+  await expect(page.getByTestId("workspace-settings-panel")).toBeVisible();
+}
+
+test("lưu tên và logo, validation tên rỗng, dữ liệu còn sau reload", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await openSettings(page);
+
+  const name = page.getByTestId("workspace-name");
+  const save = page.getByRole("button", { name: "Lưu thay đổi", exact: true });
+  await name.fill("   ");
+  await expect(save).toBeDisabled();
+
+  await name.fill("  QR Studio  ");
+  await page.getByTestId("workspace-logo-input").setInputFiles({
+    name: "logo.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"8\" height=\"8\"/></svg>"),
+  });
+  await expect(page.getByRole("img", { name: "Logo workspace" })).toBeVisible();
+  await save.click();
+  await expect(page.getByText("Đã lưu cài đặt workspace.")).toBeVisible();
+  await page.reload();
+  await expect(name).toHaveValue("QR Studio");
+  await expect(page.getByRole("img", { name: "Logo workspace" })).toBeVisible();
+});
+
+test("hiển thị lỗi API khi lưu workspace thất bại", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await openSettings(page);
+  await page.route(`**/api/workspaces/${workspaceId}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "failed" }) });
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByTestId("workspace-name").fill("API failure");
+  await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+  await expect(page.getByText("Lưu thất bại — vui lòng thử lại.")).toBeVisible();
+});
+
+test("lưu timezone đầy đủ và đổi ngôn ngữ", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await openSettings(page);
+
+  const timezone = page.getByTestId("settings-timezone");
+  expect(await timezone.locator("option").count()).toBeGreaterThan(100);
+  const timezoneResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/auth/account/profile") && response.request().method() === "PATCH",
+  );
+  await timezone.selectOption("America/New_York");
+  await timezoneResponse;
+  await page.reload();
+  await expect(page.getByTestId("settings-timezone")).toHaveValue("America/New_York");
+
+  await expect(page.getByTestId("settings-locale").locator("option")).toHaveCount(8);
+  const localeResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/locale") && response.request().method() === "POST",
+  );
+  await page.getByTestId("settings-locale").selectOption("en");
+  await localeResponse;
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("settings-locale")).toHaveValue("en");
+});
+
+test("thu hồi session phụ, giữ session hiện tại", async ({ page }) => {
+  await authenticate(page.context(), ownerId, true);
+  await openSettings(page);
+  await page.getByRole("button", { name: "Tài khoản & Bảo mật", exact: true }).click();
+  await expect(page.getByText("Phiên hiện tại")).toBeVisible();
+  const revoke = page.getByRole("button", { name: "Thu hồi", exact: true });
+  await expect(revoke).toHaveCount(1);
+  await revoke.click();
+  await expect(page.getByText("Đã thu hồi phiên đăng nhập.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thu hồi", exact: true })).toHaveCount(0);
+});
+
+test("editor không thấy thao tác phân quyền và không sửa được workspace", async ({ page }) => {
+  await authenticate(page.context(), editorId);
+  await openSettings(page);
+  await page.getByTestId("workspace-name").fill("Editor attempt");
+  await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+  await expect(page.getByText("Lưu thất bại — vui lòng thử lại.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("workspace-name")).toHaveValue("Settings E2E");
+  await page.goto(`/workspaces/${workspaceId}`);
+  await expect(page.getByRole("heading", { name: "Thành viên" })).toBeVisible();
+  await expect(page.getByText("Mời thành viên mới", { exact: true })).toHaveCount(0);
+});

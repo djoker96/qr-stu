@@ -20,6 +20,20 @@ export type PlanChangeResult =
       effectiveAt: Date;
     };
 
+export type PlanChangePreview =
+  | {
+      type: "payment_required";
+      amountDue: number;
+      creditApplied: number;
+      originalAmount: number;
+    }
+  | {
+      type: "scheduled";
+      pendingTier: Tier;
+      creditApplied: number;
+      effectiveAt: Date;
+    };
+
 export class SubscriptionNotActiveError extends Error {
   constructor() { super("Subscription not active"); this.name = "SubscriptionNotActiveError"; }
 }
@@ -39,6 +53,38 @@ export async function changePlan(
   now: Date,
   couponCode?: string,
 ): Promise<PlanChangeResult> {
+  const preview = await previewPlanChange(db, subscriptionId, newTier, newCycle, now);
+  if (preview.type === "scheduled") return preview;
+
+  const sub = await db.query.subscriptions.findFirst({
+    where: eq(schema.subscriptions.id, subscriptionId),
+  });
+  if (!sub) throw new Error("Subscription not found");
+
+  const session = await prepareCheckout(db, {
+    workspaceId: sub.workspaceId,
+    planTier: newTier,
+    billingCycle: newCycle,
+    gateway: "vnpay",
+    couponCode,
+    subscriptionId,
+    creditApplied: preview.creditApplied,
+  }, now);
+  return { ...preview, session, couponCode };
+}
+
+/**
+ * Calculate a plan change without opening a payment session. The API uses
+ * this to let the checkout route create exactly one session after the user
+ * confirms country and gateway.
+ */
+export async function previewPlanChange(
+  db: Db,
+  subscriptionId: string,
+  newTier: Tier,
+  newCycle: BillingCycle,
+  now: Date,
+): Promise<PlanChangePreview> {
   const [sub] = await db
     .select()
     .from(schema.subscriptions)
@@ -58,15 +104,7 @@ export async function changePlan(
   const amountDue = Math.max(0, newPrice - credit);
 
   if (amountDue > 0) {
-    const session = await prepareCheckout(db, {
-      workspaceId: sub.workspaceId,
-      planTier: newTier,
-      billingCycle: newCycle,
-      gateway: "vnpay",
-      couponCode,
-      subscriptionId: subscriptionId,
-    }, now);
-    return { type: "payment_required", amountDue, creditApplied: credit, originalAmount: newPrice, session };
+    return { type: "payment_required", amountDue, creditApplied: credit, originalAmount: newPrice };
   }
 
   // Downgrade hoặc credit cover hết → defer bằng pendingTier/pendingCycle, không apply ngay

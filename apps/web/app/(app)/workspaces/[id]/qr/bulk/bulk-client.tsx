@@ -19,6 +19,8 @@ import { QrCodeRenderer } from "@/components/qr-code-renderer";
 import { DEFAULT_QR_DESIGN } from "@/lib/qr-renderer";
 import { DesignStep } from "../new/wizard";
 import type { UploadedAsset } from "../new/wizard-model";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 const MAX_ROWS = 200;
 
@@ -69,6 +71,8 @@ export default function BulkCreateClient({
   folders: Array<{ id: string; name: string }>;
   quota: { used: number; limit: number };
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const [raw, setRaw] = useState("");
   const [design, setDesign] = useState<QrDesign>(DEFAULT_QR_DESIGN);
   const [designLogo, setDesignLogo] = useState<UploadedAsset | undefined>();
@@ -116,15 +120,15 @@ export default function BulkCreateClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data?.error === "QuotaExceededError") {
-          setError(`Vượt giới hạn gói: đã dùng ${data.used}/${data.limit}, còn tạo được ${data.remaining}.`);
+          setError(`${tx("Vượt giới hạn gói")}: ${data.used}/${data.limit}; ${tx("còn tạo được")} ${data.remaining}.`);
         } else {
-          setError("Tạo thất bại. Kiểm tra lại dữ liệu.");
+          setError(tx("Tạo thất bại. Kiểm tra lại dữ liệu."));
         }
         return;
       }
       setResult(data);
     } catch {
-      setError("Lỗi mạng. Thử lại.");
+      setError(tx("Lỗi mạng. Thử lại."));
     } finally {
       setSubmitting(false);
     }
@@ -149,16 +153,16 @@ export default function BulkCreateClient({
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Tạo QR hàng loạt</h1>
+          <h1 className="text-[23px] font-semibold tracking-tight">{tx("Tạo QR hàng loạt")}</h1>
           <p className="text-sm text-muted-foreground">
-            Dán nhiều URL (hoặc tải CSV), áp một thiết kế chung, tạo cùng lúc.
+            {tx("Dán nhiều URL (hoặc tải CSV), áp một thiết kế chung, tạo cùng lúc.")}
           </p>
         </div>
         <Link
           href={`/workspaces/${workspaceId}/qr`}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-4" /> Danh sách QR
+          <ArrowLeft className="size-4" /> {tx("Danh sách QR")}
         </Link>
       </div>
 
@@ -171,34 +175,34 @@ export default function BulkCreateClient({
             <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <Badge variant="outline" className="mb-2">Bước 1 · Nhập liệu</Badge>
-                  <h2 className="text-sm font-semibold">Danh sách URL</h2>
+                  <Badge variant="outline" className="mb-2">{tx("Bước 1 · Nhập liệu")}</Badge>
+                  <h2 className="text-sm font-semibold">{tx("Danh sách URL")}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Mỗi dòng một dòng: <code>url</code> hoặc <code>tên,url</code>. Tối đa {MAX_ROWS} mã.
+                    {tx("Mỗi dòng một URL")}: <code>url</code> {tx("hoặc")} <code>tên,url</code>. {tx("Tối đa")} {MAX_ROWS} {tx("mã") }.
                   </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                  <Upload className="size-4" /> Tải CSV
+                  <Upload className="size-4" /> {tx("Tải CSV")}
                 </Button>
                 <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" hidden onChange={onFile} />
               </div>
               <textarea
                 className="min-h-40 rounded-lg border bg-background p-3 font-mono text-sm"
-                placeholder={"Sản phẩm A,https://example.com/a\nhttps://example.com/b"}
+                placeholder={"Product A,https://example.com/a\nhttps://example.com/b"}
                 value={raw}
                 onChange={(e) => setRaw(e.target.value)}
               />
               <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="font-medium">{validRows.length} hợp lệ</span>
-                {invalidCount > 0 && <span className="text-destructive">{invalidCount} lỗi (bỏ qua)</span>}
-                {overMax && <span className="text-destructive">Vượt {MAX_ROWS} dòng/lần.</span>}
+                <span className="font-medium">{validRows.length} {tx("hợp lệ")}</span>
+                {invalidCount > 0 && <span className="text-destructive">{invalidCount} {tx("lỗi (bỏ qua)")}</span>}
+                {overMax && <span className="text-destructive">{tx("Vượt")} {MAX_ROWS} {tx("dòng/lần.")}</span>}
                 {overQuota && (
                   <span className="text-destructive">
-                    Vượt quota: chỉ còn tạo được {remaining === Infinity ? "∞" : remaining}.
+                    {tx("Vượt quota: chỉ còn tạo được")} {remaining === Infinity ? "∞" : remaining}.
                   </span>
                 )}
                 <span className="ml-auto text-muted-foreground">
-                  Quota gói: {quota.limit < 0 ? "không giới hạn" : `${quota.used}/${quota.limit}`}
+                  {tx("Quota gói")}: {quota.limit < 0 ? tx("không giới hạn") : `${quota.used}/${quota.limit}`}
                 </span>
               </div>
               {rows.length > 0 && (
@@ -206,9 +210,9 @@ export default function BulkCreateClient({
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-muted/60">
                       <tr>
-                        <th className="p-2 text-left font-medium">Tên</th>
-                        <th className="p-2 text-left font-medium">URL</th>
-                        <th className="p-2 text-left font-medium">Trạng thái</th>
+                        <th className="p-2 text-left font-medium">{tx("Tên")}</th>
+                        <th className="p-2 text-left font-medium">{tx("URL")}</th>
+                        <th className="p-2 text-left font-medium">{tx("Trạng thái")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -220,7 +224,7 @@ export default function BulkCreateClient({
                             {r.valid ? (
                               <span className="inline-flex items-center gap-1 text-success"><Check className="size-3" /> ok</span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-destructive"><X className="size-3" /> URL không hợp lệ</span>
+                              <span className="inline-flex items-center gap-1 text-destructive"><X className="size-3" /> {tx("URL không hợp lệ")}</span>
                             )}
                           </td>
                         </tr>
@@ -234,8 +238,8 @@ export default function BulkCreateClient({
             {/* 2. Thiết kế chung */}
             <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
               <div>
-                <Badge variant="outline" className="mb-2">Bước 2 · Thiết kế chung</Badge>
-                <p className="text-xs text-muted-foreground">Áp dụng cho tất cả mã trong lần tạo này.</p>
+                <Badge variant="outline" className="mb-2">{tx("Bước 2 · Thiết kế chung")}</Badge>
+                <p className="text-xs text-muted-foreground">{tx("Áp dụng cho tất cả mã trong lần tạo này.")}</p>
               </div>
               <DesignStep
                 workspaceId={workspaceId}
@@ -248,25 +252,25 @@ export default function BulkCreateClient({
 
             {/* 3. Xác nhận */}
             <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
-              <Badge variant="outline" className="mb-1 w-fit">Bước 3 · Xác nhận</Badge>
+              <Badge variant="outline" className="mb-1 w-fit">{tx("Bước 3 · Xác nhận")}</Badge>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label>Thư mục</Label>
+                  <Label>{tx("Thư mục")}</Label>
                   <select
                     className="h-8 rounded-lg border bg-background px-2.5 text-sm"
                     value={folderId}
                     onChange={(e) => setFolderId(e.target.value)}
                   >
-                    <option value="">Không có thư mục</option>
+                    <option value="">{tx("Không có thư mục")}</option>
                     {folders.map((f) => (
                       <option key={f.id} value={f.id}>{f.name}</option>
                     ))}
                   </select>
                 </div>
                 <div className="grid gap-2">
-                  <Label>Tags</Label>
+                  <Label>{tx("Tags")}</Label>
                   <Input
-                    placeholder="campaign, summer (phân cách bằng dấu phẩy)"
+                    placeholder={tx("campaign, summer (phân cách bằng dấu phẩy)")}
                     value={tagsStr}
                     onChange={(e) => setTagsStr(e.target.value)}
                   />
@@ -275,7 +279,7 @@ export default function BulkCreateClient({
               {error && <p className="text-sm text-destructive">{error}</p>}
               <Button type="button" onClick={submit} disabled={!canSubmit} className="w-fit">
                 {submitting ? <Loader2 className="animate-spin" /> : null}
-                Tạo {validRows.length} mã
+                {tx("Tạo {count} mã", { count: validRows.length })}
               </Button>
             </section>
           </div>
@@ -283,11 +287,11 @@ export default function BulkCreateClient({
           {/* Preview */}
           <aside className="lg:sticky lg:top-6 lg:h-fit">
             <div className="grid gap-3 rounded-xl border bg-card p-4">
-              <h3 className="text-sm font-semibold">Xem trước</h3>
+              <h3 className="text-sm font-semibold">{tx("Xem trước")}</h3>
               <div className="rounded-lg border bg-background p-3">
                 <QrCodeRenderer data={previewData} design={design} logoUrl={designLogo?.url} size={240} />
               </div>
-              <p className="text-xs text-muted-foreground">Mẫu dựng từ URL đầu tiên. Tất cả mã dùng chung thiết kế này.</p>
+              <p className="text-xs text-muted-foreground">{tx("Mẫu dựng từ URL đầu tiên. Tất cả mã dùng chung thiết kế này.")}</p>
             </div>
           </aside>
         </div>
@@ -305,6 +309,8 @@ function ResultView({
   workspaceId: string;
   onExport: () => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   return (
     <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
       <div className="flex items-start gap-3">
@@ -312,20 +318,20 @@ function ResultView({
           <Check />
         </span>
         <div>
-          <h3 className="font-semibold">Đã tạo {result.created} mã QR</h3>
+          <h3 className="font-semibold">{tx("Đã tạo {count} mã QR", { count: result.created })}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            {result.failed > 0 ? `${result.failed} dòng lỗi (xem bảng bên dưới).` : "Tất cả dòng đều thành công."}
+            {result.failed > 0 ? tx("{count} dòng lỗi (xem bảng bên dưới).", { count: result.failed }) : tx("Tất cả dòng đều thành công.")}
           </p>
         </div>
         <div className="ml-auto flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onExport}>
-            <Download className="size-4" /> Xuất CSV
+            <Download className="size-4" /> {tx("Xuất CSV")}
           </Button>
           <Link
             href={`/workspaces/${workspaceId}/qr`}
             className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
           >
-            Xem danh sách
+            {tx("Xem danh sách")}
           </Link>
         </div>
       </div>
@@ -333,9 +339,9 @@ function ResultView({
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-muted/60">
             <tr>
-              <th className="p-2 text-left font-medium">Tên</th>
-              <th className="p-2 text-left font-medium">URL</th>
-              <th className="p-2 text-left font-medium">Kết quả</th>
+              <th className="p-2 text-left font-medium">{tx("Tên")}</th>
+              <th className="p-2 text-left font-medium">{tx("URL")}</th>
+              <th className="p-2 text-left font-medium">{tx("Kết quả")}</th>
             </tr>
           </thead>
           <tbody>

@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
+import { escapeCsvCell } from "./csv.ts";
 
 export interface ExportRow {
   qrName: string;
@@ -89,13 +90,6 @@ export async function getExportRows(
   return rows;
 }
 
-function escapeCell(val: string): string {
-  if (val.includes(",") || val.includes('"') || val.includes("\n")) {
-    return `"${val.replace(/"/g, '""')}"`;
-  }
-  return val;
-}
-
 export function rowsToXlsx(rows: ExportRow[]): Uint8Array {
   const data = [
     ["QR Name", "Scanned At", "Country", "Device", "OS", "Browser", "Is Bot"],
@@ -119,14 +113,14 @@ export function rowsToCsv(rows: ExportRow[]): string {
   const header = "QR Name,Scanned At,Country,Device,OS,Browser,Is Bot";
   const lines = rows.map((r) =>
     [
-      escapeCell(r.qrName),
+      r.qrName,
       r.scannedAt.toISOString().slice(0, 19).replace("T", " "),
       r.country ?? "",
       r.device ?? "",
       r.os ?? "",
       r.browser ?? "",
-      String(r.isBot),
-    ].join(","),
+      r.isBot,
+    ].map(escapeCsvCell).join(","),
   );
   return [header, ...lines].join("\n");
 }

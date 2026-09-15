@@ -2,23 +2,21 @@ import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
-import { accountUsage, getLimits } from "@qr/billing-core";
+import { accountUsage, formatMoney, getLimits, type Currency } from "@qr/billing-core";
+import { getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { planForWorkspace } from "@/lib/plan-guard.ts";
-import { PLANS, TIER_LIST, planPricing, type Tier } from "@/lib/plan-copy.ts";
+import { PLANS, TIER_LIST, formatVnd, planPricingForCurrency, type Tier } from "@/lib/plan-copy.ts";
+import { dashboardText } from "@/lib/dashboard-copy";
+import PageSkeleton from "@/components/page-skeleton";
 import dynamicImport from "next/dynamic";
 
 const BillingPanel = dynamicImport(() => import("./billing-panel.tsx"), {
-  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+  loading: () => <PageSkeleton stats={3} chart={false} rows={5} maxWidth={1100} />,
 });
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function fmtVnd(n: number): string {
-  if (n <= 0) return "0đ";
-  return n.toLocaleString("vi-VN") + "đ";
-}
 
 export default async function BillingPage({
   params,
@@ -26,6 +24,7 @@ export default async function BillingPage({
   params: Promise<{ id: string }>;
 }) {
   const user = await requireUser();
+  const locale = await getLocale();
   const { id } = await params;
   const db = getDb();
 
@@ -40,7 +39,10 @@ export default async function BillingPage({
       db
         .select({
           tier: schema.subscriptions.planTier,
+          billingCycle: schema.subscriptions.billingCycle,
           status: schema.subscriptions.status,
+          currency: schema.subscriptions.currency,
+          paymentProvider: schema.subscriptions.paymentProvider,
           currentPeriodEnd: schema.subscriptions.currentPeriodEnd,
           cancelAtPeriodEnd: schema.subscriptions.cancelAtPeriodEnd,
         })
@@ -68,7 +70,9 @@ export default async function BillingPage({
           issuedAt: schema.invoices.issuedAt,
           gateway: schema.payments.gateway,
           payStatus: schema.payments.status,
-          planTier: schema.paymentSessions.planTier,
+          paymentPlanTier: schema.payments.planTier,
+          sessionPlanTier: schema.paymentSessions.planTier,
+          currency: schema.invoices.currency,
         })
         .from(schema.invoices)
         .innerJoin(schema.payments, eq(schema.invoices.paymentId, schema.payments.id))
@@ -85,33 +89,51 @@ export default async function BillingPage({
     ? await accountUsage(db, ownerId, period)
     : { workspaces: 0, qrTotal: 0, campaigns: 0, scans: 0, seats: 1 };
 
-  const billingCycle = (recentSessions[0]?.billingCycle ?? "monthly") as
+  const billingCycle = (sub[0]?.billingCycle ?? recentSessions[0]?.billingCycle ?? "monthly") as
     | "monthly"
     | "yearly";
 
   const planPrices = Object.fromEntries(
     TIER_LIST.map((t) => {
-      const p = planPricing(t);
-      return [t, { monthly: p.monthly, yearly: p.yearlyTotal, monthlyEquivYearly: p.yearlyMonthly }];
+      const vnd = planPricingForCurrency(t, "VND", locale);
+      const usd = planPricingForCurrency(t, "USD", locale);
+      return [t, {
+        monthly: vnd.monthly,
+        yearly: vnd.yearlyTotal,
+        monthlyEquivYearly: vnd.yearlyMonthly,
+        usdMonthly: usd.monthly,
+        usdYearly: usd.yearlyTotal,
+        usdMonthlyEquivYearly: usd.yearlyMonthly,
+      }];
     }),
-  ) as Record<Tier, { monthly: string; yearly: string; monthlyEquivYearly: string }>;
+  ) as Record<Tier, {
+    monthly: string;
+    yearly: string;
+    monthlyEquivYearly: string;
+    usdMonthly: string;
+    usdYearly: string;
+    usdMonthlyEquivYearly: string;
+  }>;
+
+  const currency = (sub[0]?.currency ?? "VND") as Currency;
+  const currencyPricing = planPricingForCurrency(tier, currency, locale);
 
   const currentPrice =
     limits.priceMonthly < 0
-      ? "Liên hệ"
-      : limits.priceMonthly === 0
-        ? "0đ"
-        : billingCycle === "yearly"
-          ? `${planPrices[tier].monthlyEquivYearly} / tháng (trả theo năm)`
-          : `${planPrices[tier].monthly} / tháng`;
+          ? currency === "USD" ? currencyPricing.monthly : formatVnd(limits.priceMonthly, locale)
+          : limits.priceMonthly === 0
+            ? currencyPricing.monthly
+            : billingCycle === "yearly"
+          ? `${currencyPricing.yearlyMonthly} ${dashboardText(locale, "/ tháng (trả theo năm)")}`
+          : `${currencyPricing.monthly} ${dashboardText(locale, "/ tháng")}`;
 
   const invoices = invoiceRows.map((r) => ({
     id: r.id,
     number: r.number,
-    amount: fmtVnd(r.amount),
+    amount: formatMoney(r.amount, r.currency as Currency, locale),
     issuedAt: r.issuedAt,
     gateway: r.gateway,
-    planName: r.planTier ? PLANS[r.planTier as Tier].name : "—",
+    planName: (r.paymentPlanTier ?? r.sessionPlanTier) ? PLANS[(r.paymentPlanTier ?? r.sessionPlanTier) as Tier].name : "—",
     paid: r.payStatus === "success",
   }));
 
@@ -126,6 +148,7 @@ export default async function BillingPage({
         renewsAt={sub[0]?.currentPeriodEnd ?? null}
         cancelAtPeriodEnd={sub[0]?.cancelAtPeriodEnd ?? false}
         subStatus={sub[0]?.status ?? "active"}
+        paymentProvider={sub[0]?.paymentProvider ?? null}
         usage={{
           qrTotal: usage.qrTotal,
           qrLimit: limits.qrLimit,

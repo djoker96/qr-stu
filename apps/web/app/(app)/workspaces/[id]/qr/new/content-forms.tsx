@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  cloneElement,
+  isValidElement,
   useEffect,
+  useId,
   useRef,
   useState,
   type DragEvent,
@@ -25,12 +28,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 import {
   BIO_SOCIAL_PLATFORMS,
   DEFAULT_BIO_CONTACT_BUTTON_COLOR,
   DEFAULT_BIO_CONTACT_ICON_COLOR,
   DEFAULT_LINKS_HEADER_COLOR,
   DEFAULT_PDF_BACKGROUND_COLOR,
+  DEFAULT_URL,
   newItemId,
   type ContactItem,
   type LandingWidget,
@@ -43,6 +49,7 @@ import {
   type WizardContents,
 } from "./wizard-model";
 import { createPdfThumbnail } from "./pdf-thumbnail";
+import { parseUtmUrl, updateUtmParameter, UTM_FIELDS } from "./utm";
 
 const textareaClass =
   "min-h-24 w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30";
@@ -130,13 +137,15 @@ export function useBrandColors(workspaceId: string) {
 }
 
 function GuestFileGate({ label }: { label: string }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-      <p className="text-sm font-semibold">{label} cần đăng nhập</p>
+      <p className="text-sm font-semibold">{tx("{label} cần đăng nhập", { label })}</p>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        File chỉ được tải vào workspace sau khi xác thực. Các trường văn bản sẽ được giữ trong bản nháp; bạn sẽ tải file sau khi đăng nhập.
+        {tx("File chỉ được tải vào workspace sau khi xác thực. Các trường văn bản sẽ được giữ trong bản nháp; bạn sẽ tải file sau khi đăng nhập.")}
       </p>
-      <p className="mt-3 text-xs font-semibold text-primary">Tiếp tục đến bước cuối để đăng nhập và tải file an toàn.</p>
+      <p className="mt-3 text-xs font-semibold text-primary">{tx("Tiếp tục đến bước cuối để đăng nhập và tải file an toàn.")}</p>
     </div>
   );
 }
@@ -154,15 +163,21 @@ function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const generatedId = useId();
+  const isLabelledControl = isValidElement<{ id?: string }>(children) &&
+    (children.type === Input || children.type === "textarea" || children.type === "select");
+  const controlId = isLabelledControl ? (children.props.id ?? generatedId) : undefined;
   return (
     <div className={cn("grid gap-2", className)}>
-      <Label>
-        {label}
+      <Label htmlFor={controlId}>
+        {tx(label)}
         {required && <span className="text-destructive">*</span>}
       </Label>
-      {children}
+      {isLabelledControl ? cloneElement(children, { id: controlId }) : children}
       {hint && (
-        <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{tx(hint)}</p>
       )}
     </div>
   );
@@ -177,13 +192,15 @@ function FormSection({
   description?: string;
   children: ReactNode;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   return (
     <section className="rounded-xl border border-border/80 bg-card p-4 sm:p-5">
       <div className="mb-4">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold">{tx(title)}</h3>
         {description && (
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {description}
+            {tx(description)}
           </p>
         )}
       </div>
@@ -207,10 +224,12 @@ function LandingColorField({
   onSaveBrandColors: (colors: string[]) => void;
   onChange: (value: string) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   return (
     <Field label={label}>
       <ColorPicker
-        label={label}
+        label={tx(label)}
         value={value}
         onChange={onChange}
         recentColors={colors}
@@ -230,10 +249,12 @@ function PdfThemeColorField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   return (
     <Field label={label}>
       <ColorPicker
-        label={label}
+        label={tx(label)}
         value={value}
         onChange={onChange}
         recentColors={PDF_THEME_COLORS}
@@ -257,6 +278,8 @@ function AssetUploader({
   label: string;
   onUploaded: (assets: UploadedAsset[]) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const inputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -274,8 +297,8 @@ function AssetUploader({
     } catch (uploadError) {
       setError(
         uploadError instanceof Error && uploadError.message.includes("10MB")
-          ? "Tệp vượt quá giới hạn 10 MB."
-          : "Không thể tải tệp lên. Vui lòng thử lại.",
+          ? tx("Tệp vượt quá giới hạn 10 MB.")
+          : tx("Không thể tải tệp lên. Vui lòng thử lại."),
       );
     } finally {
       setLoading(false);
@@ -301,7 +324,7 @@ function AssetUploader({
         disabled={loading}
       >
         {loading ? <Loader2 className="animate-spin" /> : <UploadCloud />}
-        {loading ? "Đang tải lên..." : label}
+        {loading ? tx("Đang tải lên...") : tx(label)}
       </Button>
       {error && (
         <p role="alert" className="text-xs text-destructive">
@@ -312,7 +335,7 @@ function AssetUploader({
   );
 }
 
-async function uploadWorkspaceAsset(
+export async function uploadWorkspaceAsset(
   workspaceId: string,
   file: File,
 ): Promise<UploadedAsset> {
@@ -347,6 +370,8 @@ function AssetPreview({
   onRemove: () => void;
   image?: boolean;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   return (
     <div className="flex items-center gap-3 rounded-lg border bg-secondary/35 p-2.5">
       {image ? (
@@ -373,7 +398,7 @@ function AssetPreview({
         type="button"
         variant="ghost"
         size="icon-sm"
-        aria-label={`Bỏ ${asset.name}`}
+        aria-label={tx("Bỏ {name}", { name: asset.name })}
         onClick={onRemove}
       >
         <X />
@@ -425,6 +450,8 @@ function PdfAssetField({
   thumbnail?: UploadedAsset;
   onChange: (file: UploadedAsset | undefined, thumbnail: UploadedAsset | undefined) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const inputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -438,7 +465,7 @@ function PdfAssetField({
     setNotice("");
 
     if (selectedFile.type !== "application/pdf" && !/\.pdf$/i.test(selectedFile.name)) {
-      setError("Chỉ chấp nhận tệp PDF.");
+      setError(tx("Chỉ chấp nhận tệp PDF."));
       setLoading(false);
       return;
     }
@@ -447,7 +474,7 @@ function PdfAssetField({
     try {
       thumbnailFile = await createPdfThumbnail(selectedFile);
     } catch {
-      setNotice("Không tạo được thumbnail trang đầu; hệ thống sẽ dùng ảnh PDF mặc định.");
+      setNotice(tx("Không thể tạo thumbnail trang đầu; hệ thống sẽ dùng ảnh PDF mặc định."));
     }
 
     try {
@@ -457,15 +484,15 @@ function PdfAssetField({
         try {
           thumbnailAsset = await uploadWorkspaceAsset(workspaceId, thumbnailFile);
         } catch {
-          setNotice("Không tải được thumbnail; hệ thống sẽ dùng ảnh PDF mặc định.");
+          setNotice(tx("Không tải được thumbnail; hệ thống sẽ dùng ảnh PDF mặc định."));
         }
       }
       onChange(pdfAsset, thumbnailAsset);
     } catch (uploadError) {
       setError(
         uploadError instanceof Error && uploadError.message.includes("10MB")
-          ? "Tệp vượt quá giới hạn 10 MB."
-          : "Không thể tải tệp PDF lên. Vui lòng thử lại.",
+          ? tx("Tệp vượt quá giới hạn 10 MB.")
+          : tx("Không thể tải tệp PDF lên. Vui lòng thử lại."),
       );
     } finally {
       setLoading(false);
@@ -479,7 +506,7 @@ function PdfAssetField({
       <div className="grid gap-2">
         <AssetPreview asset={file} onRemove={() => onChange(undefined, undefined)} />
         {thumbnail && (
-          <p className="text-xs text-muted-foreground">Đã tạo thumbnail trang đầu của PDF.</p>
+          <p className="text-xs text-muted-foreground">{tx("Đã tạo thumbnail trang đầu của PDF.")}</p>
         )}
         {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       </div>
@@ -503,7 +530,7 @@ function PdfAssetField({
         disabled={loading}
       >
         {loading ? <Loader2 className="animate-spin" /> : <UploadCloud />}
-        {loading ? "Đang xử lý PDF..." : "Tải tệp PDF"}
+        {loading ? tx("Đang xử lý PDF...") : tx("Tải tệp PDF")}
       </Button>
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -532,6 +559,8 @@ function ImageCollection({
   max?: number;
   label?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   if (!workspaceId) return <GuestFileGate label={label} />;
   return (
     <div className="grid gap-3">
@@ -541,7 +570,7 @@ function ImageCollection({
           accept="image/*"
           multiple
           maxFiles={max - images.length}
-          label={images.length ? `Thêm ảnh (${images.length}/${max})` : label}
+          label={images.length ? `${tx("Thêm ảnh")} (${images.length}/${max})` : label}
           onUploaded={(assets) =>
             onChange([...images, ...assets].slice(0, max))
           }
@@ -569,7 +598,7 @@ function ImageCollection({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Đưa ${image.name} lên`}
+                aria-label={`${tx("Đưa ảnh lên")} ${image.name}`}
                 disabled={index === 0}
                 onClick={() => onChange(moveItem(images, index, -1))}
               >
@@ -579,7 +608,7 @@ function ImageCollection({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Đưa ${image.name} xuống`}
+                aria-label={`${tx("Đưa ảnh xuống")} ${image.name}`}
                 disabled={index === images.length - 1}
                 onClick={() => onChange(moveItem(images, index, 1))}
               >
@@ -589,7 +618,7 @@ function ImageCollection({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Xoá ${image.name}`}
+                aria-label={`${tx("Xoá ảnh")} ${image.name}`}
                 onClick={() =>
                   onChange(images.filter((item) => item.id !== image.id))
                 }
@@ -628,6 +657,8 @@ function SocialList({
   platforms?: readonly string[];
   initialUrl?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   return (
     <div className="grid gap-2">
       {items.map((item, index) => (
@@ -637,7 +668,7 @@ function SocialList({
         >
           <select
             className={selectClass}
-            aria-label={`Nền tảng social ${index + 1}`}
+            aria-label={`${tx("Nền tảng social")} ${index + 1}`}
             value={item.platform}
             onChange={(event) =>
               onChange(
@@ -654,7 +685,7 @@ function SocialList({
             ))}
           </select>
           <Input
-            aria-label={`URL social ${index + 1}`}
+            aria-label={`${tx("URL social")} ${index + 1}`}
             type="url"
             placeholder="https://..."
             value={item.url}
@@ -672,7 +703,7 @@ function SocialList({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`Xoá social ${index + 1}`}
+            aria-label={`${tx("Xoá social")} ${index + 1}`}
             onClick={() => onChange(items.filter((row) => row.id !== item.id))}
           >
             <Trash2 />
@@ -690,7 +721,7 @@ function SocialList({
           ])
         }
       >
-        <Plus /> Thêm mạng xã hội
+        <Plus /> {tx("Thêm mạng xã hội")}
       </Button>
     </div>
   );
@@ -705,6 +736,8 @@ function LinkList({
   onChange: (items: LinkItem[]) => void;
   required?: boolean;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   return (
     <div className="grid gap-2">
       {items.map((item, index) => (
@@ -712,10 +745,10 @@ function LinkList({
           key={item.id}
           className="grid gap-3 rounded-lg border bg-secondary/20 p-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
         >
-          <Field label={`Tên liên kết ${index + 1}`} required={required} className="min-w-0 gap-1.5">
+          <Field label={tx("Tên liên kết {index}", { index: index + 1 })} required={required} className="min-w-0 gap-1.5">
             <Input
-              aria-label={`Tên liên kết ${index + 1}`}
-              placeholder="Ví dụ: Trang chủ"
+              aria-label={tx("Tên liên kết {index}", { index: index + 1 })}
+              placeholder={tx("Ví dụ: Trang chủ")}
               value={item.label}
               onChange={(event) =>
                 onChange(
@@ -728,11 +761,11 @@ function LinkList({
               }
             />
           </Field>
-          <Field label={`URL liên kết ${index + 1}`} required={required} className="min-w-0 gap-1.5">
+          <Field label={tx("URL liên kết {index}", { index: index + 1 })} required={required} className="min-w-0 gap-1.5">
             <Input
-              aria-label={`URL liên kết ${index + 1}`}
+              aria-label={tx("URL liên kết {index}", { index: index + 1 })}
               type="url"
-              placeholder="https://example.com"
+              placeholder={DEFAULT_URL}
               value={item.url}
               onChange={(event) =>
                 onChange(
@@ -750,7 +783,7 @@ function LinkList({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Đưa liên kết ${index + 1} lên`}
+              aria-label={tx("Đưa liên kết {index} lên", { index: index + 1 })}
               disabled={index === 0}
               onClick={() => onChange(moveItem(items, index, -1))}
             >
@@ -760,7 +793,7 @@ function LinkList({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Đưa liên kết ${index + 1} xuống`}
+              aria-label={tx("Đưa liên kết {index} xuống", { index: index + 1 })}
               disabled={index === items.length - 1}
               onClick={() => onChange(moveItem(items, index, 1))}
             >
@@ -770,7 +803,7 @@ function LinkList({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Xoá liên kết ${index + 1}`}
+              aria-label={tx("Xoá liên kết {index}", { index: index + 1 })}
               onClick={() =>
                 onChange(items.filter((row) => row.id !== item.id))
               }
@@ -787,11 +820,11 @@ function LinkList({
         onClick={() =>
           onChange([
             ...items,
-            { id: newItemId("link"), label: "", url: "" },
+            { id: newItemId("link"), label: "", url: DEFAULT_URL },
           ])
         }
       >
-        <Plus /> Thêm liên kết
+        <Plus /> {tx("Thêm liên kết")}
       </Button>
     </div>
   );
@@ -806,7 +839,9 @@ function ContactList({
   type: "tel" | "email" | "url" | "text";
   onChange: (items: ContactItem[]) => void;
 }) {
-  const title =
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const titleKey =
     type === "tel"
       ? "điện thoại"
       : type === "email"
@@ -814,6 +849,7 @@ function ContactList({
         : type === "url"
           ? "website"
           : "thông tin";
+  const title = tx(titleKey);
   return (
     <div className="grid gap-2">
       {items.map((item, index) => (
@@ -822,8 +858,8 @@ function ContactList({
           className="grid gap-2 sm:grid-cols-[140px_1fr_auto] sm:items-center"
         >
           <Input
-            aria-label={`Nhãn ${title} ${index + 1}`}
-            placeholder="Nhãn"
+            aria-label={`${tx("Nhãn")} ${title} ${index + 1}`}
+            placeholder={tx("Nhãn")}
             value={item.label}
             onChange={(event) =>
               onChange(
@@ -838,7 +874,7 @@ function ContactList({
           <Input
             aria-label={`${title} ${index + 1}`}
             type={type}
-            placeholder={type === "url" ? "https://..." : type === "text" ? "Giá trị" : ""}
+            placeholder={type === "url" ? "https://..." : type === "text" ? tx("Giá trị") : ""}
             value={item.value}
             onChange={(event) =>
               onChange(
@@ -854,7 +890,7 @@ function ContactList({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`Xoá ${title} ${index + 1}`}
+            aria-label={`${tx("Xoá")} ${title} ${index + 1}`}
             onClick={() => onChange(items.filter((row) => row.id !== item.id))}
           >
             <Trash2 />
@@ -870,14 +906,14 @@ function ContactList({
           onChange([
             ...items,
             {
-              id: newItemId(title),
+              id: newItemId(titleKey),
               label: "",
-              value: type === "url" ? "https://" : "",
+              value: type === "url" ? DEFAULT_URL : "",
             },
           ])
         }
       >
-        <Plus /> Thêm {title}
+        <Plus /> {tx("Thêm")} {title}
       </Button>
     </div>
   );
@@ -918,9 +954,9 @@ function createLandingWidget(type: LandingWidgetType): LandingWidget {
     case "image":
       return { id, type, image: undefined, src: "https://", alt: "Mô tả ảnh" };
     case "button":
-      return { id, type, text: "Xem thêm", url: "https://", style: "solid", color: "#2563eb" };
+      return { id, type, text: "Xem thêm", url: DEFAULT_URL, style: "solid", color: "#2563eb" };
     case "links":
-      return { id, type, title: "Liên kết hữu ích", links: [{ id: newItemId("landing-link"), label: "Trang chủ", url: "https://" }] };
+      return { id, type, title: "Liên kết hữu ích", links: [{ id: newItemId("landing-link"), label: "Trang chủ", url: DEFAULT_URL }] };
     case "social":
       return { id, type, links: [{ id: newItemId("landing-social"), platform: "Instagram", url: "https://" }] };
     case "gallery":
@@ -943,12 +979,14 @@ function LandingWidgetFields({
   workspaceId,
   brandColors,
   onSaveBrandColors,
+  tx,
   patch,
 }: {
   widget: LandingWidget;
   workspaceId: string;
   brandColors: string[];
   onSaveBrandColors: (colors: string[]) => void;
+  tx: (value: string) => string;
   patch: (value: Record<string, unknown>) => void;
 }) {
   switch (widget.type) {
@@ -962,11 +1000,11 @@ function LandingWidgetFields({
         </div>
       );
     case "text":
-      return <div className="grid gap-3 sm:grid-cols-[1fr_140px]"><Field label="Nội dung" required><textarea className={textareaClass} value={widget.content} onChange={(e) => patch({ content: e.target.value })} /></Field><Field label="Căn lề"><select className={selectClass} value={widget.align} onChange={(e) => patch({ align: e.target.value })}><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></Field></div>;
+      return <div className="grid gap-3 sm:grid-cols-[1fr_140px]"><Field label="Nội dung" required><textarea className={textareaClass} value={widget.content} onChange={(e) => patch({ content: e.target.value })} /></Field><Field label="Căn lề"><select className={selectClass} value={widget.align} onChange={(e) => patch({ align: e.target.value })}><option value="left">{tx("Trái")}</option><option value="center">{tx("Giữa")}</option><option value="right">{tx("Phải")}</option></select></Field></div>;
     case "image":
       return <div className="grid gap-3"><SingleAssetField workspaceId={workspaceId} value={widget.image} accept="image/*" label="Tải ảnh lên" image onChange={(image) => patch({ image })} /><div className="grid gap-3 sm:grid-cols-2"><Field label="URL ảnh ngoài"><Input type="url" value={widget.src} placeholder="https://..." onChange={(e) => patch({ src: e.target.value })} /></Field><Field label="Mô tả ảnh" required><Input value={widget.alt} onChange={(e) => patch({ alt: e.target.value })} /></Field></div></div>;
     case "button":
-      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhãn CTA" required><Input value={widget.text} onChange={(e) => patch({ text: e.target.value })} /></Field><Field label="URL" required><Input type="url" value={widget.url} placeholder="https://..." onChange={(e) => patch({ url: e.target.value })} /></Field><Field label="Kiểu nút"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">Solid</option><option value="outline">Outline</option><option value="ghost">Ghost</option></select></Field><Field label="Màu nút"><Input value={widget.color} onChange={(e) => patch({ color: e.target.value })} /></Field></div>;
+      return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhãn CTA" required><Input value={widget.text} onChange={(e) => patch({ text: e.target.value })} /></Field><Field label="URL" required><Input type="url" value={widget.url} placeholder={DEFAULT_URL} onChange={(e) => patch({ url: e.target.value })} /></Field><Field label="Kiểu nút"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">Solid</option><option value="outline">Outline</option><option value="ghost">Ghost</option></select></Field><Field label="Màu nút"><Input value={widget.color} onChange={(e) => patch({ color: e.target.value })} /></Field></div>;
     case "links":
       return <div className="grid gap-3"><Field label="Tiêu đề"><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><LinkList items={widget.links} onChange={(links) => patch({ links })} /></div>;
     case "social":
@@ -976,9 +1014,9 @@ function LandingWidgetFields({
     case "video":
       return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp"><select className={selectClass} value={widget.provider} onChange={(e) => patch({ provider: e.target.value })}><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option></select></Field><Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><Field label="URL video" required hint="Chỉ YouTube hoặc Vimeo."><Input type="url" value={widget.url} placeholder="https://youtube.com/watch?v=..." onChange={(e) => patch({ url: e.target.value })} /></Field></div>;
     case "divider":
-      return <Field label="Kiểu đường kẻ"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">Liền</option><option value="dashed">Đứt</option><option value="dotted">Chấm</option></select></Field>;
+      return <Field label="Kiểu đường kẻ"><select className={selectClass} value={widget.style} onChange={(e) => patch({ style: e.target.value })}><option value="solid">{tx("Liền")}</option><option value="dashed">{tx("Đứt")}</option><option value="dotted">{tx("Chấm")}</option></select></Field>;
     case "spacer":
-      return <Field label="Chiều cao"><select className={selectClass} value={widget.size} onChange={(e) => patch({ size: e.target.value })}><option value="small">Nhỏ</option><option value="medium">Vừa</option><option value="large">Lớn</option></select></Field>;
+      return <Field label="Chiều cao"><select className={selectClass} value={widget.size} onChange={(e) => patch({ size: e.target.value })}><option value="small">{tx("Nhỏ")}</option><option value="medium">{tx("Vừa")}</option><option value="large">{tx("Lớn")}</option></select></Field>;
     case "form":
       return <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp"><select className={selectClass} value={widget.provider} onChange={(e) => patch({ provider: e.target.value })}><option value="typeform">Typeform</option><option value="google-forms">Google Forms</option></select></Field><Field label="Tiêu đề" required><Input value={widget.title} onChange={(e) => patch({ title: e.target.value })} /></Field><Field label="URL form" required hint="Form chạy bằng embed ngoài; dữ liệu do nhà cung cấp xử lý."><Input type="url" value={widget.url} placeholder="https://form.typeform.com/to/..." onChange={(e) => patch({ url: e.target.value })} /></Field></div>;
     case "map":
@@ -995,6 +1033,8 @@ function LandingEditor({
   value: WizardContents["landing"];
   onChange: (value: WizardContents["landing"]) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
   const patchBlocks = (blocks: LandingWidget[]) => onChange({ ...value, blocks });
@@ -1033,25 +1073,92 @@ function LandingEditor({
       </FormSection>
       <FormSection title="Thêm widget" description="Widget nhúng chỉ nhận các nhà cung cấp đã cho phép để đảm bảo an toàn.">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(Object.keys(LANDING_WIDGET_LABELS) as LandingWidgetType[]).map((type) => <Button key={type} type="button" variant="outline" className="justify-center" onClick={() => patchBlocks([...value.blocks, createLandingWidget(type)])}><Plus />{LANDING_WIDGET_LABELS[type]}</Button>)}
+          {(Object.keys(LANDING_WIDGET_LABELS) as LandingWidgetType[]).map((type) => <Button key={type} type="button" variant="outline" className="justify-center" onClick={() => patchBlocks([...value.blocks, createLandingWidget(type)])}><Plus />{tx(LANDING_WIDGET_LABELS[type])}</Button>)}
         </div>
       </FormSection>
-      <div className="grid gap-3" aria-label="Danh sách widget landing">
+      <div className="grid gap-3" aria-label={tx("Danh sách widget landing")}>
         {value.blocks.map((widget, index) => (
           <div key={widget.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; setDraggedId(widget.id); }} onDragEnd={() => setDraggedId(null)} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => dropWidget(event, widget.id)} className={cn("rounded-xl border bg-card p-4", draggedId === widget.id && "border-primary opacity-60")}>
             <div className="mb-4 flex items-center gap-2">
               <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
-              <h3 className="min-w-0 flex-1 text-sm font-semibold">{LANDING_WIDGET_LABELS[widget.type]}</h3>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Đưa widget ${index + 1} lên`} disabled={index === 0} onClick={() => moveWidget(widget.id, -1)}><ArrowUp /></Button>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Đưa widget ${index + 1} xuống`} disabled={index === value.blocks.length - 1} onClick={() => moveWidget(widget.id, 1)}><ArrowDown /></Button>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Xoá widget ${index + 1}`} onClick={() => patchBlocks(value.blocks.filter((block) => block.id !== widget.id))}><Trash2 /></Button>
+              <h3 className="min-w-0 flex-1 text-sm font-semibold">{tx(LANDING_WIDGET_LABELS[widget.type])}</h3>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tx("Đưa widget {index} lên", { index: index + 1 })} disabled={index === 0} onClick={() => moveWidget(widget.id, -1)}><ArrowUp /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tx("Đưa widget {index} xuống", { index: index + 1 })} disabled={index === value.blocks.length - 1} onClick={() => moveWidget(widget.id, 1)}><ArrowDown /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tx("Xoá widget {index}", { index: index + 1 })} onClick={() => patchBlocks(value.blocks.filter((block) => block.id !== widget.id))}><Trash2 /></Button>
             </div>
-            <LandingWidgetFields widget={widget} workspaceId={workspaceId} brandColors={brandColors} onSaveBrandColors={saveBrandColors} patch={(patch) => patchWidget(widget.id, patch)} />
+            <LandingWidgetFields widget={widget} workspaceId={workspaceId} brandColors={brandColors} onSaveBrandColors={saveBrandColors} tx={tx} patch={(patch) => patchWidget(widget.id, patch)} />
           </div>
         ))}
-        {value.blocks.length === 0 && <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Chưa có widget. Chọn một loại ở phía trên để bắt đầu.</p>}
+        {value.blocks.length === 0 && <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">{tx("Chưa có widget. Chọn một loại ở phía trên để bắt đầu.")}</p>}
       </div>
     </div>
+  );
+}
+
+function UtmBuilder({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const locale = useOptionalLocale();
+  const tx = (text: string) => dashboardText(locale, text);
+  const id = useId();
+  const url = parseUtmUrl(value);
+  const [open, setOpen] = useState(() =>
+    UTM_FIELDS.some(([key]) => url?.searchParams.has(key)),
+  );
+
+  return (
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="min-w-0 rounded-lg border p-3 sm:p-4"
+      data-testid="utm-builder"
+    >
+      <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-ring">
+        {tx("Trình tạo UTM")}
+      </summary>
+      <div className="mt-4 grid min-w-0 gap-4">
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {url
+            ? tx("UTM tự cập nhật vào URL phía trên. Thu gọn không xóa thông số.")
+            : tx("Nhập URL HTTP/HTTPS hợp lệ phía trên để thêm UTM.")}
+        </p>
+        <fieldset
+          disabled={!url}
+          aria-describedby={`${id}-hint`}
+          className="grid min-w-0 gap-4 sm:grid-cols-2 disabled:opacity-60"
+        >
+          {UTM_FIELDS.map(([key, label, example]) => (
+            <div key={key} className="grid min-w-0 gap-2">
+              <Label htmlFor={`${id}-${key}`}>
+                {tx(label)} ({key})
+              </Label>
+              <Input
+                id={`${id}-${key}`}
+                name={key}
+                value={url?.searchParams.get(key) ?? ""}
+                placeholder={example}
+                onChange={(event) =>
+                  onChange(updateUtmParameter(value, key, event.target.value))
+                }
+              />
+            </div>
+          ))}
+        </fieldset>
+        <div className="grid min-w-0 gap-2">
+          <Label htmlFor={`${id}-result`}>{tx("URL kết quả")}</Label>
+          <textarea
+            id={`${id}-result`}
+            readOnly
+            value={url ? value : ""}
+            className={cn(textareaClass, "min-w-0 break-all")}
+          />
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -1068,6 +1175,8 @@ export function ContentForm({
   publicMode?: boolean;
   onChange: (contents: WizardContents) => void;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const patch = <K extends keyof WizardContents>(
     key: K,
     value: Partial<WizardContents[K]>,
@@ -1084,11 +1193,18 @@ export function ContentForm({
             <Input
               type="url"
               autoFocus
-              placeholder="https://example.com"
+              aria-label="URL"
+              placeholder={DEFAULT_URL}
               value={contents.url.url}
               onChange={(event) => patch("url", { url: event.target.value })}
             />
           </Field>
+          {!publicMode && (
+            <UtmBuilder
+              value={contents.url.url}
+              onChange={(url) => patch("url", { url })}
+            />
+          )}
         </FormSection>
       </div>
     );
@@ -1165,7 +1281,7 @@ export function ContentForm({
           <Field label="Website">
             <Input
               type="url"
-              placeholder="https://..."
+              placeholder={DEFAULT_URL}
               value={contents.gallery.websiteUrl}
               onChange={(e) => patch("gallery", { websiteUrl: e.target.value })}
             />
@@ -1241,13 +1357,13 @@ export function ContentForm({
 
   if (type === "bio") {
     const bioExamples = [
-      { title: "Creator cá nhân", description: "Chia sẻ công việc, cảm hứng và những điều đang học.", links: [{ label: "Portfolio", url: "https://example.com/portfolio" }, { label: "Đặt lịch", url: "https://example.com/booking" }] },
-      { title: "Thương hiệu nhỏ", description: "Sản phẩm mới, câu chuyện thương hiệu và kênh hỗ trợ.", links: [{ label: "Cửa hàng", url: "https://example.com/shop" }, { label: "Chăm sóc khách hàng", url: "https://example.com/support" }] },
-      { title: "Chuyên gia", description: "Tài nguyên, bài viết và cách kết nối cùng tôi.", links: [{ label: "Bài viết mới", url: "https://example.com/articles" }, { label: "Liên hệ", url: "https://example.com/contact" }] },
+      { title: "Creator cá nhân", description: "Chia sẻ công việc, cảm hứng và những điều đang học.", links: [{ label: "Portfolio", url: `${DEFAULT_URL}/portfolio` }, { label: "Đặt lịch", url: `${DEFAULT_URL}/booking` }] },
+      { title: "Thương hiệu nhỏ", description: "Sản phẩm mới, câu chuyện thương hiệu và kênh hỗ trợ.", links: [{ label: "Cửa hàng", url: `${DEFAULT_URL}/shop` }, { label: "Chăm sóc khách hàng", url: `${DEFAULT_URL}/support` }] },
+      { title: "Chuyên gia", description: "Tài nguyên, bài viết và cách kết nối cùng tôi.", links: [{ label: "Bài viết mới", url: `${DEFAULT_URL}/articles` }, { label: "Liên hệ", url: `${DEFAULT_URL}/contact` }] },
     ];
     return (
       <div className="grid gap-4" data-testid="content-form-bio">
-        <FormSection title="Hồ sơ BIO" description="Nếu không tải ảnh, preview sẽ dùng avatar-default.png và cover-default.png.">
+        <FormSection title="Hồ sơ BIO & VCard" description="Chia sẻ thông tin cá nhân. Nếu không tải ảnh, preview sẽ dùng avatar-default.png và cover-default.png.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Avatar">
               <SingleAssetField
@@ -1273,14 +1389,14 @@ export function ContentForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Tên" required>
               <Input
-                placeholder="Xuân Anh"
+                placeholder={tx("Xuân Anh")}
                 value={contents.bio.title}
                 onChange={(e) => patch("bio", { title: e.target.value })}
               />
             </Field>
             <Field label="Nghề nghiệp">
               <Input
-                placeholder="Nhà sáng tạo nội dung."
+                placeholder={tx("Nhà sáng tạo nội dung.")}
                 value={contents.bio.profession}
                 onChange={(e) => patch("bio", { profession: e.target.value })}
               />
@@ -1315,7 +1431,7 @@ export function ContentForm({
             </Field>
             <Field label="Địa chỉ">
               <Input
-                placeholder="L7-22 Đại Kim, Hoàng Mai, Hà Nội"
+                placeholder={tx("L7-22 Đại Kim, Hoàng Mai, Hà Nội")}
                 value={contents.bio.address}
                 onChange={(e) => patch("bio", { address: e.target.value })}
               />
@@ -1323,7 +1439,7 @@ export function ContentForm({
             <Field label="Website">
               <Input
                 type="url"
-                placeholder="https://qrstudio.com"
+                placeholder={DEFAULT_URL}
                 value={contents.bio.website}
                 onChange={(e) => patch("bio", { website: e.target.value })}
               />
@@ -1357,7 +1473,7 @@ export function ContentForm({
         </FormSection>
         <FormSection title="Tham khảo BIO" description="Chọn một cấu trúc để điền nhanh, sau đó chỉnh lại theo nội dung của bạn.">
           <div className="grid gap-2 sm:grid-cols-3">
-            {bioExamples.map((example) => <button key={example.title} type="button" className="rounded-lg border p-3 text-left transition hover:border-primary/60" onClick={() => patch("bio", { title: example.title, description: example.description, links: example.links.map((link, index) => ({ ...link, id: `bio-example-${index}` })) })}><span className="block text-sm font-semibold">{example.title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{example.description}</span><span className="mt-2 block text-xs font-semibold text-primary">Dùng cấu trúc này</span></button>)}
+            {bioExamples.map((example) => <button key={example.title} type="button" className="rounded-lg border p-3 text-left transition hover:border-primary/60" onClick={() => patch("bio", { title: example.title, description: example.description, links: example.links.map((link, index) => ({ ...link, id: `bio-example-${index}` })) })}><span className="block text-sm font-semibold">{example.title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{example.description}</span><span className="mt-2 block text-xs font-semibold text-primary">{tx("Dùng cấu trúc này")}</span></button>)}
           </div>
         </FormSection>
         <FormSection title="Liên kết khác" description="Không bắt buộc. Nhập đủ nhãn và URL để thêm từng dòng vào preview.">
@@ -1497,7 +1613,7 @@ export function ContentForm({
           <Field label="Website">
             <Input
               type="url"
-              placeholder="https://..."
+              placeholder={DEFAULT_URL}
               value={contents.app.websiteUrl}
               onChange={(e) => patch("app", { websiteUrl: e.target.value })}
             />
@@ -1548,7 +1664,7 @@ export function ContentForm({
             </Field>
             <Field label="Huy hiệu">
               <Input
-                placeholder="GIẢM 20%"
+                placeholder={tx("GIẢM 20%")}
                 value={contents.coupon.badge}
                 onChange={(e) => patch("coupon", { badge: e.target.value })}
               />
@@ -1585,7 +1701,7 @@ export function ContentForm({
               />
             </Field>
           </div>
-          <p className="text-center text-xs text-muted-foreground">hoặc</p>
+          <p className="text-center text-xs text-muted-foreground">{tx("hoặc")}</p>
           <SingleAssetField
             workspaceId={workspaceId}
             value={contents.coupon.barcode}
@@ -1620,7 +1736,7 @@ export function ContentForm({
             <Field label="URL CTA">
               <Input
                 type="url"
-                placeholder="https://..."
+                placeholder={DEFAULT_URL}
                 value={contents.coupon.ctaUrl}
                 onChange={(e) => patch("coupon", { ctaUrl: e.target.value })}
               />
@@ -1662,7 +1778,7 @@ export function ContentForm({
               <option value="WPA">WPA/WPA2</option>
               <option value="WEP">WEP</option>
               <option value="WPA-EAP">WPA‑EAP (Enterprise)</option>
-              <option value="nopass">Không mật khẩu</option>
+              <option value="nopass">{tx("Không mật khẩu")}</option>
             </select>
           </Field>
           {contents.wifi.auth !== "nopass" && (
@@ -1721,8 +1837,8 @@ export function ContentForm({
           <Switch
             checked={contents.wifi.hidden}
             onChange={(hidden) => patch("wifi", { hidden })}
-            label="Mạng ẩn"
-            description="Bật khi SSID không được phát công khai."
+            label={tx("Mạng ẩn")}
+            description={tx("Bật khi SSID không được phát công khai.")}
           />
         </FormSection>
       </div>
@@ -1831,7 +1947,7 @@ export function ContentForm({
                 {sectionIndex + 1}
               </span>
               <Input
-                aria-label={`Tên nhóm món ${sectionIndex + 1}`}
+                aria-label={tx("Tên nhóm món {index}", { index: sectionIndex + 1 })}
                 className="font-semibold"
                 value={section.name}
                 onChange={(e) =>
@@ -1842,7 +1958,7 @@ export function ContentForm({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Đưa nhóm ${sectionIndex + 1} lên`}
+                aria-label={tx("Đưa nhóm {index} lên", { index: sectionIndex + 1 })}
                 disabled={sectionIndex === 0}
                 onClick={() =>
                   updateSections(moveItem(menu.sections, sectionIndex, -1))
@@ -1854,7 +1970,7 @@ export function ContentForm({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Đưa nhóm ${sectionIndex + 1} xuống`}
+                aria-label={tx("Đưa nhóm {index} xuống", { index: sectionIndex + 1 })}
                 disabled={sectionIndex === menu.sections.length - 1}
                 onClick={() =>
                   updateSections(moveItem(menu.sections, sectionIndex, 1))
@@ -1866,7 +1982,7 @@ export function ContentForm({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Xoá nhóm ${sectionIndex + 1}`}
+                aria-label={tx("Xoá nhóm {index}", { index: sectionIndex + 1 })}
                 onClick={() =>
                   updateSections(
                     menu.sections.filter((item) => item.id !== section.id),
@@ -1877,8 +1993,8 @@ export function ContentForm({
               </Button>
             </div>
             <Input
-              aria-label={`Mô tả nhóm món ${sectionIndex + 1}`}
-              placeholder="Mô tả nhóm món"
+              aria-label={tx("Mô tả nhóm món {index}", { index: sectionIndex + 1 })}
+              placeholder={tx("Mô tả nhóm món")}
               value={section.description}
               onChange={(e) =>
                 updateSection(section.id, { description: e.target.value })
@@ -1892,13 +2008,13 @@ export function ContentForm({
                 >
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Món {itemIndex + 1}
+                      {tx("Món {index}", { index: itemIndex + 1 })}
                     </p>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Xoá món ${itemIndex + 1}`}
+                      aria-label={tx("Xoá món {index}", { index: itemIndex + 1 })}
                       onClick={() =>
                         updateSection(section.id, {
                           items: section.items.filter(
@@ -1933,7 +2049,7 @@ export function ContentForm({
                     </Field>
                     <Field label="Giá">
                       <Input
-                        placeholder="75.000 đ"
+                        placeholder={tx("75.000 đ")}
                         value={item.price}
                         onChange={(e) =>
                           updateMenuItem(section.id, item.id, {
@@ -1947,7 +2063,7 @@ export function ContentForm({
                       hint="Phân cách bằng dấu phẩy"
                     >
                       <Input
-                        placeholder="gluten, sữa"
+                        placeholder={tx("gluten, sữa")}
                         value={item.allergens}
                         onChange={(e) =>
                           updateMenuItem(section.id, item.id, {
@@ -2001,7 +2117,7 @@ export function ContentForm({
                 })
               }
             >
-              <Plus /> Thêm món
+              <Plus /> {tx("Thêm món")}
             </Button>
           </article>
         ))}
@@ -2030,7 +2146,7 @@ export function ContentForm({
             ])
           }
         >
-          <Plus /> Thêm nhóm món
+          <Plus /> {tx("Thêm nhóm món")}
         </Button>
       </FormSection>
       <FormSection title="Giờ mở cửa">
@@ -2041,17 +2157,7 @@ export function ContentForm({
               className="grid grid-cols-[100px_1fr] items-center gap-3 rounded-lg border p-2.5 sm:grid-cols-[120px_1fr_1fr_auto]"
             >
               <span className="text-sm font-medium">
-                {
-                  [
-                    "Thứ Hai",
-                    "Thứ Ba",
-                    "Thứ Tư",
-                    "Thứ Năm",
-                    "Thứ Sáu",
-                    "Thứ Bảy",
-                    "Chủ Nhật",
-                  ][index]
-                }
+                {tx(["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"][index] ?? "")}
               </span>
               <Input
                 type="time"
@@ -2096,7 +2202,7 @@ export function ContentForm({
                     })
                   }
                 />{" "}
-                Đóng cửa
+                {tx("Đóng cửa")}
               </label>
             </div>
           ))}
@@ -2122,7 +2228,7 @@ export function ContentForm({
         <Field label="Website">
           <Input
             type="url"
-            placeholder="https://..."
+            placeholder={DEFAULT_URL}
             value={menu.website}
             onChange={(e) => patch("menu", { website: e.target.value })}
           />

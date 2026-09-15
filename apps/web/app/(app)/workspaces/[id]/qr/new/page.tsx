@@ -1,9 +1,10 @@
 import dynamic from "next/dynamic";
 import { getDb } from "@qr/db";
 import { workspaceAccountTier } from "@qr/billing-core";
+import PageSkeleton from "@/components/page-skeleton";
 
 const QrWizard = dynamic(() => import("./wizard"), {
-  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+  loading: () => <PageSkeleton stats={0} chart={false} rows={0} />,
 });
 
 export default async function NewQrPage({ params }: { params: Promise<{ id: string }> }) {

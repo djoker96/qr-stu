@@ -13,6 +13,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import type { AnalyticsData } from "@/lib/analytics";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 /* ─── tiny helpers ─── */
 function fmt(n: number) {
@@ -29,7 +31,7 @@ function timeAgo(d: Date) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-const DEVICE_COLORS = ["#84cc16", "#22c55e", "#3b82f6", "#a855f7", "#f59e0b", "#64748b"];
+const DEVICE_COLORS = ["#15C654", "#22c55e", "#3b82f6", "#a855f7", "#f59e0b", "#64748b"];
 
 /** Số dòng Realtime hiện khi chưa mở rộng. */
 const RECENT_COLLAPSED = 10;
@@ -122,7 +124,7 @@ function ChartTip({
 }
 
 /* ─── Main chart: bar nhóm 2 cột liền kề (Tổng | Duy nhất) ─── */
-const BAR_TOTAL = "#84cc16";
+const BAR_TOTAL = "#15C654";
 const BAR_UNIQUE = "#3b82f6";
 
 function GroupedBarChart({
@@ -131,12 +133,14 @@ function GroupedBarChart({
   data: { label: string; total: number; unique: number }[];
   height?: number;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [hover, setHover] = useState<number | null>(null);
 
   if (data.length === 0) {
     return (
       <div className="flex h-[240px] items-center justify-center text-[13px] text-muted-foreground">
-        Không đủ dữ liệu
+        {tx("Không đủ dữ liệu")}
       </div>
     );
   }
@@ -162,7 +166,7 @@ function GroupedBarChart({
 
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height }} role="img" aria-label="Biểu đồ cột lượt quét">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height }} role="img" aria-label={tx("Biểu đồ cột lượt quét")}>
         {ticks.map((t) => (
           <g key={t}>
             <line
@@ -220,11 +224,11 @@ function GroupedBarChart({
           <div className="mb-0.5 font-medium">{active.label}</div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-sm" style={{ background: BAR_TOTAL }} />
-            Tổng <span className="font-mono font-semibold">{active.total.toLocaleString("vi-VN")}</span>
+            {tx("Tổng")} <span className="font-mono font-semibold">{active.total.toLocaleString(locale)}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-sm" style={{ background: BAR_UNIQUE }} />
-            Duy nhất <span className="font-mono font-semibold">{active.unique.toLocaleString("vi-VN")}</span>
+            {tx("Duy nhất")} <span className="font-mono font-semibold">{active.unique.toLocaleString(locale)}</span>
           </div>
         </ChartTip>
       )}
@@ -234,9 +238,11 @@ function GroupedBarChart({
 
 /* ─── Donut chart (SVG) ─── */
 function DonutChart({ data }: { data: { name: string; value: number }[] }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [hover, setHover] = useState<number | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0);
-  if (total === 0) return <p className="text-[12px] text-muted-foreground">Không có dữ liệu</p>;
+  if (total === 0) return <p className="text-[12px] text-muted-foreground">{tx("Không có dữ liệu")}</p>;
 
   const SIZE = 112;
   const R = 46;
@@ -292,7 +298,7 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
         {active && (
           <ChartTip left={`${(active.tipX / SIZE) * 100}%`} top={`${(active.tipY / SIZE) * 100}%`}>
             <span className="font-medium">{active.name}</span>
-            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString("vi-VN")}</span>
+            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString(locale)}</span>
             <span className="ml-1 text-muted-foreground">({Math.round(active.pct * 100)}%)</span>
           </ChartTip>
         )}
@@ -319,6 +325,8 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
 
 /* ─── OS bar rows ─── */
 function OsRows({ data }: { data: { name: string; value: number }[] }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
   return (
     <div className="flex flex-col gap-[10px]">
@@ -338,7 +346,7 @@ function OsRows({ data }: { data: { name: string; value: number }[] }) {
         </div>
       ))}
       {data.length === 0 && (
-        <p className="text-[12px] text-muted-foreground">Không có dữ liệu</p>
+        <p className="text-[12px] text-muted-foreground">{tx("Không có dữ liệu")}</p>
       )}
     </div>
   );
@@ -346,6 +354,7 @@ function OsRows({ data }: { data: { name: string; value: number }[] }) {
 
 /* ─── Hour of day chart ─── */
 function HourChart({ data }: { data: { hour: number; value: number }[] }) {
+  const locale = useOptionalLocale();
   const [hover, setHover] = useState<number | null>(null);
   const maxV = Math.max(...data.map((d) => d.value), 1);
   const active = hover === null ? null : data[hover]!;
@@ -370,8 +379,8 @@ function HourChart({ data }: { data: { hour: number; value: number }[] }) {
             top={`${100 - Math.max(3, (active.value / maxV) * 100)}%`}
           >
             <span className="font-medium">{String(active.hour).padStart(2, "0")}:00</span>
-            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString("vi-VN")}</span>
-            <span className="ml-1 text-muted-foreground">lượt</span>
+            <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString(locale)}</span>
+            <span className="ml-1 text-muted-foreground">{dashboardText(locale, "Lượt quét")}</span>
           </ChartTip>
         )}
       </div>
@@ -394,12 +403,14 @@ function HourChart({ data }: { data: { hour: number; value: number }[] }) {
 
 /* ─── Geo table ─── */
 function GeoTable({ data }: { data: { name: string; value: number }[] }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
   if (data.length === 0) {
     return (
       <TableRow>
         <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-          Không có dữ liệu
+          {tx("Không có dữ liệu")}
         </TableCell>
       </TableRow>
     );
@@ -455,6 +466,7 @@ const CONTINENTS = [
 ];
 
 function MapBox({ data }: { data: { name: string; value: number }[] }) {
+  const locale = useOptionalLocale();
   const [hover, setHover] = useState<number | null>(null);
   const maxV = Math.max(...data.map((d) => d.value), 1);
   const minR = 4;
@@ -536,7 +548,7 @@ function MapBox({ data }: { data: { name: string; value: number }[] }) {
             />
           );
         })}
-        <span className="ml-0.5">Lượt quét</span>
+        <span className="ml-0.5">{dashboardText(locale, "Lượt quét")}</span>
       </div>
     </div>
   );
@@ -577,6 +589,7 @@ function PlanLocked({
   title: string;
   children: ReactNode;
 }) {
+  const locale = useOptionalLocale();
   if (!locked) return <>{children}</>;
   return (
     <div className="relative">
@@ -586,7 +599,7 @@ function PlanLocked({
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] bg-card/70 p-4 text-center">
         <Lock className="h-5 w-5 text-muted-foreground" />
         <p className="text-[13px] font-semibold">{title}</p>
-        <p className="text-[12px] text-muted-foreground">Nâng lên gói Pro để mở tính năng này.</p>
+        <p className="text-[12px] text-muted-foreground">{dashboardText(locale, "Nâng lên gói Pro để mở tính năng này.")}</p>
       </div>
     </div>
   );
@@ -607,6 +620,8 @@ export default function AnalyticsView({
   advancedAnalytics?: boolean;
   canExportReport?: boolean;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -640,7 +655,7 @@ export default function AnalyticsView({
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setExportError("Không thể xuất báo cáo. Vui lòng thử lại.");
+      setExportError(tx("Không thể xuất báo cáo. Vui lòng thử lại."));
     } finally {
       setExporting(false);
     }
@@ -655,7 +670,9 @@ export default function AnalyticsView({
     startTransition(() => router.push(`${pathname}?${p.toString()}`));
   }
 
-  const chartData = gran === "day" ? data.daily : gran === "week" ? data.weekly : data.monthly;
+  const chartData = (gran === "day" ? data.daily : gran === "week" ? data.weekly : data.monthly).map((point) =>
+    gran === "month" ? { ...point, label: point.label.replace(/^T/, "") } : point,
+  );
   const geoData = geoTab === "country" ? data.byCountry : data.byCity;
 
   const { stats } = data;
@@ -665,8 +682,8 @@ export default function AnalyticsView({
       {/* header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Phân tích</h1>
-          <p className="text-sm text-muted-foreground">Thống kê lượt quét QR theo workspace.</p>
+          <h1 className="text-[23px] font-semibold tracking-tight">{tx("Phân tích")}</h1>
+          <p className="text-sm text-muted-foreground">{tx("Thống kê lượt quét QR theo workspace.")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {exportError && (
@@ -679,27 +696,27 @@ export default function AnalyticsView({
             className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-60"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} />
-            {isPending ? "Đang tải..." : "Làm mới"}
+            {isPending ? tx("Đang tải...") : tx("Làm mới")}
           </button>
           <button
             type="button"
             disabled={exporting || !canExportReport}
             onClick={() => exportReport("csv")}
             className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? "Xuất CSV" : "Nâng lên Pro để xuất báo cáo"}
+            title={canExportReport ? tx("Xuất CSV") : tx("Nâng lên Pro để xuất báo cáo")}
           >
             {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {exporting ? "Đang xuất..." : "CSV"}
+            {exporting ? tx("Đang xuất...") : "CSV"}
           </button>
           <button
             type="button"
             disabled={exporting || !canExportReport}
             onClick={() => exportReport("excel")}
             className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? "Xuất Excel" : "Nâng lên Pro để xuất báo cáo"}
+            title={canExportReport ? tx("Xuất Excel") : tx("Nâng lên Pro để xuất báo cáo")}
           >
             {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            Excel
+            {exporting ? tx("Đang xuất...") : "Excel"}
           </button>
         </div>
       </div>
@@ -717,7 +734,7 @@ export default function AnalyticsView({
                 : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
             )}
           >
-            Tất cả
+            {tx("Tất cả")}
           </button>
           {data.qrs.map((qr) => (
             <QrChip
@@ -734,28 +751,28 @@ export default function AnalyticsView({
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard
           icon={ScanLine}
-          label="Tổng lượt quét"
+          label={tx("Tổng lượt quét")}
           value={stats.totalScans}
-          foot="toàn bộ thời gian"
+          foot={tx("toàn bộ thời gian")}
         />
         <StatCard
           icon={Users}
-          label="Lượt quét duy nhất"
+          label={tx("Lượt quét duy nhất")}
           value={stats.uniqueScans}
           foot="unique visitor hash"
         />
         <StatCard
           icon={CalendarDays}
-          label="30 ngày qua"
+          label={tx("30 ngày qua")}
           value={stats.last30}
           trend={{ curr: stats.last30, prev: stats.prev30 }}
-          foot="so với 30 ngày trước"
+          foot={tx("so với 30 ngày trước")}
         />
         <StatCard
           icon={TrendingUp}
-          label="Hôm nay"
+          label={tx("Hôm nay")}
           value={stats.today}
-          foot={`TB ${fmt(stats.avgPerDay)}/ngày`}
+          foot={`TB ${fmt(stats.avgPerDay)}/${tx("Ngày")}`}
         />
       </div>
 
@@ -764,9 +781,9 @@ export default function AnalyticsView({
         <Card>
           <CardHeader className="flex-row items-start justify-between pb-2 pt-4">
             <div>
-              <div className="font-semibold">Tổng lượt quét theo thời gian</div>
+              <div className="font-semibold">{tx("Tổng lượt quét theo thời gian")}</div>
               <div className="text-[12.5px] text-muted-foreground">
-                {gran === "day" ? "30 ngày gần nhất" : gran === "week" ? "12 tuần gần nhất" : "12 tháng gần nhất"}
+                {tx(gran === "day" ? "30 ngày gần nhất" : gran === "week" ? "12 tuần gần nhất" : "12 tháng gần nhất")}
               </div>
             </div>
             <div className="flex rounded-[var(--radius)] border border-border bg-secondary p-0.5">
@@ -782,7 +799,7 @@ export default function AnalyticsView({
                       : "text-muted-foreground",
                   )}
                 >
-                  {g.label}
+                  {tx(g.label)}
                 </button>
               ))}
             </div>
@@ -792,11 +809,11 @@ export default function AnalyticsView({
             <div className="mb-3 flex gap-4 text-[12px]">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-4 rounded-sm" style={{ background: BAR_TOTAL }} />
-                Tổng
+                {tx("Tổng")}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-4 rounded-sm" style={{ background: BAR_UNIQUE }} />
-                Duy nhất
+                {tx("Duy nhất")}
               </span>
             </div>
             <GroupedBarChart data={chartData} height={240} />
@@ -804,24 +821,24 @@ export default function AnalyticsView({
         </Card>
 
         {/* realtime feed */}
-        <PlanLocked locked={!advancedAnalytics} title="Realtime">
+        <PlanLocked locked={!advancedAnalytics} title={tx("Realtime")}>
         <Card>
           <CardHeader className="pb-1 pt-4">
             <div className="flex items-center gap-2 font-semibold">
               <LiveDot />
-              Realtime
+              {tx("Realtime")}
               <span className="ml-auto rounded-[6px] border border-success/40 bg-success/10 px-2 py-px text-[11px] font-semibold text-success">
-                live
+                {tx("live")}
               </span>
             </div>
             <p className="text-[12px] text-muted-foreground">
-              {data.recent.length} lượt quét gần nhất
+              {tx("{count} lượt quét gần nhất", { count: data.recent.length })}
             </p>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {data.recent.length === 0 ? (
               <p className="py-8 text-center text-[13px] text-muted-foreground">
-                Chưa có lượt quét nào.
+                {tx("Chưa có lượt quét nào.")}
               </p>
             ) : (
               <div>
@@ -848,9 +865,9 @@ export default function AnalyticsView({
                     className="mt-2 flex w-full items-center justify-center gap-1 rounded-[var(--radius)] py-2 text-[12.5px] font-semibold text-primary hover:bg-accent"
                   >
                     {showAllRecent ? (
-                      <>Thu gọn <ChevronUp className="h-3.5 w-3.5" /></>
+                      <>{tx("Thu gọn")} <ChevronUp className="h-3.5 w-3.5" /></>
                     ) : (
-                      <>Xem thêm {data.recent.length - RECENT_COLLAPSED} <ChevronDown className="h-3.5 w-3.5" /></>
+                      <>{tx("Xem thêm {count}", { count: data.recent.length - RECENT_COLLAPSED })} <ChevronDown className="h-3.5 w-3.5" /></>
                     )}
                   </button>
                 )}
@@ -867,7 +884,7 @@ export default function AnalyticsView({
           <CardContent className="p-[18px]">
             <div className="mb-[14px] flex items-center gap-2 text-[13.5px] font-semibold">
               <Smartphone className="h-4 w-4 text-muted-foreground" />
-              Thiết bị
+              {tx("Thiết bị")}
             </div>
             <DonutChart data={data.byDevice} />
           </CardContent>
@@ -876,7 +893,7 @@ export default function AnalyticsView({
           <CardContent className="p-[18px]">
             <div className="mb-[14px] flex items-center gap-2 text-[13.5px] font-semibold">
               <Monitor className="h-4 w-4 text-muted-foreground" />
-              Hệ điều hành
+              {tx("Hệ điều hành")}
             </div>
             <OsRows data={data.byOs} />
           </CardContent>
@@ -885,7 +902,7 @@ export default function AnalyticsView({
           <CardContent className="p-[18px]">
             <div className="mb-[10px] flex items-center gap-2 text-[13.5px] font-semibold">
               <Clock className="h-4 w-4 text-muted-foreground" />
-              Theo giờ trong ngày
+              {tx("Theo giờ trong ngày")}
             </div>
             <HourChart data={data.byHour} />
           </CardContent>
@@ -894,10 +911,10 @@ export default function AnalyticsView({
 
       {/* geo */}
       <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
-        <PlanLocked locked={!advancedAnalytics} title="Quốc gia / Thành phố">
+        <PlanLocked locked={!advancedAnalytics} title={tx("Quốc gia / Thành phố")}>
         <Card>
           <CardHeader className="flex-row items-center pb-2 pt-4">
-            <div className="font-semibold">Quốc gia / Thành phố</div>
+            <div className="font-semibold">{tx("Quốc gia / Thành phố")}</div>
             <div className="ml-auto flex rounded-[var(--radius)] border border-border bg-secondary p-0.5">
               {(["country", "city"] as const).map((g) => (
                 <button
@@ -911,7 +928,7 @@ export default function AnalyticsView({
                       : "text-muted-foreground",
                   )}
                 >
-                  {g === "country" ? "Quốc gia" : "Thành phố"}
+                  {tx(g === "country" ? "Quốc gia" : "Thành phố")}
                 </button>
               ))}
             </div>
@@ -920,9 +937,9 @@ export default function AnalyticsView({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4">Vị trí</TableHead>
-                  <TableHead className="text-right">Lượt quét</TableHead>
-                  <TableHead>Tỉ lệ</TableHead>
+                  <TableHead className="pl-4">{tx("Vị trí")}</TableHead>
+                  <TableHead className="text-right">{tx("Lượt quét")}</TableHead>
+                  <TableHead>{tx("Tỉ lệ")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -933,12 +950,12 @@ export default function AnalyticsView({
         </Card>
         </PlanLocked>
 
-        <PlanLocked locked={!advancedAnalytics} title="Bản đồ lượt quét">
+        <PlanLocked locked={!advancedAnalytics} title={tx("Bản đồ lượt quét")}>
         <Card>
           <CardContent className="p-[18px]">
             <div className="mb-3 flex items-center gap-2 text-[13.5px] font-semibold">
               <Globe className="h-4 w-4 text-muted-foreground" />
-              Bản đồ lượt quét
+              {tx("Bản đồ lượt quét")}
             </div>
             <MapBox data={data.byCountry} />
           </CardContent>

@@ -24,12 +24,16 @@ import {
   Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LOCALES, LOCALE_LABELS, isLocale, type Locale } from "@/i18n/config.ts";
+import { isSupportedTimezone, TIMEZONE_OPTIONS } from "@/lib/timezones.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 import {
   Table,
   TableBody,
@@ -56,14 +60,16 @@ interface Props {
   workspaceLogoUrl: string | null;
   isOwner: boolean;
   sessions: Session[];
+  initialLocale: Locale;
+  initialTimezone: string | null;
 }
 
 type Tab = "workspace" | "security" | "notifications" | "branding" | "integrations";
 
 /* ─── helpers ─── */
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("vi-VN", {
+function fmtDate(iso: string, locale = "vi-VN") {
+  return new Date(iso).toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -73,7 +79,7 @@ function fmtDate(iso: string) {
 }
 
 function guessDevice(ua: string | null): { icon: typeof Monitor; label: string } {
-  if (!ua) return { icon: Monitor, label: "Thiết bị không xác định" };
+  if (!ua) return { icon: Monitor, label: "Unknown device" };
   const u = ua.toLowerCase();
   if (u.includes("iphone") || u.includes("android") || u.includes("mobile"))
     return { icon: Smartphone, label: ua.slice(0, 60) };
@@ -110,14 +116,20 @@ function NativeSelect({
   onChange,
   children,
   disabled,
+  testId,
+  ariaLabel,
 }: {
   value: string;
   onChange: (v: string) => void;
   children: React.ReactNode;
   disabled?: boolean;
+  testId?: string;
+  ariaLabel?: string;
 }) {
   return (
     <select
+      data-testid={testId}
+      aria-label={ariaLabel}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
@@ -148,13 +160,20 @@ function useToast() {
   return { show, el };
 }
 
+function useDashboardCopy() {
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
+  return { locale, tx };
+}
+
 /* ─── section header ─── */
 
 function SectionHeader({ title, description }: { title: string; description?: string }) {
+  const { tx } = useDashboardCopy();
   return (
     <div className="mb-4">
-      <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
-      {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+      <h2 className="text-[16px] font-semibold tracking-tight">{tx(title)}</h2>
+      {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{tx(description)}</p>}
     </div>
   );
 }
@@ -168,6 +187,8 @@ function WorkspaceSection({
   initialLogoUrl,
   isOwner,
   onToast,
+  initialLocale,
+  initialTimezone,
 }: {
   workspaceId: string;
   workspaceName: string;
@@ -175,12 +196,17 @@ function WorkspaceSection({
   initialLogoUrl: string | null;
   isOwner: boolean;
   onToast: (m: string) => void;
+  initialLocale: Locale;
+  initialTimezone: string | null;
 }) {
+  const { tx } = useDashboardCopy();
   const [name, setName] = useState(initialName);
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl ?? "");
   const [description, setDescription] = useState("");
-  const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
-  const [language, setLanguage] = useState("vi");
+  const [timezone, setTimezone] = useState(
+    isSupportedTimezone(initialTimezone ?? "") ? initialTimezone! : "Asia/Ho_Chi_Minh",
+  );
+  const [language, setLanguage] = useState(initialLocale);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmDelete, setConfirmDelete] = useState("");
@@ -189,7 +215,7 @@ function WorkspaceSection({
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { onToast("Ảnh quá lớn — tối đa 2MB."); return; }
+    if (file.size > 2 * 1024 * 1024) { onToast(tx("Ảnh quá lớn — tối đa 2MB.")); return; }
     const reader = new FileReader();
     reader.onload = (ev) => setLogoUrl((ev.target?.result as string) ?? "");
     reader.readAsDataURL(file);
@@ -202,40 +228,82 @@ function WorkspaceSection({
       const body: Record<string, unknown> = {};
       if (name.trim()) body.name = name.trim();
       if (logoUrl !== (initialLogoUrl ?? "")) body.logoUrl = logoUrl || null;
-      if (Object.keys(body).length === 0) { onToast("Không có thay đổi."); setSaving(false); return; }
+      if (Object.keys(body).length === 0) { onToast(tx("Không có thay đổi.")); return; }
       const res = await fetch(`/api/workspaces/${workspaceId}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (res.ok) onToast("Đã lưu cài đặt workspace.");
-      else onToast("Lưu thất bại — vui lòng thử lại.");
+      if (res.ok) onToast(tx("Đã lưu cài đặt workspace."));
+      else onToast(tx("Lưu thất bại — vui lòng thử lại."));
+    } catch {
+      onToast(tx("Lưu thất bại — vui lòng thử lại."));
     } finally {
       setSaving(false);
     }
   }
 
+  async function changeTimezone(value: string) {
+    if (!isSupportedTimezone(value) || value === timezone) return;
+    const previous = timezone;
+    setTimezone(value);
+    try {
+      const response = await fetch("/api/auth/account/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ timezone: value }),
+      });
+      if (!response.ok) {
+        setTimezone(previous);
+        onToast(tx("Không thể lưu múi giờ — vui lòng thử lại."));
+      }
+    } catch {
+      setTimezone(previous);
+      onToast(tx("Không thể lưu múi giờ — vui lòng thử lại."));
+    }
+  }
+
+  async function changeLanguage(value: string) {
+    if (!isLocale(value)) return;
+    setLanguage(value);
+    try {
+      const response = await fetch("/api/locale", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ locale: value }),
+      });
+      if (response.ok) window.location.reload();
+      else {
+        setLanguage(initialLocale);
+        onToast(tx("Không thể đổi ngôn ngữ — vui lòng thử lại."));
+      }
+    } catch {
+      setLanguage(initialLocale);
+      onToast(tx("Không thể đổi ngôn ngữ — vui lòng thử lại."));
+    }
+  }
+
   async function deleteWorkspace() {
-    if (confirmDelete !== workspaceName) { onToast("Tên workspace không khớp."); return; }
+    if (confirmDelete !== workspaceName) { onToast(tx("Tên workspace không khớp.")); return; }
     setDeleting(true);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}`, { method: "DELETE" });
       if (res.ok) window.location.href = "/workspaces";
-      else onToast("Xoá thất bại — vui lòng thử lại.");
+      else onToast(tx("Xoá thất bại — vui lòng thử lại."));
     } finally { setDeleting(false); }
   }
 
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Cài đặt Workspace"
-        description="Tên, logo và thông tin chung của workspace."
+        title={tx("Cài đặt Workspace")}
+        description={tx("Tên, logo và thông tin chung của workspace.")}
       />
 
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Thông tin cơ bản
+            {tx("Thông tin cơ bản")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -245,14 +313,14 @@ function WorkspaceSection({
               {logoUrl ? (
                 <img
                   src={logoUrl}
-                  alt="Logo workspace"
+                  alt={tx("Logo workspace")}
                   className="size-[60px] rounded-xl object-cover border"
                 />
               ) : (
                 <div
                   className="grid size-[60px] place-items-center rounded-xl text-xl font-bold"
                   style={{
-                    background: "linear-gradient(135deg, var(--primary), oklch(0.86 0.22 130))",
+                    background: "linear-gradient(135deg, var(--primary), color-mix(in oklch, var(--primary) 72%, white))",
                     color: "var(--primary-foreground)",
                   }}
                 >
@@ -271,31 +339,32 @@ function WorkspaceSection({
             </div>
 
             <div className="flex flex-col gap-2">
-              <p className="text-[13px] font-medium">Logo workspace</p>
-              <p className="text-[12px] text-muted-foreground">PNG, JPG hoặc SVG · tối đa 2MB</p>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+              <p className="text-[13px] font-medium">{tx("Logo workspace")}</p>
+              <p className="text-[12px] text-muted-foreground">{tx("PNG, JPG hoặc SVG · tối đa 2MB")}</p>
+              <input data-testid="workspace-logo-input" ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
               <Button variant="outline" size="sm" className="w-fit" onClick={() => fileRef.current?.click()}>
                 <Upload className="size-3.5" />
-                {logoUrl ? "Đổi ảnh" : "Tải ảnh lên"}
+                {logoUrl ? tx("Đổi ảnh") : tx("Tải ảnh lên")}
               </Button>
             </div>
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Tên Workspace <span className="text-destructive">*</span></Label>
+            <Label className="text-[13px]">{tx("Tên Workspace")} <span className="text-destructive">*</span></Label>
             <Input
+              data-testid="workspace-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Tên workspace"
+              placeholder={tx("Tên workspace")}
             />
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Mô tả</Label>
+            <Label className="text-[13px]">{tx("Mô tả")}</Label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả ngắn về workspace..."
+              placeholder={tx("Mô tả ngắn về workspace...")}
               rows={3}
               className="min-h-[76px] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
             />
@@ -306,25 +375,34 @@ function WorkspaceSection({
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Khu vực & Ngôn ngữ
+            {tx("Khu vực & Ngôn ngữ")}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Múi giờ</Label>
-            <NativeSelect value={timezone} onChange={setTimezone}>
-              <option value="Asia/Ho_Chi_Minh">UTC+7 — Hà Nội / TP.HCM</option>
-              <option value="Asia/Bangkok">UTC+7 — Bangkok</option>
-              <option value="Asia/Singapore">UTC+8 — Singapore</option>
-              <option value="Asia/Tokyo">UTC+9 — Tokyo</option>
-              <option value="UTC">UTC+0 — UTC</option>
+            <Label className="text-[13px]">{tx("Múi giờ")}</Label>
+            <NativeSelect
+              value={timezone}
+              onChange={(value) => void changeTimezone(value)}
+              testId="settings-timezone"
+              ariaLabel={tx("Múi giờ")}
+            >
+              {TIMEZONE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
             </NativeSelect>
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Ngôn ngữ</Label>
-            <NativeSelect value={language} onChange={setLanguage}>
-              <option value="vi">Tiếng Việt</option>
-              <option value="en">English</option>
+            <Label className="text-[13px]">{tx("Ngôn ngữ")}</Label>
+            <NativeSelect
+              value={language}
+              onChange={(value) => void changeLanguage(value)}
+              testId="settings-locale"
+              ariaLabel={tx("Ngôn ngữ")}
+            >
+              {LOCALES.map((locale) => (
+                <option key={locale} value={locale}>{LOCALE_LABELS[locale]}</option>
+              ))}
             </NativeSelect>
           </div>
         </CardContent>
@@ -332,10 +410,10 @@ function WorkspaceSection({
 
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => { setName(initialName); setLogoUrl(initialLogoUrl ?? ""); if (fileRef.current) fileRef.current.value = ""; }}>
-          Huỷ
+          {tx("Huỷ")}
         </Button>
         <Button onClick={save} disabled={saving || !name.trim()}>
-          {saving ? "Đang lưu…" : "Lưu thay đổi"}
+          {saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
         </Button>
       </div>
 
@@ -353,16 +431,16 @@ function WorkspaceSection({
             <div className="flex items-start gap-4">
               <AlertTriangle className="mt-0.5 size-5 shrink-0" style={{ color: "var(--destructive)" }} />
               <div>
-                <p className="text-[14px] font-semibold">Xoá Workspace</p>
+                <p className="text-[14px] font-semibold">{tx("Xoá Workspace")}</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  Tất cả mã QR, phân tích, thành viên và dữ liệu sẽ bị xoá vĩnh viễn. Thao tác này không thể hoàn tác.
+                  {tx("Tất cả mã QR, phân tích, thành viên và dữ liệu sẽ bị xoá vĩnh viễn. Thao tác này không thể hoàn tác.")}
                 </p>
               </div>
             </div>
             <Separator />
             <div className="flex flex-col gap-2">
               <Label className="text-[13px]">
-                Nhập tên workspace để xác nhận:{" "}
+                {tx("Nhập tên workspace để xác nhận:")}{" "}
                 <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-[12px] text-destructive">
                   {workspaceName}
                 </code>
@@ -380,7 +458,7 @@ function WorkspaceSection({
                   onClick={deleteWorkspace}
                 >
                   <Trash2 className="size-4" />
-                  {deleting ? "Đang xoá…" : "Xoá workspace"}
+                  {deleting ? tx("Đang xoá…") : tx("Xoá workspace")}
                 </Button>
               </div>
             </div>
@@ -400,6 +478,7 @@ function SecuritySection({
   sessions: Session[];
   onToast: (m: string) => void;
 }) {
+  const { locale, tx } = useDashboardCopy();
   const [sessions, setSessions] = useState(initSessions);
 
   const [pwCurrent, setPwCurrent] = useState("");
@@ -409,8 +488,8 @@ function SecuritySection({
   const [pwSaving, setPwSaving] = useState(false);
 
   async function changePassword() {
-    if (pwNew !== pwConfirm) { onToast("Mật khẩu mới không khớp."); return; }
-    if (pwNew.length < 8) { onToast("Mật khẩu tối thiểu 8 ký tự."); return; }
+    if (pwNew !== pwConfirm) { onToast(tx("Mật khẩu mới không khớp.")); return; }
+    if (pwNew.length < 8) { onToast(tx("Mật khẩu tối thiểu 8 ký tự.")); return; }
     setPwSaving(true);
     try {
       const res = await fetch("/api/auth/account/password", {
@@ -419,11 +498,11 @@ function SecuritySection({
         body: JSON.stringify({ currentPassword: pwCurrent, newPassword: pwNew }),
       });
       if (res.ok) {
-        onToast("Đã đổi mật khẩu thành công.");
+        onToast(tx("Đã đổi mật khẩu thành công."));
         setPwCurrent(""); setPwNew(""); setPwConfirm("");
       } else {
         const d = await res.json().catch(() => ({})) as { error?: string };
-        onToast(d.error === "wrong_password" ? "Mật khẩu hiện tại không đúng." : "Đổi mật khẩu thất bại.");
+        onToast(d.error === "wrong_password" ? tx("Mật khẩu hiện tại không đúng.") : tx("Đổi mật khẩu thất bại."));
       }
     } finally { setPwSaving(false); }
   }
@@ -436,33 +515,33 @@ function SecuritySection({
     });
     if (res.ok) {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      onToast("Đã thu hồi phiên đăng nhập.");
+      onToast(tx("Đã thu hồi phiên đăng nhập."));
     }
   }
 
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Tài khoản & Bảo mật"
-        description="Mật khẩu và quản lý phiên đăng nhập."
+        title={tx("Tài khoản & Bảo mật")}
+        description={tx("Mật khẩu và quản lý phiên đăng nhập.")}
       />
 
       {/* change password */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Đổi mật khẩu
+            {tx("Đổi mật khẩu")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3.5">
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Mật khẩu hiện tại</Label>
+            <Label className="text-[13px]">{tx("Mật khẩu hiện tại")}</Label>
             <div className="relative">
               <Input
                 type={showPw ? "text" : "password"}
                 value={pwCurrent}
                 onChange={(e) => setPwCurrent(e.target.value)}
-                placeholder="Nhập mật khẩu hiện tại"
+                placeholder={tx("Nhập mật khẩu hiện tại")}
                 className="pr-9"
               />
               <button
@@ -475,21 +554,21 @@ function SecuritySection({
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Mật khẩu mới</Label>
+            <Label className="text-[13px]">{tx("Mật khẩu mới")}</Label>
             <Input
               type={showPw ? "text" : "password"}
               value={pwNew}
               onChange={(e) => setPwNew(e.target.value)}
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder={tx("Tối thiểu 8 ký tự")}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">Xác nhận mật khẩu mới</Label>
+            <Label className="text-[13px]">{tx("Xác nhận mật khẩu mới")}</Label>
             <Input
               type={showPw ? "text" : "password"}
               value={pwConfirm}
               onChange={(e) => setPwConfirm(e.target.value)}
-              placeholder="Nhập lại mật khẩu mới"
+              placeholder={tx("Nhập lại mật khẩu mới")}
             />
           </div>
           <div className="flex justify-end">
@@ -498,7 +577,7 @@ function SecuritySection({
               disabled={pwSaving || !pwCurrent || !pwNew || !pwConfirm}
               size="sm"
             >
-              {pwSaving ? "Đang lưu…" : "Đổi mật khẩu"}
+              {pwSaving ? tx("Đang lưu…") : tx("Đổi mật khẩu")}
             </Button>
           </div>
         </CardContent>
@@ -508,7 +587,7 @@ function SecuritySection({
       <Card>
         <CardHeader className="flex-row items-center pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Phiên đăng nhập ({sessions.length})
+            {tx("Phiên đăng nhập ({count})", { count: sessions.length })}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
@@ -541,14 +620,14 @@ function SecuritySection({
                           background: "color-mix(in oklch, var(--success) 10%, transparent)",
                         }}
                       >
-                        Phiên hiện tại
+                        {tx("Phiên hiện tại")}
                       </Badge>
                     )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-muted-foreground">
-                    <span className="font-mono">{s.ipAddress ?? "IP ẩn"}</span>
+                    <span className="font-mono">{s.ipAddress ?? tx("IP ẩn")}</span>
                     <span>·</span>
-                    <span>{fmtDate(s.createdAt)}</span>
+                    <span>{fmtDate(s.createdAt, locale)}</span>
                   </div>
                 </div>
                 {!s.current && (
@@ -559,14 +638,14 @@ function SecuritySection({
                     onClick={() => revokeSession(s.id)}
                   >
                     <LogOut className="size-3.5" />
-                    Thu hồi
+                    {tx("Thu hồi")}
                   </Button>
                 )}
               </div>
             );
           })}
           {sessions.length === 0 && (
-            <p className="py-4 text-center text-[13px] text-muted-foreground">Không có phiên nào.</p>
+            <p className="py-4 text-center text-[13px] text-muted-foreground">{tx("Không có phiên nào.")}</p>
           )}
         </CardContent>
       </Card>
@@ -590,6 +669,7 @@ interface SsoProvider {
 }
 
 function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const { tx } = useDashboardCopy();
   const [providers, setProviders] = useState<SsoProvider[]>([]);
   const [allowed, setAllowed] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -621,7 +701,7 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
 
   async function addProvider() {
     if (!fLabel.trim() || !fIssuer.trim() || !fClientId.trim() || !fClientSecret) {
-      onToast("Điền đủ Tên, Issuer, Client ID và Client Secret.");
+      onToast(tx("Điền đủ Tên, Issuer, Client ID và Client Secret."));
       return;
     }
     setSaving(true);
@@ -643,10 +723,10 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
         const d = (await res.json()) as { provider: SsoProvider };
         setProviders((prev) => [...prev, d.provider]);
         resetForm();
-        onToast("Đã thêm nhà cung cấp SSO.");
+        onToast(tx("Đã thêm nhà cung cấp SSO."));
       } else {
         const d = (await res.json().catch(() => ({}))) as { error?: string };
-        onToast(d.error ?? "Thêm SSO thất bại.");
+        onToast(d.error ?? tx("Thêm SSO thất bại."));
       }
     } finally { setSaving(false); }
   }
@@ -660,16 +740,16 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
     });
     if (res.ok) {
       setProviders((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: next } : x)));
-      onToast(next === "active" ? "Đã bật SSO." : "Đã tắt SSO.");
-    } else onToast("Cập nhật thất bại.");
+      onToast(next === "active" ? tx("Đã bật SSO.") : tx("Đã tắt SSO."));
+    } else onToast(tx("Cập nhật thất bại."));
   }
 
   async function removeProvider(p: SsoProvider) {
     const res = await fetch(`/api/workspaces/${workspaceId}/sso/${p.id}`, { method: "DELETE" });
     if (res.ok) {
       setProviders((prev) => prev.filter((x) => x.id !== p.id));
-      onToast("Đã xoá nhà cung cấp SSO.");
-    } else onToast("Xoá thất bại.");
+      onToast(tx("Đã xoá nhà cung cấp SSO."));
+    } else onToast(tx("Xoá thất bại."));
   }
 
   if (!loaded || !allowed) return null;
@@ -678,19 +758,19 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
     <Card>
       <CardHeader className="flex-row items-center justify-between pb-3">
         <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-          Đăng nhập SSO (OIDC)
+            {tx("Đăng nhập SSO (OIDC)")}
         </CardTitle>
         {!showForm && (
           <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>
             <Plus className="size-3.5" />
-            Thêm nhà cung cấp
+            {tx("Thêm nhà cung cấp")}
           </Button>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="text-[12px] text-muted-foreground -mt-1">
-          Cho phép thành viên đăng nhập qua IdP của doanh nghiệp (Microsoft Entra ID, Okta, Keycloak…).
-          Thành viên nhập email công ty ở trang đăng nhập để dùng SSO.
+          {tx("Cho phép thành viên đăng nhập qua IdP của doanh nghiệp (Microsoft Entra ID, Okta, Keycloak…).")}
+          {" "}{tx("Thành viên nhập email công ty ở trang đăng nhập để dùng SSO.")}
         </p>
 
         {providers.map((p) => (
@@ -712,7 +792,7 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
                       : undefined
                   }
                 >
-                  {p.status === "active" ? "Đang bật" : "Đã tắt"}
+                  {p.status === "active" ? tx("Đang bật") : tx("Đã tắt")}
                 </Badge>
               </div>
               <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground">{p.issuer}</div>
@@ -743,15 +823,15 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
         ))}
         {providers.length === 0 && !showForm && (
           <p className="py-3 text-center text-[13px] text-muted-foreground">
-            Chưa cấu hình nhà cung cấp SSO nào.
+              {tx("Chưa cấu hình nhà cung cấp SSO nào.")}
           </p>
         )}
 
         {showForm && (
           <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
             <div className="grid gap-1.5">
-              <Label className="text-[13px]">Tên hiển thị</Label>
-              <Input value={fLabel} onChange={(e) => setFLabel(e.target.value)} placeholder="VD: Công ty ABC (Entra ID)" />
+              <Label className="text-[13px]">{tx("Tên hiển thị")}</Label>
+              <Input value={fLabel} onChange={(e) => setFLabel(e.target.value)} placeholder={tx("VD: Công ty ABC (Entra ID)")} />
             </div>
             <div className="grid gap-1.5">
               <Label className="text-[13px]">Issuer URL</Label>
@@ -762,7 +842,7 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
                 className="font-mono text-[12px]"
               />
               <p className="text-[11.5px] text-muted-foreground">
-                Phải hỗ trợ <code className="font-mono">/.well-known/openid-configuration</code>.
+                {tx("Phải hỗ trợ")} <code className="font-mono">/.well-known/openid-configuration</code>.
               </p>
             </div>
             <div className="grid gap-1.5">
@@ -788,7 +868,7 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label className="text-[13px]">Email domain (phân cách bằng dấu phẩy)</Label>
+              <Label className="text-[13px]">{tx("Email domain (phân cách bằng dấu phẩy)")}</Label>
               <Input
                 value={fDomains}
                 onChange={(e) => setFDomains(e.target.value)}
@@ -796,15 +876,15 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
                 className="font-mono text-[12px]"
               />
               <p className="text-[11.5px] text-muted-foreground">
-                Nút SSO hiện ở trang đăng nhập khi email người dùng thuộc các domain này.
+                {tx("Nút SSO hiện ở trang đăng nhập khi email người dùng thuộc các domain này.")}
               </p>
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={resetForm} disabled={saving}>
-                Huỷ
+                {tx("Huỷ")}
               </Button>
               <Button size="sm" onClick={addProvider} disabled={saving}>
-                {saving ? "Đang lưu…" : "Thêm SSO"}
+                {saving ? tx("Đang lưu…") : tx("Thêm SSO")}
               </Button>
             </div>
           </div>
@@ -824,13 +904,14 @@ interface NotifToggle {
 }
 
 const NOTIF_ITEMS: NotifToggle[] = [
-  { id: "news", label: "Tin tức & cập nhật", description: "Tính năng mới và thông báo từ QRStudio.", defaultOn: true },
+  { id: "news", label: "Tin tức & cập nhật", description: "Tính năng mới và thông báo từ QR-Stu.", defaultOn: true },
   { id: "alerts", label: "Cảnh báo quan trọng", description: "Sự cố bảo mật, hết hạn và lỗi hệ thống.", defaultOn: true },
   { id: "billing", label: "Thanh toán & gói", description: "Hoá đơn, gia hạn và thay đổi gói.", defaultOn: true },
   { id: "marketing", label: "Email marketing", description: "Khuyến mãi, mẹo dùng và nội dung từ chúng tôi.", defaultOn: false },
 ];
 
 function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
+  const { tx } = useDashboardCopy();
   const [prefs, setPrefs] = useState<Record<string, boolean>>(
     Object.fromEntries(NOTIF_ITEMS.map((n) => [n.id, n.defaultOn])),
   );
@@ -840,28 +921,28 @@ function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
   }
 
   function save() {
-    onToast("Đã lưu tuỳ chọn thông báo.");
+    onToast(tx("Đã lưu tuỳ chọn thông báo."));
   }
 
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Thông báo"
-        description="Chọn loại email bạn muốn nhận từ QRStudio."
+        title={tx("Thông báo")}
+        description={tx("Chọn loại email bạn muốn nhận từ QR-Stu.")}
       />
 
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Thông báo qua Email
+            {tx("Thông báo qua Email")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col divide-y">
           {NOTIF_ITEMS.map((item, i) => (
             <div key={item.id} className={cn("flex items-center justify-between gap-4 py-3.5", i === 0 && "pt-0")}>
               <div>
-                <p className="text-[13.5px] font-medium">{item.label}</p>
-                <p className="text-[12px] text-muted-foreground">{item.description}</p>
+                <p className="text-[13.5px] font-medium">{tx(item.label)}</p>
+                <p className="text-[12px] text-muted-foreground">{tx(item.description)}</p>
               </div>
               <Toggle on={prefs[item.id]!} onChange={(v) => toggle(item.id, v)} />
             </div>
@@ -870,7 +951,7 @@ function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
       </Card>
 
       <div className="flex justify-end">
-        <Button onClick={save}>Lưu tuỳ chọn</Button>
+        <Button onClick={save}>{tx("Lưu tuỳ chọn")}</Button>
       </div>
     </div>
   );
@@ -910,6 +991,7 @@ interface CreatedKeyResponse extends ApiKeyItem {
 const BRAND_COLORS = ["#2563eb", "#059669", "#dc2626", "#d97706", "#7c3aed", "#0891b2", "#be185d", "#4f46e5"];
 
 function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const { tx } = useDashboardCopy();
   const [domain, setDomain] = useState("");
   const [domainStatus, setDomainStatus] = useState<{
     domain: string | null;
@@ -943,7 +1025,7 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
       if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
       const d = await res.json();
       setDomainStatus(d);
-      onToast("Đã đặt tên miền. Vui lòng thêm bản ghi TXT và xác minh.");
+      onToast(tx("Đã đặt tên miền. Vui lòng thêm bản ghi TXT và xác minh."));
     } catch (e) { onToast(e instanceof Error ? e.message : "Failed to set domain"); }
   }
 
@@ -954,18 +1036,18 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
       if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Failed"); }
       const d = await res.json();
       setDomainStatus(d);
-      onToast("Đã xác minh tên miền");
+      onToast(tx("Đã xác minh tên miền"));
     } catch (e) { onToast(e instanceof Error ? e.message : "Verification failed"); }
     finally { setVerifying(false); }
   }
 
   async function handleRemoveDomain() {
-    if (!confirm("Xóa tên miền này?")) return;
+    if (!confirm(tx("Xóa tên miền này?"))) return;
     try {
       await fetch(`/api/workspaces/${workspaceId}/domain`, { method: "DELETE" });
       setDomain("");
       setDomainStatus(null);
-      onToast("Đã xóa tên miền.");
+      onToast(tx("Đã xóa tên miền."));
     } catch (e) { onToast(e instanceof Error ? e.message : "Failed to remove"); }
   }
 
@@ -976,22 +1058,22 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brandColor }),
       });
-      onToast("Đã lưu màu thương hiệu.");
+      onToast(tx("Đã lưu màu thương hiệu."));
     } catch (e) { onToast(e instanceof Error ? e.message : "Failed to save"); }
   }
 
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Thương hiệu & Tên miền"
-        description="Tùy chỉnh giao diện thương hiệu và gắn tên miền riêng cho QR codes."
+        title={tx("Thương hiệu & Tên miền")}
+        description={tx("Tùy chỉnh giao diện thương hiệu và gắn tên miền riêng cho QR codes.")}
       />
 
       {/* Brand color */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Màu thương hiệu
+            {tx("Màu thương hiệu")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -1021,7 +1103,7 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
             </div>
             <code className="text-[12px] font-mono">{brandColor}</code>
             <Button variant="outline" size="sm" className="ml-auto" onClick={handleSaveColor}>
-              Lưu màu
+              {tx("Lưu màu")}
             </Button>
           </div>
         </CardContent>
@@ -1032,12 +1114,12 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
             <Globe className="size-4" />
-            Tên miền riêng
+            {tx("Tên miền riêng")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {loading ? (
-            <p className="text-[13px] text-muted-foreground">Đang tải...</p>
+            <p className="text-[13px] text-muted-foreground">{tx("Đang tải...")}</p>
           ) : (
             <>
               <div className="flex items-center gap-3">
@@ -1048,11 +1130,11 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
                   className="flex-1 font-mono text-[13px]"
                 />
                 <Button size="sm" onClick={handleSaveDomain}>
-                  Lưu
+                  {tx("Lưu")}
                 </Button>
                 {domainStatus?.domain && (
                   <Button variant="ghost" size="sm" className="text-destructive" onClick={handleRemoveDomain}>
-                    Xóa
+                    {tx("Xóa")}
                   </Button>
                 )}
               </div>
@@ -1060,15 +1142,15 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
               {domainStatus?.domain && (
                 <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-medium">Tên miền:</span>
+                    <span className="text-[13px] font-medium">{tx("Tên miền:")}</span>
                     <code className="text-[13px] font-mono">{domainStatus.domain}</code>
                     {domainStatus.verified ? (
                       <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[11px]">
-                        ✅ Đã xác minh
+                        ✅ {tx("Đã xác minh")}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-[11px]">
-                        ⏳ Chờ xác minh
+                        ⏳ {tx("Chờ xác minh")}
                       </Badge>
                     )}
                   </div>
@@ -1076,12 +1158,12 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
                   {!domainStatus.verified && domainStatus.verificationToken && (
                     <div className="space-y-2">
                       <p className="text-[12px] text-muted-foreground">
-                        Thêm bản ghi TXT sau vào DNS của bạn:
+                        {tx("Thêm bản ghi TXT sau vào DNS của bạn:")}
                       </p>
                       <div className="rounded border bg-background px-3 py-2">
-                        <p className="text-[11px] text-muted-foreground">Loại: <b>TXT</b></p>
-                        <p className="text-[11px] text-muted-foreground">Tên: <b>{domainStatus.domain}</b></p>
-                        <p className="text-[11px] text-muted-foreground">Giá trị:</p>
+                        <p className="text-[11px] text-muted-foreground">{tx("Loại:")} <b>TXT</b></p>
+                        <p className="text-[11px] text-muted-foreground">{tx("Tên:")} <b>{domainStatus.domain}</b></p>
+                        <p className="text-[11px] text-muted-foreground">{tx("Giá trị:")}</p>
                         <code className="block mt-1 font-mono text-[12px] break-all select-all bg-muted rounded px-2 py-1">
                           {domainStatus.verificationToken}
                         </code>
@@ -1092,7 +1174,7 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
                         onClick={handleVerify}
                         disabled={verifying}
                       >
-                        {verifying ? "Đang xác minh..." : "Xác minh tên miền"}
+                        {verifying ? tx("Đang xác minh...") : tx("Xác minh tên miền")}
                       </Button>
                     </div>
                   )}
@@ -1107,6 +1189,7 @@ function BrandingSection({ workspaceId, onToast }: { workspaceId: string; onToas
 }
 
 function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m: string) => void }) {
+  const { locale, tx } = useDashboardCopy();
   const [connected, setConnected] = useState<Record<string, boolean>>(
     Object.fromEntries(INTEGRATIONS.map((i) => [i.id, i.connected])),
   );
@@ -1179,8 +1262,9 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
       const data = await res.json();
       setConnected((prev) => ({ ...prev, [connectDialog]: true }));
       setConnConfigs((prev) => ({ ...prev, [connectDialog]: { id: data.connection.id, label: data.connection.label } }));
+      const integrationName = INTEGRATIONS.find((i) => i.id === connectDialog)?.name ?? connectDialog;
       setConnectDialog(null);
-      onToast(`Da ket noi ${INTEGRATIONS.find((i) => i.id === connectDialog)?.name}.`);
+      onToast(tx("Đã kết nối {name}.", { name: integrationName }));
     } catch (e) {
       onToast(e instanceof Error ? e.message : "Failed to connect");
     } finally {
@@ -1196,7 +1280,8 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
       if (!res.ok) throw new Error("Failed to disconnect");
       setConnected((prev) => ({ ...prev, [provider]: false }));
       setConnConfigs((prev) => { const c = { ...prev }; delete c[provider]; return c; });
-      onToast(`Da ngat ket noi ${INTEGRATIONS.find((i) => i.id === provider)?.name}.`);
+      const integrationName = INTEGRATIONS.find((i) => i.id === provider)?.name ?? provider;
+      onToast(tx("Đã ngắt kết nối {name}.", { name: integrationName }));
     } catch (e) {
       onToast(e instanceof Error ? e.message : "Failed to disconnect");
     }
@@ -1235,7 +1320,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
       setCreatedKey(data.key);
       setNewKeyName("");
       await fetchKeys();
-      onToast("Đã tạo API key thành công.");
+      onToast(tx("Đã tạo API key thành công."));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to create key");
     } finally {
@@ -1244,13 +1329,13 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
   }
 
   async function handleRevoke(keyId: string, keyName: string) {
-    if (!confirm(`Thu hồi key "${keyName}"? Hành động này không thể hoàn tác.`)) return;
+    if (!confirm(tx("Thu hồi key {name}? Hành động này không thể hoàn tác.", { name: keyName }))) return;
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/api-keys/${keyId}`, {
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to revoke key");
-      onToast(`Đã thu hồi key "${keyName}".`);
+      onToast(tx("Đã thu hồi key {name}.", { name: keyName }));
       setKeys((prev) => prev.filter((k) => k.id !== keyId));
     } catch (e) {
       onToast(e instanceof Error ? e.message : "Failed to revoke key");
@@ -1259,7 +1344,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
 
   function fmtDate(iso: string) {
     try {
-      return new Date(iso).toLocaleDateString("vi-VN", {
+      return new Date(iso).toLocaleDateString(locale, {
         day: "2-digit", month: "2-digit", year: "numeric",
         hour: "2-digit", minute: "2-digit",
       });
@@ -1276,15 +1361,15 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Tích hợp & API"
-        description="Kết nối với công cụ bên ngoài và quản lý API key."
+        title={tx("Tích hợp & API")}
+        description={tx("Kết nối với công cụ bên ngoài và quản lý API key.")}
       />
 
       {/* integrations grid */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-[13.5px] font-semibold text-muted-foreground uppercase tracking-wide">
-            Tích hợp
+            {tx("Tích hợp")}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
@@ -1314,7 +1399,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] font-medium">{intg.name}</p>
-                  <p className="text-[11.5px] text-muted-foreground leading-snug">{intg.description}</p>
+                  <p className="text-[11.5px] text-muted-foreground leading-snug">{tx(intg.description)}</p>
                 </div>
                 <Button
                   variant={isOn ? "outline" : "default"}
@@ -1329,7 +1414,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                     }
                   }}
                 >
-                  {loading ? "..." : isOn ? "Ngắt kết nối" : "Kết nối"}
+                  {loading ? "..." : isOn ? tx("Ngắt kết nối") : tx("Kết nối")}
                 </Button>
               </div>
             );
@@ -1342,7 +1427,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
         <Card className="border-primary/40">
           <CardContent className="pt-4">
             <p className="text-[13px] font-medium mb-2">
-              Nhập Webhook URL cho {INTEGRATIONS.find((i) => i.id === connectDialog)?.name}
+              {tx("Nhập Webhook URL cho {name}", { name: INTEGRATIONS.find((i) => i.id === connectDialog)?.name ?? "" })}
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -1353,7 +1438,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                 onKeyDown={(e) => { if (e.key === "Enter") confirmWebhookConnect(); }}
               />
               <Button size="sm" onClick={confirmWebhookConnect} disabled={connecting || !webhookUrl.trim()}>
-                {connecting ? "Đang kết nối..." : "Kết nối"}
+                {connecting ? tx("Đang kết nối...") : tx("Kết nối")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setConnectDialog(null)} disabled={connecting}>
                 <X className="size-4" />
@@ -1374,7 +1459,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
             onClick={() => { setShowCreate(true); setCreatedKey(null); setNewKeyName(""); }}
           >
             <Plus className="size-3.5" />
-            Tạo key mới
+            {tx("Tạo key mới")}
           </Button>
         </div>
 
@@ -1385,7 +1470,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
               <div className="space-y-3">
                 <p className="text-[13px] font-medium text-amber-600 flex items-center gap-2">
                   <AlertCircle className="size-4" />
-                  Đây là lần duy nhất bạn thấy key này. Hãy sao chép ngay!
+                  {tx("Đây là lần duy nhất bạn thấy key này. Hãy sao chép ngay!")}
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 rounded border bg-background px-3 py-2 font-mono text-[12px] break-all select-all">
@@ -1396,20 +1481,20 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                     size="sm"
                     onClick={() => {
                       navigator.clipboard.writeText(createdKey.rawKey);
-                      onToast("Đã sao chép key.");
+                      onToast(tx("Đã sao chép key."));
                     }}
                   >
                     <Copy className="size-3.5" />
                   </Button>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setShowCreate(false)}>
-                  Đóng
+                  {tx("Đóng")}
                 </Button>
               </div>
             ) : (
               <div className="flex items-center gap-3">
                 <Input
-                  placeholder="Nhập tên cho key (VD: Production, Dev, CI/CD...)"
+                  placeholder={tx("Nhập tên cho key (VD: Production, Dev, CI/CD...)")}
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
@@ -1417,7 +1502,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                   disabled={creating}
                 />
                 <Button size="sm" onClick={handleCreate} disabled={creating || !newKeyName.trim()}>
-                  {creating ? "Đang tạo..." : "Tạo"}
+                  {creating ? tx("Đang tạo...") : tx("Tạo")}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setShowCreate(false)} disabled={creating}>
                   <X className="size-4" />
@@ -1433,10 +1518,10 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-[18px]">Tên</TableHead>
+                <TableHead className="pl-[18px]">{tx("Tên")}</TableHead>
                 <TableHead>API Key</TableHead>
-                <TableHead>Tạo lúc</TableHead>
-                <TableHead>Dùng gần nhất</TableHead>
+                <TableHead>{tx("Tạo lúc")}</TableHead>
+                <TableHead>{tx("Dùng gần nhất")}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -1444,13 +1529,13 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-[13px] text-muted-foreground py-8">
-                    Đang tải...
+                    {tx("Đang tải...")}
                   </TableCell>
                 </TableRow>
               ) : keys.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-[13px] text-muted-foreground py-8">
-                    Chưa có API key nào. Nhấn &quot;Tạo key mới&quot; để bắt đầu.
+                    {tx("Chưa có API key nào. Nhấn \"Tạo key mới\" để bắt đầu.")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1473,7 +1558,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                             className="text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => {
                               navigator.clipboard.writeText(k.keyPrefix);
-                              onToast("Đã sao chép key.");
+                              onToast(tx("Đã sao chép key."));
                             }}
                           >
                             <Copy className="size-3.5" />
@@ -1482,7 +1567,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                       </TableCell>
                       <TableCell className="font-mono text-[12.5px] text-muted-foreground">{fmtDate(k.createdAt)}</TableCell>
                       <TableCell className="font-mono text-[12.5px] text-muted-foreground">
-                        {k.lastUsedAt ? fmtDate(k.lastUsedAt) : "Chưa dùng"}
+                        {k.lastUsedAt ? fmtDate(k.lastUsedAt) : tx("Chưa dùng")}
                       </TableCell>
                       <TableCell className="pr-[18px] text-right">
                         <Button
@@ -1491,7 +1576,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
                           className="text-muted-foreground hover:text-destructive text-[12px]"
                           onClick={() => handleRevoke(k.id, k.name)}
                         >
-                          Thu hồi
+                          {tx("Thu hồi")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -1509,6 +1594,7 @@ function IntegrationsSection({ workspaceId, onToast }: { workspaceId: string; on
 /* ─── coming soon overlay ─── */
 
 function BlurredSection({ children }: { children: React.ReactNode }) {
+  const { tx } = useDashboardCopy();
   return (
     <div className="relative">
       <div className="blur-[3px] pointer-events-none select-none">
@@ -1517,9 +1603,9 @@ function BlurredSection({ children }: { children: React.ReactNode }) {
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="flex flex-col items-center gap-2 rounded-xl bg-background/80 backdrop-blur-sm px-8 py-6 shadow-xl border">
           <Badge variant="outline" className="text-xs px-3 py-1">
-            🚧 Coming Soon
+            🚧 {tx("Coming Soon")}
           </Badge>
-          <p className="text-sm text-muted-foreground">Tính năng đang được phát triển</p>
+          <p className="text-sm text-muted-foreground">{tx("Tính năng đang được phát triển")}</p>
         </div>
       </div>
     </div>
@@ -1544,12 +1630,15 @@ export default function SettingsPanel({
   workspaceLogoUrl,
   isOwner,
   sessions,
+  initialLocale,
+  initialTimezone,
 }: Props) {
+  const { tx } = useDashboardCopy();
   const [tab, setTab] = useState<Tab>("workspace");
   const toast = useToast();
 
   return (
-    <div className="flex gap-6 min-h-0">
+    <div data-testid="workspace-settings-panel" className="flex gap-6 min-h-0">
 
       {/* ── left sidebar nav ── */}
       <nav className="flex w-[200px] shrink-0 flex-col gap-0.5 max-md:hidden">
@@ -1569,7 +1658,7 @@ export default function SettingsPanel({
               )}
             >
               <Icon className={cn("size-4 shrink-0", active && "text-primary")} />
-              <span className="whitespace-nowrap">{t.label}</span>
+              <span className="whitespace-nowrap">{tx(t.label)}</span>
               {active && <ChevronRight className="ml-auto size-3.5 opacity-50" />}
             </button>
           );
@@ -1592,7 +1681,7 @@ export default function SettingsPanel({
               )}
             >
               <Icon className="size-3.5" />
-              {t.label}
+              {tx(t.label)}
             </button>
           );
         })}
@@ -1608,6 +1697,8 @@ export default function SettingsPanel({
             initialLogoUrl={workspaceLogoUrl}
             isOwner={isOwner}
             onToast={toast.show}
+            initialLocale={initialLocale}
+            initialTimezone={initialTimezone}
           />
         )}
         {tab === "security" && (

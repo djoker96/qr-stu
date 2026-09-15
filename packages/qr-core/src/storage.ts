@@ -69,7 +69,7 @@ function keyFrom(workspaceId: string, fileId: string, ext: string): string {
 // ─── Local filesystem implementation ─────────────────────────
 
 function localPath(storageKey: string): string {
-  return join(process.cwd(), "uploads", storageKey);
+  return join(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? join(process.cwd(), "uploads"), storageKey);
 }
 
 export function createLocalStorage(): FileStorage {
@@ -81,7 +81,7 @@ export function createLocalStorage(): FileStorage {
       const fullPath = localPath(storageKey);
 
       // Ensure directory exists
-      await mkdir(join(process.cwd(), "uploads", workspaceId), { recursive: true });
+      await mkdir(localPath(workspaceId), { recursive: true });
       await writeFile(fullPath, buffer);
 
       return {

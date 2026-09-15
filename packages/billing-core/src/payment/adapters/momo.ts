@@ -106,8 +106,10 @@ export class MoMoAdapter implements PaymentGateway {
       gateway: this.name,
       eventId: (body.transId as string) ?? (body.orderId as string),
       orderId: body.orderId as string,
-      amount: body.amount as number,
+      amount: Number(body.amount),
+      currency: "VND",
       success: body.resultCode === 0,
+      providerTransactionId: typeof body.transId === "string" ? body.transId : undefined,
       raw: body as Record<string, unknown>,
     };
   }
@@ -137,7 +139,15 @@ export class MoMoAdapter implements PaymentGateway {
     });
     if (!res.ok) return { status: "unknown" };
     const data = await res.json() as Record<string, unknown>;
-    if (data.resultCode === 0) return { status: "paid" };
+    if (data.resultCode === 0) {
+      const amount = Number(data.amount);
+      return {
+        status: "paid",
+        amount: Number.isFinite(amount) ? amount : undefined,
+        currency: "VND",
+        providerTransactionId: typeof data.transId === "string" ? data.transId : undefined,
+      };
+    }
     return { status: "pending" };
   }
 }

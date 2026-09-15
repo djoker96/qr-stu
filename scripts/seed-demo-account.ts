@@ -1,7 +1,7 @@
 /**
  * Full demo account setup:
  *   1. Hash password and upsert demo@xqrcode.local with credentials
- *   2. Run seed-demo-qr.ts (workspace + QR + 3 842 scan events)
+ *   2. Seed workspace, Premium subscription, QR, campaign, and scan analytics
  *
  * Usage:
  *   DATABASE_URL=postgres://qr:qr@localhost:5432/qr_saas \
@@ -35,18 +35,34 @@ async function main() {
   if (existing) {
     await db
       .update(schema.users)
-      .set({ passwordHash, emailVerifiedAt: now, name: existing.name ?? "Dat Joker" })
+      .set({
+        passwordHash,
+        emailVerifiedAt: now,
+        name: existing.name ?? "Dat Joker",
+        company: "9 Chum Hospitality",
+        country: "VN",
+        timezone: "Asia/Ho_Chi_Minh",
+        locale: "vi",
+        status: "active",
+      })
       .where(eq(schema.users.email, DEMO_EMAIL));
     console.log(`✔ Updated password for existing user: ${existing.id}`);
   } else {
     const [created] = await db
       .insert(schema.users)
-      .values({ email: DEMO_EMAIL, name: "Dat Joker", passwordHash, emailVerifiedAt: now })
+      .values({
+        email: DEMO_EMAIL,
+        name: "Dat Joker",
+        passwordHash,
+        emailVerifiedAt: now,
+        company: "9 Chum Hospitality",
+        country: "VN",
+        timezone: "Asia/Ho_Chi_Minh",
+        locale: "vi",
+      })
       .returning();
     console.log(`✔ Created user: ${created!.id}`);
   }
-
-  await sql.end();
 
   console.log("\nRunning seed-demo-qr.ts...");
   const { spawnSync } = await import("node:child_process");
@@ -63,6 +79,40 @@ async function main() {
     console.error("seed-demo-qr.ts failed");
     process.exit(1);
   }
+
+  console.log("\nRunning seed-demo-campaigns.ts...");
+  const campaignResult = spawnSync(
+    "bun",
+    ["scripts/seed-demo-campaigns.ts"],
+    {
+      cwd: new URL("..", import.meta.url).pathname,
+      env: { ...process.env, DATABASE_URL },
+      stdio: "inherit",
+    },
+  );
+  if (campaignResult.status !== 0) {
+    console.error("seed-demo-campaigns.ts failed");
+    process.exit(1);
+  }
+
+  await sql`
+    insert into usage_counters (workspace_id, period, scan_count)
+    select
+      w.id,
+      to_char(current_timestamp, 'YYYY-MM'),
+      count(e.id)
+    from users u
+    join workspaces w on w.owner_id = u.id
+    left join qr_codes q on q.workspace_id = w.id
+    left join qr_scan_events e on e.qr_id = q.id
+      and e.scanned_at >= date_trunc('month', current_timestamp)
+      and e.scanned_at < date_trunc('month', current_timestamp) + interval '1 month'
+    where u.email = ${DEMO_EMAIL}
+    group by w.id
+    on conflict (workspace_id, period)
+    do update set scan_count = excluded.scan_count
+  `;
+  await sql.end();
 
   console.log(`
 ╔══════════════════════════════════╗

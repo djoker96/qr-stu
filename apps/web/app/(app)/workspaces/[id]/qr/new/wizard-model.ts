@@ -35,11 +35,12 @@ export interface SocialItem {
   url: string;
 }
 
-export const DEFAULT_LINKS_HEADER_COLOR = "#82CD00";
-export const DEFAULT_BIO_CONTACT_BUTTON_COLOR = "#82CD00";
+export const DEFAULT_LINKS_HEADER_COLOR = "#15C654";
+export const DEFAULT_BIO_CONTACT_BUTTON_COLOR = "#15C654";
 export const DEFAULT_BIO_CONTACT_ICON_COLOR = "#141B34";
 export const DEFAULT_PDF_BACKGROUND_COLOR = "#ED714F";
 export const DEFAULT_PDF_BUTTON_COLOR = "#ED714F";
+export const DEFAULT_URL = "https://qr-stu.com";
 export const BIO_SOCIAL_PLATFORMS = [
   "Behance",
   "Facebook",
@@ -258,7 +259,7 @@ export function createInitialWizardState(): WizardState {
     type: "url",
     name: "",
     contents: {
-      url: { url: "https://" },
+      url: { url: DEFAULT_URL },
       pdf: {
         file: undefined,
         thumbnail: undefined,
@@ -268,13 +269,13 @@ export function createInitialWizardState(): WizardState {
         backgroundColor: DEFAULT_PDF_BACKGROUND_COLOR,
         buttonColor: DEFAULT_PDF_BUTTON_COLOR,
       },
-      gallery: { title: "", description: "", websiteUrl: "", images: [] },
+      gallery: { title: "", description: "", websiteUrl: DEFAULT_URL, images: [] },
       links: {
         title: "",
         description: "",
         avatar: undefined,
         headerColor: DEFAULT_LINKS_HEADER_COLOR,
-        links: [{ id: "link-1", label: "", url: "" }],
+        links: [{ id: "link-1", label: "", url: DEFAULT_URL }],
         socials: [],
       },
       bio: {
@@ -284,13 +285,13 @@ export function createInitialWizardState(): WizardState {
         phone: "",
         email: "",
         address: "",
-        website: "",
+        website: DEFAULT_URL,
         contactButtonColor: DEFAULT_BIO_CONTACT_BUTTON_COLOR,
         contactIconColor: DEFAULT_BIO_CONTACT_ICON_COLOR,
         contactFields: [],
         avatar: undefined,
         cover: undefined,
-        links: [{ id: "bio-link-1", label: "", url: "" }],
+        links: [{ id: "bio-link-1", label: "", url: DEFAULT_URL }],
         socials: [
           { id: "bio-social-facebook", platform: "Facebook", url: "" },
           { id: "bio-social-instagram", platform: "Instagram", url: "" },
@@ -318,7 +319,7 @@ export function createInitialWizardState(): WizardState {
         avatar: undefined,
         phones: [{ id: "phone-1", label: "Di động", value: "" }],
         emails: [{ id: "email-1", label: "Công việc", value: "" }],
-        websites: [{ id: "website-1", label: "Website", value: "https://" }],
+        websites: [{ id: "website-1", label: "Website", value: DEFAULT_URL }],
         address: "",
         company: "",
         jobTitle: "",
@@ -349,14 +350,14 @@ export function createInitialWizardState(): WizardState {
         openingHours,
         phone: "",
         email: "",
-        website: "",
+        website: DEFAULT_URL,
         socials: [],
       },
       app: {
         appName: "",
         developer: "",
         description: "",
-        websiteUrl: "",
+        websiteUrl: DEFAULT_URL,
         appleUrl: "",
         googleUrl: "",
         amazonUrl: "",
@@ -372,7 +373,7 @@ export function createInitialWizardState(): WizardState {
         validUntil: "",
         terms: "",
         ctaLabel: "Sử dụng ưu đãi",
-        ctaUrl: "",
+        ctaUrl: DEFAULT_URL,
         address: "",
         image: undefined,
         barcode: undefined,
@@ -810,7 +811,7 @@ export function getPreviewQrData(
   contents: WizardContents,
   appOrigin: string,
 ): string {
-  if (type === "url") return contents.url.url || "https://example.com";
+  if (type === "url") return contents.url.url || DEFAULT_URL;
   if (type === "wifi") {
     const wifi = contents.wifi;
     const auth = wifi.auth === "nopass" ? "nopass" : wifi.auth;
@@ -838,7 +839,7 @@ export const TYPE_LABELS: Record<QrContentType, string> = {
   url: "Trang web",
   pdf: "PDF",
   links: "Danh sách liên kết",
-  bio: "BIO",
+  bio: "BIO & VCard",
   landing: "Landing page",
   vcard: "vCard",
   gallery: "Hình ảnh",

@@ -8,10 +8,10 @@
 > **Mọi hạn mức tính theo TÀI KHOẢN** (chủ workspace — `workspaces.owner_id`), cộng dồn mọi workspace user đó sở hữu. Quota quét reset theo tháng.
 > **Hạn mức QR KHÔNG phân biệt tĩnh/động** (2026-07-26): chỉ còn một con số `qrLimit`. Trước đó Free có `dynamicQrLimit: 0` trong khi route `POST /qr` mặc định tạo dynamic cho mọi loại trừ wifi — Free thực tế không tạo được QR nào. Nay Free = 3 QR bất kỳ loại, dùng được QR động.
 
-| | Free | Pro (Phổ biến) | Business | Enterprise (sắp ra mắt) |
+| | Free | Pro (Phổ biến) | Premium | Enterprise (sắp ra mắt) |
 |---|---|---|---|---|
-| Giá / tháng | 0đ | 199.000đ | 299.000đ | Liên hệ |
-| Giá / tháng khi trả năm | 0đ | 159.000đ | 239.000đ | Liên hệ |
+| Giá / tháng | 0đ | 149.000đ | 229.000đ | Liên hệ |
+| Giá / tháng khi trả năm | 0đ | 99.000đ | 159.000đ | Liên hệ |
 | Workspace | 1 | 5 | 10 | tuỳ chỉnh |
 | Mã QR (tĩnh hoặc động) | 3 | 50 | ∞ | ∞ |
 | Chiến dịch | 1 | 5 | 20 | tuỳ chỉnh |
@@ -26,7 +26,7 @@
 | Khoảng ngày thống kê | chỉ 7 ngày | tất cả | tất cả | tất cả |
 | Xuất báo cáo | ✗ | ✓ | ✓ | ✓ |
 
-- Annual = 12 × giá-tháng-trả-năm (giảm 20%).
+- Annual = 12 × giá-tháng-trả-năm (giảm tối đa 34%).
 - Vượt quota: chặn create QR mới + cảnh báo upsell; scan vượt → vẫn redirect nhưng không tính analytics + email cảnh báo (tránh hỏng QR đã in).
 - Bảng `plans` trong DB không còn reader nào — mọi hạn mức đọc từ `PLANS`.
 
@@ -48,7 +48,7 @@
 - Mọi transaction có internal record; webhook = source of truth (PRD §15.2).
 
 ## Gap #5 — Privacy / retention (theo tier)
-- **Raw scan events:** Free 30 ngày, Pro 12 tháng, Business+ 24 tháng.
+- **Raw scan events:** Free 30 ngày, Pro 12 tháng, Premium+ 24 tháng.
 - **Aggregate** (count theo ngày/QR): giữ vĩnh viễn (không chứa PII).
 - **IP:** chỉ giữ dạng hash; IP thô xóa/anonymize sau 30 ngày.
 - **Consent:** banner cho geo/analytics tracking; cơ chế export + delete dữ liệu người dùng (PRD §13.5, §8Q.4).

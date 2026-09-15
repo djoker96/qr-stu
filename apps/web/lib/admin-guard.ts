@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
-import { validateSession } from "@qr/auth";
+import { getDb } from "@qr/db";
 import { readSessionCookie } from "./auth/cookie.ts";
+import { resolveUserFromToken } from "./auth-guard.ts";
 
 export interface AdminUser {
   id: string;
@@ -25,26 +24,9 @@ export async function resolveAdminFromToken(
   db: ReturnType<typeof getDb>,
   token: string | null,
 ): Promise<AdminUser | null> {
-  if (!token) return null;
-  const session = await validateSession(db, token);
-  if (!session) return null;
-
-  const [user] = await db
-    .select({
-      id: schema.users.id,
-      email: schema.users.email,
-      name: schema.users.name,
-      isAdmin: schema.users.isAdmin,
-      status: schema.users.status,
-    })
-    .from(schema.users)
-    .where(eq(schema.users.id, session.userId))
-    .limit(1);
-
-  if (!user) return null;
-  const { status, ...rest } = user;
-  if (status !== "active" || !user.isAdmin) return null;
-  return { ...rest, isAdmin: true, sessionId: session.sessionId };
+  const user = await resolveUserFromToken(db, token);
+  if (!user?.isAdmin) return null;
+  return { id: user.id, email: user.email, name: user.name, isAdmin: true, sessionId: user.sessionId };
 }
 
 export async function getAdminUser(): Promise<AdminUser | null> {

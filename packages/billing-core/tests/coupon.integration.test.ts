@@ -7,7 +7,7 @@ import { prepareCheckout } from "../src/payment/checkout.ts";
 import { ingestWebhook } from "../src/webhook/ingest.ts";
 import type { WebhookEvent } from "../src/payment/gateway.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 
@@ -84,7 +84,7 @@ afterAll(async () => {
 });
 
 d("coupon checkout + ingest flow (real Postgres)", () => {
-  test("prepareCheckout với FIXED50K: amount = 199_000 - 50_000 = 149_000", async () => {
+  test("prepareCheckout với FIXED50K: amount = 149_000 - 50_000 = 99_000", async () => {
     const r = await prepareCheckout(db, {
       workspaceId: wsId,
       planTier: "pro",
@@ -92,20 +92,20 @@ d("coupon checkout + ingest flow (real Postgres)", () => {
       gateway: "vnpay",
       couponCode: "FIXED50K",
     }, now);
-    expect(r.originalAmount).toBe(199_000);
+    expect(r.originalAmount).toBe(149_000);
     expect(r.discountAmount).toBe(50_000);
-    expect(r.amount).toBe(149_000);
+    expect(r.amount).toBe(99_000);
     expect(r.couponCode).toBe("FIXED50K");
 
     const sess = await db.query.paymentSessions.findFirst({
       where: eq(schema.paymentSessions.id, r.sessionId),
     });
-    expect(sess?.amount).toBe(149_000);
+    expect(sess?.amount).toBe(99_000);
     expect(sess?.discountAmount).toBe(50_000);
     expect(sess?.couponId).toBe(couponFixedId);
   });
 
-  test("prepareCheckout với PCT20: amount = 199_000 - 39_800 = 159_200", async () => {
+  test("prepareCheckout với PCT20: amount = 149_000 - 29_800 = 119_200", async () => {
     const r = await prepareCheckout(db, {
       workspaceId: wsId,
       planTier: "pro",
@@ -113,8 +113,8 @@ d("coupon checkout + ingest flow (real Postgres)", () => {
       gateway: "momo",
       couponCode: "PCT20",
     }, now);
-    expect(r.discountAmount).toBe(39_800);
-    expect(r.amount).toBe(159_200);
+    expect(r.discountAmount).toBe(29_800);
+    expect(r.amount).toBe(119_200);
   });
 
   test("ingest với session có coupon: coupon_uses được tạo, usedCount tăng", async () => {
@@ -157,7 +157,7 @@ d("coupon checkout + ingest flow (real Postgres)", () => {
       couponCode: "NONEXISTENT",
     }, now);
     expect(r.discountAmount).toBe(0);
-    expect(r.amount).toBe(199_000);
+    expect(r.amount).toBe(149_000);
     expect(r.couponCode).toBeUndefined();
   });
 
@@ -187,6 +187,6 @@ d("coupon checkout + ingest flow (real Postgres)", () => {
       couponCode: "FIXED50K",
     }, now);
     expect(r3.discountAmount).toBe(0);
-    expect(r3.amount).toBe(199_000);
+    expect(r3.amount).toBe(149_000);
   });
 });

@@ -7,7 +7,7 @@ import { registerUser, verifyEmail, EMAIL_VERIFY_TTL_MS } from "../src/register.
 import { AllowAllCaptcha } from "../src/turnstile.ts";
 import type { EmailSender } from "../src/email.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 

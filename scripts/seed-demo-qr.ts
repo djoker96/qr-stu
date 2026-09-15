@@ -36,6 +36,17 @@ const BROWSERS = ["Chrome", "Safari", "Firefox", "Edge", "Samsung Internet"];
 const BR_W     = [0.55, 0.28, 0.07, 0.05, 0.05];
 const COUNTRIES = ["VN", "US", "TH", "SG", "MY", "AU", "FR"];
 const CNTRY_W   = [0.69, 0.09, 0.07, 0.06, 0.04, 0.03, 0.02];
+const GEO: Record<string, { region: string; city: string; language: string }> = {
+  VN: { region: "Hồ Chí Minh", city: "Thành phố Hồ Chí Minh", language: "vi-VN" },
+  US: { region: "California", city: "San Francisco", language: "en-US" },
+  TH: { region: "Bangkok", city: "Bangkok", language: "th-TH" },
+  SG: { region: "Central Singapore", city: "Singapore", language: "en-SG" },
+  MY: { region: "Kuala Lumpur", city: "Kuala Lumpur", language: "ms-MY" },
+  AU: { region: "New South Wales", city: "Sydney", language: "en-AU" },
+  FR: { region: "Île-de-France", city: "Paris", language: "fr-FR" },
+};
+const UTM_SOURCES = ["facebook", "google", "instagram", "newsletter", "direct"];
+const UTM_MEDIUMS = ["social", "cpc", "story", "email", "qr-print"];
 
 // ─── Scan plan ─────────────────────────────────────
 // Total:   3 842   Unique: 2 156   Return: 1 686   Today: 24
@@ -138,11 +149,16 @@ async function main() {
     console.log("✔ Added An Nguyen to workspace");
   }
 
-  // 5. Ensure subscription (free tier so limits exist)
+  // 5. Ensure the demo always has the full Premium entitlement set.
   const sub = (await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, wsId)).limit(1))[0];
   if (!sub) {
-    await db.insert(schema.subscriptions).values({ workspaceId: wsId, planTier: "business", status: "active" });
-    console.log("✔ Created business subscription");
+    await db.insert(schema.subscriptions).values({ workspaceId: wsId, planTier: "premium", status: "active" });
+    console.log("✔ Created premium subscription");
+  } else if (sub.planTier !== "premium" || sub.status !== "active") {
+    await db.update(schema.subscriptions)
+      .set({ planTier: "premium", status: "active", updatedAt: now })
+      .where(eq(schema.subscriptions.id, sub.id));
+    console.log("✔ Upgraded existing subscription to Premium");
   }
 
   // 6. Create the QR code
@@ -201,7 +217,35 @@ async function main() {
   // 8. Scan events
   const existingScans = await db.$count(schema.qrScanEvents, eq(schema.qrScanEvents.qrId, qrId));
   if (existingScans > 0) {
-    console.log(`→ Already have ${existingScans} scan events — skipping scan generation`);
+    await sql`
+      update qr_scan_events
+      set
+        region = coalesce(region, case country
+          when 'VN' then 'Hồ Chí Minh' when 'US' then 'California'
+          when 'TH' then 'Bangkok' when 'SG' then 'Central Singapore'
+          when 'MY' then 'Kuala Lumpur' when 'AU' then 'New South Wales'
+          when 'FR' then 'Île-de-France' end),
+        city = coalesce(city, case country
+          when 'VN' then 'Thành phố Hồ Chí Minh' when 'US' then 'San Francisco'
+          when 'TH' then 'Bangkok' when 'SG' then 'Singapore'
+          when 'MY' then 'Kuala Lumpur' when 'AU' then 'Sydney'
+          when 'FR' then 'Paris' end),
+        language = coalesce(language, case country
+          when 'VN' then 'vi-VN' when 'US' then 'en-US' when 'TH' then 'th-TH'
+          when 'SG' then 'en-SG' when 'MY' then 'ms-MY' when 'AU' then 'en-AU'
+          when 'FR' then 'fr-FR' end),
+        utm_source = coalesce(utm_source, (array['facebook','google','instagram','newsletter','direct'])[1 + mod(abs(hashtext(id::text)), 5)]),
+        utm_medium = coalesce(utm_medium, (array['social','cpc','story','email','qr-print'])[1 + mod(abs(hashtext(id::text)), 5)]),
+        utm_campaign = coalesce(utm_campaign, 'tet-2026'),
+        utm_term = coalesce(utm_term, (array['buffet-tet','dat-ban','uu-dai-gia-dinh'])[1 + mod(abs(hashtext(id::text)), 3)]),
+        utm_content = coalesce(utm_content, (array['poster','table-tent','menu','social-post'])[1 + mod(abs(hashtext(id::text)), 4)])
+      where qr_id = ${qrId}
+        and (
+          region is null or city is null or language is null or utm_source is null
+          or utm_medium is null or utm_campaign is null or utm_term is null or utm_content is null
+        )
+    `;
+    console.log(`→ Enriched ${existingScans} existing scan events`);
     await sql.end();
     return;
   }
@@ -234,14 +278,26 @@ async function main() {
       const device = pick(DEVICES, DEV_W);
       const os = pick(OSes, OS_W);
 
+      const country = pick(COUNTRIES, CNTRY_W);
+      const geo = GEO[country]!;
+      const utmIndex = Math.floor(Math.random() * UTM_SOURCES.length);
       pending.push({
+        messageId: `demo-${qrId}-${dayIdx}-${s}`,
         qrId,
         visitorHash: randomVisitorHash(0.44),
         isBot: false,
-        country: pick(COUNTRIES, CNTRY_W),
+        country,
+        region: geo.region,
+        city: geo.city,
+        language: geo.language,
         device,
         os,
         browser: pick(BROWSERS, BR_W),
+        utmSource: UTM_SOURCES[utmIndex],
+        utmMedium: UTM_MEDIUMS[utmIndex],
+        utmCampaign: "tet-2026",
+        utmTerm: pick(["buffet-tet", "dat-ban", "uu-dai-gia-dinh"]),
+        utmContent: pick(["poster", "table-tent", "menu", "social-post"]),
         scannedAt,
       });
 

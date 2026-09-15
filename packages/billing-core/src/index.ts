@@ -1,7 +1,9 @@
 export * from "./plans.ts";
 export * from "./subscription/state-machine.ts";
 export * from "./subscription/lifecycle.ts";
+export * from "./subscription/reminders.ts";
 export * from "./payment/gateway.ts";
+export * from "./payment/currency.ts";
 export * from "./payment/gateway-not-configured-error.ts";
 export * from "./payment/session.ts";
 export * from "./quota/enforce.ts";
@@ -12,3 +14,4 @@ export * from "./coupon/validate.ts";
 export * from "./webhook/ingest.ts";
 export * from "./invoice/generate.ts";
 export * from "./payment/adapters/registry.ts";
+export { PaddleAdapter } from "./payment/adapters/paddle.ts";

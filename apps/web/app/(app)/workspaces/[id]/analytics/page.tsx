@@ -4,10 +4,11 @@ import { getMembership } from "@qr/workspace";
 import { getLimits, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getWorkspaceAnalytics } from "@/lib/analytics";
+import PageSkeleton from "@/components/page-skeleton";
 import dynamicImport from "next/dynamic";
 
 const AnalyticsView = dynamicImport(() => import("./analytics-view"), {
-  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+  loading: () => <PageSkeleton stats={4} chart rows={6} />,
 });
 
 export const runtime = "nodejs";

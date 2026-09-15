@@ -55,6 +55,10 @@ describe("indexFromRatio", () => {
   test("1 điểm dữ liệu luôn trả index 0", () => {
     expect(indexFromRatio(0.42, 1)).toBe(0);
   });
+
+  test("dùng chiều rộng thực tế để chọn đúng điểm trên biểu đồ responsive", () => {
+    expect(indexFromRatio(0.1, n, 1_400)).toBe(2);
+  });
 });
 
 describe("render", () => {

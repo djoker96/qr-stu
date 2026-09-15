@@ -45,7 +45,7 @@ function makeDb(rows: any[] = [], queryReturns: any = null) {
 describe("lifecycle: guard", () => {
   test("deny non-active subscription", async () => {
     const db = makeDb([{ id: "sub1", workspaceId: "ws1", planTier: "pro", billingCycle: "monthly", status: "grace", currentPeriodEnd: new Date(Date.now() + 86400000*30) }]);
-    await expect(changePlan(db, "sub1", "business", "monthly", new Date())).rejects.toThrow();
+    await expect(changePlan(db, "sub1", "premium", "monthly", new Date())).rejects.toThrow();
   });
 
   test("deny same plan", async () => {
@@ -58,8 +58,8 @@ describe("proration math", () => {
   test("pro monthly 0 days left → credit 0", () => {
     expect(prorationCredit("pro", "monthly", 0, 30)).toBe(0);
   });
-  test("pro monthly 15 days left → 50% = 99500", () => {
-    expect(prorationCredit("pro", "monthly", 15, 30)).toBe(99_500);
+  test("pro monthly 15 days left → 50% = 74500", () => {
+    expect(prorationCredit("pro", "monthly", 15, 30)).toBe(74_500);
   });
 });
 

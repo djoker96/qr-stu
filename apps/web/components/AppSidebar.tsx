@@ -3,10 +3,16 @@
 import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { QrCode, ChevronsUpDown, Sparkles } from "lucide-react";
+import Image from "next/image";
+import { ChevronsUpDown, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { isNavItemActive, navGroups, type NavItem } from "@/lib/nav";
+import { INTL_LOCALES, type Locale } from "@/i18n/config.ts";
+import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
+import ThemeToggle from "./ThemeToggle.tsx";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 export interface PlanUsage {
   tier: string;
@@ -25,14 +31,14 @@ export interface SidebarProps {
 const EMPTY_PLAN: PlanUsage = { tier: "free", qrUsed: 0, qrLimit: 0, scansUsed: 0, scanLimit: 0 };
 
 // limit < 0 = không giới hạn → bar rỗng, hiện "∞".
-function QuotaRow({ label, used, limit }: { label: string; used: number; limit: number }) {
+function QuotaRow({ label, used, limit, locale }: { label: string; used: number; limit: number; locale: string }) {
   const pct = limit < 0 ? 0 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
   return (
     <>
       <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
         <span>{label}</span>
         <span className="mono">
-          {used.toLocaleString("vi-VN")} / {limit < 0 ? "∞" : limit.toLocaleString("vi-VN")}
+          {used.toLocaleString(locale)} / {limit < 0 ? "∞" : limit.toLocaleString(locale)}
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
@@ -43,6 +49,9 @@ function QuotaRow({ label, used, limit }: { label: string; used: number; limit: 
 }
 
 export default function AppSidebar(props: SidebarProps) {
+  const t = useOptionalTranslations("App");
+  const localeCode = useOptionalLocale();
+  const locale = INTL_LOCALES[localeCode as Locale];
   const path = usePathname();
   const wsIdFromPath = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
   const activeWs =
@@ -50,7 +59,7 @@ export default function AppSidebar(props: SidebarProps) {
     props.workspaces[0] ??
     null;
   const ws = activeWs?.id ?? null;
-  const wsName = activeWs?.name ?? "Chưa có workspace";
+  const wsName = activeWs?.name ?? t("workspaceMissing");
   const role = activeWs?.role ?? "";
   const plan = (ws ? props.planByWs[ws] : null) ?? EMPTY_PLAN;
   const groups = navGroups(ws, props.isAdmin);
@@ -63,7 +72,7 @@ export default function AppSidebar(props: SidebarProps) {
       <Link
         href={item.href}
         aria-current={active ? "page" : undefined}
-        title={item.disabled ? "Tạo workspace trước để dùng mục này" : undefined}
+        title={item.disabled ? t("workspaceMissing") : undefined}
         className={cn(
           "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
           active && "bg-accent font-semibold text-accent-foreground",
@@ -71,19 +80,23 @@ export default function AppSidebar(props: SidebarProps) {
         )}
       >
         <item.icon className={cn("size-4 shrink-0", active && "text-primary")} />
-        <span className="whitespace-nowrap">{item.label}</span>
+        <span className="whitespace-nowrap">{t(item.labelKey)}</span>
       </Link>
     );
   };
 
   return (
     <aside className="sticky top-0 flex h-dvh flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-3 max-md:hidden">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-2 pb-3.5 pt-2">
-        <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <QrCode className="size-4.5" />
-        </span>
-        <b className="text-[15px] font-semibold tracking-tight">QRStudio</b>
-      </Link>
+      <div className="flex items-center justify-between px-2 pb-3.5 pt-2">
+        <Link href="/dashboard">
+          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-5 w-auto dark:hidden" priority />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={120} height={25} className="hidden h-5 w-auto dark:block" priority />
+        </Link>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <LanguageSwitcher compact />
+        </div>
+      </div>
 
       <Link
         href="/workspaces"
@@ -92,7 +105,7 @@ export default function AppSidebar(props: SidebarProps) {
         {activeWs?.logoUrl ? (
           <img
             src={activeWs.logoUrl}
-            alt={`Logo workspace ${wsName}`}
+            alt={`${t("workspace")} ${wsName}`}
             className="size-6.5 shrink-0 rounded-md object-cover"
           />
         ) : (
@@ -101,8 +114,8 @@ export default function AppSidebar(props: SidebarProps) {
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium leading-tight">{wsName || "Workspace"}</div>
-          <div className="text-[11px] text-muted-foreground">Workspace · {role || "—"}</div>
+          <div className="truncate text-[13px] font-medium leading-tight">{wsName || t("workspace")}</div>
+          <div className="text-[11px] text-muted-foreground">{t("workspace")} · {role ? dashboardText(localeCode, role) : "—"}</div>
         </div>
         <ChevronsUpDown className="size-3.5 text-muted-foreground" />
       </Link>
@@ -110,9 +123,9 @@ export default function AppSidebar(props: SidebarProps) {
       {groups.map((g) => (
         <Fragment key={g.title}>
           <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium tracking-wide text-muted-foreground">
-            {g.title}
+            {t(g.titleKey)}
           </div>
-          <nav aria-label={g.title} className="flex flex-col gap-0.5">
+          <nav aria-label={t(g.titleKey)} className="flex flex-col gap-0.5">
             {g.items.map((it) => (
               <NavLink key={it.label} item={it} />
             ))}
@@ -123,18 +136,18 @@ export default function AppSidebar(props: SidebarProps) {
       <div className="mt-auto rounded-lg border bg-card p-3.5">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
           <Sparkles className="size-3.5" />
-          <span>Gói hiện tại</span>
+          <span>{t("currentPlan")}</span>
         </div>
         <div className="my-1 text-[17px] font-semibold tracking-tight">{planName}</div>
-        <QuotaRow label="Mã QR" used={plan.qrUsed} limit={plan.qrLimit} />
+        <QuotaRow label={t("navQr")} used={plan.qrUsed} limit={plan.qrLimit} locale={locale} />
         <div className="mt-2.5">
-          <QuotaRow label="Lượt quét / tháng" used={plan.scansUsed} limit={plan.scanLimit} />
+          <QuotaRow label={t("scans")} used={plan.scansUsed} limit={plan.scanLimit} locale={locale} />
         </div>
         <Link
           href={ws ? `/workspaces/${ws}/billing` : "/workspaces"}
           className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
         >
-          Nâng cấp
+          {t("upgrade")}
         </Link>
       </div>
     </aside>

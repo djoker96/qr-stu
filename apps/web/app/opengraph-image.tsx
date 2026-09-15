@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "QRStudio — Tạo mã QR miễn phí trực tuyến";
+export const alt = "QR-Stu";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -25,43 +25,42 @@ export default function OpengraphImage() {
               width: 52,
               height: 52,
               borderRadius: 14,
-              background: "#a8e832",
+              background: "#15C654",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#24310a",
+              color: "#052B13",
               fontSize: 30,
               fontWeight: 700,
             }}
           >
             Q
           </div>
-          <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>QRStudio</div>
+          <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>QR-Stu</div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {/* satori: mỗi dòng là một div riêng — thẻ <br/> trong div nhiều con sẽ làm build đổ. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div
             style={{
+              width: 300,
+              height: 300,
+              border: "18px solid #15C654",
+              borderRadius: 32,
               display: "flex",
-              flexDirection: "column",
-              fontSize: 76,
-              fontWeight: 600,
-              letterSpacing: -2.5,
-              lineHeight: 1.05,
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#15C654",
+              fontSize: 96,
+              fontWeight: 700,
             }}
           >
-            <div>Tạo mã QR miễn phí</div>
-            <div>trực tuyến trong vài bước.</div>
-          </div>
-          <div style={{ fontSize: 30, color: "#a1a1aa", letterSpacing: -0.4 }}>
-            Tùy chỉnh, xem trước và quản lý QR theo nhu cầu của bạn.
+            QR
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 10 }}>
           {[220, 120, 64, 300].map((w, i) => (
-            <div key={i} style={{ width: w, height: 8, borderRadius: 4, background: i === 0 ? "#a8e832" : "#2a2f27" }} />
+            <div key={i} style={{ width: w, height: 8, borderRadius: 4, background: i === 0 ? "#15C654" : "#2a2f27" }} />
           ))}
         </div>
       </div>

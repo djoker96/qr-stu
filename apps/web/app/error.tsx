@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, RotateCw, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useOptionalTranslations } from "@/lib/intl-client";
 
 export default function Error({
   error,
@@ -13,6 +14,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useOptionalTranslations("Errors");
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -25,11 +27,10 @@ export default function Error({
         </span>
 
         <h1 className="mt-8 text-[28px] font-semibold leading-tight tracking-[-0.03em]">
-          Trang này không tải được
+          {t("errorTitle")}
         </h1>
         <p className="measure mx-auto mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          Chúng tôi gặp lỗi khi dựng nội dung. Thử tải lại — nếu vẫn vậy, gửi mã lỗi bên dưới cho bộ
-          phận hỗ trợ để tra nhanh hơn.
+          {t("errorBody")}
         </p>
 
         {error.digest && (
@@ -41,7 +42,7 @@ export default function Error({
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           <Button size="lg" className="h-10 px-4" onClick={reset}>
             <RotateCw className="size-4" />
-            Thử lại
+            {t("retry")}
           </Button>
           <Link
             href="/dashboard"
@@ -51,7 +52,7 @@ export default function Error({
             )}
           >
             <ArrowLeft className="size-3.5" />
-            Về tổng quan
+            {t("overview")}
           </Link>
         </div>
       </div>

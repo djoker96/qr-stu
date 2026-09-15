@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 interface Ws {
   id: string;
@@ -17,6 +19,8 @@ interface Ws {
 
 export default function WorkspaceList({ initial, resumeQr = false }: { initial: Ws[]; resumeQr?: boolean }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const list = initial;
   const [name, setName] = useState("");
 
@@ -37,8 +41,8 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
     <div className="flex flex-col gap-4">
       {resumeQr && (
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
-          <p className="text-sm font-semibold">Bản nháp QR đang chờ bạn</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Chọn workspace để khôi phục nội dung đã tạo trên trang chủ. Bản nháp hết hạn sau 7 ngày.</p>
+          <p className="text-sm font-semibold">{tx("Bản nháp QR đang chờ bạn")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tx("Chọn workspace để khôi phục nội dung đã tạo trên trang chủ. Bản nháp hết hạn sau 7 ngày.")}</p>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -51,9 +55,9 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{w.name}</div>
-                  <div className="text-xs text-muted-foreground">Workspace</div>
+                  <div className="text-xs text-muted-foreground">{tx("Workspace")}</div>
                 </div>
-                <Badge variant="secondary">{w.role}</Badge>
+                <Badge variant="secondary">{tx(w.role)}</Badge>
               </CardContent>
             </Card>
           </Link>
@@ -63,10 +67,9 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
             <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
               <Users className="size-5" />
             </span>
-            <p className="mt-1 text-[15px] font-medium">Chưa có workspace nào</p>
+            <p className="mt-1 text-[15px] font-medium">{tx("Chưa có workspace nào")}</p>
             <p className="measure text-[13.5px] leading-relaxed text-muted-foreground">
-              Workspace là nơi chứa mã QR, chiến dịch và thành viên. Tách riêng theo từng khách hàng
-              hoặc phòng ban để số liệu không lẫn vào nhau. Tạo cái đầu tiên ngay bên dưới.
+              {tx("Workspace là nơi chứa mã QR, chiến dịch và thành viên. Tách riêng theo từng khách hàng hoặc phòng ban để số liệu không lẫn vào nhau. Tạo cái đầu tiên ngay bên dưới.")}
             </p>
           </div>
         )}
@@ -77,11 +80,11 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
           <form onSubmit={create} className="flex items-end gap-2">
             <div className="flex flex-1 flex-col gap-1.5">
               <span className="flex items-center gap-1.5 text-sm font-medium">
-                <Users className="size-4" /> Tạo workspace mới
+                <Users className="size-4" /> {tx("Tạo workspace mới")}
               </span>
-              <Input placeholder="Tên workspace" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input placeholder={tx("Tên workspace")} value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
-            <Button type="submit">Tạo</Button>
+            <Button type="submit">{tx("Tạo")}</Button>
           </form>
         </CardContent>
       </Card>

@@ -2,17 +2,26 @@ import { describe, expect, test } from "bun:test";
 import {
   buildContentPayload,
   createInitialWizardState,
+  DEFAULT_URL,
   validateWizardContent,
 } from "./wizard-model.ts";
 import { buildPreviewContent } from "./preview-content.ts";
 
 describe("buildPreviewContent", () => {
-  test("dùng mẫu cho field trống và thay bằng URL thật khi người dùng nhập", () => {
+  test("wizard mới dùng URL mặc định và giữ URL người dùng nhập", () => {
     const state = createInitialWizardState();
 
-    const sample = buildPreviewContent("url", state.contents);
-    expect(sample.hasSamples).toBe(true);
-    expect(sample.content.url).toBe("https://example.com/uu-dai-mua-he");
+    const initial = buildPreviewContent("url", state.contents);
+    expect(initial.hasSamples).toBe(false);
+    expect(initial.content.url).toBe(DEFAULT_URL);
+    expect(state.contents.links.links[0]?.url).toBe(DEFAULT_URL);
+    expect(state.contents.bio.website).toBe(DEFAULT_URL);
+    expect(state.contents.bio.links[0]?.url).toBe(DEFAULT_URL);
+    expect(state.contents.vcard.websites[0]?.value).toBe(DEFAULT_URL);
+    expect(state.contents.gallery.websiteUrl).toBe(DEFAULT_URL);
+    expect(state.contents.menu.website).toBe(DEFAULT_URL);
+    expect(state.contents.app.websiteUrl).toBe(DEFAULT_URL);
+    expect(state.contents.coupon.ctaUrl).toBe(DEFAULT_URL);
 
     state.contents.url.url = "https://xqr.vn/khuyen-mai";
     const actual = buildPreviewContent("url", state.contents);
@@ -22,14 +31,14 @@ describe("buildPreviewContent", () => {
     state.contents.url.url = "";
     const restored = buildPreviewContent("url", state.contents);
     expect(restored.hasSamples).toBe(true);
-    expect(restored.content.url).toBe("https://example.com/uu-dai-mua-he");
+    expect(restored.content.url).toBe(DEFAULT_URL);
   });
 
   test("không trộn danh sách mẫu khi đã có liên kết thật", () => {
     const state = createInitialWizardState();
 
     const sample = buildPreviewContent("links", state.contents);
-    expect(sample.content.headerColor).toBe("#82CD00");
+    expect(sample.content.headerColor).toBe("#15C654");
     expect(sample.content.title).toBe("Title Heading Here");
     expect(sample.content.links).toHaveLength(6);
     expect(sample.content.socials).toEqual([]);
@@ -273,7 +282,7 @@ describe("buildPreviewContent", () => {
     ]);
   });
 
-  test("có dữ liệu mô phỏng cho đủ 12 loại QR", () => {
+  test("có dữ liệu mô phỏng cho đủ 11 loại QR mới", () => {
     const state = createInitialWizardState();
     const types = [
       "url",
@@ -281,7 +290,6 @@ describe("buildPreviewContent", () => {
       "links",
       "bio",
       "landing",
-      "vcard",
       "gallery",
       "menu",
       "app",
@@ -292,7 +300,7 @@ describe("buildPreviewContent", () => {
 
     for (const type of types) {
       const preview = buildPreviewContent(type, state.contents);
-      expect(preview.hasSamples).toBe(true);
+      expect(preview.hasSamples).toBe(type !== "url");
       expect(Object.keys(preview.content).length).toBeGreaterThan(0);
     }
   });

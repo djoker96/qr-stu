@@ -1,58 +1,16 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import { schema } from "@qr/db";
+import { describe, expect, test } from "bun:test";
+import { GET } from "../app/api/render/[qrId]/route.ts";
 
-process.env.DATABASE_URL ??= "postgres://qr:qr@localhost:5432/qr_saas";
-const sql = postgres(process.env.DATABASE_URL, { max: 1 });
-const db = drizzle(sql, { schema });
-
-async function reachable() {
-  try {
-    await sql`select 1`;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const HAS_DB = await reachable();
-const d = HAS_DB ? describe : describe.skip;
-const { GET } = await import("../app/api/render/[qrId]/route.ts");
-
-beforeEach(async () => {
-  if (!HAS_DB) return;
-  await sql`TRUNCATE qr_codes, workspaces, users RESTART IDENTITY CASCADE`;
-});
-
-afterAll(async () => {
-  await sql.end();
-});
-
-d("landing render security", () => {
-  test("response cô lập script bằng escaping và CSP", async () => {
-    const [owner] = await db.insert(schema.users).values({ email: "landing-security@example.com" }).returning();
-    const [workspace] = await db.insert(schema.workspaces).values({ name: "Landing", ownerId: owner!.id }).returning();
-    const [qr] = await db.insert(schema.qrCodes).values({
-      workspaceId: workspace!.id,
-      type: "dynamic",
-      status: "active",
-      name: "Unsafe landing",
-      contentType: "landing",
-      content: {
-        title: "Unsafe",
-        blocks: [{ type: "html", html: "<script>alert(1)</script>" }],
-        theme: { fontFamily: "Arial", bgColor: "#fff", textColor: "#000" },
-      },
-    }).returning();
-
+describe("legacy landing route", () => {
+  test("chuyển về public QR gate và không cache", async () => {
+    const qrId = "11111111-1111-4111-8111-111111111111";
     const response = await GET(
-      new Request(`http://localhost/api/render/${qr!.id}`),
-      { params: Promise.resolve({ qrId: qr!.id }) },
+      new Request(`http://localhost/api/render/${qrId}`),
+      { params: Promise.resolve({ qrId }) },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.text()).not.toContain("<script>");
-    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`http://localhost/p/${qrId}`);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 });

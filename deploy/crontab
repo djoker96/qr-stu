@@ -1,0 +1,2 @@
+*/15 * * * * /etc/periodic/qrstu/reconcile
+0 1 * * * /etc/periodic/qrstu/billing-reminders

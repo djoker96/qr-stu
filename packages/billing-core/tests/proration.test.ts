@@ -3,8 +3,8 @@ import { prorationCredit, upgradeAmountDue, priceFor } from "../src/plans.ts";
 
 describe("proration (áp ngay + theo ngày)", () => {
   test("credit = nửa kỳ còn lại = nửa giá", () => {
-    // Pro monthly 199_000, còn 15/30 ngày -> credit ~ 99_500
-    expect(prorationCredit("pro", "monthly", 15, 30)).toBe(99_500);
+    // Pro monthly 149_000, còn 15/30 ngày -> credit 74_500
+    expect(prorationCredit("pro", "monthly", 15, 30)).toBe(74_500);
   });
 
   test("credit = 0 khi hết kỳ", () => {
@@ -19,13 +19,13 @@ describe("proration (áp ngay + theo ngày)", () => {
     expect(prorationCredit("free", "monthly", 15, 30)).toBe(0);
   });
 
-  test("nâng pro->business: trả ngay = giá business - credit pro", () => {
-    // còn 15/30 ngày pro: credit 99_500; business monthly 299_000 -> due 199_500
-    expect(upgradeAmountDue("pro", "business", "monthly", 15, 30)).toBe(199_500);
+  test("nâng pro->premium: trả ngay = giá premium - credit pro", () => {
+    // còn 15/30 ngày pro: credit 74_500; premium monthly 229_000 -> due 154_500
+    expect(upgradeAmountDue("pro", "premium", "monthly", 15, 30)).toBe(154_500);
   });
 
   test("upgrade due không âm", () => {
-    expect(upgradeAmountDue("business", "free", "monthly", 30, 30)).toBe(0);
+    expect(upgradeAmountDue("premium", "free", "monthly", 30, 30)).toBe(0);
   });
 
   test("enterprise -> báo giá riêng (due 0)", () => {

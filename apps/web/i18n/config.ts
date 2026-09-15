@@ -1,0 +1,121 @@
+export const LOCALES = ["vi", "en", "fr", "es", "de", "ja", "ko", "ru"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const DEFAULT_LOCALE: Locale = "vi";
+export const LOCALE_COOKIE = "NEXT_LOCALE";
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+export const LOCALE_LABELS: Record<Locale, string> = {
+  vi: "Tiếng Việt",
+  en: "English",
+  fr: "Français",
+  es: "Español",
+  de: "Deutsch",
+  ja: "日本語",
+  ko: "한국어",
+  ru: "Русский",
+};
+
+export const LOCALE_CODES: Record<Locale, string> = {
+  vi: "VI",
+  en: "EN",
+  fr: "FR",
+  es: "ES",
+  de: "DE",
+  ja: "JA",
+  ko: "KO",
+  ru: "RU",
+};
+
+export const LOCALE_FLAGS: Record<Locale, string> = {
+  vi: "VN",
+  en: "US",
+  fr: "FR",
+  es: "ES",
+  de: "DE",
+  ja: "JP",
+  ko: "KR",
+  ru: "RU",
+};
+
+export const INTL_LOCALES: Record<Locale, string> = {
+  vi: "vi-VN",
+  en: "en-US",
+  fr: "fr-FR",
+  es: "es-ES",
+  de: "de-DE",
+  ja: "ja-JP",
+  ko: "ko-KR",
+  ru: "ru-RU",
+};
+
+export const OG_LOCALES: Record<Locale, string> = {
+  vi: "vi_VN",
+  en: "en_US",
+  fr: "fr_FR",
+  es: "es_ES",
+  de: "de_DE",
+  ja: "ja_JP",
+  ko: "ko_KR",
+  ru: "ru_RU",
+};
+
+const LOCALE_SET = new Set<string>(LOCALES);
+
+export function isLocale(value: string | null | undefined): value is Locale {
+  return Boolean(value && LOCALE_SET.has(value));
+}
+
+export function localeFromLanguageTag(value: string | null | undefined): Locale | null {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase().replace(/_/g, "-");
+  if (!normalized) return null;
+  if (isLocale(normalized)) return normalized;
+  const base = normalized.split("-", 1)[0];
+  return isLocale(base) ? base : null;
+}
+
+/** Pick the first supported language from a browser Accept-Language header. */
+export function negotiateLocale(header: string | null | undefined): Locale {
+  if (!header) return DEFAULT_LOCALE;
+  const candidates = header
+    .split(",")
+    .map((part, index) => {
+      const [tag, ...params] = part.trim().split(";");
+      const q = params.find((param) => param.trim().startsWith("q="));
+      const quality = q ? Number.parseFloat(q.trim().slice(2)) : 1;
+      return { tag: tag ?? "", quality: Number.isFinite(quality) ? quality : 0, index };
+    })
+    .filter((candidate) => candidate.quality > 0)
+    .sort((a, b) => b.quality - a.quality || a.index - b.index);
+
+  for (const candidate of candidates) {
+    const locale = localeFromLanguageTag(candidate.tag);
+    if (locale) return locale;
+  }
+  return DEFAULT_LOCALE;
+}
+
+export function resolveAppLocale(
+  userLocale: string | null | undefined,
+  cookieLocale: string | null | undefined,
+  acceptLanguage: string | null | undefined,
+): Locale {
+  return (
+    localeFromLanguageTag(userLocale) ??
+    localeFromLanguageTag(cookieLocale) ??
+    negotiateLocale(acceptLanguage)
+  );
+}
+
+export function localizedPath(locale: Locale, pathname: string): string {
+  const path = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  if (locale === DEFAULT_LOCALE) return path || "/";
+  return path === "/" ? `/${locale}` : `/${locale}${path}`;
+}
+
+export function stripLocalePrefix(pathname: string): { locale: Locale; pathname: string } | null {
+  const match = pathname.match(/^\/([^/]+)(\/.*)?$/);
+  if (!match || !isLocale(match[1])) return null;
+  return { locale: match[1], pathname: match[2] || "/" };
+}

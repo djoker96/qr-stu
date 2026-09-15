@@ -4,6 +4,7 @@ import { eq, and, desc, inArray, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getMembership } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard";
+import { escapeCsvCell } from "@/lib/csv.ts";
 
 export const runtime = "nodejs";
 
@@ -77,8 +78,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (url.searchParams.get("export") === "csv") {
     const header = "action,actor,targetId,targetType,details,createdAt\n";
     const csvRows = log.map((r) => {
-      const details = r.metadata ? JSON.stringify(r.metadata).replace(/"/g, '""') : "";
-      return `"${r.action}","${r.actorEmail}","${r.targetId ?? ""}","${r.targetType ?? ""}","${details}","${r.createdAt.toISOString()}"`;
+      return [
+        r.action,
+        r.actorEmail,
+        r.targetId,
+        r.targetType,
+        r.metadata ? JSON.stringify(r.metadata) : "",
+        r.createdAt.toISOString(),
+      ].map(escapeCsvCell).join(",");
     }).join("\n");
     return new NextResponse(header + csvRows, {
       headers: {
@@ -90,4 +97,3 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   return NextResponse.json({ log });
 }
-

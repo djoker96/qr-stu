@@ -10,23 +10,27 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useOptionalTranslations } from "@/lib/intl-client";
 
 type Choice = "light" | "dark" | "system";
 
-const OPTIONS: { value: Choice; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Sáng", icon: Sun },
-  { value: "dark", label: "Tối", icon: Moon },
-  { value: "system", label: "Theo hệ thống", icon: MonitorCog },
+const OPTIONS: { value: Choice; labelKey: "themeLight" | "themeDark" | "themeSystem"; icon: typeof Sun }[] = [
+  { value: "light", labelKey: "themeLight", icon: Sun },
+  { value: "dark", labelKey: "themeDark", icon: Moon },
+  { value: "system", labelKey: "themeSystem", icon: MonitorCog },
 ];
 
 export default function ThemeToggle() {
-  const [choice, setChoice] = useState<Choice>("system");
+  const t = useOptionalTranslations("App");
+  const [choice, setChoice] = useState<Choice | null>(null);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem("theme");
-      if (stored === "light" || stored === "dark") setChoice(stored);
-    } catch {}
+      setChoice(stored === "light" || stored === "dark" ? stored : "system");
+    } catch {
+      setChoice("system");
+    }
   }, []);
 
   // "Theo hệ thống" phải bám OS ngay cả khi người dùng đổi trong lúc tab đang mở.
@@ -60,15 +64,16 @@ export default function ThemeToggle() {
           size: "icon",
           className: "cursor-pointer outline-none",
         })}
-        aria-label="Chọn giao diện sáng, tối hoặc theo hệ thống"
+        aria-label={t("themeChoose")}
+        disabled={choice === null}
       >
         <Active />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-44">
+      <DropdownMenuContent align="end" sideOffset={8}>
         {OPTIONS.map((o) => (
           <DropdownMenuItem key={o.value} onClick={() => pick(o.value)}>
             <o.icon className="size-4" />
-            {o.label}
+            {t(o.labelKey)}
             <Check className={cn("ml-auto size-3.5 text-primary", choice !== o.value && "invisible")} />
           </DropdownMenuItem>
         ))}

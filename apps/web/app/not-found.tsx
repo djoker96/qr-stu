@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft, LayoutGrid, QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { localizedPath, type Locale } from "@/i18n/config.ts";
 
-export const metadata = { title: "Không tìm thấy trang" };
-
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getTranslations("Errors");
+  const locale = (await getLocale()) as Locale;
   return (
     <main
       id="content"
@@ -20,24 +22,23 @@ export default function NotFound() {
 
         <p className="mono mt-8 text-[13px] font-medium tracking-wide text-muted-foreground">404</p>
         <h1 className="mt-2 text-[32px] font-semibold leading-tight tracking-[-0.03em]">
-          Không có gì ở địa chỉ này
+          {t("notFoundTitle")}
         </h1>
         <p className="measure mx-auto mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          Trang có thể đã đổi tên, bị xoá, hoặc mã QR trỏ tới đây đã hết hiệu lực. Đường dẫn cũng có
-          thể chỉ bị gõ nhầm một ký tự.
+          {t("notFoundBody")}
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           <Link href="/dashboard" className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
             <LayoutGrid className="size-4" />
-            Về tổng quan
+            {t("overview")}
           </Link>
           <Link
-            href="/"
+            href={localizedPath(locale, "/")}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             <ArrowLeft className="size-3.5" />
-            Trang chủ
+            {t("home")}
           </Link>
         </div>
       </div>

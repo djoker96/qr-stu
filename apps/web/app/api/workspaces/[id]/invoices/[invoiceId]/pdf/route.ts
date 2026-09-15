@@ -27,6 +27,7 @@ export async function GET(
     .select({
       number: schema.invoices.number,
       amount: schema.invoices.amount,
+      currency: schema.invoices.currency,
       issuedAt: schema.invoices.issuedAt,
       taxInfo: schema.invoices.taxInfo,
     })
@@ -44,6 +45,7 @@ export async function GET(
   const pdfData = buildInvoicePdfData({
     number: invoice.number,
     amount: invoice.amount,
+    currency: invoice.currency,
     issuedAt: invoice.issuedAt,
     taxInfo: invoice.taxInfo ?? {},
   });

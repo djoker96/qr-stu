@@ -71,6 +71,27 @@
       "when": 1783188749643,
       "tag": "0009_vengeful_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1783190000000,
+      "tag": "0012_billing_currency_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789080000000,
+      "tag": "0013_qr_scan_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1789434000000,
+      "tag": "0014_rename_business_to_premium",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { schema } from "@qr/db";
 import { createWorkspace } from "@qr/workspace";
 import { requireMembership, MembershipError } from "../lib/workspace-guard.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 process.env.DATABASE_URL = url;
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });

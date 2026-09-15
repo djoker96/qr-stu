@@ -5,11 +5,12 @@ import { getMembership } from "@qr/workspace";
 import { listFolders, getQrQuota } from "@qr/qr-core";
 import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
+import PageSkeleton from "@/components/page-skeleton";
 
 export const runtime = "nodejs";
 
 const BulkCreateClient = dynamic(() => import("./bulk-client"), {
-  loading: () => <div className="p-8 text-center text-muted-foreground">Đang tải...</div>,
+  loading: () => <PageSkeleton stats={0} chart={false} rows={6} />,
 });
 
 export default async function BulkCreatePage({ params }: { params: Promise<{ id: string }> }) {

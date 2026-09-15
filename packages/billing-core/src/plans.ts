@@ -1,6 +1,7 @@
-// Plan tiers — số chốt tại docs/04_decisions.md §1. Tiền = integer minor unit (đồng VND).
-export type Tier = "free" | "pro" | "business" | "enterprise";
+// Plan tiers — tiền = integer minor unit (VND đồng hoặc USD cent).
+export type Tier = "free" | "pro" | "premium" | "enterprise";
 export type BillingCycle = "monthly" | "yearly";
+export type Currency = "VND" | "USD";
 
 // Khoảng ngày cho dashboard/analytics — khớp DashboardHeader periods.
 export type AnalyticsPeriod = "1" | "7" | "30" | "all" | "custom";
@@ -26,6 +27,9 @@ export interface PlanLimits {
   priceMonthly: number; // đồng, trả theo tháng
   priceYearlyMonthly: number; // đồng/tháng khi trả cả năm (dùng để hiển thị)
   priceYearly: number; // đồng, trả một lần cho 12 tháng
+  priceUsdMonthly: number; // cent USD, trả theo tháng
+  priceUsdYearlyMonthly: number; // cent USD/tháng khi trả cả năm
+  priceUsdYearly: number; // cent USD, trả một lần cho 12 tháng
   maxWorkspaces: number;
   qrLimit: number; // tổng QR, không phân biệt tĩnh/động
   maxCampaigns: number;
@@ -56,6 +60,9 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceMonthly: 0,
     priceYearlyMonthly: 0,
     priceYearly: 0,
+    priceUsdMonthly: 0,
+    priceUsdYearlyMonthly: 0,
+    priceUsdYearly: 0,
     maxWorkspaces: 1,
     qrLimit: 3,
     maxCampaigns: 1,
@@ -72,9 +79,12 @@ export const PLANS: Record<Tier, PlanLimits> = {
     blurb: "Cho người làm marketing một mình.",
     cta: "Dùng thử Pro",
     popular: true,
-    priceMonthly: 199_000,
-    priceYearlyMonthly: 159_000,
-    priceYearly: 159_000 * 12,
+    priceMonthly: 149_000,
+    priceYearlyMonthly: 99_000,
+    priceYearly: 99_000 * 12,
+    priceUsdMonthly: 600,
+    priceUsdYearlyMonthly: 400,
+    priceUsdYearly: 4_800,
     maxWorkspaces: 5,
     qrLimit: 50,
     maxCampaigns: 5,
@@ -86,13 +96,16 @@ export const PLANS: Record<Tier, PlanLimits> = {
     analyticsPeriods: "all",
     features: { ...NO_FEATURES, bulk_create: true, analytics_advanced: true, report_export: true },
   },
-  business: {
-    name: "Business",
+  premium: {
+    name: "Premium",
     blurb: "Cho đội có nhiều khách hàng.",
-    cta: "Chọn Business",
-    priceMonthly: 299_000,
-    priceYearlyMonthly: 239_000,
-    priceYearly: 239_000 * 12,
+    cta: "Chọn Premium",
+    priceMonthly: 229_000,
+    priceYearlyMonthly: 159_000,
+    priceYearly: 159_000 * 12,
+    priceUsdMonthly: 900,
+    priceUsdYearlyMonthly: 600,
+    priceUsdYearly: 7_200,
     maxWorkspaces: 10,
     qrLimit: -1,
     maxCampaigns: 20,
@@ -112,6 +125,9 @@ export const PLANS: Record<Tier, PlanLimits> = {
     priceMonthly: -1,
     priceYearlyMonthly: -1,
     priceYearly: -1,
+    priceUsdMonthly: -1,
+    priceUsdYearlyMonthly: -1,
+    priceUsdYearly: -1,
     maxWorkspaces: -1,
     qrLimit: -1,
     maxCampaigns: -1,
@@ -135,7 +151,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
 export const TIERS = Object.keys(PLANS) as Tier[];
 
 // Thứ tự nâng gói — dùng để so sánh tier (accountTier lấy max, UI phân biệt nâng/hạ).
-const TIER_RANK: Record<Tier, number> = { free: 0, pro: 1, business: 2, enterprise: 3 };
+const TIER_RANK: Record<Tier, number> = { free: 0, pro: 1, premium: 2, enterprise: 3 };
 
 export function tierRank(tier: Tier): number {
   return TIER_RANK[tier];

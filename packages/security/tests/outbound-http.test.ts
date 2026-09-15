@@ -8,6 +8,15 @@ describe("assertSafeOutboundUrl", () => {
     ).rejects.toThrow("public HTTPS");
   });
 
+  test("từ chối IPv4 nội bộ được ánh xạ qua IPv6", async () => {
+    for (const url of [
+      "https://[::ffff:7f00:1]/admin",
+      "https://[::ffff:a00:1]/admin",
+    ]) {
+      await expect(assertSafeOutboundUrl(url)).rejects.toThrow("public HTTPS");
+    }
+  });
+
   test("từ chối dải IP reserved/documentation", async () => {
     await expect(
       assertSafeOutboundUrl("https://192.0.2.1/hook"),

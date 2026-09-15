@@ -1,10 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* ===== shadcn/ui tokens — lime-green (zinc base) — QRStudio ===== */
+/* ===== shadcn/ui tokens — QR-Stu green (zinc base) ===== */
 :root {
   --radius: 0.65rem;
   --background: oklch(1 0 0);
@@ -13,8 +12,9 @@
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.768 0.211 130.85);
-  --primary-foreground: oklch(0.274 0.072 132.109);
+  --primary: #15C654;
+  --primary-contrast: #0B6E2E;
+  --primary-foreground: #052B13;
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
@@ -26,20 +26,20 @@
   --warning: oklch(0.7 0.16 70);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.768 0.211 130.85);
-  --chart-1: oklch(0.768 0.211 130.85);
+  --ring: #15C654;
+  --chart-1: #15C654;
   --chart-2: oklch(0.7 0.16 110);
   --chart-3: oklch(0.6 0.17 142);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.768 0.211 130.85);
-  --sidebar-primary-foreground: oklch(0.274 0.072 132.109);
+  --sidebar-primary: #15C654;
+  --sidebar-primary-foreground: #052B13;
   --sidebar-accent: oklch(0.967 0.001 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.768 0.211 130.85);
+  --sidebar-ring: #15C654;
 }
 .dark {
   --background: oklch(0.141 0.005 285.823);
@@ -48,8 +48,9 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.18 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.768 0.211 130.85);
-  --primary-foreground: oklch(0.21 0.072 132.109);
+  --primary: #15C654;
+  --primary-contrast: var(--primary);
+  --primary-foreground: #052B13;
   --secondary: oklch(0.252 0.006 285.885);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.252 0.006 285.885);
@@ -61,20 +62,20 @@
   --warning: oklch(0.78 0.15 72);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.768 0.211 130.85);
-  --chart-1: oklch(0.768 0.211 130.85);
+  --ring: #15C654;
+  --chart-1: #15C654;
   --chart-2: oklch(0.7 0.16 110);
   --chart-3: oklch(0.696 0.17 162.48);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.16 0.006 285.885);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.768 0.211 130.85);
-  --sidebar-primary-foreground: oklch(0.21 0.072 132.109);
+  --sidebar-primary: #15C654;
+  --sidebar-primary-foreground: #052B13;
   --sidebar-accent: oklch(0.252 0.006 285.885);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.768 0.211 130.85);
+  --sidebar-ring: #15C654;
 }
 
 @theme inline {
@@ -89,6 +90,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-contrast: var(--primary-contrast);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

@@ -10,6 +10,19 @@ export class NotMemberError extends Error {
   }
 }
 
+export class WorkspaceNameError extends Error {
+  constructor() {
+    super("tên workspace không được để trống");
+    this.name = "WorkspaceNameError";
+  }
+}
+
+export function validateWorkspaceName(name: string): string {
+  const normalized = name.trim();
+  if (!normalized) throw new WorkspaceNameError();
+  return normalized;
+}
+
 export class WorkspaceHasActiveSubError extends Error {
   constructor(public workspaceId: string) {
     super("không thể xóa workspace còn subscription active");
@@ -32,7 +45,10 @@ export async function createWorkspace(db: Db, name: string, ownerId: string) {
 }
 
 export async function renameWorkspace(db: Db, workspaceId: string, name: string) {
-  await db.update(schema.workspaces).set({ name }).where(eq(schema.workspaces.id, workspaceId));
+  await db
+    .update(schema.workspaces)
+    .set({ name: validateWorkspaceName(name) })
+    .where(eq(schema.workspaces.id, workspaceId));
 }
 
 export async function setLogo(db: Db, workspaceId: string, logoUrl: string | null) {

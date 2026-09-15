@@ -7,7 +7,7 @@ import { prepareCheckout, NotCheckoutableError } from "../src/payment/checkout.t
 import { ingestWebhook } from "../src/webhook/ingest.ts";
 import { createInvoice, invoiceNumber } from "../src/invoice/generate.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 
@@ -67,12 +67,12 @@ afterAll(async () => {
 });
 
 d("checkout + invoice (Task 11+12 service, real Postgres)", () => {
-  test("prepareCheckout tạo session pro/monthly, amount 199k, TTL 10'", async () => {
+  test("prepareCheckout tạo session pro/monthly, amount 149k, TTL 10'", async () => {
     const r = await prepareCheckout(db, { workspaceId: wsId, planTier: "pro", billingCycle: "monthly", gateway: "vnpay" }, now);
-    expect(r.amount).toBe(199_000);
+    expect(r.amount).toBe(149_000);
     expect(r.expiresAt.getTime() - now.getTime()).toBe(10 * 60_000);
     expect(r.payContent).toContain("PRO");
-    expect(r.qrPayload).toContain("199000");
+    expect(r.qrPayload).toContain("149000");
     const sess = await db.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, r.sessionId) });
     expect(sess?.status).toBe("pending");
   });
@@ -87,20 +87,21 @@ d("checkout + invoice (Task 11+12 service, real Postgres)", () => {
   });
 
   test("checkout -> pay (ingest) -> invoice end-to-end", async () => {
-    const co = await prepareCheckout(db, { workspaceId: wsId, planTier: "business", billingCycle: "monthly", gateway: "momo" }, now);
+    const co = await prepareCheckout(db, { workspaceId: wsId, planTier: "premium", billingCycle: "monthly", gateway: "momo" }, now);
     const ing = await ingestWebhook(db, {
       gateway: "momo",
       eventId: `EVT-${co.sessionId}`,
       orderId: co.sessionId,
       amount: co.amount,
       success: true,
+      occurredAt: now,
       raw: {},
     });
     expect(ing.status).toBe("processed");
     if (ing.status !== "processed") return;
 
     const inv = await createInvoice(db, ing.paymentId, { companyName: "ACME", taxCode: "0312345678" }, now);
-    expect(inv.amount).toBe(299_000); // business monthly
+    expect(inv.amount).toBe(229_000); // premium monthly
     expect(inv.number).toBe(invoiceNumber(now, ing.paymentId));
     expect(inv.number).toStartWith("INV-202606-");
     expect(inv.taxInfo.taxCode).toBe("0312345678");

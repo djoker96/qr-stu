@@ -18,7 +18,7 @@ import {
   type InviteEmailSender,
 } from "../src/members.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 async function reachable() {
@@ -44,9 +44,9 @@ let bob: string;
 let bobEmail: string;
 let wsId: string;
 
-// Ghế đọc từ PLANS theo tier của tài khoản chủ workspace (free=1, pro=5, business=20).
+// Ghế đọc từ PLANS theo tier của tài khoản chủ workspace (free=1, pro=5, premium=20).
 // Bảng `plans` trong DB không còn reader nào nên không cần seed.
-async function setTier(tier: "free" | "pro" | "business") {
+async function setTier(tier: "free" | "pro" | "premium") {
   await db.delete(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, wsId));
   await db.insert(schema.subscriptions).values({ workspaceId: wsId, planTier: tier });
 }
@@ -122,8 +122,8 @@ d("invite + accept (Task 5)", () => {
     expect(inviteMember(db, wsId, owner, bobEmail, "editor", { email })).rejects.toThrow(SeatLimitError);
   });
 
-  test("Business = 20 ghế, không cần seed bảng plans", async () => {
-    await setTier("business");
+  test("Premium = 20 ghế, không cần seed bảng plans", async () => {
+    await setTier("premium");
     const email = new SpyInviteEmail();
     for (let i = 0; i < 19; i++) {
       await inviteMember(db, wsId, owner, `m${i}@x.vn`, "editor", { email });

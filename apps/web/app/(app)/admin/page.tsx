@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin-guard.ts";
 import { getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans } from "@/lib/admin-data.ts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PLANS, type Tier } from "@/lib/plan-copy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ function TierBarChart({ data }: { data: { tier: string; count: number }[] }) {
   const COLORS: Record<string, string> = {
     free: "oklch(0.75 0.18 145)",
     pro: "oklch(0.65 0.22 145)",
-    business: "oklch(0.55 0.24 145)",
+    premium: "oklch(0.55 0.24 145)",
     enterprise: "oklch(0.45 0.22 145)",
   };
   const BAR_W = 48, GAP = 20, H = 100;
@@ -32,7 +33,7 @@ function TierBarChart({ data }: { data: { tier: string; count: number }[] }) {
         return (
           <g key={d.tier}>
             <rect x={x} y={H - barH} width={BAR_W} height={barH} rx={4} fill={COLORS[d.tier] ?? "oklch(0.65 0.22 145)"} />
-            <text x={x + BAR_W / 2} y={H + 14} textAnchor="middle" fontSize={10} className="fill-muted-foreground">{d.tier}</text>
+            <text x={x + BAR_W / 2} y={H + 14} textAnchor="middle" fontSize={10} className="fill-muted-foreground">{PLANS[d.tier as Tier]?.name ?? d.tier}</text>
             <text x={x + BAR_W / 2} y={H - barH - 4} textAnchor="middle" fontSize={10} className="fill-foreground font-mono">{d.count}</text>
           </g>
         );

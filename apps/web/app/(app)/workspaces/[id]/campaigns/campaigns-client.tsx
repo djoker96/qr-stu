@@ -8,6 +8,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 interface Campaign {
   id: string;
@@ -20,6 +22,8 @@ interface Campaign {
 }
 
 export default function CampaignsClient({ workspaceId }: { workspaceId: string }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -37,7 +41,7 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
       const data = await res.json();
       setCampaigns(data.campaigns ?? []);
     } catch {
-      setError("Không tải được danh sách chiến dịch.");
+      setError(tx("Không tải được danh sách chiến dịch."));
     } finally {
       setLoading(false);
     }
@@ -47,9 +51,9 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
 
   const statusBadge = (s: Campaign["status"]) => {
     const map = {
-      draft: { label: "Nháp", variant: "outline" as const },
-      active: { label: "Đang chạy", variant: "default" as const },
-      ended: { label: "Kết thúc", variant: "secondary" as const },
+      draft: { label: tx("Nháp"), variant: "outline" as const },
+      active: { label: tx("Đang chạy"), variant: "default" as const },
+      ended: { label: tx("Kết thúc"), variant: "secondary" as const },
     };
     const info = map[s];
     return <Badge variant={info.variant} className="text-[11px]">{info.label}</Badge>;
@@ -58,21 +62,21 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
   return (
     <div className="flex flex-col gap-6">
       <Link href={`/workspaces/${workspaceId}/campaigns/new`}>
-        <Button>Tạo chiến dịch</Button>
+        <Button>{tx("Tạo chiến dịch")}</Button>
       </Link>
 
       <div className="flex items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên..." className="max-w-xs text-sm" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tx("Tìm tên...")} className="max-w-xs text-sm" />
         <div className="relative">
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="h-8 appearance-none rounded-lg border border-input bg-transparent pl-2.5 pr-8 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           >
-            <option value="">Tất cả trạng thái</option>
-            <option value="draft">Nháp</option>
-            <option value="active">Đang chạy</option>
-            <option value="ended">Kết thúc</option>
+            <option value="">{tx("Tất cả trạng thái")}</option>
+            <option value="draft">{tx("Nháp")}</option>
+            <option value="active">{tx("Đang chạy")}</option>
+            <option value="ended">{tx("Kết thúc")}</option>
           </select>
           <svg
             className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
@@ -86,7 +90,7 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
             <path d="m6 9 6 6 6-6" />
           </svg>
         </div>
-        <Button variant="outline" onClick={fetchCampaigns}>Làm mới</Button>
+        <Button variant="outline" onClick={fetchCampaigns}>{tx("Làm mới")}</Button>
       </div>
 
       {error && (
@@ -96,19 +100,19 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
       )}
 
       {loading ? (
-        <div className="text-[13px] text-muted-foreground">Đang tải...</div>
+        <div className="text-[13px] text-muted-foreground">{tx("Đang tải...")}</div>
       ) : campaigns.length === 0 ? (
-        <div className="text-center text-[13px] text-muted-foreground py-10">Chưa có chiến dịch nào.</div>
+        <div className="text-center text-[13px] text-muted-foreground py-10">{tx("Chưa có chiến dịch nào.")}</div>
       ) : (
         <div className="rounded-[var(--radius)] border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Tên</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Bắt đầu</TableHead>
-                <TableHead>Kết thúc</TableHead>
-                <TableHead>Ngày tạo</TableHead>
+                <TableHead>{tx("Tên")}</TableHead>
+                <TableHead>{tx("Trạng thái")}</TableHead>
+                <TableHead>{tx("Bắt đầu")}</TableHead>
+                <TableHead>{tx("Kết thúc")}</TableHead>
+                <TableHead>{tx("Ngày tạo")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -121,9 +125,9 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
                     {c.description && <div className="text-[11.5px] text-muted-foreground">{c.description}</div>}
                   </TableCell>
                   <TableCell>{statusBadge(c.status)}</TableCell>
-                  <TableCell className="text-[13px]">{c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "—"}</TableCell>
-                  <TableCell className="text-[13px]">{c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "—"}</TableCell>
-                  <TableCell className="text-[12.5px] text-muted-foreground">{new Date(c.createdAt).toLocaleDateString("vi-VN")}</TableCell>
+                  <TableCell className="text-[13px]">{c.startDate ? new Date(c.startDate).toLocaleDateString(locale) : "—"}</TableCell>
+                  <TableCell className="text-[13px]">{c.endDate ? new Date(c.endDate).toLocaleDateString(locale) : "—"}</TableCell>
+                  <TableCell className="text-[12.5px] text-muted-foreground">{new Date(c.createdAt).toLocaleDateString(locale)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

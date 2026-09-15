@@ -6,7 +6,7 @@
  * Security issue: QR with empty password is unprotected.
  */
 import { describe, expect, test } from "bun:test";
-import { hashQrPassword, verifyQrPassword } from "../src/password.ts";
+import { createQrAccessToken, hashQrPassword, verifyQrAccessToken, verifyQrPassword } from "../src/password.ts";
 
 describe("QR password edge cases", () => {
   test("empty password should not verify against non-empty hash", () => {
@@ -36,4 +36,12 @@ describe("QR password edge cases", () => {
     expect(verifyQrPassword(longPw, hash, salt)).toBe(true);
     expect(verifyQrPassword("a".repeat(1999), hash, salt)).toBe(false);
   });
+});
+
+test("QR access token hết hạn và mất hiệu lực khi đổi mật khẩu", () => {
+  const secret = "test-secret-that-is-at-least-32-characters";
+  const token = createQrAccessToken("qr-1", "hash-a", 1_000, secret);
+  expect(verifyQrAccessToken(token, "qr-1", "hash-a", 1_001, secret)).toBe(true);
+  expect(verifyQrAccessToken(token, "qr-1", "hash-b", 1_001, secret)).toBe(false);
+  expect(verifyQrAccessToken(token, "qr-1", "hash-a", 301_001, secret)).toBe(false);
 });

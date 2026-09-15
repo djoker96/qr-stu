@@ -4,6 +4,8 @@ export interface EmailSender {
   sendWelcome(to: string): Promise<void>;
   sendPasswordReset(to: string, rawToken: string): Promise<void>;
   sendMagicLink(to: string, rawToken: string): Promise<void>;
+  /** Optional so existing test/integration senders remain source-compatible. */
+  sendBillingReminder?(to: string, kind: string, dueAt: Date, billingUrl: string): Promise<void>;
 }
 
 export class ResendEmailSender implements EmailSender {
@@ -26,19 +28,28 @@ export class ResendEmailSender implements EmailSender {
   }
 
   sendVerification(to: string, rawToken: string) {
-    return this.send(to, "Xác minh email QRStudio", `Xác minh tài khoản: ${this.appUrl}/verify?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Xác minh email QR-Stu", `Xác minh tài khoản: ${this.appUrl}/verify?token=${encodeURIComponent(rawToken)}`);
   }
 
   sendWelcome(to: string) {
-    return this.send(to, "Chào mừng đến QRStudio", "Tài khoản QRStudio của bạn đã sẵn sàng.");
+    return this.send(to, "Chào mừng đến QR-Stu", "Tài khoản QR-Stu của bạn đã sẵn sàng.");
   }
 
   sendPasswordReset(to: string, rawToken: string) {
-    return this.send(to, "Đặt lại mật khẩu QRStudio", `Đặt lại mật khẩu: ${this.appUrl}/reset?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Đặt lại mật khẩu QR-Stu", `Đặt lại mật khẩu: ${this.appUrl}/reset?token=${encodeURIComponent(rawToken)}`);
   }
 
   sendMagicLink(to: string, rawToken: string) {
-    return this.send(to, "Đăng nhập QRStudio", `Đăng nhập một lần: ${this.appUrl}/login?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Đăng nhập QR-Stu", `Đăng nhập một lần: ${this.appUrl}/login?token=${encodeURIComponent(rawToken)}`);
+  }
+
+  sendBillingReminder(to: string, kind: string, dueAt: Date, billingUrl: string) {
+    const label = kind === "grace" ? "Gói đã đến hạn và đang trong thời gian ân hạn" : `Gói sẽ gia hạn sau ${kind.replace("d", " ngày")}`;
+    return this.send(
+      to,
+      "Nhắc gia hạn gói QR-Stu",
+      `${label}. Hạn thanh toán: ${dueAt.toISOString()}. Thanh toán tại: ${billingUrl}`,
+    );
   }
 }
 
@@ -48,4 +59,5 @@ export class NoopEmailSender implements EmailSender {
   async sendWelcome(): Promise<void> {}
   async sendPasswordReset(): Promise<void> {}
   async sendMagicLink(): Promise<void> {}
+  async sendBillingReminder(): Promise<void> {}
 }

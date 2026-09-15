@@ -22,3 +22,5 @@ export * from "./branding.ts";
 export * from "./integration.ts";
 export * from "./ab-test.ts";
 export * from "./landing.ts";
+export * from "./scan-event.ts";
+export * from "./scan-ingest.ts";

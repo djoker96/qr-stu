@@ -1,17 +1,26 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "accept-language": "vi" });
+  await page.context().addCookies([{
+    name: "NEXT_LOCALE",
+    value: "vi",
+    url: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000",
+  }]);
+});
+
 test("đăng ký hiển thị tiến độ chính sách mật khẩu và xác nhận mật khẩu", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/register");
 
-  const email = page.getByLabel("Email", { exact: true });
+  const email = page.getByLabel("Địa chỉ email ...", { exact: true });
   const password = page.getByLabel("Mật khẩu", { exact: true });
-  const confirmPassword = page.getByLabel("Xác nhận mật khẩu", { exact: true });
-  const submit = page.getByRole("button", { name: "Đăng ký", exact: true });
+  const confirmPassword = page.getByLabel("Nhập lại mật khẩu ...", { exact: true });
+  const submit = page.getByRole("button", { name: "Tạo tài khoản", exact: true });
   const googleSignup = page.getByRole("link", { name: "Đăng ký với Google" });
 
   await expect(submit).toBeDisabled();
-  await expect(googleSignup).toHaveAttribute("href", "/api/auth/oauth/google");
+  await expect(googleSignup).toHaveAttribute("href", /^\/api\/auth\/oauth\/google/);
   await expect(page.getByTestId("password-rule-minLength")).toHaveAttribute("data-state", "pending");
   await expect(page.getByTestId("password-rule-uppercase")).toHaveAttribute("data-state", "pending");
   await expect(page.getByTestId("password-rule-number")).toHaveAttribute("data-state", "pending");
@@ -56,6 +65,7 @@ test("đăng ký hiển thị tiến độ chính sách mật khẩu và xác nh
       email: "user@example.com",
       password: "Abcdef1!",
       captchaToken: "dev",
+      next: "/dashboard",
     });
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) });
   });

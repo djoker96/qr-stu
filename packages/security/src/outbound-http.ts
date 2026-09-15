@@ -143,7 +143,7 @@ function isBlockedAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 6) {
     const normalized = address.toLowerCase();
-    const mappedIpv4 = normalized.match(/(?:^|:)ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
+    const mappedIpv4 = ipv4FromMappedIpv6(normalized);
     if (mappedIpv4) return isBlockedAddress(mappedIpv4);
     if (normalized === "::" || normalized === "::1" || normalized.startsWith("2001:db8:")) {
       return true;
@@ -173,4 +173,15 @@ function isBlockedAddress(address: string): boolean {
     || (a === 198 && b === 51 && c === 100)
     || (a === 203 && b === 0 && c === 113)
     || a >= 224;
+}
+
+function ipv4FromMappedIpv6(address: string): string | null {
+  const dotted = address.match(/(?:^|:)ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
+  if (dotted) return dotted;
+
+  const hex = address.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (!hex) return null;
+  const high = Number.parseInt(hex[1]!, 16);
+  const low = Number.parseInt(hex[2]!, 16);
+  return `${high >>> 8}.${high & 0xff}.${low >>> 8}.${low & 0xff}`;
 }

@@ -1,5 +1,4 @@
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import { listForUser } from "@qr/workspace";
 import {
   accountQrCount,
@@ -24,23 +23,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Prefetch một lần cho mỗi owner khác nhau (thực tế gần như luôn là 1).
   const ownerIds = [...new Set(workspaces.map((w) => w.ownerId))];
   const period = periodOf();
-  const [ownerPlans, userRecord] = await Promise.all([
-    Promise.all(
-      ownerIds.map(async (ownerId) => {
-        const [tier, qrUsed, scansUsed] = await Promise.all([
-          accountTier(db, ownerId),
-          accountQrCount(db, ownerId),
-          accountScanCount(db, ownerId, period),
-        ]);
-        const limits = getLimits(tier);
-        return [
-          ownerId,
-          { tier, qrUsed, qrLimit: limits.qrLimit, scansUsed, scanLimit: limits.scanQuotaMonthly },
-        ] as const;
-      }),
-    ),
-    db.select({ isAdmin: schema.users.isAdmin }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1),
-  ]);
+  const ownerPlans = await Promise.all(
+    ownerIds.map(async (ownerId) => {
+      const [tier, qrUsed, scansUsed] = await Promise.all([
+        accountTier(db, ownerId),
+        accountQrCount(db, ownerId),
+        accountScanCount(db, ownerId, period),
+      ]);
+      const limits = getLimits(tier);
+      return [
+        ownerId,
+        { tier, qrUsed, qrLimit: limits.qrLimit, scansUsed, scanLimit: limits.scanQuotaMonthly },
+      ] as const;
+    }),
+  );
 
   const planByOwner = new Map(ownerPlans);
   const planByWs = Object.fromEntries(
@@ -50,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }),
   );
 
-  const isAdmin = userRecord[0]?.isAdmin ?? false;
+  const isAdmin = user.isAdmin;
 
   return (
     <div className="grid min-h-dvh grid-cols-[256px_1fr] max-md:grid-cols-1">

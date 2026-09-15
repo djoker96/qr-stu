@@ -8,6 +8,8 @@ import {
 } from "react";
 import { ChevronDown, Info, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 // ─── Color math (HSV ↔ hex) ──────────────────────────────────
 
@@ -170,6 +172,8 @@ export function ColorPicker({
   onSaveBrandColors?: (colors: string[]) => void;
   className?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const [open, setOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState(false);
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value));
@@ -219,7 +223,7 @@ export function ColorPicker({
       {/* Trigger */}
       <button
         type="button"
-        aria-label={label}
+        aria-label={label ? tx(label) : undefined}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="flex h-10 w-full items-center gap-2.5 rounded-lg border bg-background px-3 text-left text-sm shadow-sm transition-colors hover:bg-accent/40"
@@ -286,7 +290,7 @@ export function ColorPicker({
                 }}
                 className="h-8 w-full bg-transparent px-1 font-mono text-sm uppercase outline-none"
                 maxLength={6}
-                aria-label="Mã hex"
+                aria-label={tx("Mã hex")}
               />
             </div>
             <div className="flex h-8 items-center gap-1 rounded-lg border bg-background px-2 text-xs font-medium text-muted-foreground">
@@ -295,7 +299,7 @@ export function ColorPicker({
             </div>
             <button
               type="button"
-              aria-label="Đặt lại"
+              aria-label={tx("Đặt lại")}
               onClick={() => onChange(initialRef.current)}
               className="flex size-8 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors hover:bg-accent"
             >
@@ -307,11 +311,11 @@ export function ColorPicker({
           {onSaveBrandColors && (
             <div className="mt-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">Màu thương hiệu</span>
+                <span className="text-sm font-semibold">{tx("Màu thương hiệu")}</span>
                 <div className="flex items-center gap-1 text-muted-foreground">
                   <button
                     type="button"
-                    aria-label="Lưu màu hiện tại"
+                    aria-label={tx("Lưu màu hiện tại")}
                     onClick={saveBrand}
                     className="flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-primary"
                   >
@@ -320,7 +324,7 @@ export function ColorPicker({
                   {brandColors.length > 0 && (
                     <button
                       type="button"
-                      aria-label="Chỉnh sửa màu thương hiệu"
+                      aria-label={tx("Chỉnh sửa màu thương hiệu")}
                       onClick={() => setEditingBrand((e) => !e)}
                       className={cn(
                         "flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent",
@@ -346,7 +350,7 @@ export function ColorPicker({
                 <div className="mt-2 flex items-start gap-2 rounded-lg bg-secondary/60 p-3 text-xs text-muted-foreground">
                   <Info className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>
-                    Lưu màu thương hiệu để tái sử dụng trên các mẫu.
+                    {tx("Lưu màu thương hiệu để tái sử dụng trên các mẫu.")}
                   </span>
                 </div>
               )}
@@ -356,7 +360,7 @@ export function ColorPicker({
           {/* Recently used colors */}
           {recentColors.length > 0 && (
             <div className="mt-4">
-              <span className="text-sm font-semibold">Màu đã dùng gần đây</span>
+              <span className="text-sm font-semibold">{tx("Màu đã dùng gần đây")}</span>
               <div className="mt-2">
                 <SwatchRow colors={recentColors} value={value} onPick={onChange} />
               </div>

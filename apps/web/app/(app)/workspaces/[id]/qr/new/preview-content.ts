@@ -5,6 +5,7 @@ import {
   DEFAULT_PDF_BACKGROUND_COLOR,
   DEFAULT_PDF_BUTTON_COLOR,
   DEFAULT_LINKS_HEADER_COLOR,
+  DEFAULT_URL,
   type QrContentType,
   type WizardContents,
 } from "./wizard-model";
@@ -18,7 +19,7 @@ export interface PreviewContent {
 const SAMPLE_PREFIX = "preview-sample:";
 
 const SAMPLE_CONTENT = {
-  url: { url: "https://example.com/uu-dai-mua-he" },
+  url: { url: DEFAULT_URL },
   pdf: {
     fileId: `${SAMPLE_PREFIX}document`,
     thumbnailFileId: `${SAMPLE_PREFIX}pdf-thumbnail`,
@@ -34,12 +35,12 @@ const SAMPLE_CONTENT = {
     title: "Title Heading Here",
     description: "Lorem ipsum is placeholder text commonly used in the graphic",
     links: [
-      { label: "Link 01", url: "https://example.com/link-01" },
-      { label: "Link 02", url: "https://example.com/link-02" },
-      { label: "Link 03", url: "https://example.com/link-03" },
-      { label: "Link 04", url: "https://example.com/link-04" },
-      { label: "Link 05", url: "https://example.com/link-05" },
-      { label: "Link 06", url: "https://example.com/link-06" },
+      { label: "Link 01", url: `${DEFAULT_URL}/link-01` },
+      { label: "Link 02", url: `${DEFAULT_URL}/link-02` },
+      { label: "Link 03", url: `${DEFAULT_URL}/link-03` },
+      { label: "Link 04", url: `${DEFAULT_URL}/link-04` },
+      { label: "Link 05", url: `${DEFAULT_URL}/link-05` },
+      { label: "Link 06", url: `${DEFAULT_URL}/link-06` },
     ],
     socials: [],
   },
@@ -53,17 +54,17 @@ const SAMPLE_CONTENT = {
     phone: "+84 96 8888 1996",
     email: "contact@qrstudio.com",
     address: "L7-22 Đại Kim, Hoàng Mai, Hà Nội",
-    website: "https://qrstudio.com",
+    website: DEFAULT_URL,
     contactButtonColor: DEFAULT_BIO_CONTACT_BUTTON_COLOR,
     contactIconColor: DEFAULT_BIO_CONTACT_ICON_COLOR,
     contactFields: [],
     links: [
-      { label: "Link 01", url: "https://example.com/link-01" },
-      { label: "Link 02", url: "https://example.com/link-02" },
-      { label: "Link 03", url: "https://example.com/link-03" },
-      { label: "Link 04", url: "https://example.com/link-04" },
-      { label: "Link 05", url: "https://example.com/link-05" },
-      { label: "Link 06", url: "https://example.com/link-06" },
+      { label: "Link 01", url: `${DEFAULT_URL}/link-01` },
+      { label: "Link 02", url: `${DEFAULT_URL}/link-02` },
+      { label: "Link 03", url: `${DEFAULT_URL}/link-03` },
+      { label: "Link 04", url: `${DEFAULT_URL}/link-04` },
+      { label: "Link 05", url: `${DEFAULT_URL}/link-05` },
+      { label: "Link 06", url: `${DEFAULT_URL}/link-06` },
     ],
     socials: [
       { platform: "Facebook", url: "https://facebook.com/example" },
@@ -79,11 +80,11 @@ const SAMPLE_CONTENT = {
       { type: "hero", title: "Mùa hè trong từng chuyển động", subtitle: "Bộ sưu tập linen mới — nhẹ, tự nhiên và được hoàn thiện tại Việt Nam.", background: "#31584a", textColor: "#ffffff" },
       { type: "text", content: "Những phom dáng thoải mái, bảng màu nắng ấm và chất liệu được chọn để đồng hành cùng bạn suốt ngày dài.", align: "center" },
       { type: "image", fileId: `${SAMPLE_PREFIX}landing-image`, alt: "Không gian bộ sưu tập An Nhiên" },
-      { type: "button", text: "Khám phá bộ sưu tập", url: "https://example.com/collection", style: "solid", color: "#b85c38" },
+      { type: "button", text: "Khám phá bộ sưu tập", url: `${DEFAULT_URL}/collection`, style: "solid", color: "#b85c38" },
       { type: "links", title: "Khám phá thêm", links: [
-        { label: "Xem lookbook mùa hè", url: "https://example.com/lookbook" },
-        { label: "Câu chuyện chất liệu", url: "https://example.com/materials" },
-        { label: "Tìm cửa hàng gần bạn", url: "https://example.com/stores" },
+        { label: "Xem lookbook mùa hè", url: `${DEFAULT_URL}/lookbook` },
+        { label: "Câu chuyện chất liệu", url: `${DEFAULT_URL}/materials` },
+        { label: "Tìm cửa hàng gần bạn", url: `${DEFAULT_URL}/stores` },
       ] },
       { type: "gallery", title: "Cảm hứng mùa này", imageFileIds: [`${SAMPLE_PREFIX}gallery-1`, `${SAMPLE_PREFIX}gallery-2`, `${SAMPLE_PREFIX}gallery-3`] },
       { type: "text", content: "“Mặc điều khiến bạn thấy tự do.”\n— An Nhiên Studio", align: "center" },
@@ -104,7 +105,7 @@ const SAMPLE_CONTENT = {
     lastName: "Nguyễn",
     phones: [{ label: "Di động", value: "+84 901 234 567" }],
     emails: [{ label: "Công việc", value: "minh@example.com" }],
-    websites: [{ label: "Website", value: "https://example.com" }],
+    websites: [{ label: "Website", value: DEFAULT_URL }],
     address: "123 Nguyễn Huệ, Quận 1, TP.HCM",
     company: "An Nhiên Studio",
     jobTitle: "Giám đốc sáng tạo",
@@ -114,7 +115,7 @@ const SAMPLE_CONTENT = {
   gallery: {
     title: "Khoảnh khắc mới",
     description: "Một vài hình ảnh nổi bật từ bộ sưu tập mùa hè.",
-    websiteUrl: "https://example.com/bo-suu-tap",
+    websiteUrl: `${DEFAULT_URL}/bo-suu-tap`,
     imageFileIds: [
       `${SAMPLE_PREFIX}gallery-1`,
       `${SAMPLE_PREFIX}gallery-2`,
@@ -156,7 +157,7 @@ const SAMPLE_CONTENT = {
     contacts: {
       phone: "+84 901 234 567",
       email: "hello@example.com",
-      website: "https://example.com",
+      website: DEFAULT_URL,
     },
     socials: [{ platform: "Instagram", url: "https://instagram.com/example" }],
   },
@@ -165,7 +166,7 @@ const SAMPLE_CONTENT = {
     appName: "Sống Xanh",
     developer: "An Nhiên Labs",
     description: "Theo dõi thói quen tốt và cùng nhau sống bền vững hơn.",
-    websiteUrl: "https://example.com/app",
+    websiteUrl: `${DEFAULT_URL}/app`,
     stores: [
       { platform: "apple", url: "https://apps.apple.com" },
       { platform: "google", url: "https://play.google.com" },
@@ -182,7 +183,7 @@ const SAMPLE_CONTENT = {
     validUntil: "2027-12-31",
     terms: "Áp dụng cho đơn hàng từ 500.000 đ. Không cộng dồn ưu đãi khác.",
     ctaLabel: "Dùng ưu đãi ngay",
-    ctaUrl: "https://example.com/uu-dai",
+    ctaUrl: `${DEFAULT_URL}/uu-dai`,
     address: "123 Nguyễn Huệ, Quận 1, TP.HCM",
   },
   wifi: {
@@ -205,6 +206,7 @@ const SAMPLE_CONTENT = {
 } satisfies Record<QrContentType, Record<string, unknown>>;
 
 const SEEDED_LIST_VALUES = new Set([
+  DEFAULT_URL,
   "Trang chủ",
   "Instagram",
   "https://instagram.com/",

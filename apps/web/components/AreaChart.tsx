@@ -1,8 +1,9 @@
 "use client";
 
 // Area chart SVG zero-dep: trục X = ngày, trục Y = lượt quét, hover -> tooltip số quét của ngày.
-// Theme lime (var(--chart-1)).
-import { useState } from "react";
+// Theme color (var(--chart-1)).
+import { useEffect, useRef, useState } from "react";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 export interface DailyPoint {
   /** YYYY-MM-DD (UTC, khớp cách gom nhóm ở lib/dashboard.ts) */
@@ -10,10 +11,9 @@ export interface DailyPoint {
   value: number;
 }
 
-const W = 760;
+const DEFAULT_WIDTH = 760;
 const H = 260;
 const PAD = { t: 12, r: 10, b: 26, l: 40 };
-const IW = W - PAD.l - PAD.r;
 const IH = H - PAD.t - PAD.b;
 
 /** Vạch trục Y "đẹp" (bước 1/2/2.5/5/10 × 10^n) phủ [0, max]. Gồm cả 0 và vạch trên cùng ≥ max. */
@@ -30,31 +30,45 @@ export function niceTicks(max: number, count = 5): number[] {
 }
 
 /** Vị trí chuột (tỉ lệ 0..1 theo bề ngang svg) -> index điểm dữ liệu gần nhất. */
-export function indexFromRatio(ratio: number, n: number): number {
+export function indexFromRatio(ratio: number, n: number, width = DEFAULT_WIDTH): number {
   if (n <= 1) return 0;
-  const inner = (ratio * W - PAD.l) / IW;
+  const inner = (ratio * width - PAD.l) / (width - PAD.l - PAD.r);
   return Math.min(n - 1, Math.max(0, Math.round(inner * (n - 1))));
 }
 
-const DAY_FMT = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "short", timeZone: "UTC" });
-const FULL_FMT = new Intl.DateTimeFormat("vi-VN", {
-  weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
-});
-
-function fmtDay(iso: string) {
-  return DAY_FMT.format(new Date(`${iso}T00:00:00.000Z`));
+function fmtDay(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00.000Z`),
+  );
 }
-function fmtFull(iso: string) {
-  return FULL_FMT.format(new Date(`${iso}T00:00:00.000Z`));
+function fmtFull(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00.000Z`));
 }
 
-export default function AreaChart({ data }: { data: DailyPoint[] }) {
+export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint[]; locale?: string }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tx = (value: string) => dashboardText(locale, value);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const resize = () => setWidth(Math.max(PAD.l + PAD.r + 1, container.clientWidth));
+    resize();
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   if (data.length === 0) {
     return (
       <div className="flex h-[230px] items-center justify-center text-[13px] text-muted-foreground">
-        Chưa có lượt quét nào trong khoảng này
+        {tx("Chưa có lượt quét nào trong khoảng này")}
       </div>
     );
   }
@@ -62,8 +76,9 @@ export default function AreaChart({ data }: { data: DailyPoint[] }) {
   const ticks = niceTicks(Math.max(...data.map((d) => d.value)));
   const yMax = ticks[ticks.length - 1]!;
   const n = data.length;
+  const innerWidth = width - PAD.l - PAD.r;
 
-  const x = (i: number) => PAD.l + (n > 1 ? (i / (n - 1)) * IW : IW / 2);
+  const x = (i: number) => PAD.l + (n > 1 ? (i / (n - 1)) * innerWidth : innerWidth / 2);
   const y = (v: number) => PAD.t + (1 - v / yMax) * IH;
 
   const line = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(" ");
@@ -82,16 +97,16 @@ export default function AreaChart({ data }: { data: DailyPoint[] }) {
 
   function pick(clientX: number, el: SVGSVGElement) {
     const rect = el.getBoundingClientRect();
-    setHover(indexFromRatio((clientX - rect.left) / rect.width, n));
+    setHover(indexFromRatio((clientX - rect.left) / rect.width, n, width));
   }
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${width} ${H}`}
         style={{ width: "100%", height: 260, touchAction: "pan-y" }}
         role="img"
-        aria-label="Biểu đồ lượt quét theo ngày"
+        aria-label={tx("Biểu đồ lượt quét theo ngày")}
         onMouseMove={(e) => pick(e.clientX, e.currentTarget)}
         onMouseLeave={() => setHover(null)}
         onTouchStart={(e) => pick(e.touches[0]!.clientX, e.currentTarget)}
@@ -109,14 +124,14 @@ export default function AreaChart({ data }: { data: DailyPoint[] }) {
         {ticks.map((t) => (
           <g key={t}>
             <line
-              x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)}
+              x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)}
               stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke"
             />
             <text
               x={PAD.l - 8} y={y(t)} dy="0.32em" textAnchor="end"
               fontSize="11" fill="var(--muted-foreground)"
             >
-              {t.toLocaleString("vi-VN")}
+              {t.toLocaleString(locale)}
             </text>
           </g>
         ))}
@@ -160,7 +175,7 @@ export default function AreaChart({ data }: { data: DailyPoint[] }) {
             textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
             fontSize="11" fill="var(--muted-foreground)"
           >
-            {fmtDay(d.date)}
+            {fmtDay(d.date, locale)}
           </text>
         ))}
       </svg>
@@ -168,11 +183,11 @@ export default function AreaChart({ data }: { data: DailyPoint[] }) {
       {active && (
         <div
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-[var(--radius)] border border-border bg-popover px-2.5 py-1.5 text-[12px] shadow-md"
-          style={{ left: `${(x(hover!) / W) * 100}%`, top: `${(y(active.value) / H) * 100}%` }}
+          style={{ left: `${(x(hover!) / width) * 100}%`, top: `${(y(active.value) / H) * 100}%` }}
         >
-          <div className="text-muted-foreground">{fmtFull(active.date)}</div>
+          <div className="text-muted-foreground">{fmtFull(active.date, locale)}</div>
           <div className="mono font-semibold text-foreground">
-            {active.value.toLocaleString("vi-VN")} lượt quét
+            {active.value.toLocaleString(locale)} {tx("lượt quét")}
           </div>
         </div>
       )}

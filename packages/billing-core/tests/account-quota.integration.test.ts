@@ -12,7 +12,7 @@ import {
   workspaceAccountTier,
 } from "../src/quota/account.ts";
 
-const url = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
+const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
 const db = drizzle(sql, { schema });
 
@@ -67,12 +67,12 @@ d("hạn mức theo tài khoản", () => {
 
     await db.insert(schema.subscriptions).values([
       { workspaceId: wsA, planTier: "free" },
-      { workspaceId: wsB, planTier: "business" },
+      { workspaceId: wsB, planTier: "premium" },
     ]);
 
-    expect(await accountTier(db, owner)).toBe("business");
-    // workspace A tuy là free nhưng thuộc tài khoản business → hưởng business
-    expect(await workspaceAccountTier(db, wsA)).toBe("business");
+    expect(await accountTier(db, owner)).toBe("premium");
+    // workspace A tuy là free nhưng thuộc tài khoản premium → hưởng premium
+    expect(await workspaceAccountTier(db, wsA)).toBe("premium");
   });
 
   test("QR cộng dồn mọi workspace cùng chủ, loại archived, không lẫn tài khoản khác", async () => {

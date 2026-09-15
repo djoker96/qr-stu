@@ -29,6 +29,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { MemberRole } from "@qr/workspace";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 
 interface Member {
   userId: string;
@@ -95,15 +97,15 @@ function initials(email: string, name: string | null): string {
   return email.slice(0, 2).toUpperCase();
 }
 
-function fmtDate(d: Date | string | null | undefined): string {
+function fmtDate(d: Date | string | null | undefined, locale = "vi"): string {
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
-  return dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return dt.toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-function fmtDatetime(d: Date | string): string {
+function fmtDatetime(d: Date | string, locale = "vi"): string {
   const dt = typeof d === "string" ? new Date(d) : d;
-  return dt.toLocaleString("vi-VN", {
+  return dt.toLocaleString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -112,14 +114,14 @@ function fmtDatetime(d: Date | string): string {
   });
 }
 
-function timeUntil(d: Date | string): string {
+function timeUntil(d: Date | string, locale = "vi"): string {
   const dt = typeof d === "string" ? new Date(d) : d;
   const diff = dt.getTime() - Date.now();
-  if (diff <= 0) return "Hết hạn";
+  if (diff <= 0) return dashboardText(locale, "Hết hạn");
   const days = Math.floor(diff / 86_400_000);
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
-  if (days > 0) return `${days}d còn lại`;
-  return `${hours}h còn lại`;
+  if (days > 0) return `${days}d ${dashboardText(locale, "còn lại")}`;
+  return `${hours}h ${dashboardText(locale, "còn lại")}`;
 }
 
 function MemberAvatar({ email, name }: { email: string; name: string | null }) {
@@ -150,6 +152,8 @@ export default function MembersPanel({
   auditLog: AuditEntry[];
 }) {
   const router = useRouter();
+  const locale = useOptionalLocale();
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const [, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -185,15 +189,15 @@ export default function MembersPanel({
     const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     setInviting(false);
     if (res.ok) {
-      flash("Đã gửi lời mời.", true);
+      flash(tx("Đã gửi lời mời."), true);
       setInviteEmail("");
       refresh();
     } else {
       const errMap: Record<string, string> = {
-        SeatLimitError: `Đã đầy slot (${seatLimit} seats). Nâng cấp gói để mời thêm.`,
-        invalid_input: "Email hoặc vai trò không hợp lệ.",
+        SeatLimitError: `${tx("Đã đầy slot")} (${seatLimit} ${tx("seats")}). ${tx("Nâng cấp gói để mời thêm.")}`,
+        invalid_input: tx("Email hoặc vai trò không hợp lệ."),
       };
-      flash(errMap[data.error ?? ""] ?? (data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi."), false);
+      flash(errMap[data.error ?? ""] ?? (data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi.")), false);
     }
   }
 
@@ -205,20 +209,20 @@ export default function MembersPanel({
     });
     const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     if (res.ok) {
-      flash("Đã đổi vai trò.", true);
+      flash(tx("Đã đổi vai trò."), true);
       refresh();
     } else {
       flash(
         data.error === "PrivilegeError"
-          ? "Chỉ Owner mới đổi được vai trò Owner/Admin."
-          : data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.",
+          ? tx("Chỉ Owner mới đổi được vai trò Owner/Admin.")
+          : data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."),
         false,
       );
     }
   }
 
   async function doRemove(userId: string, email: string) {
-    if (!confirm(`Xóa ${email} khỏi workspace?`)) return;
+    if (!confirm(`${tx("Xóa")} ${email} ${tx("khỏi workspace?")}`)) return;
     const res = await fetch(`/api/workspaces/${workspaceId}/members`, {
       method: "DELETE",
       headers: { "content-type": "application/json" },
@@ -226,29 +230,29 @@ export default function MembersPanel({
     });
     const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     if (res.ok) {
-      flash("Đã xóa thành viên.", true);
+      flash(tx("Đã xóa thành viên."), true);
       refresh();
     } else {
       flash(
         data.error === "LastOwnerError"
-          ? "Không thể xóa Owner cuối cùng."
-          : data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.",
+          ? tx("Không thể xóa Owner cuối cùng.")
+          : data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."),
         false,
       );
     }
   }
 
   async function doRevokeInvite(inviteId: string, email: string) {
-    if (!confirm(`Thu hồi lời mời gửi ${email}?`)) return;
+    if (!confirm(`${tx("Thu hồi lời mời gửi")} ${email}?`)) return;
     const res = await fetch(`/api/workspaces/${workspaceId}/invites/${inviteId}`, {
       method: "DELETE",
     });
     if (res.ok) {
-      flash("Đã thu hồi lời mời.", true);
+      flash(tx("Đã thu hồi lời mời."), true);
       refresh();
     } else {
       const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-      flash(data.error === "not_found" ? "Lời mời không còn tồn tại." : "Không thể thu hồi.", false);
+      flash(data.error === "not_found" ? tx("Lời mời không còn tồn tại.") : tx("Không thể thu hồi."), false);
     }
   }
 
@@ -258,7 +262,7 @@ export default function MembersPanel({
     const target = members.find((m) => m.userId === transferTarget);
     if (
       !confirm(
-        `Chuyển quyền sở hữu cho ${target?.email ?? transferTarget}? Bạn sẽ trở thành Admin.`,
+        `${tx("Chuyển quyền sở hữu cho")} ${target?.email ?? transferTarget}? ${tx("Bạn sẽ trở thành Admin.")}`,
       )
     )
       return;
@@ -271,10 +275,10 @@ export default function MembersPanel({
     const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
     setTransferring(false);
     if (res.ok) {
-      flash("Đã chuyển quyền sở hữu.", true);
+      flash(tx("Đã chuyển quyền sở hữu."), true);
       refresh();
     } else {
-      flash(data.error ? `Lỗi: ${data.error}` : "Đã xảy ra lỗi.", false);
+      flash(data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."), false);
     }
   }
 
@@ -285,8 +289,8 @@ export default function MembersPanel({
       {/* Page Header */}
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">Thành viên</h1>
-          <p className="text-sm text-muted-foreground">Quản lý nhóm & phân quyền.</p>
+          <h1 className="text-[23px] font-semibold tracking-tight">{tx("Thành viên")}</h1>
+          <p className="text-sm text-muted-foreground">{tx("Quản lý nhóm & phân quyền.")}</p>
         </div>
         <div className="flex items-center gap-2">
           {seatLimit > 0 ? (
@@ -299,12 +303,12 @@ export default function MembersPanel({
               )}
             >
               <Users className="size-3.5" />
-              {seatUsed} / {seatLimit} seats
+              {seatUsed} / {seatLimit} {tx("seats")}
             </span>
           ) : (
             <span className="flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-[12.5px] font-medium text-muted-foreground">
               <Users className="size-3.5" />
-              {seatUsed} thành viên
+              {seatUsed} {tx("thành viên")}
             </span>
           )}
         </div>
@@ -328,16 +332,16 @@ export default function MembersPanel({
       {/* Active Members */}
       <Card>
         <CardHeader className="pb-0">
-          <CardTitle className="text-sm">Thành viên ({members.length})</CardTitle>
+          <CardTitle className="text-sm">{tx("Thành viên")} ({members.length})</CardTitle>
         </CardHeader>
         <CardContent className="px-0 py-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-[18px]">Thành viên</TableHead>
-                <TableHead>Vai trò</TableHead>
-                <TableHead>Tham gia</TableHead>
-                {canManage && <TableHead className="pr-[18px] text-right">Thao tác</TableHead>}
+                <TableHead className="pl-[18px]">{tx("Thành viên")}</TableHead>
+                <TableHead>{tx("Vai trò")}</TableHead>
+                <TableHead>{tx("Tham gia")}</TableHead>
+                {canManage && <TableHead className="pr-[18px] text-right">{tx("Thao tác")}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -370,7 +374,7 @@ export default function MembersPanel({
                         </div>
                         {isSelf && (
                           <span className="ml-1 rounded-[5px] bg-secondary px-1.5 py-[1px] text-[11px] font-medium text-muted-foreground">
-                            bạn
+                            {tx("bạn")}
                           </span>
                         )}
                       </div>
@@ -384,18 +388,18 @@ export default function MembersPanel({
                         >
                           {assignableRoles.map((r) => (
                             <option key={r} value={r}>
-                              {ROLE_LABEL[r]}
+                              {tx(ROLE_LABEL[r])}
                             </option>
                           ))}
                         </select>
                       ) : (
                         <Badge variant="outline" className={cn("font-medium", ROLE_BADGE[m.role])}>
-                          {ROLE_LABEL[m.role]}
+                          {tx(ROLE_LABEL[m.role])}
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-[12.5px] text-muted-foreground">
-                      {fmtDate(m.joinedAt)}
+                      {fmtDate(m.joinedAt, locale)}
                     </TableCell>
                     {canManage && (
                       <TableCell className="pr-[18px] text-right">
@@ -406,7 +410,7 @@ export default function MembersPanel({
                               size="icon-sm"
                               className={iconBtnCls}
                               onClick={() => setTransferTarget(m.userId)}
-                              title="Chuyển quyền Owner"
+                              title={tx("Chuyển quyền Owner")}
                             >
                               <ArrowLeftRight className="size-3.5 text-muted-foreground" />
                             </Button>
@@ -417,7 +421,7 @@ export default function MembersPanel({
                             className={cn(iconBtnCls, !canRemove && "opacity-30")}
                             onClick={() => canRemove && doRemove(m.userId, m.email)}
                             disabled={!canRemove}
-                            title={isSelf ? "Không thể tự xóa" : "Xóa thành viên"}
+                            title={isSelf ? tx("Không thể tự xóa") : tx("Xóa thành viên")}
                           >
                             <Trash2
                               className={cn(
@@ -444,7 +448,7 @@ export default function MembersPanel({
             <div className="flex items-center gap-2">
               <Mail className="size-4 text-muted-foreground" />
               <CardTitle className="text-sm">
-                Lời mời đang chờ ({pendingInvites.length})
+                {tx("Lời mời đang chờ")} ({pendingInvites.length})
               </CardTitle>
             </div>
           </CardHeader>
@@ -452,11 +456,11 @@ export default function MembersPanel({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-[18px]">Email</TableHead>
-                  <TableHead>Vai trò</TableHead>
-                  <TableHead>Hết hạn</TableHead>
+                  <TableHead className="pl-[18px]">{tx("Email")}</TableHead>
+                  <TableHead>{tx("Vai trò")}</TableHead>
+                  <TableHead>{tx("Hết hạn")}</TableHead>
                   {canManage && (
-                    <TableHead className="pr-[18px] text-right">Thao tác</TableHead>
+                    <TableHead className="pr-[18px] text-right">{tx("Thao tác")}</TableHead>
                   )}
                 </TableRow>
               </TableHeader>
@@ -469,11 +473,11 @@ export default function MembersPanel({
                         variant="outline"
                         className={cn("font-medium", ROLE_BADGE[inv.role])}
                       >
-                        {ROLE_LABEL[inv.role]}
+                        {tx(ROLE_LABEL[inv.role])}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-[12.5px] text-muted-foreground">
-                      {timeUntil(inv.expiresAt)}
+                      {timeUntil(inv.expiresAt, locale)}
                     </TableCell>
                     {canManage && (
                       <TableCell className="pr-[18px] text-right">
@@ -482,7 +486,7 @@ export default function MembersPanel({
                           size="icon-sm"
                           className={iconBtnCls}
                           onClick={() => doRevokeInvite(inv.id, inv.email)}
-                          title="Thu hồi lời mời"
+                          title={tx("Thu hồi lời mời")}
                         >
                           <Trash2 className="size-3.5 text-destructive" />
                         </Button>
@@ -502,11 +506,11 @@ export default function MembersPanel({
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Plus className="size-4 text-muted-foreground" />
-              <CardTitle className="text-sm">Mời thành viên mới</CardTitle>
+              <CardTitle className="text-sm">{tx("Mời thành viên mới")}</CardTitle>
             </div>
             {seatNearLimit && (
               <p className="text-[12px] text-orange-600">
-                Đã dùng {seatPct}% slot ({seatUsed}/{seatLimit}). Nâng cấp gói để mời thêm.
+                {tx("Đã dùng {percent}% slot ({used}/{limit}). Nâng cấp gói để mời thêm.", { percent: seatPct, used: seatUsed, limit: seatLimit })}
               </p>
             )}
           </CardHeader>
@@ -529,7 +533,7 @@ export default function MembersPanel({
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
+                {tx(ROLE_LABEL[r])}
                   </option>
                 ))}
               </select>
@@ -539,12 +543,12 @@ export default function MembersPanel({
                 ) : (
                   <Mail className="size-3.5" />
                 )}
-                Mời
+                {tx("Mời")}
               </Button>
             </form>
             {seatFull && (
               <p className="mt-2 text-[12px] text-destructive">
-                Đã đầy slot. Nâng cấp gói để mời thêm thành viên.
+                {tx("Đã đầy slot. Nâng cấp gói để mời thêm thành viên.")}
               </p>
             )}
           </CardContent>
@@ -558,7 +562,7 @@ export default function MembersPanel({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Shield className="size-4 text-orange-500" />
-                <CardTitle className="text-sm text-orange-600">Chuyển quyền sở hữu</CardTitle>
+                <CardTitle className="text-sm text-orange-600">{tx("Chuyển quyền sở hữu")}</CardTitle>
               </div>
               <Button
                 variant="ghost"
@@ -572,7 +576,7 @@ export default function MembersPanel({
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-[12.5px] text-muted-foreground">
-              Sau khi chuyển, bạn trở thành Admin. Hành động không thể hoàn tác.
+              {tx("Sau khi chuyển, bạn trở thành Admin. Hành động không thể hoàn tác.")}
             </p>
             <form onSubmit={doTransfer} className="flex items-center gap-2">
               <select
@@ -581,12 +585,12 @@ export default function MembersPanel({
                 className={cn(selectCls, "flex-1")}
                 disabled={transferring}
               >
-                <option value="">-- Chọn thành viên --</option>
+                <option value="">{tx("-- Chọn thành viên --")}</option>
                 {members
                   .filter((m) => m.userId !== myUserId)
                   .map((m) => (
                     <option key={m.userId} value={m.userId}>
-                      {m.name ?? m.email} ({ROLE_LABEL[m.role]})
+                      {m.name ?? m.email} ({tx(ROLE_LABEL[m.role])})
                     </option>
                   ))}
               </select>
@@ -601,7 +605,7 @@ export default function MembersPanel({
                 ) : (
                   <ArrowLeftRight className="size-3.5" />
                 )}
-                Chuyển quyền
+                {tx("Chuyển quyền")}
               </Button>
             </form>
           </CardContent>
@@ -617,7 +621,7 @@ export default function MembersPanel({
             className="flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <Clock className="size-3.5" />
-            Lịch sử hoạt động ({auditLog.length})
+            {tx("Lịch sử hoạt động")} ({auditLog.length})
             <ChevronDown
               className={cn("size-3.5 transition-transform", showAudit && "rotate-180")}
             />
@@ -628,22 +632,22 @@ export default function MembersPanel({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="pl-[18px]">Thời gian</TableHead>
-                      <TableHead>Người thực hiện</TableHead>
-                      <TableHead>Hành động</TableHead>
-                      <TableHead className="pr-[18px]">Chi tiết</TableHead>
+                      <TableHead className="pl-[18px]">{tx("Thời gian")}</TableHead>
+                      <TableHead>{tx("Người thực hiện")}</TableHead>
+                      <TableHead>{tx("Hành động")}</TableHead>
+                      <TableHead className="pr-[18px]">{tx("Chi tiết")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {auditLog.map((entry) => (
                       <TableRow key={entry.id}>
                         <TableCell className="whitespace-nowrap pl-[18px] font-mono text-[11.5px] text-muted-foreground">
-                          {fmtDatetime(entry.createdAt)}
+                          {fmtDatetime(entry.createdAt, locale)}
                         </TableCell>
                         <TableCell className="text-[12.5px]">{entry.actorEmail}</TableCell>
                         <TableCell>
                           <span className="text-[12.5px] text-muted-foreground">
-                            {ACTION_LABEL[entry.action] ?? entry.action}
+                            {tx(ACTION_LABEL[entry.action] ?? entry.action)}
                           </span>
                         </TableCell>
                         <TableCell className="pr-[18px] text-[12px] text-muted-foreground">

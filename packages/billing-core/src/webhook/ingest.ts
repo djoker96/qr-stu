@@ -2,108 +2,310 @@ import { eq, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { WebhookEvent } from "../payment/gateway.ts";
+import { priceForCurrency, type Currency } from "../payment/currency.ts";
 import { nextPeriodEnd, type BillingCycle } from "../plans.ts";
 import { createInvoice } from "../invoice/generate.ts";
 
 export type IngestResult =
-  | { status: "processed"; paymentId: string } // thành công, sub kích hoạt
-  | { status: "duplicate" } // idempotent: đã xử lý trước đó
-  | { status: "ignored_failed" } // gateway báo fail
-  | { status: "refund_required"; reason: string }; // Q4: tiền về nhưng không khớp
+  | { status: "processed"; paymentId: string }
+  | { status: "duplicate" }
+  | { status: "ignored_failed" }
+  | { status: "ignored_stale" }
+  | { status: "subscription_updated" }
+  | { status: "refund_required"; reason: string };
 
-// Ingest IPN/webhook: idempotent theo (gateway, eventId). Caller phải verify chữ ký TRƯỚC.
-// orderId của event = id của payment_sessions.
+function eventCurrency(event: WebhookEvent): Currency | undefined {
+  if (event.currency) return event.currency;
+  // Legacy gateways predate the currency field and are VND-only.
+  return ["vnpay", "momo", "zalopay"].includes(event.gateway) ? "VND" : undefined;
+}
+
+function asCycle(value: string): BillingCycle {
+  return value === "yearly" ? "yearly" : "monthly";
+}
+
+function providerStatus(
+  value: string | undefined,
+  eventType?: string,
+): "trialing" | "active" | "past_due" | "cancelled" | undefined {
+  switch (value?.toLowerCase()) {
+    case "trialing": return "trialing";
+    case "active": return "active";
+    case "past_due":
+    case "paused": return "past_due";
+    case "canceled":
+    case "cancelled": return "cancelled";
+    default:
+      if (eventType === "subscription.canceled" || eventType === "subscription.cancelled") return "cancelled";
+      if (eventType === "subscription.paused") return "past_due";
+      return undefined;
+  }
+}
+
+function validDate(value: Date | undefined): Date | undefined {
+  return value && Number.isFinite(value.getTime()) ? value : undefined;
+}
+
+function configuredPaddlePrice(tier: string, cycle: BillingCycle): string | undefined {
+  if (tier === "free" || tier === "enterprise") return undefined;
+  return process.env[`PADDLE_PRICE_${tier.toUpperCase()}_${cycle === "yearly" ? "YEARLY" : "MONTHLY"}`];
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+const SENSITIVE_WEBHOOK_KEYS = new Set([
+  "card",
+  "card_number",
+  "card_holder_name",
+  "card_expiry",
+  "cvv",
+  "cvc",
+  "security_code",
+  "payment_method_details",
+]);
+
+function redactWebhookPayload(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactWebhookPayload);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
+    key,
+    SENSITIVE_WEBHOOK_KEYS.has(key.toLowerCase()) ? "[redacted]" : redactWebhookPayload(nested),
+  ]));
+}
+
+// Caller passes an already signature-verified event. All durable side effects
+// share one DB transaction so a retry can never observe a half-applied payment.
 export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<IngestResult> {
-  // 1) Idempotency insert-first. Trùng -> no-op (duplicate).
-  const logged = await db
-    .insert(schema.webhookLogs)
-    .values({ gateway: event.gateway, eventId: event.eventId, payload: event.raw })
-    .onConflictDoNothing()
-    .returning({ id: schema.webhookLogs.id });
-  if (logged.length === 0) return { status: "duplicate" };
+  if (!event.eventId) return { status: "refund_required", reason: "event_id_missing" };
 
-  if (!event.success) return { status: "ignored_failed" };
+  return db.transaction(async (tx) => {
+    const [logged] = await tx
+      .insert(schema.webhookLogs)
+      .values({
+        gateway: event.gateway,
+        eventId: event.eventId,
+        payload: redactWebhookPayload(event.raw) as Record<string, unknown>,
+        eventType: event.eventType ?? null,
+        occurredAt: validDate(event.occurredAt) ?? null,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.webhookLogs.id });
+    if (!logged) return { status: "duplicate" };
 
-  // 2) Tìm session theo orderId.
-  const session = await db.query.paymentSessions.findFirst({
-    where: eq(schema.paymentSessions.id, event.orderId),
-  });
+    const providerId = event.subscription?.providerSubscriptionId;
+    const occurredAt = validDate(event.occurredAt) ?? new Date();
 
-  // Tiền về nhưng không tìm thấy session -> reconciliation (Q4): refund + alert.
-  if (!session) {
-    return { status: "refund_required", reason: "session_not_found" };
-  }
-  // Số tiền không khớp -> refund (Q4).
-  if (session.amount !== event.amount) {
-    return { status: "refund_required", reason: "amount_mismatch" };
-  }
+    // Subscription lifecycle events carry no payment amount. They only update
+    // provider linkage/status after ordering protection.
+    if (event.eventType?.startsWith("subscription.")) {
+      if (!providerId) return { status: "refund_required", reason: "provider_subscription_missing" };
+      const subscription = await tx.query.subscriptions.findFirst({
+        where: eq(schema.subscriptions.providerSubscriptionId, providerId),
+      });
+      if (!subscription) return { status: "refund_required", reason: "subscription_not_found" };
+      if (subscription.providerUpdatedAt && subscription.providerUpdatedAt > occurredAt) {
+        return { status: "subscription_updated" };
+      }
+      await tx
+        .update(schema.subscriptions)
+        .set({
+          paymentProvider: event.gateway,
+          providerCustomerId: event.subscription?.providerCustomerId ?? subscription.providerCustomerId,
+          providerSubscriptionId: providerId,
+          providerPriceId: event.subscription?.providerPriceId ?? subscription.providerPriceId,
+          providerUpdatedAt: occurredAt,
+          status: providerStatus(event.subscription?.status, event.eventType) ?? subscription.status,
+          currentPeriodEnd: validDate(event.subscription?.currentPeriodEnd) ?? subscription.currentPeriodEnd,
+          cancelAtPeriodEnd: event.subscription?.cancelAtPeriodEnd ?? subscription.cancelAtPeriodEnd,
+          updatedAt: occurredAt,
+        })
+        .where(eq(schema.subscriptions.id, subscription.id));
+      return { status: "subscription_updated" };
+    }
 
-  // 3) Ghi payment + kích hoạt subscription (kể cả khi session đã expired: tiền khớp -> activate, Q4).
-  const [payment] = await db
-    .insert(schema.payments)
-    .values({
-      sessionId: session.id,
-      workspaceId: session.workspaceId,
-      gateway: event.gateway,
-      amount: event.amount,
-      status: "success",
-      gatewayTxnId: event.eventId,
-    })
-    .returning({ id: schema.payments.id });
+    if (!event.success) return { status: "ignored_failed" };
 
-  await db
-    .update(schema.paymentSessions)
-    .set({ status: "paid" })
-    .where(eq(schema.paymentSessions.id, session.id));
+    if (!Number.isSafeInteger(event.amount) || event.amount < 0) {
+      return { status: "refund_required", reason: "invalid_amount" };
+    }
+    const currency = eventCurrency(event);
+    if (!currency) return { status: "refund_required", reason: "currency_missing" };
+    if (event.orderId && !isUuid(event.orderId)) {
+      return { status: "refund_required", reason: "invalid_order_id" };
+    }
+    let session = event.orderId
+      ? await tx.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, event.orderId) })
+      : undefined;
 
-  // upsert subscription -> active cho workspace
-  const now = new Date();
-  const periodEnd = nextPeriodEnd(session.billingCycle as BillingCycle, now);
-  const existing = await db.query.subscriptions.findFirst({
-    where: eq(schema.subscriptions.workspaceId, session.workspaceId),
-  });
-  if (existing) {
-    await db
-      .update(schema.subscriptions)
-      .set({ planTier: session.planTier, billingCycle: session.billingCycle, status: "active", currentPeriodEnd: periodEnd })
-      .where(eq(schema.subscriptions.id, existing.id));
-  } else {
-    await db.insert(schema.subscriptions).values({
-      workspaceId: session.workspaceId,
-      planTier: session.planTier,
-      billingCycle: session.billingCycle,
-      status: "active",
+    if (session && session.gateway !== event.gateway) {
+      return { status: "refund_required", reason: "gateway_mismatch" };
+    }
+
+    // Paddle copies transaction custom_data to recurring renewal transactions,
+    // so a renewal can carry the original payment-session ID while having a
+    // new provider transaction ID. Match those events by the provider
+    // subscription instead of treating them as a second payment attempt.
+    if (session?.gateway === "paddle") {
+      if (!event.providerTransactionId) {
+        return { status: "refund_required", reason: "provider_transaction_missing" };
+      }
+      if (event.providerTransactionId !== session.gatewayOrderId) {
+        const linked = providerId
+          ? await tx.query.subscriptions.findFirst({
+              where: eq(schema.subscriptions.providerSubscriptionId, providerId),
+            })
+          : undefined;
+        if (!linked || session.status !== "paid") {
+          return { status: "refund_required", reason: "provider_transaction_mismatch" };
+        }
+        session = undefined;
+      }
+    }
+
+    let planTier: "free" | "pro" | "premium" | "enterprise";
+    let billingCycle: BillingCycle;
+    let workspaceId: string;
+    let subscriptionId: string | undefined;
+
+    if (session) {
+      if (session.currency !== currency) return { status: "refund_required", reason: "currency_mismatch" };
+      if (session.amount !== event.amount) return { status: "refund_required", reason: "amount_mismatch" };
+      if (session.gateway === "sepay" && !event.providerTransactionId) {
+        return { status: "refund_required", reason: "provider_transaction_missing" };
+      }
+      if (session.gateway === "paddle" && event.subscription?.providerPriceId) {
+        const configured = configuredPaddlePrice(session.planTier, asCycle(session.billingCycle));
+        if (configured && configured !== event.subscription.providerPriceId) {
+          return { status: "refund_required", reason: "provider_price_mismatch" };
+        }
+      }
+      planTier = session.planTier;
+      billingCycle = asCycle(session.billingCycle);
+      workspaceId = session.workspaceId;
+      subscriptionId = session.subscriptionId ?? undefined;
+    } else {
+      // Paddle renewals do not have a local payment session. Match them to the
+      // provider subscription and current catalog price.
+      if (!providerId) return { status: "refund_required", reason: "session_not_found" };
+      const subscription = await tx.query.subscriptions.findFirst({
+        where: eq(schema.subscriptions.providerSubscriptionId, providerId),
+      });
+      if (!subscription) return { status: "refund_required", reason: "subscription_not_found" };
+      planTier = subscription.planTier;
+      billingCycle = asCycle(subscription.billingCycle);
+      workspaceId = subscription.workspaceId;
+      subscriptionId = subscription.id;
+      if (subscription.currency !== currency) {
+        return { status: "refund_required", reason: "currency_mismatch" };
+      }
+      if (event.subscription?.providerPriceId) {
+        const configured = configuredPaddlePrice(subscription.planTier, asCycle(subscription.billingCycle));
+        if (configured && configured !== event.subscription.providerPriceId) {
+          return { status: "refund_required", reason: "provider_price_mismatch" };
+        }
+      }
+      const expected = priceForCurrency(planTier, billingCycle, currency);
+      if (expected <= 0 || expected !== event.amount) {
+        return { status: "refund_required", reason: "amount_mismatch" };
+      }
+    }
+
+    const current = subscriptionId
+      ? await tx.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, subscriptionId) })
+      : await tx.query.subscriptions.findFirst({ where: eq(schema.subscriptions.workspaceId, workspaceId) });
+    // Paddle may deliver an older transaction after a newer subscription
+    // update. Ignore it before creating a payment or invoice.
+    if (event.gateway === "paddle" && current?.providerUpdatedAt && current.providerUpdatedAt > occurredAt) {
+      return { status: "ignored_stale" };
+    }
+
+    const gatewayTxnId = event.providerTransactionId ?? event.eventId;
+    const [payment] = await tx
+      .insert(schema.payments)
+      .values({
+        sessionId: session?.id ?? null,
+        workspaceId,
+        gateway: event.gateway,
+        currency,
+        amount: event.amount,
+        status: "success",
+        gatewayTxnId,
+        planTier,
+        billingCycle,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.payments.id });
+    if (!payment) return { status: "duplicate" };
+    const paymentId = payment.id;
+
+    if (session) {
+      await tx
+        .update(schema.paymentSessions)
+        .set({ status: "paid", gatewayOrderId: session.gatewayOrderId ?? event.providerTransactionId ?? event.eventId })
+        .where(eq(schema.paymentSessions.id, session.id));
+    }
+
+    const providerPeriodEnd = validDate(event.subscription?.currentPeriodEnd);
+    const existingPeriodEnd = current?.currentPeriodEnd;
+    const renewalBase = existingPeriodEnd && existingPeriodEnd > occurredAt
+      ? existingPeriodEnd
+      : occurredAt;
+    const periodEnd = providerPeriodEnd ?? nextPeriodEnd(billingCycle, renewalBase);
+    const providerChanged = Boolean(current && current.paymentProvider && current.paymentProvider !== event.gateway);
+    const changesPlan = Boolean(
+      session && current &&
+      (current.planTier !== planTier || asCycle(current.billingCycle) !== billingCycle),
+    );
+    const values = {
+      planTier,
+      billingCycle,
+      currency,
+      paymentProvider: event.gateway,
+      providerCustomerId: providerChanged
+        ? event.subscription?.providerCustomerId ?? null
+        : event.subscription?.providerCustomerId ?? current?.providerCustomerId ?? null,
+      providerSubscriptionId: providerChanged
+        ? providerId ?? null
+        : providerId ?? current?.providerSubscriptionId ?? null,
+      providerPriceId: providerChanged
+        ? event.subscription?.providerPriceId ?? null
+        : event.subscription?.providerPriceId ?? current?.providerPriceId ?? null,
+      providerUpdatedAt: occurredAt,
+      status: providerStatus(event.subscription?.status, event.eventType) ?? ("active" as const),
       currentPeriodEnd: periodEnd,
-    });
-  }
+      graceEndsAt: null,
+      cancelAtPeriodEnd: event.subscription?.cancelAtPeriodEnd ?? false,
+      pendingTier: changesPlan ? null : current?.pendingTier ?? null,
+      pendingCycle: changesPlan ? null : current?.pendingCycle ?? null,
+      updatedAt: occurredAt,
+    };
+    if (current) {
+      if (!current.providerUpdatedAt || current.providerUpdatedAt <= occurredAt) {
+        await tx.update(schema.subscriptions).set(values).where(eq(schema.subscriptions.id, current.id));
+      }
+    } else {
+      await tx.insert(schema.subscriptions).values({ workspaceId, ...values });
+    }
 
-  // 4) Plan change: apply tier/cycle/credit when session linked to a subscription.
-  if (session.subscriptionId) {
-    const { applyTierChange } = await import("../subscription/lifecycle.ts");
-    const cycle = session.billingCycle === "yearly" ? "yearly" : "monthly";
-    await applyTierChange(db, session.subscriptionId, session.planTier, cycle, 0, payment!.id, now);
-  }
+    // Keep invoice creation in the same transaction. If it fails, the payment
+    // and webhook log roll back so the provider can safely retry the event.
+    await createInvoice(tx, paymentId, {}, occurredAt);
 
-  // 5) Generate invoice for this payment.
-  try {
-    await createInvoice(db, payment!.id, {}, now);
-  } catch {
-    // Non-critical: invoice generation failure shouldn't block payment processing
-  }
+    if (session?.couponId && session.discountAmount > 0) {
+      await tx.insert(schema.couponUses).values({
+        couponId: session.couponId,
+        workspaceId,
+        paymentId,
+        discountAmount: session.discountAmount,
+      });
+      await tx
+        .update(schema.coupons)
+        .set({ usedCount: sql`${schema.coupons.usedCount} + 1` })
+        .where(eq(schema.coupons.id, session.couponId));
+    }
 
-  // 6) Record coupon use if session had one.
-  if (session.couponId && session.discountAmount > 0) {
-    await db.insert(schema.couponUses).values({
-      couponId: session.couponId,
-      workspaceId: session.workspaceId,
-      paymentId: payment!.id,
-      discountAmount: session.discountAmount,
-    });
-    await db
-      .update(schema.coupons)
-      .set({ usedCount: sql`${schema.coupons.usedCount} + 1` })
-      .where(eq(schema.coupons.id, session.couponId));
-  }
-
-  return { status: "processed", paymentId: payment!.id };
+    return { status: "processed", paymentId };
+  });
 }

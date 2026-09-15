@@ -1,5 +1,8 @@
 "use client";
 
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -9,13 +12,17 @@ interface SwitchProps {
 }
 
 export function Switch({ checked, onChange, label, description, id }: SwitchProps) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const translatedLabel = label ? tx(label) : undefined;
+  const translatedDescription = description ? tx(description) : undefined;
   return (
     <div className="flex items-start gap-3">
       <button
         type="button"
         role="switch"
         aria-checked={checked}
-        aria-label={label}
+        aria-label={translatedLabel}
         id={id}
         onClick={() => onChange(!checked)}
         className={[
@@ -30,15 +37,15 @@ export function Switch({ checked, onChange, label, description, id }: SwitchProp
           ].join(" ")}
         />
       </button>
-      {(label || description) && (
+      {(translatedLabel || translatedDescription) && (
         <div className="flex flex-col gap-0.5">
-          {label && (
+          {translatedLabel && (
             <label htmlFor={id} className="text-sm font-medium cursor-pointer">
-              {label}
+              {translatedLabel}
             </label>
           )}
-          {description && (
-            <span className="text-xs text-muted-foreground">{description}</span>
+          {translatedDescription && (
+            <span className="text-xs text-muted-foreground">{translatedDescription}</span>
           )}
         </div>
       )}

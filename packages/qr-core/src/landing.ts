@@ -132,7 +132,47 @@ export interface LandingPage {
 export interface LandingRenderOptions {
   qrId?: string;
   previewMode?: boolean;
+  locale?: string;
   resolveAssetUrl?: (fileId: string) => string;
+}
+
+type LandingLabels = {
+  lang: string;
+  social: string;
+  gallery: string;
+  video: string;
+  form: string;
+  map: string;
+  embedInvalid: string;
+  embedPreview: string;
+  embedLive: string;
+};
+
+const LANDING_LABELS: LandingLabels = {
+  lang: "vi",
+  social: "Mạng xã hội",
+  gallery: "Bộ sưu tập ảnh",
+  video: "Video",
+  form: "Biểu mẫu",
+  map: "Bản đồ",
+  embedInvalid: "Liên kết nhúng chưa hợp lệ.",
+  embedPreview: "Xem trước",
+  embedLive: "Embed sẽ hoạt động trên trang công khai",
+};
+
+const LANDING_LOCALE_OVERRIDES: Record<string, Partial<LandingLabels>> = {
+  en: { lang: "en", social: "Social media", gallery: "Image gallery", video: "Video", form: "Form", map: "Map", embedInvalid: "The embed link is invalid.", embedPreview: "Preview", embedLive: "The embed will work on the public page" },
+  fr: { lang: "fr", social: "Réseaux sociaux", gallery: "Galerie d’images", form: "Formulaire", map: "Carte", embedInvalid: "Le lien intégré est invalide.", embedPreview: "Aperçu", embedLive: "L’intégration fonctionnera sur la page publique" },
+  es: { lang: "es", social: "Redes sociales", gallery: "Galería de imágenes", form: "Formulario", map: "Mapa", embedInvalid: "El enlace incrustado no es válido.", embedPreview: "Vista previa", embedLive: "La inserción funcionará en la página pública" },
+  de: { lang: "de", social: "Social Media", gallery: "Bildergalerie", form: "Formular", map: "Karte", embedInvalid: "Der eingebettete Link ist ungültig.", embedPreview: "Vorschau", embedLive: "Das Embed funktioniert auf der öffentlichen Seite" },
+  ja: { lang: "ja", social: "ソーシャルメディア", gallery: "画像ギャラリー", form: "フォーム", map: "地図", embedInvalid: "埋め込みリンクが無効です。", embedPreview: "プレビュー", embedLive: "公開ページで埋め込みが動作します" },
+  ko: { lang: "ko", social: "소셜 미디어", gallery: "이미지 갤러리", form: "양식", map: "지도", embedInvalid: "삽입 링크가 올바르지 않습니다.", embedPreview: "미리보기", embedLive: "공개 페이지에서 삽입이 작동합니다" },
+  ru: { lang: "ru", social: "Социальные сети", gallery: "Галерея изображений", form: "Форма", map: "Карта", embedInvalid: "Ссылка для встраивания недействительна.", embedPreview: "Предпросмотр", embedLive: "Встраивание будет работать на публичной странице" },
+};
+
+function landingLabels(locale?: string): LandingLabels {
+  const key = String(locale ?? "vi").toLowerCase().split("-")[0] ?? "vi";
+  return { ...LANDING_LABELS, ...(LANDING_LOCALE_OVERRIDES[key] ?? {}) };
 }
 
 function escapeHtml(value: unknown): string {
@@ -256,16 +296,17 @@ function renderEmbed(
   title: string,
   provider: string,
   options: LandingRenderOptions,
+  labels: LandingLabels,
 ): string {
-  if (!src) return `<p class="embed-fallback">Liên kết nhúng chưa hợp lệ.</p>`;
+  if (!src) return `<p class="embed-fallback">${labels.embedInvalid}</p>`;
   if (options.previewMode) {
-    return `<div class="embed-preview" role="img" aria-label="Xem trước ${escapeHtml(title || provider)}"><span>${escapeHtml(provider)}</span><strong>${escapeHtml(title || "Nội dung nhúng")}</strong><small>Embed sẽ hoạt động trên trang công khai</small></div>`;
+    return `<div class="embed-preview" role="img" aria-label="${labels.embedPreview} ${escapeHtml(title || provider)}"><span>${escapeHtml(provider)}</span><strong>${escapeHtml(title || "Nội dung nhúng")}</strong><small>${labels.embedLive}</small></div>`;
   }
   return `<iframe class="embed-frame" src="${escapeHtml(src)}" title="${escapeHtml(title || provider)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin"></iframe>`;
 }
 
-function renderLinks(block: LinkListBlock): string {
-  return `<section class="landing-links" aria-label="Danh sách liên kết">
+function renderLinks(block: LinkListBlock, labels: LandingLabels): string {
+  return `<section class="landing-links" aria-label="${labels.gallery}">
     ${block.title ? `<h2>${escapeHtml(block.title)}</h2>` : ""}
     ${block.links.map((link) => `<a href="${escapeHtml(safeExternalUrl(link.url) ?? "#")}" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`).join("")}
   </section>`;
@@ -275,6 +316,7 @@ function renderBlock(
   block: LandingBlock,
   theme: LandingPage["theme"],
   options: LandingRenderOptions,
+  labels: LandingLabels,
 ): string {
   switch (block.type) {
     case "hero":
@@ -297,26 +339,26 @@ function renderBlock(
       return `<div class="landing-button"><a href="${escapeHtml(safeExternalUrl(block.url) ?? "#")}" class="button-${block.style === "outline" || block.style === "ghost" ? block.style : "solid"}" style="--button-color:${buttonColor};${buttonStyle}">${escapeHtml(block.text)}</a></div>`;
     }
     case "links":
-      return renderLinks(block);
+      return renderLinks(block, labels);
     case "social":
-      return `<nav class="landing-social" aria-label="Mạng xã hội">${block.links.map((link) => `<a href="${escapeHtml(safeExternalUrl(link.url) ?? "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.platform)}</a>`).join("")}</nav>`;
+      return `<nav class="landing-social" aria-label="${labels.social}">${block.links.map((link) => `<a href="${escapeHtml(safeExternalUrl(link.url) ?? "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.platform)}</a>`).join("")}</nav>`;
     case "gallery": {
       const sources = [
         ...(block.imageFileIds ?? []).map((id) => assetUrl(id, options)),
         ...(block.images ?? []).map((src) => safeExternalUrl(src)),
       ].filter((src): src is string => Boolean(src));
-      return `<section class="landing-gallery" aria-label="Bộ sưu tập ảnh">${block.title ? `<h2>${escapeHtml(block.title)}</h2>` : ""}${sources.map((src, index) => `<img src="${escapeHtml(src)}" alt="Ảnh ${index + 1}" loading="lazy">`).join("")}</section>`;
+      return `<section class="landing-gallery" aria-label="${labels.gallery}">${block.title ? `<h2>${escapeHtml(block.title)}</h2>` : ""}${sources.map((src, index) => `<img src="${escapeHtml(src)}" alt="${labels.embedPreview} ${index + 1}" loading="lazy">`).join("")}</section>`;
     }
     case "video":
-      return `<section class="landing-embed"><h2>${escapeHtml(block.title || "Video")}</h2>${renderEmbed(block.provider === "youtube" ? youtubeEmbed(block.url) : vimeoEmbed(block.url), block.title, block.provider, options)}</section>`;
+      return `<section class="landing-embed"><h2>${escapeHtml(block.title || labels.video)}</h2>${renderEmbed(block.provider === "youtube" ? youtubeEmbed(block.url) : vimeoEmbed(block.url), block.title, block.provider, options, labels)}</section>`;
     case "divider":
       return `<div class="landing-divider"><hr style="border-top-style:${["solid", "dashed", "dotted"].includes(block.style) ? block.style : "solid"}"></div>`;
     case "spacer":
       return `<div class="landing-spacer landing-spacer-${["small", "medium", "large"].includes(block.size) ? block.size : "medium"}" aria-hidden="true"></div>`;
     case "form":
-      return `<section class="landing-embed"><h2>${escapeHtml(block.title || "Biểu mẫu")}</h2>${renderEmbed(formEmbed(block), block.title, block.provider, options)}</section>`;
+      return `<section class="landing-embed"><h2>${escapeHtml(block.title || labels.form)}</h2>${renderEmbed(formEmbed(block), block.title, block.provider, options, labels)}</section>`;
     case "map":
-      return `<section class="landing-embed"><h2>${escapeHtml(block.title || "Bản đồ")}</h2>${renderEmbed(mapEmbed(block), block.title, "Google Maps", options)}</section>`;
+      return `<section class="landing-embed"><h2>${escapeHtml(block.title || labels.map)}</h2>${renderEmbed(mapEmbed(block), block.title, "Google Maps", options, labels)}</section>`;
     case "html":
       return `<div class="landing-text"><p>${escapeHtml(block.html)}</p></div>`;
     default:
@@ -328,9 +370,10 @@ export function renderLandingPage(
   page: LandingPage,
   options: LandingRenderOptions = {},
 ): string {
+  const labels = landingLabels(options.locale);
   const theme = page.theme ?? { fontFamily: "Inter", bgColor: "#ffffff", textColor: "#111111" };
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${labels.lang}">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(page.title || "Landing page")}</title>
@@ -341,6 +384,6 @@ export function renderLandingPage(
     ${options.previewMode ? "a{pointer-events:none}body{font-size:15px}.embed-frame{display:none}" : ""}
   </style>
 </head>
-<body${options.previewMode ? ' data-preview="true"' : ""}><main>${(page.blocks ?? []).map((block) => renderBlock(block, theme, options)).join("\n")}</main></body>
+<body${options.previewMode ? ' data-preview="true"' : ""}><main>${(page.blocks ?? []).map((block) => renderBlock(block, theme, options, labels)).join("\n")}</main></body>
 </html>`;
 }

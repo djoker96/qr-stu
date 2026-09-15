@@ -1,25 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { INTL_LOCALES, OG_LOCALES, type Locale } from "@/i18n/config.ts";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
-const title = "QRStudio — QR Code SaaS";
-const description =
-  "Tạo QR động, đổi đích đến bất kỳ lúc nào và theo dõi từng lượt quét theo thời gian, thiết bị và vị trí.";
+const title = "QR Studio - Create. Manage. Track.";
+const description = "Tạo, quản lý và theo dõi mã QR động.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: title, template: "%s · QRStudio" },
+  title: { default: title, template: "%s · QR-Stu" },
   description,
-  applicationName: "QRStudio",
+  applicationName: "QR-Stu",
+  icons: { icon: "/QR-STU-FAVICON.svg" },
   openGraph: {
     type: "website",
-    locale: "vi_VN",
+    locale: OG_LOCALES.vi,
     url: siteUrl,
-    siteName: "QRStudio",
+    siteName: "QR-Stu",
     title,
     description,
   },
@@ -34,21 +37,23 @@ export const viewport: Viewport = {
   ],
 };
 
-// No-flash theme: đọc localStorage trước khi paint, set class 'dark' lên <html>.
-// 'system' (hoặc chưa chọn) thì bám theo prefers-color-scheme.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`;
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = (await getLocale()) as Locale;
+  const messages = await getMessages();
+  const t = await getTranslations("Common");
   return (
-    <html lang="vi" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang={INTL_LOCALES[locale].split("-")[0]} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/theme-init.js" />
       </head>
       <body suppressHydrationWarning>
         <a href="#content" className="skip-link">
-          Bỏ qua, tới nội dung chính
+          {t("skipToContent")}
         </a>
-        {children}
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

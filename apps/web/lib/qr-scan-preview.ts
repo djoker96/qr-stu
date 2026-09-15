@@ -21,6 +21,7 @@ interface ScanPreviewOptions {
   content: Record<string, unknown>;
   assetUrls: Record<string, string>;
   design?: QrDesign | Record<string, unknown>;
+  locale?: string;
 }
 
 const HOSTED_TYPES = new Set<ScanPreviewType>([
@@ -35,6 +36,39 @@ const HOSTED_TYPES = new Set<ScanPreviewType>([
   "coupon",
   "social",
 ]);
+
+const PREVIEW_LABELS: Record<string, {
+  opening: string;
+  invalidUrl: string;
+  wifiTitle: string;
+  linkTitle: string;
+  wifiEyebrow: string;
+  websiteEyebrow: string;
+  noPassword: string;
+  yes: string;
+  no: string;
+  networkName: string;
+  security: string;
+  hiddenNetwork: string;
+  passwordProtected: string;
+  openWebsite: string;
+  deviceWillConnect: string;
+  deviceWillOpen: string;
+}> = {
+  vi: { opening: "Đang mở trang web…", invalidUrl: "Nhập URL hợp lệ để mô phỏng.", wifiTitle: "Kết nối Wi-Fi", linkTitle: "Sẵn sàng mở liên kết", wifiEyebrow: "MẠNG WI-FI", websiteEyebrow: "TRANG WEB", noPassword: "Không mật khẩu", yes: "Có", no: "Không", networkName: "Tên mạng", security: "Bảo mật", hiddenNetwork: "Mạng ẩn", passwordProtected: "Mật khẩu được bảo vệ", openWebsite: "Mở trang web", deviceWillConnect: "Thiết bị sẽ đề nghị kết nối với thông tin mạng dưới đây.", deviceWillOpen: "Thiết bị sẽ mở địa chỉ này bằng trình duyệt mặc định." },
+  en: { opening: "Opening website…", invalidUrl: "Enter a valid URL to preview.", wifiTitle: "Connect to Wi-Fi", linkTitle: "Ready to open link", wifiEyebrow: "WI-FI NETWORK", websiteEyebrow: "WEBSITE", noPassword: "No password", yes: "Yes", no: "No", networkName: "Network name", security: "Security", hiddenNetwork: "Hidden network", passwordProtected: "Password protected", openWebsite: "Open website", deviceWillConnect: "Your device will offer to connect using the network details below.", deviceWillOpen: "Your device will open this address in the default browser." },
+  fr: { opening: "Ouverture du site…", invalidUrl: "Saisissez une URL valide pour l’aperçu.", wifiTitle: "Se connecter au Wi-Fi", linkTitle: "Lien prêt à être ouvert", wifiEyebrow: "RÉSEAU WI-FI", websiteEyebrow: "SITE WEB", noPassword: "Sans mot de passe", yes: "Oui", no: "Non", networkName: "Nom du réseau", security: "Sécurité", hiddenNetwork: "Réseau masqué", passwordProtected: "Mot de passe protégé", openWebsite: "Ouvrir le site", deviceWillConnect: "Votre appareil proposera de se connecter avec les informations ci-dessous.", deviceWillOpen: "Votre appareil ouvrira cette adresse dans le navigateur par défaut." },
+  es: { opening: "Abriendo el sitio web…", invalidUrl: "Introduce una URL válida para previsualizar.", wifiTitle: "Conectarse al Wi-Fi", linkTitle: "Enlace listo para abrir", wifiEyebrow: "RED WI-FI", websiteEyebrow: "SITIO WEB", noPassword: "Sin contraseña", yes: "Sí", no: "No", networkName: "Nombre de red", security: "Seguridad", hiddenNetwork: "Red oculta", passwordProtected: "Contraseña protegida", openWebsite: "Abrir sitio web", deviceWillConnect: "Tu dispositivo ofrecerá conectarse con los datos de red siguientes.", deviceWillOpen: "Tu dispositivo abrirá esta dirección en el navegador predeterminado." },
+  de: { opening: "Website wird geöffnet…", invalidUrl: "Gib eine gültige URL zur Vorschau ein.", wifiTitle: "Mit WLAN verbinden", linkTitle: "Link bereit zum Öffnen", wifiEyebrow: "WLAN-NETZWERK", websiteEyebrow: "WEBSITE", noPassword: "Kein Passwort", yes: "Ja", no: "Nein", networkName: "Netzwerkname", security: "Sicherheit", hiddenNetwork: "Verborgenes Netzwerk", passwordProtected: "Passwortgeschützt", openWebsite: "Website öffnen", deviceWillConnect: "Dein Gerät bietet die Verbindung mit den folgenden Netzwerkdaten an.", deviceWillOpen: "Dein Gerät öffnet diese Adresse im Standardbrowser." },
+  ja: { opening: "ウェブサイトを開いています…", invalidUrl: "プレビューするには有効なURLを入力してください。", wifiTitle: "Wi‑Fiに接続", linkTitle: "リンクを開く準備ができました", wifiEyebrow: "Wi‑Fiネットワーク", websiteEyebrow: "ウェブサイト", noPassword: "パスワードなし", yes: "はい", no: "いいえ", networkName: "ネットワーク名", security: "セキュリティ", hiddenNetwork: "非公開ネットワーク", passwordProtected: "パスワードで保護", openWebsite: "ウェブサイトを開く", deviceWillConnect: "以下のネットワーク情報で接続するか確認します。", deviceWillOpen: "このアドレスを既定のブラウザで開きます。" },
+  ko: { opening: "웹사이트를 여는 중…", invalidUrl: "미리보려면 올바른 URL을 입력하세요.", wifiTitle: "Wi‑Fi에 연결", linkTitle: "링크를 열 준비가 되었습니다", wifiEyebrow: "Wi‑Fi 네트워크", websiteEyebrow: "웹사이트", noPassword: "비밀번호 없음", yes: "예", no: "아니요", networkName: "네트워크 이름", security: "보안", hiddenNetwork: "숨겨진 네트워크", passwordProtected: "비밀번호 보호", openWebsite: "웹사이트 열기", deviceWillConnect: "아래 네트워크 정보로 연결할지 확인합니다.", deviceWillOpen: "이 주소를 기본 브라우저에서 엽니다." },
+  ru: { opening: "Открываем сайт…", invalidUrl: "Введите корректный URL для предпросмотра.", wifiTitle: "Подключиться к Wi‑Fi", linkTitle: "Ссылка готова к открытию", wifiEyebrow: "СЕТЬ WI‑FI", websiteEyebrow: "САЙТ", noPassword: "Без пароля", yes: "Да", no: "Нет", networkName: "Имя сети", security: "Безопасность", hiddenNetwork: "Скрытая сеть", passwordProtected: "Пароль защищён", openWebsite: "Открыть сайт", deviceWillConnect: "Устройство предложит подключиться с указанными данными сети.", deviceWillOpen: "Устройство откроет этот адрес в браузере по умолчанию." },
+};
+
+function previewLabels(locale?: string) {
+  const key = String(locale ?? "vi").toLowerCase().split("-")[0] ?? "vi";
+  return PREVIEW_LABELS[key] ?? PREVIEW_LABELS.en!;
+}
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -64,14 +98,14 @@ function safeWebsiteUrl(value: unknown): string | undefined {
 }
 
 function websiteRedirectDocument(options: ScanPreviewOptions): string {
+  const lang = String(options.locale ?? "vi").split("-")[0] ?? "vi";
+  const labels = previewLabels(lang);
   const destination = safeWebsiteUrl(options.content.url);
-  const message = destination
-    ? "Đang mở trang web…"
-    : "Nhập URL hợp lệ để mô phỏng.";
+  const message = destination ? labels.opening : labels.invalidUrl;
   const accent = color(options.design?.foreground, "#0f766e");
 
   return `<!doctype html>
-<html lang="vi">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -99,28 +133,30 @@ function websiteRedirectDocument(options: ScanPreviewOptions): string {
 }
 
 function outcomeDocument(options: ScanPreviewOptions): string {
+  const lang = String(options.locale ?? "vi").split("-")[0] ?? "vi";
+  const labels = previewLabels(lang);
   const foreground = color(options.design?.foreground, "#0f766e");
   const background = color(options.design?.background, "#f4f1e8");
   const wifi = options.type === "wifi";
-  const title = wifi ? "Kết nối Wi-Fi" : "Sẵn sàng mở liên kết";
-  const eyebrow = wifi ? "MẠNG WI-FI" : "TRANG WEB";
+  const title = wifi ? labels.wifiTitle : labels.linkTitle;
+  const eyebrow = wifi ? labels.wifiEyebrow : labels.websiteEyebrow;
   const ssid = escapeHtml(options.content.ssid);
   const auth = escapeHtml(
-    options.content.auth === "nopass" ? "Không mật khẩu" : options.content.auth,
+    options.content.auth === "nopass" ? labels.noPassword : options.content.auth,
   );
-  const hidden = options.content.hidden ? "Có" : "Không";
+  const hidden = options.content.hidden ? labels.yes : labels.no;
   const url = escapeHtml(options.content.url);
   const detail = wifi
     ? `<section class="network-card">
-        <div><small>Tên mạng</small><strong>${ssid}</strong></div>
-        <div><small>Bảo mật</small><strong>${auth}</strong></div>
-        <div><small>Mạng ẩn</small><strong>${hidden}</strong></div>
+        <div><small>${labels.networkName}</small><strong>${ssid}</strong></div>
+        <div><small>${labels.security}</small><strong>${auth}</strong></div>
+        <div><small>${labels.hiddenNetwork}</small><strong>${hidden}</strong></div>
       </section>
-      ${options.content.auth === "nopass" ? "" : '<p class="secret">Mật khẩu được bảo vệ &bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p>'}`
-    : `<div class="url">${url}</div><span class="action">Mở trang web</span>`;
+      ${options.content.auth === "nopass" ? "" : `<p class="secret">${labels.passwordProtected} &bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p>`}`
+    : `<div class="url">${url}</div><span class="action">${labels.openWebsite}</span>`;
 
   return `<!doctype html>
-<html lang="vi">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -156,7 +192,7 @@ function outcomeDocument(options: ScanPreviewOptions): string {
   <div class="signal" aria-hidden="true"></div>
   <p class="eyebrow">${eyebrow}</p>
   <h1>${title}</h1>
-  <p class="lede">${wifi ? "Thiết bị sẽ đề nghị kết nối với thông tin mạng dưới đây." : "Thiết bị sẽ mở địa chỉ này bằng trình duyệt mặc định."}</p>
+  <p class="lede">${wifi ? labels.deviceWillConnect : labels.deviceWillOpen}</p>
   ${detail}
 </main></body>
 </html>`;
@@ -170,6 +206,7 @@ export function buildQrScanPreviewDocument(
     return renderLandingPage(options.content as unknown as LandingPage, {
       previewMode: true,
       qrId: "preview",
+      locale: options.locale,
       resolveAssetUrl: (fileId) => options.assetUrls[fileId] ?? "#",
     });
   }
@@ -180,6 +217,7 @@ export function buildQrScanPreviewDocument(
     content: options.content,
     design: options.design,
     previewMode: true,
+    locale: options.locale,
     resolveAssetUrl: (fileId) => options.assetUrls[fileId] ?? "#",
   });
 }

@@ -5,21 +5,21 @@ import { visitorHash, ymdUtc } from "./visitor.ts";
 import { expiredPage, type BrandParams } from "./status-page.ts";
 import { parseUa } from "./ua.ts";
 import { lookupDomain } from "./domain.ts";
+import {
+  parsePreferredLanguage,
+  utmFromDestination,
+  type ScanEvent,
+  type ScanEnvelope,
+} from "@qr/qr-core/scan-event";
 
-export interface ScanEvent {
-  qrId: string;
-  isBot: boolean;
-  visitorHash: string;
-  country: string | null;
-  ua: string;
-  ts: string;
-}
+export type { ScanEvent } from "@qr/qr-core/scan-event";
 
 export interface Env {
   QR_CACHE: KVNamespace;
   SCAN_QUEUE: Queue<ScanEvent>;
   ORIGIN_BASE_URL: string;
   INTERNAL_SECRET: string;
+  fetcher?: typeof fetch;
 }
 
 export default {
@@ -58,7 +58,7 @@ export default {
       return expiredPage(reason, brand);
     }
 
-    if (qr.passwordHash && qr.passwordSalt) {
+    if (qr.passwordHash && qr.passwordSalt && !isHostedDestination(qr.destination, qr.qrId)) {
       if (req.method !== "POST") return passwordPage();
       const encoded = await req.text();
       if (encoded.length > 4096) return passwordPage("Mật khẩu không hợp lệ");
@@ -72,6 +72,9 @@ export default {
     const ua = req.headers.get("user-agent") ?? "";
     const ip = req.headers.get("cf-connecting-ip") ?? "0.0.0.0";
     const country = req.headers.get("cf-ipcountry");
+    const region = typeof req.cf?.region === "string" ? req.cf.region : null;
+    const city = typeof req.cf?.city === "string" ? req.cf.city : null;
+    const language = parsePreferredLanguage(req.headers.get("accept-language"));
     const qrId = qr.qrId;
 
     if (!bot && qr.scanLimit !== undefined) {
@@ -97,53 +100,81 @@ export default {
           isBot: bot,
           visitorHash: vh,
           country,
+          region,
+          city,
+          language,
           ua,
           ts: new Date().toISOString(),
+          ...utmFromDestination(destination),
         };
         await env.SCAN_QUEUE.send(event);
       })(),
     );
 
-	    return Response.redirect(destination, 302);
-	  },
-	};
+    return Response.redirect(destination, 302);
+  },
 
-	// ─── Rule evaluation (inline, no external deps) ───────────────
+  async queue(batch: MessageBatch<ScanEvent>, env: Env): Promise<void> {
+    const payload: ScanEnvelope[] = batch.messages.map((message) => ({
+      messageId: message.id,
+      event: message.body,
+    }));
+    const response = await (env.fetcher ?? fetch)(`${env.ORIGIN_BASE_URL}/api/internal/scans`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-internal-secret": env.INTERNAL_SECRET,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(`scan ingest failed: ${response.status}`);
+  },
+};
 
-	interface EvalContext {
-	  country: string | null;
-	  device: string;
-	  os: string | null;
-	  browser: string | null;
-	}
+// ─── Rule evaluation (inline, no external deps) ───────────────
 
-	function evaluateRules(rules: CachedRule[], ctx: EvalContext): string | null {
-	  for (const rule of rules) {
-	    if (matchesCondition(rule.conditions, ctx)) {
-	      return rule.destination;
-	    }
-	  }
-	  return null;
-	}
+interface EvalContext {
+  country: string | null;
+  device: string;
+  os: string | null;
+  browser: string | null;
+}
 
-	function matchesCondition(
-	  cond: CachedRule["conditions"],
-	  ctx: EvalContext,
-	): boolean {
-	  if (cond.countries && cond.countries.length > 0) {
-	    if (!ctx.country || !cond.countries.includes(ctx.country)) return false;
-	  }
-	  if (cond.devices && cond.devices.length > 0) {
-	    if (!cond.devices.includes(ctx.device as "mobile" | "desktop")) return false;
-	  }
-	  if (cond.os && cond.os.length > 0) {
-	    if (!ctx.os || !cond.os.includes(ctx.os)) return false;
-	  }
-	  if (cond.browsers && cond.browsers.length > 0) {
-	    if (!ctx.browser || !cond.browsers.includes(ctx.browser)) return false;
-	  }
-	  return true;
-	}
+function isHostedDestination(destination: string, qrId: string): boolean {
+  try {
+    return new URL(destination).pathname === `/p/${qrId}`;
+  } catch {
+    return false;
+  }
+}
+
+function evaluateRules(rules: CachedRule[], ctx: EvalContext): string | null {
+  for (const rule of rules) {
+    if (matchesCondition(rule.conditions, ctx)) {
+      return rule.destination;
+    }
+  }
+  return null;
+}
+
+function matchesCondition(
+  cond: CachedRule["conditions"],
+  ctx: EvalContext,
+): boolean {
+  if (cond.countries && cond.countries.length > 0) {
+    if (!ctx.country || !cond.countries.includes(ctx.country)) return false;
+  }
+  if (cond.devices && cond.devices.length > 0) {
+    if (!cond.devices.includes(ctx.device as "mobile" | "desktop")) return false;
+  }
+  if (cond.os && cond.os.length > 0) {
+    if (!ctx.os || !cond.os.includes(ctx.os)) return false;
+  }
+  if (cond.browsers && cond.browsers.length > 0) {
+    if (!ctx.browser || !cond.browsers.includes(ctx.browser)) return false;
+  }
+  return true;
+}
 
 function passwordPage(message = "Nhập mật khẩu để tiếp tục"): Response {
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">

@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   }
 
   const profile = await exchangeGoogleCode(cfg, code);
-  if (!profile.email || profile.email_verified === false) {
+  if (!profile.email || profile.email_verified !== true) {
     return NextResponse.json({ error: "email_unverified" }, { status: 400 });
   }
 

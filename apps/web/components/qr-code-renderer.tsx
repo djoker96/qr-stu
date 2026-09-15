@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { QrDesign } from "@qr/qr-core";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { dashboardText } from "@/lib/dashboard-copy";
 import {
   TRANSPARENT_BACKGROUND,
   createStyledQrRenderer,
@@ -29,6 +31,8 @@ export function QrCodeRenderer({
   size?: number;
   className?: string;
 }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -67,7 +71,8 @@ export function QrCodeRenderer({
       )}
       data-qr-renderer="qr-code-styling"
       data-status={status}
-      aria-label="Xem trước mã QR"
+      role="img"
+      aria-label={tx("Xem trước mã QR")}
     >
       {/* Đứng trước container trong DOM nên luôn nằm dưới mã QR trong cùng ô grid. */}
       {transparentBackground && (
@@ -84,7 +89,7 @@ export function QrCodeRenderer({
         <div className="col-start-1 row-start-1 grid aspect-square w-full place-items-center">
           {status === "error" ? (
             <p className="px-4 text-center text-xs text-destructive">
-              Không thể hiển thị mã QR
+              {tx("Không thể hiển thị mã QR")}
             </p>
           ) : (
             <Skeleton className="size-full rounded-xl" />

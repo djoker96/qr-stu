@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, QrCode, Megaphone, Link2, Loader2 } from "lucide-react";
+import { useOptionalTranslations } from "@/lib/intl-client";
 
 export function searchHref(workspaceId: string, query: string) {
   return `/workspaces/${workspaceId}/qr?search=${encodeURIComponent(query)}`;
@@ -22,11 +23,6 @@ export interface Suggestion {
   href: string;
 }
 
-const KIND_LABEL: Record<Suggestion["kind"], string> = {
-  qr: "Mã QR",
-  campaign: "Chiến dịch",
-  link: "Link",
-};
 const KIND_ICON = { qr: QrCode, campaign: Megaphone, link: Link2 };
 const CAMPAIGN_STATUS: Record<string, string> = { draft: "Nháp", active: "Đang chạy", ended: "Đã kết thúc" };
 
@@ -69,6 +65,7 @@ export function nextActive(prev: number, step: 1 | -1, count: number) {
 }
 
 export default function TopbarSearch({ workspaceId }: { workspaceId: string | null }) {
+  const t = useOptionalTranslations("App");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -150,7 +147,7 @@ export default function TopbarSearch({ workspaceId }: { workspaceId: string | nu
 
   return (
     <div
-      className="relative flex max-w-[380px] flex-1"
+      className="relative flex min-w-0 max-w-[380px] flex-1"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
@@ -175,8 +172,8 @@ export default function TopbarSearch({ workspaceId }: { workspaceId: string | nu
           aria-activedescendant={active >= 0 && items[active] ? `topbar-search-${active}` : undefined}
           autoComplete="off"
           disabled={!workspaceId}
-          aria-label="Tìm QR, chiến dịch, link"
-          placeholder="Tìm QR, chiến dịch, link…"
+          aria-label={t("searchAria")}
+          placeholder={t("searchPlaceholder")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -200,11 +197,13 @@ export default function TopbarSearch({ workspaceId }: { workspaceId: string | nu
         >
           {items.map((item, index) => {
             const Icon = KIND_ICON[item.kind];
+            const kindLabel = item.kind === "qr" ? t("navQr") : item.kind === "campaign" ? t("navCampaigns") : "Link";
+            const hint = item.hint === "Nháp" ? t("draft") : item.hint === "Đang chạy" ? t("active") : item.hint === "Đã kết thúc" ? t("ended") : item.hint;
             return (
               <div key={item.key}>
                 {item.kind !== items[index - 1]?.kind && (
                   <div className="px-2 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {KIND_LABEL[item.kind]}
+                    {kindLabel}
                   </div>
                 )}
                 <button
@@ -224,13 +223,13 @@ export default function TopbarSearch({ workspaceId }: { workspaceId: string | nu
                 >
                   <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{item.label}</span>
-                  <span className="ml-auto shrink-0 truncate pl-2 text-[11px] text-muted-foreground">{item.hint}</span>
+                  <span className="ml-auto shrink-0 truncate pl-2 text-[11px] text-muted-foreground">{hint}</span>
                 </button>
               </div>
             );
           })}
           {!items.length && !loading && (
-            <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">Không tìm thấy kết quả</div>
+            <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">{t("noResults")}</div>
           )}
           <button
             type="button"
@@ -241,7 +240,7 @@ export default function TopbarSearch({ workspaceId }: { workspaceId: string | nu
             className="mt-1 flex w-full items-center gap-2 border-t px-2 py-2 text-left text-[12px] text-muted-foreground hover:text-foreground"
           >
             <Search className="size-3.5 shrink-0" />
-            Xem tất cả QR khớp “{term}”
+            {t("viewAllQr", { term })}
           </button>
         </div>
       )}

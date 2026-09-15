@@ -2,12 +2,13 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { InvoiceTaxInfo } from "@qr/db/schema";
+import type { Currency } from "../payment/currency.ts";
 
 export interface InvoicePdfData {
   number: string;
   issuedAt: string;
   amount: number;
-  currency: "VND";
+  currency: Currency;
   taxInfo: InvoiceTaxInfo;
 }
 
@@ -29,6 +30,15 @@ export async function createInvoice(
   if (!payment) throw new Error(`payment not found: ${paymentId}`);
   if (payment.status !== "success") throw new Error(`payment not successful: ${paymentId}`);
 
+  const existing = await db.query.invoices.findFirst({
+    where: eq(schema.invoices.paymentId, paymentId),
+  });
+  if (existing) {
+    if (Object.keys(taxInfo).length === 0) return existing;
+    const [updated] = await db.update(schema.invoices).set({ taxInfo }).where(eq(schema.invoices.id, existing.id)).returning();
+    return updated!;
+  }
+
   const number = invoiceNumber(now, payment.id);
   const [invoice] = await db
     .insert(schema.invoices)
@@ -37,6 +47,7 @@ export async function createInvoice(
       paymentId: payment.id,
       number,
       amount: payment.amount,
+      currency: payment.currency,
       taxInfo,
     })
     .returning();
@@ -48,13 +59,14 @@ export function buildInvoicePdfData(invoice: {
   number: string;
   issuedAt: Date;
   amount: number;
+  currency?: Currency;
   taxInfo: InvoiceTaxInfo;
 }): InvoicePdfData {
   return {
     number: invoice.number,
     issuedAt: invoice.issuedAt.toISOString(),
     amount: invoice.amount,
-    currency: "VND",
+    currency: invoice.currency ?? "VND",
     taxInfo: invoice.taxInfo,
   };
 }

@@ -1,6 +1,6 @@
 // apps/web/components/invoice-pdf.tsx
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import type { InvoicePdfData } from "@qr/billing-core";
+import { formatMoney, type InvoicePdfData } from "@qr/billing-core";
 
 const styles = StyleSheet.create({
   page: {
@@ -29,10 +29,6 @@ const styles = StyleSheet.create({
   footer: { marginTop: 40, fontSize: 9, color: "#9ca3af", textAlign: "center" },
 });
 
-function fmtVnd(n: number): string {
-  return n.toLocaleString("vi-VN") + "đ";
-}
-
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("vi-VN", {
     day: "2-digit",
@@ -48,7 +44,7 @@ export function InvoiceDocument({ data }: { data: InvoicePdfData }) {
       <Page size="A4" style={styles.page}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>HOÁ ĐƠN</Text>
+          <Text style={styles.title}>BIÊN NHẬN THANH TOÁN</Text>
           <Text style={styles.subtitle}>xQRcode — Dịch vụ QR Code SaaS</Text>
         </View>
 
@@ -56,7 +52,7 @@ export function InvoiceDocument({ data }: { data: InvoicePdfData }) {
 
         {/* Invoice meta */}
         <View style={styles.row}>
-          <Text style={styles.label}>Số hoá đơn</Text>
+          <Text style={styles.label}>Số biên nhận</Text>
           <Text style={styles.value}>{number}</Text>
         </View>
         <View style={styles.row}>
@@ -72,7 +68,7 @@ export function InvoiceDocument({ data }: { data: InvoicePdfData }) {
         {(taxInfo.companyName || taxInfo.taxCode) && (
           <>
             <View style={styles.divider} />
-            <Text style={{ marginBottom: 8, fontWeight: "bold" }}>Thông tin xuất hoá đơn</Text>
+            <Text style={{ marginBottom: 8, fontWeight: "bold" }}>Thông tin thanh toán</Text>
             {taxInfo.companyName && (
               <View style={styles.row}>
                 <Text style={styles.label}>Đơn vị</Text>
@@ -103,11 +99,11 @@ export function InvoiceDocument({ data }: { data: InvoicePdfData }) {
         {/* Amount */}
         <View style={styles.amountBox}>
           <Text style={styles.amountLabel}>TỔNG THANH TOÁN</Text>
-          <Text style={styles.amountValue}>{fmtVnd(amount)}</Text>
+          <Text style={styles.amountValue}>{formatMoney(amount, currency, currency === "USD" ? "en-US" : "vi-VN")}</Text>
         </View>
 
         <View style={styles.footer}>
-          <Text>Hoá đơn này được tạo tự động bởi hệ thống xQRcode.</Text>
+          <Text>Đây là biên nhận thanh toán tự động, không mặc định là hoá đơn điện tử hợp pháp.</Text>
         </View>
       </Page>
     </Document>
