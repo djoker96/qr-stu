@@ -313,7 +313,7 @@ export function getStorage(): FileStorage {
   const s3Config = getS3ConfigFromEnv();
   if (s3Config) {
     _storage = createS3Storage(s3Config);
-  } else if (process.env.NODE_ENV === "production") {
+  } else if (process.env.NODE_ENV === "production" && !process.env.UPLOAD_DIR) {
     throw new Error("S3-compatible storage required in production");
   } else {
     _storage = createLocalStorage();
