@@ -75,19 +75,33 @@
     {
       "idx": 10,
       "version": "7",
+      "when": 1783189200000,
+      "tag": "0010_brand_colors",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1783189600000,
+      "tag": "0011_perf_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
       "when": 1783190000000,
       "tag": "0012_billing_currency_providers",
       "breakpoints": true
     },
     {
-      "idx": 11,
+      "idx": 13,
       "version": "7",
       "when": 1789080000000,
       "tag": "0013_qr_scan_analytics",
       "breakpoints": true
     },
     {
-      "idx": 12,
+      "idx": 14,
       "version": "7",
       "when": 1789434000000,
       "tag": "0014_rename_business_to_premium",
