@@ -14,6 +14,7 @@ import { safeReturnTo } from "@/lib/auth/return-to";
 export default function VerifyPage() {
   const t = useTranslations("Auth");
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
+  const [authenticated, setAuthenticated] = useState(false);
   const [next, setNext] = useState("/dashboard");
 
   useEffect(() => {
@@ -26,7 +27,10 @@ export default function VerifyPage() {
       body: JSON.stringify({ token }),
     })
       .then((r) => r.json())
-      .then((d) => setStatus(d.status === "verified" ? "verified" : "error"))
+      .then((d) => {
+        setAuthenticated(d.status === "verified" && d.authenticated === true);
+        setStatus(d.status === "verified" ? "verified" : "error");
+      })
       .catch(() => setStatus("error"));
   }, []);
 
@@ -48,8 +52,8 @@ export default function VerifyPage() {
               <p className="measure text-sm text-muted-foreground">
                 {t("verifyDescription")}
               </p>
-              <Link href={`/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
-                {t("login")}
+              <Link href={authenticated ? next : `/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
+                {authenticated ? t("verifyReturnDashboard") : t("login")}
               </Link>
             </>
           )}

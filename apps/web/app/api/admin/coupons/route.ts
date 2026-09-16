@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDb, schema } from "@qr/db";
-import { getCurrentUser } from "@/lib/auth-guard.ts";
+import { adminAccessResponse, getAdminAccess } from "@/lib/admin-guard.ts";
 
 export const runtime = "nodejs";
 
 export async function GET(): Promise<Response> {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
 
   const db = getDb();
   const coupons = await db
@@ -27,8 +27,8 @@ interface CreateBody {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
 
   const body = (await req.json().catch(() => ({}))) as CreateBody;
   const { code, discountType, discountValue, maxUses, expiresAt } = body;

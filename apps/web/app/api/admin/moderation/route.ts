@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq, desc, and, inArray } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { requireAdminOrThrow } from "@/lib/admin-guard.ts";
+import { adminAccessResponse, getAdminAccess } from "@/lib/admin-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,8 @@ export const runtime = "nodejs";
  * Query: ?status=pending to filter
  */
 export async function GET(req: Request) {
-  await requireAdminOrThrow();
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
   const db = getDb();
 
   const url = new URL(req.url);
@@ -69,7 +70,9 @@ export async function GET(req: Request) {
  * Body: { flagId: string, action: "dismiss" | "take_down" }
  */
 export async function POST(req: Request) {
-  const admin = await requireAdminOrThrow();
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
+  const admin = access.user;
   const db = getDb();
 
   const body = (await req.json().catch(() => ({}))) as {

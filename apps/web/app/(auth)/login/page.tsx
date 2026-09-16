@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
-import { ResendVerification } from "@/components/resend-verification";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [verificationRequired, setVerificationRequired] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -87,7 +85,6 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setAttemptsRemaining(null);
-    setVerificationRequired(false);
     setSubmitting(true);
     try {
     const res = await fetch("/api/auth/login", {
@@ -98,7 +95,6 @@ export default function LoginPage() {
     const data = await res.json();
     if (data.status === "ok") return (window.location.href = next);
     if (data.status === "needs_2fa") return setChallenge(data.challenge);
-    if (data.status === "verification_required") { setVerificationRequired(true); return; }
     if (data.status === "rate_limited") {
       const secs = Math.ceil((data.retryAfterMs ?? 60000) / 1000);
       setRetryAfterSec(secs);
@@ -200,10 +196,6 @@ export default function LoginPage() {
         </div>
       )}
 
-      {verificationRequired && <section className="mb-5 rounded-lg border p-3">
-        <p className="text-sm">{t("verificationRequired")}</p>
-        <ResendVerification email={email} />
-      </section>}
       {!challenge ? (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div>

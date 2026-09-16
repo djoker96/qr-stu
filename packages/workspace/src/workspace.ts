@@ -119,7 +119,7 @@ export async function deleteWorkspace(db: Db, workspaceId: string) {
 export async function ensurePersonalWorkspace(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
-    if (!user || user.status !== "active" || !user.emailVerifiedAt) return;
+    if (!user || user.status !== "active") return;
     if ((await listForUser(tx, userId)).length === 0) {
       await createWorkspace(tx, `${user.email.split("@")[0]}'s workspace`, userId);
     }

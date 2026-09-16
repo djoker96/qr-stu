@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { schema } from "@qr/db";
 import { registerUser, verifyEmail, EMAIL_VERIFY_TTL_MS } from "../src/register.ts";
+import { createSession, validateSession } from "../src/session.ts";
 import { AllowAllCaptcha } from "../src/turnstile.ts";
 import type { EmailSender } from "../src/email.ts";
 
@@ -55,6 +56,10 @@ d("register + email verify", () => {
       { captcha, email },
     );
     expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.createdUserId).toBeTruthy();
+      expect(r.verificationEmailSent).toBe(true);
+    }
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "new@x.vn"));
     expect(u).toBeTruthy();
     expect(u!.emailVerifiedAt).toBeNull();
@@ -87,7 +92,7 @@ d("register + email verify", () => {
     const email = new SpyEmail();
     await registerUser(db, { email: "dup@x.vn", password: "Longenough1!", captchaToken: "t" }, { captcha, email });
     const r = await registerUser(db, { email: "dup@x.vn", password: "Longenough1!", captchaToken: "t" }, { captcha, email });
-    expect(r).toEqual({ ok: true });
+    expect(r).toEqual({ ok: true, createdUserId: null, verificationEmailSent: false });
     const rows = await db.select().from(schema.users).where(eq(schema.users.email, "dup@x.vn"));
     expect(rows.length).toBe(1);
     expect(email.verifications.length).toBe(1); // chỉ lần đầu
@@ -104,6 +109,42 @@ d("register + email verify", () => {
     expect(u!.emailVerifiedAt).not.toBeNull();
     // reuse → consumed
     expect((await verifyEmail(db, raw)).status).toBe("consumed");
+  });
+
+  test("email delivery failure keeps the new account recoverable", async () => {
+    const failingEmail = new SpyEmail();
+    failingEmail.sendVerification = async () => { throw new Error("delivery down"); };
+    const r = await registerUser(
+      db,
+      { email: "delivery@x.vn", password: "Longenough1!", captchaToken: "t" },
+      { captcha, email: failingEmail },
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.createdUserId).toBeTruthy();
+      expect(r.verificationEmailSent).toBe(false);
+    }
+  });
+
+  test("verification keeps the matching browser session and revokes the user's other sessions", async () => {
+    const email = new SpyEmail();
+    const registered = await registerUser(
+      db,
+      { email: "sessions@x.vn", password: "Longenough1!", captchaToken: "t" },
+      { captcha, email },
+    );
+    if (!registered.ok || !registered.createdUserId) throw new Error("registration failed");
+    const current = await createSession(db, registered.createdUserId);
+    const other = await createSession(db, registered.createdUserId);
+
+    const result = await verifyEmail(db, email.verifications[0]!.raw, new Date(), {
+      userId: registered.createdUserId,
+      sessionId: current.sessionId,
+    });
+
+    expect(result.status).toBe("verified");
+    expect(await validateSession(db, current.token)).not.toBeNull();
+    expect(await validateSession(db, other.token)).toBeNull();
   });
 
   test("bad token → invalid", async () => {

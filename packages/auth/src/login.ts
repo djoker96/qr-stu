@@ -38,7 +38,6 @@ export interface LoginDeps {
 export type LoginResult =
   | { status: "ok"; session: CreatedSession }
   | { status: "needs_2fa"; challenge: string }
-  | { status: "verification_required" }
   | { status: "invalid"; attemptsRemaining: number }
   | { status: "rate_limited"; retryAfterMs: number };
 
@@ -105,7 +104,6 @@ export async function loginWithPassword(
     return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
-  if (!user.emailVerifiedAt) return { status: "verification_required" };
   if (user.twoFactorEnabled) {
     // password đúng nhưng cần mã 2FA — chưa cấp session
     return {
@@ -138,7 +136,7 @@ export async function complete2faLogin(
   if (!verifiedChallenge) return { status: "invalid", attemptsRemaining: 0 };
   const { userId, nonce, expiresAt, method } = verifiedChallenge;
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!user || user.status !== "active" || !user.emailVerifiedAt || !user.twoFactorEnabled) {
+  if (!user || user.status !== "active" || !user.twoFactorEnabled) {
     return { status: "invalid", attemptsRemaining: 0 };
   }
 

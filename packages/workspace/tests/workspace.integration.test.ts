@@ -11,6 +11,7 @@ import {
   getMembership,
   assertMember,
   deleteWorkspace,
+  ensurePersonalWorkspace,
   NotMemberError,
   WorkspaceHasActiveSubError,
 } from "../src/workspace.ts";
@@ -68,6 +69,13 @@ d("workspace core + membership (Task 3)", () => {
     const list = await listForUser(db, owner);
     expect(list.length).toBe(2);
     expect(list.every((w) => w.role === "owner")).toBe(true);
+  });
+
+  test("personal workspace is created before email verification", async () => {
+    await ensurePersonalWorkspace(db, other);
+    const workspaces = await listForUser(db, other);
+    expect(workspaces).toHaveLength(1);
+    expect(workspaces[0]?.role).toBe("owner");
   });
 
   test("deleteWorkspace OK khi không có sub active", async () => {

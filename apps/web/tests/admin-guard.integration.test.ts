@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { schema } from "@qr/db";
 import { createSession } from "@qr/auth";
-import { resolveAdminFromToken } from "../lib/admin-guard.ts";
+import { resolveAdminAccessFromToken, resolveAdminFromToken } from "../lib/admin-guard.ts";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
@@ -61,5 +61,16 @@ d("resolveAdminFromToken", () => {
     const { token } = await createSession(db, adminUserId);
     await db.update(schema.users).set({ isAdmin: false }).where(eq(schema.users.id, adminUserId));
     expect(await resolveAdminFromToken(db, token)).toBeNull();
+  });
+
+  test("unverified admin token → null", async () => {
+    await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, adminUserId));
+    const { token } = await createSession(db, adminUserId);
+    expect(await resolveAdminFromToken(db, token)).toBeNull();
+    expect(await resolveAdminAccessFromToken(db, token)).toEqual({
+      ok: false,
+      error: "verification_required",
+      status: 403,
+    });
   });
 });

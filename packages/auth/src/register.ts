@@ -1,4 +1,4 @@
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, ne } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword } from "./password.ts";
@@ -20,7 +20,9 @@ export interface RegisterDeps {
   email: EmailSender;
   now?: Date;
 }
-export type RegisterResult = { ok: true } | { ok: false; reason: "captcha" | "weak_password" };
+export type RegisterResult =
+  | { ok: true; createdUserId: string | null; verificationEmailSent: boolean }
+  | { ok: false; reason: "captcha" | "weak_password" };
 
 export async function registerUser(db: Db, input: RegisterInput, deps: RegisterDeps): Promise<RegisterResult> {
   if (!(await deps.captcha.verify(input.captchaToken, input.remoteIp))) return { ok: false, reason: "captcha" };
@@ -28,7 +30,7 @@ export async function registerUser(db: Db, input: RegisterInput, deps: RegisterD
   const now = deps.now ?? new Date();
   const email = input.email.trim().toLowerCase();
   const passwordHash = await hashPassword(input.password);
-  const raw = await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const [user] = await tx.insert(schema.users).values({ email, passwordHash })
       .onConflictDoNothing().returning({ id: schema.users.id });
     if (!user) return null; // Never replace an existing account's password.
@@ -36,11 +38,15 @@ export async function registerUser(db: Db, input: RegisterInput, deps: RegisterD
     await tx.insert(schema.emailVerificationTokens).values({
       userId: user.id, tokenHash: token.hash, expiresAt: new Date(now.getTime() + EMAIL_VERIFY_TTL_MS),
     });
-    return token.raw;
+    return { userId: user.id, raw: token.raw };
   });
-  // A delivery failure leaves a recoverable account: use resendVerification.
-  if (raw) await deps.email.sendVerification(email, raw);
-  return { ok: true };
+  if (!created) return { ok: true, createdUserId: null, verificationEmailSent: false };
+  try {
+    await deps.email.sendVerification(email, created.raw);
+    return { ok: true, createdUserId: created.userId, verificationEmailSent: true };
+  } catch {
+    return { ok: true, createdUserId: created.userId, verificationEmailSent: false };
+  }
 }
 
 export async function resendVerification(db: Db, email: string, deps: { email: EmailSender; now?: Date }): Promise<{ ok: true }> {
@@ -62,7 +68,12 @@ export async function resendVerification(db: Db, email: string, deps: { email: E
 }
 
 export type VerifyEmailResult = { status: "verified"; userId: string } | { status: "invalid" | "expired" | "consumed" };
-export async function verifyEmail(db: Db, rawToken: string, now = new Date()): Promise<VerifyEmailResult> {
+export async function verifyEmail(
+  db: Db,
+  rawToken: string,
+  now = new Date(),
+  preserveSession?: { userId: string; sessionId: string },
+): Promise<VerifyEmailResult> {
   const hash = hashToken(rawToken);
   const [token] = await db.select().from(schema.emailVerificationTokens).where(eq(schema.emailVerificationTokens.tokenHash, hash)).limit(1);
   if (!token) return { status: "invalid" };
@@ -74,7 +85,14 @@ export async function verifyEmail(db: Db, rawToken: string, now = new Date()): P
     if (status !== "valid") return { status };
     await tx.update(schema.emailVerificationTokens).set({ consumedAt: now }).where(eq(schema.emailVerificationTokens.id, token.id));
     await tx.update(schema.users).set({ emailVerifiedAt: user.emailVerifiedAt ?? now }).where(eq(schema.users.id, user.id));
-    await invalidateAllSessions(tx, user.id);
+    if (preserveSession?.userId === user.id) {
+      await tx.delete(schema.userSessions).where(and(
+        eq(schema.userSessions.userId, user.id),
+        ne(schema.userSessions.id, preserveSession.sessionId),
+      ));
+    } else {
+      await invalidateAllSessions(tx, user.id);
+    }
     return { status: "verified", userId: user.id };
   });
 }

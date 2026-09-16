@@ -54,9 +54,9 @@ async function setTier(tier: "free" | "pro" | "premium") {
 beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE audit_logs, workspace_invites, subscriptions, plans, workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
-  const [u1] = await db.insert(schema.users).values({ email: "owner@x.vn" }).returning();
+  const [u1] = await db.insert(schema.users).values({ email: "owner@x.vn", emailVerifiedAt: new Date() }).returning();
   bobEmail = "bob@x.vn";
-  const [u2] = await db.insert(schema.users).values({ email: bobEmail }).returning();
+  const [u2] = await db.insert(schema.users).values({ email: bobEmail, emailVerifiedAt: new Date() }).returning();
   owner = u1!.id;
   bob = u2!.id;
   const ws = await createWorkspace(db, "Acme", owner);
@@ -98,6 +98,17 @@ d("invite + accept (Task 5)", () => {
     const r = await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail);
     expect(r.status).toBe("ok");
     expect(await getMembership(db, wsId, bob)).toBe("editor");
+  });
+
+  test("unverified user cannot consume an invitation", async () => {
+    const email = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, bobEmail, "editor", { email });
+    await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, bob));
+    const raw = email.sent[0]!.raw;
+
+    expect((await acceptInvite(db, raw, bob, bobEmail)).status).toBe("verification_required");
+    await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, bob));
+    expect((await acceptInvite(db, raw, bob, bobEmail)).status).toBe("ok");
   });
 
   test("token reuse → consumed; sai email → email_mismatch", async () => {
@@ -165,7 +176,7 @@ d("role / remove / transfer (Task 6)", () => {
 
   test("admin không thể gán role elevated (chỉ owner)", async () => {
     await addBobAs("admin");
-    const [u3] = await db.insert(schema.users).values({ email: "carol@x.vn" }).returning();
+    const [u3] = await db.insert(schema.users).values({ email: "carol@x.vn", emailVerifiedAt: new Date() }).returning();
     const em = new SpyInviteEmail();
     await inviteMember(db, wsId, owner, "carol@x.vn", "editor", { email: em });
     await acceptInvite(db, em.sent.at(-1)!.raw, u3!.id, "carol@x.vn");

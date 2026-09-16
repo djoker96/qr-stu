@@ -5,9 +5,10 @@ import { listUserSessions, getLoginHistory } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import SettingsActions from "./actions.tsx";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { ResendVerification } from "@/components/resend-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireUser();
   const locale = await getLocale();
+  const t = await getTranslations("Auth");
   const tx = (value: string) => dashboardText(locale, value);
   const db = getDb();
   const sessions = await listUserSessions(db, user.id, user.sessionId);
@@ -28,10 +30,22 @@ export default async function SettingsPage() {
         <p className="text-sm text-muted-foreground">{user.email}</p>
         {!user.emailVerifiedAt && (
           <Badge variant="outline" className="mt-2 border-warning/40 bg-warning/10 text-warning">
-            {tx("Email chưa xác minh — một số tính năng bị hạn chế")}
+            {t("emailNotVerified")}
           </Badge>
         )}
       </div>
+
+      {!user.emailVerifiedAt && (
+        <Card id="email-verification">
+          <CardHeader>
+            <CardTitle className="text-sm">{t("verificationSettingsTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">{t("verificationSettingsDescription")}</p>
+            <ResendVerification email={user.email} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -41,7 +55,11 @@ export default async function SettingsPage() {
           <p className="mb-1 text-sm text-muted-foreground">
             2FA: {user.twoFactorEnabled ? tx("Đang bật") : tx("Đang tắt")}
           </p>
-          <SettingsActions twoFactorEnabled={user.twoFactorEnabled} googleLinked={Boolean(google)} />
+          <SettingsActions
+            twoFactorEnabled={user.twoFactorEnabled}
+            googleLinked={Boolean(google)}
+            emailVerified={Boolean(user.emailVerifiedAt)}
+          />
         </CardContent>
       </Card>
 

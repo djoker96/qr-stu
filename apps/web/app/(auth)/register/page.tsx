@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, Circle, Eye, EyeOff, LockKeyhole, Mail, MailCheck } from "lucide-react";
+import { Check, Circle, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { getPasswordRules, isPasswordValid } from "@qr/auth/password-policy";
 import { AuthCaptcha } from "@/components/auth-captcha";
-import { ResendVerification } from "@/components/resend-verification";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +29,6 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [next, setNext] = useState("/dashboard");
@@ -56,8 +54,8 @@ export default function RegisterPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email, password, captchaToken, next }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; retryAfterMs?: number };
-      if (data.ok) return setDone(true);
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; next?: string; error?: string; retryAfterMs?: number };
+      if (data.ok) return window.location.assign(safeReturnTo(data.next, next));
       if (data.error === "weak_password") {
         setError(t("weakPassword"));
         return;
@@ -86,24 +84,7 @@ export default function RegisterPage() {
         </>
       }
     >
-      {done ? (
-        <div className="flex flex-col items-start gap-4">
-          <span className="grid size-11 place-items-center rounded-lg bg-success/15 text-success">
-            <MailCheck className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-4xl font-semibold tracking-tight">{t("checkEmail")}</h1>
-            <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
-              {t("checkEmailDescription", { email })}
-            </p>
-          </div>
-          <ResendVerification email={email} />
-          <Link className="text-sm font-medium text-foreground underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(next)}`}>
-            {t("backToLogin")}
-          </Link>
-        </div>
-      ) : (
-        <>
+      <>
           <header className="mb-7">
             <h1 className="text-4xl font-semibold tracking-tight">{t("registerTitle")}</h1>
             <p className="mt-2 text-[15px] text-muted-foreground">{t("registerDescription")}</p>
@@ -246,8 +227,7 @@ export default function RegisterPage() {
             </Link>
             .
           </p>
-        </>
-      )}
+      </>
     </AuthShell>
   );
 }

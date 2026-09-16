@@ -76,6 +76,21 @@ d("login (password) + 2FA gate", () => {
     expect(hist.some((h) => h.success)).toBe(true);
   });
 
+  test("correct password lets an unverified active user sign in", async () => {
+    await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, userId));
+    const result = await loginWithPassword(
+      db,
+      { email: "u@x.vn", password: PASS },
+      { store: fakeStore(), challengeSecret: CHALLENGE_SECRET },
+    );
+    expect(result.status).toBe("ok");
+  });
+
+  test("unverified user cannot enable 2FA", async () => {
+    await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, userId));
+    await expect(setupTotp(db, userId, "u@x.vn")).rejects.toThrow("verification_required");
+  });
+
   test("wrong password → invalid + history failure", async () => {
     const r = await loginWithPassword(db, { email: "u@x.vn", password: "nope" }, { store: fakeStore(), challengeSecret: CHALLENGE_SECRET });
     expect(r.status).toBe("invalid");

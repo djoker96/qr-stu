@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashToken } from "./tokens.ts";
+import { SessionPolicyError } from "./session.ts";
 
 // TOTP RFC 6238 (HMAC-SHA1, 30s step, 6 digit) — không cần lib ngoài.
 const STEP_SECONDS = 30;
@@ -114,6 +115,9 @@ export interface TotpSetup {
 
 // Tạo secret + backup codes (chưa enable — chờ confirm bằng mã đầu tiên).
 export async function setupTotp(db: Db, userId: string, account: string): Promise<TotpSetup> {
+  const [user] = await db.select({ emailVerifiedAt: schema.users.emailVerifiedAt })
+    .from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!user?.emailVerifiedAt) throw new SessionPolicyError("verification_required", userId);
   const secret = generateSecret();
   const { raw, hashed } = generateBackupCodes();
   await db
@@ -133,6 +137,9 @@ export async function confirmTotp(
   code: string,
   now: Date = new Date(),
 ): Promise<boolean> {
+  const [user] = await db.select({ emailVerifiedAt: schema.users.emailVerifiedAt })
+    .from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!user?.emailVerifiedAt) return false;
   const [row] = await db
     .select()
     .from(schema.twoFactorSecrets)

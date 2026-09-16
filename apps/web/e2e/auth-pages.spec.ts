@@ -70,10 +70,10 @@ test("đăng ký hiển thị tiến độ chính sách mật khẩu và xác nh
       captchaToken: process.env.QRSTU_AUTH_E2E === "1" ? "e2e-captcha" : "dev",
       next: "/dashboard",
     });
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, next: "/login" }) });
   });
   await submit.click();
-  await expect(page.getByRole("heading", { name: "Kiểm tra email" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("auth pages preserve login actions and respond at each supported breakpoint", async ({ page }) => {

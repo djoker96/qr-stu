@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireMembership } from "@/lib/workspace-guard";
+import { adminAccessResponse, getAdminAccess } from "@/lib/admin-guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  try {
-    await requireMembership("__admin__", "__admin__", "billing:write");
-  } catch {
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  }
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
 
   try {
     const { resetAllRateLimits } = await import("@/lib/auth/deps");

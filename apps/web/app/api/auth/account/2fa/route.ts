@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 export async function POST() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!user.emailVerifiedAt) return NextResponse.json({ error: "verification_required" }, { status: 403 });
   const setup = await setupTotp(getDb(), user.id, user.email);
   return NextResponse.json(setup);
 }
@@ -17,6 +18,7 @@ export async function POST() {
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!user.emailVerifiedAt) return NextResponse.json({ error: "verification_required" }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { code?: string };
   if (!body.code) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const ok = await confirmTotp(getDb(), user.id, body.code);

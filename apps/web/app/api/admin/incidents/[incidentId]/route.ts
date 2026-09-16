@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { requireAdminOrThrow } from "@/lib/admin-guard.ts";
+import { adminAccessResponse, getAdminAccess } from "@/lib/admin-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,8 @@ export const runtime = "nodejs";
  * Body: { status: "investigating" | "identified" | "monitoring" | "resolved" }
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ incidentId: string }> }) {
-  await requireAdminOrThrow();
+  const access = await getAdminAccess();
+  if (!access.ok) return adminAccessResponse(access);
   const { incidentId } = await params;
   const db = getDb();
 

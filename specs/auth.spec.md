@@ -6,7 +6,7 @@
 Cho phép đăng ký/đăng nhập an toàn, quản lý hồ sơ + bảo mật tài khoản. Là gate cho toàn app: mọi request có ngữ cảnh user + (sau) workspace.
 
 **Success criteria (testable):**
-1. Đăng ký email+pass hợp lệ → user tạo, email verification gửi; chưa verify → hạn chế tính năng nhạy cảm.
+1. Đăng ký email+pass hợp lệ → user, session và workspace được tạo; email verification gửi; chưa verify vẫn dùng QR nhưng bị chặn ở tính năng danh tính/quản trị nhạy cảm.
 2. Login email/pass đúng → session tạo (cookie httpOnly); sai nhiều lần → rate limit.
 3. Google OAuth → login/link account.
 4. Magic link login (token 1 lần, hết hạn).

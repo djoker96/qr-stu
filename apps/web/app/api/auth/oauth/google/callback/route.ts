@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const profile = { providerUserId: google.sub, email: google.email, name: google.name };
     if (flow.link) {
       const user = await getCurrentUser();
-      if (!user || user.id !== flow.link.userId || user.sessionId !== flow.link.sessionId) return fail("link_session_expired");
+      if (!user || !user.emailVerifiedAt || user.id !== flow.link.userId || user.sessionId !== flow.link.sessionId) return fail("link_session_expired");
       await linkGoogleAccount(getDb(), user.id, user.sessionId, profile);
       return NextResponse.redirect(authAppUrl("/settings?google=linked"));
     }

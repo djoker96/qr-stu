@@ -29,7 +29,10 @@ let userId: string;
 beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE two_factor_secrets, users RESTART IDENTITY CASCADE`;
-  const [u] = await db.insert(schema.users).values({ email: `2fa${Date.now()}@x.vn` }).returning();
+  const [u] = await db.insert(schema.users).values({
+    email: `2fa${Date.now()}@x.vn`,
+    emailVerifiedAt: new Date(),
+  }).returning();
   userId = u!.id;
 });
 afterAll(async () => {

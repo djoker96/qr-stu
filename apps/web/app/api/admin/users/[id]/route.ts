@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { resolveAdminFromToken } from "@/lib/admin-guard.ts";
+import { adminAccessResponse, resolveAdminAccessFromToken } from "@/lib/admin-guard.ts";
 
 export const runtime = "nodejs";
 
@@ -21,8 +21,9 @@ export async function PATCH(
   const db = getDb();
   const token = tokenFromRequest(req);
   if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const admin = await resolveAdminFromToken(db, token);
-  if (!admin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const access = await resolveAdminAccessFromToken(db, token);
+  if (!access.ok) return adminAccessResponse(access);
+  const admin = access.user;
 
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as { action?: string };

@@ -1,6 +1,6 @@
 # Email and Google authentication in production
 
-Email/password accounts must verify their email before receiving a session. Google does not automatically merge accounts with the same email. Sign in to the existing account (reset the password or resend verification if necessary), then use **Settings → Link Google** with the same email. Existing 2FA applies to Google and other session-issuing routes.
+Email/password accounts receive a session immediately and can verify their email later. Google does not automatically merge accounts with the same email. Sign in to the existing account, verify its email, then use **Settings → Link Google** with the same email. Existing 2FA applies to Google and other session-issuing routes.
 
 Production currently uses the already verified `qr-stu.com` sending domain and `QR-Stu <noreply@qr-stu.com>`. The subdomain instructions below are the default for a new setup; keep the verified sender configured on the VPS.
 
@@ -40,11 +40,12 @@ Reference: https://developers.cloudflare.com/turnstile/get-started/widget-manage
 - `POST /api/auth/verify-email/resend`: email, captchaToken. Generic success for unknown, verified or pending accounts. Successful resend replaces earlier verification tokens.
 - `POST /api/auth/reset/request` and `/api/auth/magic-link/request`: email, captchaToken.
 - All email requests share Redis limits: five requests per address and thirty per IP per fifteen minutes, plus a sixty-second per-address cooldown. HTTP 429 includes `retryAfterMs` and `Retry-After`.
-- Delivery/configuration failures return HTTP 503, `service_unavailable`. Registration remains recoverable through resend. Inspect provider delivery status without logging credentials or tokens.
-- Correct password with unverified email returns HTTP 403, `verification_required`, without a session. Verification expires after 24 hours; reset expires after 1 hour. Reset consumes outstanding reset tokens and revokes all sessions.
+- Registration succeeds and creates a session even when verification email delivery fails; the user can resend later. Delivery/configuration failures on the other email endpoints return HTTP 503, `service_unavailable`. Inspect provider delivery status without logging credentials or tokens.
+- Correct credentials allow unverified email/password accounts to sign in. Verification expires after 24 hours; reset expires after 1 hour. Reset consumes outstanding reset tokens and revokes all sessions.
+- Unverified accounts can use the dashboard and QR features, but accepting workspace invitations, linking Google, enabling 2FA and administrator access return HTTP 403, `verification_required`.
 - `POST /api/auth/oauth/google/link` requires an authenticated verified session and returns the Google authorization URL. Signed state binds intent to that exact session for ten minutes. Linking cannot transfer a Google identity.
 - OAuth callbacks redirect to the configured application origin (`PUBLIC_APP_URL=https://qr-stu.com` in production), with allowlisted error messages. Google 2FA challenges are stored in HttpOnly cookies for five minutes, never in URLs.
-- Suspended/deleted/unverified accounts cannot use sessions. Existing unverified users must verify; no migration or demo seed is needed.
+- Suspended and deleted accounts cannot use sessions. Existing unverified users can sign in and verify later; no migration or demo seed is needed.
 
 ## Verification and release
 
@@ -52,4 +53,4 @@ Run unit/integration against a dedicated `TEST_DATABASE_URL`. The auth E2E suite
 
 Before a production release: confirm the six provider values are populated, Resend domain is verified and the GitHub Turnstile site key matches the VPS. Release only the full SHA with successful `quality` and `e2e` jobs, using the existing backup/release workflow. Keep payments disabled.
 
-The owner completes actual Google consent and mailbox verification on HTTPS. Check registration → verification → login → workspace, Google new/returning/linking/2FA, password reset and logout. Provider-mocked tests do not prove real email delivery or Google consent configuration. Do not declare production authentication accepted until these real flows pass.
+The owner completes actual Google consent and mailbox verification on HTTPS. Check registration → immediate dashboard → verification, Google new/returning/linking/2FA, password reset and logout. Provider-mocked tests do not prove real email delivery or Google consent configuration. Do not declare production authentication accepted until these real flows pass.

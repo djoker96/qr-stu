@@ -47,6 +47,12 @@ d("session (DB, sliding 30d)", () => {
     expect(v?.userId).toBe(userId);
   });
 
+  test("unverified active user can create and use a session", async () => {
+    const [user] = await db.insert(schema.users).values({ email: `pending${Date.now()}@x.vn` }).returning();
+    const { token } = await createSession(db, user!.id);
+    expect((await validateSession(db, token))?.userId).toBe(user!.id);
+  });
+
   test("expired session → null and is deleted", async () => {
     const past = new Date(Date.now() - SESSION_TTL_MS - 1000);
     const { token, sessionId } = await createSession(db, userId, {}, past);

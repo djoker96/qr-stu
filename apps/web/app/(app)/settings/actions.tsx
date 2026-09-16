@@ -8,7 +8,15 @@ import { Input } from "@/components/ui/input";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 
-export default function SettingsActions({ twoFactorEnabled, googleLinked = false }: { twoFactorEnabled: boolean; googleLinked?: boolean }) {
+export default function SettingsActions({
+  twoFactorEnabled,
+  googleLinked = false,
+  emailVerified,
+}: {
+  twoFactorEnabled: boolean;
+  googleLinked?: boolean;
+  emailVerified: boolean;
+}) {
   const t = useTranslations("Auth");
   const [linking, setLinking] = useState(false);
   const locale = useOptionalLocale();
@@ -69,8 +77,9 @@ export default function SettingsActions({ twoFactorEnabled, googleLinked = false
   return (
     <div className="mt-3 flex flex-col gap-3">
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {!emailVerified && <p className="text-sm text-warning">{t("verificationRequired")}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={linkGoogle} disabled={googleLinked || linking}>{googleLinked ? t("googleLinked") : t("linkGoogle")}</Button>
+        <Button variant="outline" size="sm" onClick={linkGoogle} disabled={!emailVerified || googleLinked || linking}>{googleLinked ? t("googleLinked") : t("linkGoogle")}</Button>
         <Button variant="outline" size="sm" onClick={logout}>
           <LogOut /> {tx("Đăng xuất")}
         </Button>
@@ -79,7 +88,7 @@ export default function SettingsActions({ twoFactorEnabled, googleLinked = false
             <ShieldOff /> {tx("Tắt 2FA")}
           </Button>
         ) : (
-          <Button variant="outline" size="sm" onClick={startSetup}>
+          <Button variant="outline" size="sm" onClick={startSetup} disabled={!emailVerified}>
             <ShieldCheck /> {tx("Bật 2FA")}
           </Button>
         )}

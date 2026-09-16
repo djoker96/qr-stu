@@ -39,7 +39,6 @@ export async function createSession(
   return db.transaction(async (tx) => {
     const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
     if (!user || user.status !== "active") throw new SessionPolicyError("invalid", userId);
-    if (!user.emailVerifiedAt) throw new SessionPolicyError("verification_required", userId);
     if (user.twoFactorEnabled && !secondFactorVerified) throw new SessionPolicyError("needs_2fa", userId);
     const { raw, hash } = generateToken(32);
     const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
@@ -71,7 +70,7 @@ export async function validateSession(
     .limit(1);
   if (!row) return null;
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, row.userId)).limit(1);
-  if (row.expiresAt.getTime() <= now.getTime() || !user || user.status !== "active" || !user.emailVerifiedAt) {
+  if (row.expiresAt.getTime() <= now.getTime() || !user || user.status !== "active") {
     await db.delete(schema.userSessions).where(eq(schema.userSessions.id, row.id));
     return null;
   }

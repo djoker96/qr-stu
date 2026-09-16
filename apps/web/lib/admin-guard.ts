@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import { readSessionCookie } from "./auth/cookie.ts";
 import { resolveUserFromToken } from "./auth-guard.ts";
@@ -12,10 +13,30 @@ export interface AdminUser {
 }
 
 export class AdminUnauthorizedError extends Error {
-  constructor() {
-    super("admin_required");
+  constructor(public code: "unauthorized" | "forbidden" | "verification_required") {
+    super(code);
     this.name = "AdminUnauthorizedError";
   }
+}
+
+export type AdminAccess =
+  | { ok: true; user: AdminUser }
+  | { ok: false; error: "unauthorized" | "forbidden" | "verification_required"; status: 401 | 403 };
+
+export async function resolveAdminAccessFromToken(
+  db: ReturnType<typeof getDb>,
+  token: string | null,
+): Promise<AdminAccess> {
+  if (!token) return { ok: false, error: "unauthorized", status: 401 };
+  const user = await resolveUserFromToken(db, token);
+  if (!user) return { ok: false, error: "unauthorized", status: 401 };
+  if (!user.emailVerifiedAt) return { ok: false, error: "verification_required", status: 403 };
+  if (!user.isAdmin) return { ok: false, error: "forbidden", status: 403 };
+  return { ok: true, user: { id: user.id, email: user.email, name: user.name, isAdmin: true, sessionId: user.sessionId } };
+}
+
+export function adminAccessResponse(access: Exclude<AdminAccess, { ok: true }>): NextResponse {
+  return NextResponse.json({ error: access.error }, { status: access.status });
 }
 
 /** Core (testable, no next/headers): token → AdminUser | null.
@@ -24,9 +45,12 @@ export async function resolveAdminFromToken(
   db: ReturnType<typeof getDb>,
   token: string | null,
 ): Promise<AdminUser | null> {
-  const user = await resolveUserFromToken(db, token);
-  if (!user?.isAdmin) return null;
-  return { id: user.id, email: user.email, name: user.name, isAdmin: true, sessionId: user.sessionId };
+  const access = await resolveAdminAccessFromToken(db, token);
+  return access.ok ? access.user : null;
+}
+
+export async function getAdminAccess(): Promise<AdminAccess> {
+  return resolveAdminAccessFromToken(getDb(), await readSessionCookie());
 }
 
 export async function getAdminUser(): Promise<AdminUser | null> {
@@ -42,7 +66,7 @@ export async function requireAdmin(): Promise<AdminUser> {
 
 /** Use in API routes — throws instead of redirecting. */
 export async function requireAdminOrThrow(): Promise<AdminUser> {
-  const user = await getAdminUser();
-  if (!user) throw new AdminUnauthorizedError();
-  return user;
+  const access = await getAdminAccess();
+  if (!access.ok) throw new AdminUnauthorizedError(access.error);
+  return access.user;
 }

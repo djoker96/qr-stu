@@ -13,5 +13,6 @@ export async function POST(req: Request) {
 
   const r = await acceptInvite(getDb(), body.token, user.id, user.email);
   if (r.status === "ok") return NextResponse.json({ status: "ok", workspaceId: r.workspaceId });
+  if (r.status === "verification_required") return NextResponse.json({ status: r.status }, { status: 403 });
   return NextResponse.json({ status: r.status }, { status: 400 });
 }

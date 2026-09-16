@@ -15,6 +15,7 @@ const REASON_KEYS = {
   expired: "inviteReasonExpired",
   consumed: "inviteReasonConsumed",
   email_mismatch: "inviteReasonEmailMismatch",
+  verification_required: "inviteReasonVerificationRequired",
 } as const;
 
 export default function InviteAcceptPage() {

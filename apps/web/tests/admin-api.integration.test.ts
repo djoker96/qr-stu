@@ -93,6 +93,21 @@ d("PATCH /api/admin/users/[id]", () => {
     expect(res.status).toBe(403);
   });
 
+  test("unverified admin gets verification_required", async () => {
+    await db
+      .update(schema.users)
+      .set({ emailVerifiedAt: null })
+      .where(eq(schema.users.id, adminUserId));
+
+    const res = await patchUser(
+      makeReq({ action: "suspend" }, adminToken),
+      { params: Promise.resolve({ id: regularUserId }) },
+    );
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "verification_required" });
+  });
+
   test("unauthenticated gets 401", async () => {
     const res = await patchUser(
       makeReq({ action: "suspend" }),

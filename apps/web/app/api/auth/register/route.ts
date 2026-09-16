@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { registerUser } from "@qr/auth";
+import { createSession, registerUser } from "@qr/auth";
 import { getCaptcha, getEmailSender, requestContext } from "@/lib/auth/deps";
+import { acceptSession } from "@/lib/auth/complete";
 import { safeReturnTo } from "@/lib/auth/return-to";
 import { readAuthBody, authEmail, authString } from "@/lib/auth/input";
 import { limitAuthEmail, authUnavailable } from "@/lib/auth/mail";
@@ -13,10 +14,18 @@ export async function POST(req: Request) {
   try {
     const limited = await limitAuthEmail(req, email);
     if (limited) return limited;
+    const ctx = requestContext(req);
     const result = await registerUser(getDb(), {
-      email, password: body.password, captchaToken: body.captchaToken, remoteIp: requestContext(req).ipAddress,
+      email, password: body.password, captchaToken: body.captchaToken, remoteIp: ctx.ipAddress,
     }, { captcha: getCaptcha(), email: getEmailSender() });
     if (!result.ok) return NextResponse.json({ error: result.reason }, { status: 400 });
-    return NextResponse.json({ ok: true, next: safeReturnTo(body.next) });
+    if (result.createdUserId) {
+      await acceptSession(await createSession(getDb(), result.createdUserId, ctx));
+      if (!result.verificationEmailSent) console.error("Verification email delivery failed for a new account");
+    }
+    return NextResponse.json({
+      ok: true,
+      next: result.createdUserId ? safeReturnTo(body.next) : "/login",
+    });
   } catch { return authUnavailable(); }
 }

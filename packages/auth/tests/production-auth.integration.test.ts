@@ -46,19 +46,19 @@ async function user(verified = true) {
 }
 
 suite("production authentication policy", () => {
-  test("password login requires email ownership; wrong passwords never reveal verification state", async () => {
+  test("password login requires ownership but allows verification later", async () => {
     const u = await user(false);
     const deps = { store: store(), challengeSecret: secret };
     expect((await loginWithPassword(db, { email: u.email, password: "wrong" }, deps)).status).toBe("invalid");
-    expect((await loginWithPassword(db, { email: u.email, password }, deps)).status).toBe("verification_required");
-    await expect(createSession(db, u.id)).rejects.toThrow("verification_required");
-    expect(await db.select().from(schema.userSessions)).toHaveLength(0);
+    expect((await loginWithPassword(db, { email: u.email, password }, deps)).status).toBe("ok");
+    expect(await createSession(db, u.id)).toBeDefined();
   });
 
   test("delivery failure recovers through resend; old links cannot verify; duplicates do not replace passwords", async () => {
-    await expect(registerUser(db, { email: "owner@example.com", password, captchaToken: "dev" }, {
+    const registration = await registerUser(db, { email: "owner@example.com", password, captchaToken: "dev" }, {
       captcha, email: { ...sender, sendVerification: async (_to, raw) => { verification.push(raw); throw new Error("delivery down"); } },
-    })).rejects.toThrow("delivery down");
+    });
+    expect(registration.ok && registration.verificationEmailSent).toBe(false);
     await registerUser(db, { email: "OWNER@example.com", password: "Another-password1!", captchaToken: "dev" }, { captcha, email: sender });
     await resendVerification(db, "owner@example.com", { email: sender });
     expect((await verifyEmail(db, verification[0]!)).status).toBe("consumed");

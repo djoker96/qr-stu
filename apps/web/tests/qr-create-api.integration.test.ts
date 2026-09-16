@@ -46,6 +46,7 @@ const { PUT: UPDATE_DESTINATION } = await import(
 );
 
 let workspaceId: string;
+let userId: string;
 let folderId: string;
 let fileId: string;
 let imageFileId: string;
@@ -105,6 +106,7 @@ beforeEach(async () => {
     .returning();
 
   sessionToken = (await createSession(db, user!.id)).token;
+  userId = user!.id;
   workspaceId = workspace!.id;
   folderId = folder!.id;
   fileId = file!.id;
@@ -116,6 +118,29 @@ afterAll(async () => {
 });
 
 d("QR create HTTP API", () => {
+  test("tài khoản chưa xác minh vẫn tạo được QR", async () => {
+    await db
+      .update(schema.users)
+      .set({ emailVerifiedAt: null })
+      .where(eq(schema.users.id, userId));
+    sessionToken = (await createSession(db, userId)).token;
+
+    const response = await POST(
+      new Request(`http://localhost/api/workspaces/${workspaceId}/qr`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Unverified account QR",
+          contentType: "url",
+          content: { url: "https://example.com/unverified" },
+        }),
+      }),
+      { params: Promise.resolve({ id: workspaceId }) },
+    );
+
+    expect(response.status).toBe(200);
+  });
+
   test("tạo QR website từ content contract và đọc lại thiết kế, thư mục", async () => {
     const design = {
       version: 1,

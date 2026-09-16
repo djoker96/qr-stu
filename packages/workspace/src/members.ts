@@ -32,7 +32,7 @@ export class SeatLimitError extends Error {
 
 export type AcceptResult =
   | { status: "ok"; workspaceId: string; role: MemberRole }
-  | { status: "invalid" | "expired" | "consumed" | "email_mismatch" };
+  | { status: "invalid" | "expired" | "consumed" | "email_mismatch" | "verification_required" };
 
 // teamSeats hiệu lực = gói của TÀI KHOẢN chủ workspace (mặc định free).
 // Ghế đã dùng cũng tính theo tài khoản: member + invite pending trên mọi workspace user đó sở hữu.
@@ -105,6 +105,10 @@ export async function acceptInvite(
   userEmail: string,
   now: Date = new Date(),
 ): Promise<AcceptResult> {
+  const [user] = await db.select({ emailVerifiedAt: schema.users.emailVerifiedAt })
+    .from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!user?.emailVerifiedAt) return { status: "verification_required" };
+
   const [row] = await db
     .select()
     .from(schema.workspaceInvites)

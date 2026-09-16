@@ -23,7 +23,6 @@ export async function POST(req: Request) {
     await acceptSession(r.session);
     return NextResponse.json({ status: "ok" });
   }
-  if (r.status === "verification_required") return NextResponse.json({ status: r.status }, { status: 403 });
   if (r.status === "needs_2fa") {
     return NextResponse.json({ status: "needs_2fa", challenge: r.challenge });
   }
