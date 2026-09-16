@@ -653,10 +653,10 @@ export default async function Home() {
               <p className="measure mt-6 text-[13.5px] leading-relaxed text-muted-foreground">
                 {t("faqContact")} {" "}
                 <a
-                  href="mailto:hello@qrstudio.vn"
+                  href="mailto:contact@qr-stu.com"
                   className="text-foreground underline underline-offset-4 transition-colors hover:text-primary-contrast"
                 >
-                  hello@qrstudio.vn
+                  contact@qr-stu.com
                 </a>
                 .
               </p>
