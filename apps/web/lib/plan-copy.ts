@@ -23,6 +23,10 @@ export function formatUsd(cents: number, locale = "en-US"): string {
   }).format(cents / 100);
 }
 
+export function currencyForLocale(locale: string): Currency {
+  return locale.toLowerCase().startsWith("vi") ? "VND" : "USD";
+}
+
 /** "50 QR động" · "Số QR động tuỳ chỉnh" · "Không giới hạn QR động" */
 function limitLine(n: number, unit: string, customLabel: string, unlimited = "Không giới hạn"): string {
   if (n < 0) return customLabel ? `${customLabel} tuỳ chỉnh` : `${unlimited} ${unit}`;
@@ -166,17 +170,7 @@ export function planPricingForCurrency(
 }
 
 export function planPricing(tier: Tier, locale = "vi-VN"): PlanPricing {
-  const p = PLANS[tier];
-  const discount =
-    p.priceMonthly > 0 && p.priceYearlyMonthly >= 0
-      ? Math.round((1 - p.priceYearlyMonthly / p.priceMonthly) * 100)
-      : 0;
-  return {
-    monthly: formatVnd(p.priceMonthly, locale),
-    yearlyMonthly: formatVnd(p.priceYearlyMonthly, locale),
-    yearlyTotal: formatVnd(p.priceYearly, locale),
-    discountPercent: discount,
-  };
+  return planPricingForCurrency(tier, currencyForLocale(locale), locale);
 }
 
 /** % giảm tối đa khi trả năm — dùng cho copy chung "rẻ hơn N%". */

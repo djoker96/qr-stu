@@ -123,6 +123,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   await expect(page.locator("#pricing-yearly-panel")).toBeHidden();
   await expect(page.locator("#pricing-monthly-panel")).toContainText("149.000đ");
   await expect(page.locator("#pricing-monthly-panel")).toContainText("229.000đ");
+  await expect(page.locator("#pricing-monthly-panel")).not.toContainText("USD");
   await expect(page.locator("#pricing-monthly-panel")).toContainText("Premium");
   await expect(page.locator('label[for="pricing-yearly"]')).toContainText("(-34%)");
   await page.locator('label[for="pricing-yearly"]').click();
@@ -130,6 +131,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   await expect(page.locator("#pricing-monthly-panel")).toBeHidden();
   await expect(page.locator("#pricing-yearly-panel")).toContainText("99.000đ");
   await expect(page.locator("#pricing-yearly-panel")).toContainText("159.000đ");
+  await expect(page.locator("#pricing-yearly-panel")).not.toContainText("USD");
   await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.188.000đ");
   await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.908.000đ");
 
@@ -156,6 +158,23 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
 
   await page.getByRole("radio", { name: "Theo tháng" }).focus();
   await expect(page.locator('label[for="pricing-monthly"]')).not.toHaveCSS("box-shadow", "none");
+});
+
+test("pricing table uses USD outside Vietnamese", async ({ page }) => {
+  await page.goto("/en");
+
+  const monthly = page.locator("#pricing-monthly-panel");
+  await expect(monthly).toContainText("$6.00");
+  await expect(monthly).toContainText("$9.00");
+  await expect(monthly).not.toContainText("149.000");
+  await expect(monthly).not.toContainText("229.000");
+
+  await page.locator('label[for="pricing-yearly"]').click();
+  const yearly = page.locator("#pricing-yearly-panel");
+  await expect(yearly).toContainText("$4.00");
+  await expect(yearly).toContainText("$6.00");
+  await expect(yearly).not.toContainText("99.000");
+  await expect(yearly).not.toContainText("159.000");
 });
 
 test("homepage publishes a crawlable robots.txt", async ({ request }) => {

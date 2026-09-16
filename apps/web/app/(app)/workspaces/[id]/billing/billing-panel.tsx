@@ -32,6 +32,7 @@ import {
   MAX_YEARLY_DISCOUNT,
   PLANS,
   TIER_LIST,
+  currencyForLocale,
   localizedPlanBullet,
   planBulletEntries,
   formatUsd,
@@ -230,15 +231,14 @@ function PlanCard({
   const isFree = plan.priceMonthly === 0;
   const isDowngrade = !isCurrent && !isContactOnly &&
     PLAN_TIERS.indexOf(tier) < PLAN_TIERS.indexOf(currentTier);
+  const displayCurrency = currencyForLocale(locale);
+  const displayMonthly = displayCurrency === "USD" ? prices.usdMonthly : prices.monthly;
+  const displayYearlyMonthly = displayCurrency === "USD" ? prices.usdMonthlyEquivYearly : prices.monthlyEquivYearly;
 
   const displayPrice =
-    isContactOnly
-      ? tx("Liên hệ")
-      : isFree
-        ? "0đ"
-        : cycle === "yearly"
-          ? prices.monthlyEquivYearly
-          : prices.monthly;
+    isContactOnly || isFree
+      ? displayMonthly
+      : cycle === "yearly" ? displayYearlyMonthly : displayMonthly;
 
   return (
     <div
@@ -295,11 +295,6 @@ function PlanCard({
           </small>
         )}
       </div>
-      {!isContactOnly && !isFree && (
-        <div className="text-[11px] text-muted-foreground -mt-1">
-          {tx("Thanh toán quốc tế:")} {cycle === "yearly" ? prices.usdMonthlyEquivYearly : prices.usdMonthly}{tx(" / tháng")}
-        </div>
-      )}
       <div className="flex flex-col gap-1.5 my-3">
         {feats.map((f) => (
           <div key={f} className="flex items-start gap-1.5 text-[12px] text-muted-foreground leading-[1.35]">

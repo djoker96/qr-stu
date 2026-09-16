@@ -34,10 +34,9 @@ import {
   MAX_YEARLY_DISCOUNT,
   PLANS,
   TIER_LIST,
-  formatVnd,
+  currencyForLocale,
   localizedPlanBullet,
   planBulletEntries,
-  planPricing,
   planPricingForCurrency,
 } from "@/lib/plan-copy";
 import { cn } from "@/lib/utils";
@@ -110,9 +109,8 @@ function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; local
         const p = PLANS[tier];
         const planKey = tier.charAt(0).toUpperCase() + tier.slice(1);
         const featured = p.popular === true;
-        const pricing = planPricing(tier, locale);
-        const usdPricing = planPricingForCurrency(tier, "USD", "en-US");
-        const price = yearly ? pricing.yearlyMonthly : formatVnd(p.priceMonthly, locale);
+        const pricing = planPricingForCurrency(tier, currencyForLocale(locale), locale);
+        const price = yearly ? pricing.yearlyMonthly : pricing.monthly;
         const hasPrice = yearly ? p.priceYearlyMonthly >= 0 : p.priceMonthly >= 0;
         return (
           <div
@@ -150,11 +148,6 @@ function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; local
                 {yearly && pricing.discountPercent > 0 && (
                   <p className="mt-1 text-[12px] text-muted-foreground">
                     {t("paidYearly")}
-                  </p>
-                )}
-                {hasPrice && (
-                  <p className="mt-1 text-[11px] text-foreground/70">
-                    USD: {yearly ? usdPricing.yearlyMonthly : usdPricing.monthly} / mo
                   </p>
                 )}
               </div>
