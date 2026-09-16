@@ -26,7 +26,37 @@ GitHub Free does not provide branch protection for this private repository. The 
 printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u GITHUB_OWNER --password-stdin
 ```
 
-## 3. VPS bootstrap
+## 3. Repeat releases (quick path)
+
+Once production is bootstrapped, release a reviewed `main` commit through the
+existing GitHub Actions workflow. Run this from the repository root:
+
+```sh
+git fetch origin main
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+release_sha="$(git rev-parse HEAD)"
+
+ci_run="$(gh run list --workflow ci.yml --branch main --commit "$release_sha" --limit 1 --json databaseId,conclusion --jq '.[0] | select(.conclusion == "success") | .databaseId')"
+test -n "$ci_run" || {
+  echo "CI is not green for $release_sha" >&2
+  exit 1
+}
+
+release_url="$(gh workflow run release.yml --ref main -f ref="$release_sha")"
+release_run="${release_url##*/}"
+gh run watch "$release_run" --exit-status
+curl -fsS https://qr-stu.com/api/health
+```
+
+The release workflow builds the immutable GHCR image, runs the VPS migration
+and health-check, then deploys the redirect Worker. No manual SSH or Worker
+deployment is needed. Use the full 40-character SHA; short SHAs are rejected.
+If a release fails, inspect it with `gh run view <run-id> --log-failed` before
+retrying. The application-only rollback remains:
+`/opt/qrstu/rollback.sh ghcr.io/OWNER/qr-stu:sha-PREVIOUS_COMMIT`.
+
+## 4. VPS bootstrap
 
 Run `deploy/preflight.sh` and confirm there is enough free RAM/disk and no conflicting project named `qrstu`. Then install the deployment bundle:
 
@@ -50,7 +80,7 @@ Set the Tunnel token and all provider settings in `/opt/qrstu/.env`. Runtime val
 
 This runs at 01:15 Asia/Ho_Chi_Minh on a UTC host. Configure `BACKUP_REMOTE` as an off-server rclone destination and test both upload and restore into a disposable database. The script keeps local encrypted dumps for 14 days and validates every dump with `pg_restore --list`.
 
-## 4. First release
+## 5. First release
 
 Run CI and fix every failed gate. Trigger **Release production** with the full reviewed commit SHA. The workflow builds and publishes an immutable GHCR image, then the VPS script backs up an existing running database (the first deployment has nothing to back up), pulls the image, migrates, restarts the stack and checks `/api/health`. Finally it updates the Worker secret and deploys the redirect Worker.
 
@@ -64,7 +94,7 @@ Register the owner through the public registration and email verification flow, 
 
 Do not run any demo seed script in production.
 
-## 5. Provider go-live
+## 6. Provider go-live
 
 For email, Google and Turnstile setup and acceptance, follow [production authentication](auth-production.md).
 
@@ -74,7 +104,7 @@ For email, Google and Turnstile setup and acceptance, follow [production authent
 - SePay: validate sandbox first, then configure the production merchant, `/api/webhooks/sepay`, and production return URLs.
 - Paddle: verify the live domain and catalog, create the four Pro/Premium monthly/yearly prices, configure `/api/webhooks/paddle`, then set `PADDLE_ENABLED=true`. Keep it false until a real live checkout and webhook have passed.
 
-## 6. Acceptance and rollback
+## 7. Acceptance and rollback
 
 Smoke-test registration, verification, password reset, Google login, workspace authorization, QR create/edit/scan, password and expiry behavior, R2 upload/download, bulk generation and analytics. Test successful and rejected/duplicate payment webhooks. Confirm the existing VPS applications remain healthy.
 
