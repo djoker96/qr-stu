@@ -141,6 +141,7 @@ export default async function BillingPage({
     <div className="flex flex-col gap-5 p-6 max-w-275 w-full">
       <BillingPanel
         workspaceId={id}
+        billingCountry={user.country}
         tier={tier}
         planName={PLANS[tier].name}
         billingCycle={billingCycle}

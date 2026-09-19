@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership, MembershipError } from "@/lib/workspace-guard";
-import { previewPlanChange, type Tier, type BillingCycle } from "@qr/billing-core";
+import { previewPlanChange, priceForCurrency, type Tier, type BillingCycle } from "@qr/billing-core";
+import { isBillingCountryCode, normalizeBillingCountry } from "@/lib/billing-country";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       billingCycle as BillingCycle,
       new Date(),
     );
+    if (result.type === "payment_required") {
+      const country = normalizeBillingCountry(user.country);
+      if (!isBillingCountryCode(country)) {
+        return NextResponse.json({ ...result, currency: null });
+      }
+      if (country !== "VN") {
+        const amount = priceForCurrency(planTier as Tier, billingCycle as BillingCycle, "USD");
+        return NextResponse.json({
+          ...result,
+          amountDue: amount,
+          originalAmount: amount,
+          creditApplied: 0,
+          currency: "USD",
+        });
+      }
+      return NextResponse.json({ ...result, currency: "VND" });
+    }
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof MembershipError) {
