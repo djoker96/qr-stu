@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { createSession } from "@qr/auth";
+import { schema } from "@qr/db";
+import { createWorkspace } from "@qr/workspace";
+
+const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
+test.skip(!/qr_saas_test(?:\?|$)/.test(databaseUrl), "Requires dedicated test database");
+let workspaceId = "";
+let userId = "";
+
+test.beforeAll(async () => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    const db = drizzle(sql, { schema });
+    const [user] = await db.insert(schema.users).values({ email: `billing-${Date.now()}@e2e.test`, locale: "vi", emailVerifiedAt: new Date() }).returning();
+    userId = user!.id;
+    workspaceId = (await createWorkspace(db, "Billing payment E2E", userId)).id;
+  } finally { await sql.end(); }
+});
+
+test.afterAll(async () => {
+  if (!userId) return;
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await sql`delete from workspaces where id = ${workspaceId}`;
+    await sql`delete from users where id = ${userId}`;
+  } finally { await sql.end(); }
+});
+
+test("automatically reconciles, explains errors and opens success dialog only after paid", async ({ page, context }) => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    const session = await createSession(drizzle(sql, { schema }), userId);
+    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }, { name: "NEXT_LOCALE", value: "vi", url: baseURL }]);
+  } finally { await sql.end(); }
+  let paid = false;
+  let reconciliationCalls = 0;
+  await page.route("**/api/checkout", route => route.fulfill({ json: {
+    sessionId: "synthetic-session", gateway: "sepay", amount: 149000, currency: "VND",
+    payContent: `QR${"A".repeat(30)}`, checkoutType: "qr", expiresAt: new Date(Date.now() + 900000).toISOString(),
+  } }));
+  await page.route("**/api/checkout-status**", route => {
+    if (route.request().method() === "POST") {
+      reconciliationCalls++;
+      return route.fulfill({ status: 503, json: { status: "unknown", error: "reconciliation_unavailable" } });
+    }
+    return route.fulfill({ json: { status: paid ? "paid" : "pending" } });
+  });
+  await page.goto(`/workspaces/${workspaceId}/billing`);
+  await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Tạo phiên SePay", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Hệ thống chưa thể xác nhận thanh toán" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "contact@qr-stu.com" })).toBeVisible();
+  expect(reconciliationCalls).toBe(1);
+  await expect(page.getByRole("button", { name: "Tôi đã chuyển khoản" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  paid = true;
+  await expect(page.getByRole("dialog", { name: "Chúc mừng! Thanh toán thành công." })).toBeVisible({ timeout: 10000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});

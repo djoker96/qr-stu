@@ -5,6 +5,9 @@ import { isLocale, type Locale } from "@/i18n/config";
  * Keep user/workspace/campaign names out of this map: those are user data.
  */
 const EN: Record<string, string> = {
+  "Chúc mừng! Thanh toán thành công.": "Congratulations! Payment successful.",
+  "Gói dịch vụ của bạn đã được kích hoạt.": "Your plan has been activated.",
+  "Hệ thống chưa thể xác nhận thanh toán. Vui lòng thử lại. Nếu tài khoản đã bị trừ tiền, vui lòng không chuyển lại và liên hệ admin:": "We could not confirm your payment. Please try again. If your account was charged, do not pay again; contact support:",
   "Làm mới": "Refresh",
   "Phân tích": "Analytics",
   "Thống kê lượt quét QR theo workspace.": "QR scan statistics for this workspace.",

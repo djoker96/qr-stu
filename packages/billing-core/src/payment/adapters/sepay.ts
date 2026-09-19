@@ -7,7 +7,10 @@ const PAYMENT_CODE = /^QR[A-F0-9]{30}$/;
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) throw new GatewayNotConfiguredError("sepay");
+  if (!value) {
+    console.warn("sepay.configuration_missing", { variable: name });
+    throw new GatewayNotConfiguredError("sepay");
+  }
   return value;
 }
 
@@ -107,7 +110,10 @@ export class SePayAdapter implements PaymentGateway {
     const url = new URL(`${base}/v2/transactions`);
     url.search = new URLSearchParams({ q: code, bank_account_id: accountId, transfer_type: "in", amount_in_min: String(expected.amount), amount_in_max: String(expected.amount), per_page: "100", timestamp_format: "iso8601" }).toString();
     const response = await fetch(url, { headers: { Authorization: `Bearer ${token}`, "Cache-Control": "no-store" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) return { status: "unknown" };
+    if (!response.ok) {
+      console.warn("sepay.transactions_api_failed", { httpStatus: response.status });
+      return { status: "unknown" };
+    }
     const body = asRecord(await response.json().catch(() => null));
     if (body.status !== "success" || !Array.isArray(body.data)) return { status: "unknown" };
     const matches = body.data.map(asRecord).filter(row =>

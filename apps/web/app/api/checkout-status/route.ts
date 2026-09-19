@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership } from "@/lib/workspace-guard";
+import { getRateStore } from "@/lib/auth/deps";
+import { checkRateLimit } from "@qr/auth";
 import { getGateway, ingestWebhook, type WebhookEvent } from "@qr/billing-core";
 
 export const runtime = "nodejs";
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
 }
 
 // POST /api/checkout-status  body: { sessionId, force?: boolean }
-// Force check: gọi gateway API 1 lần để check status (manual button "Tôi đã chuyển khoản")
+// Reconciliation requested automatically by the payment screen.
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -55,6 +57,8 @@ export async function POST(req: Request) {
   // Force check: gọi adapter API 1 lần
   if (body.force) {
     try {
+      const limit = await checkRateLimit(getRateStore(), `billing:reconcile:${session.id}`, { max: 1, windowMs: 25_000 });
+      if (!limit.allowed) return NextResponse.json({ status: session.status, throttled: true });
       const adapter = getGateway(session.gateway);
       const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount });
       if (
@@ -81,12 +85,17 @@ export async function POST(req: Request) {
           const stored = await db.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, session.id) });
           return NextResponse.json({ status: stored?.status ?? "unknown" });
         }
-        return NextResponse.json({ status: "unknown" });
+        console.warn("billing.reconciliation_review", { sessionId: session.id, gateway: session.gateway, result: ingested });
+        return NextResponse.json({ status: "unknown", error: "payment_requires_review" });
+      }
+      if (result.status === "unknown") {
+        console.warn("billing.reconciliation_unavailable", { sessionId: session.id, gateway: session.gateway });
+        return NextResponse.json({ status: "unknown", error: "reconciliation_unavailable" }, { status: 503 });
       }
       return NextResponse.json({ status: result.status === "paid" ? "unknown" : result.status });
     } catch {
-      // Gateway error, trả unknown
-      return NextResponse.json({ status: "unknown" });
+      console.warn("billing.reconciliation_failed", { sessionId: session.id, gateway: session.gateway });
+      return NextResponse.json({ status: "unknown", error: "reconciliation_unavailable" }, { status: 503 });
     }
   }
 

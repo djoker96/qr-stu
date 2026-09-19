@@ -110,6 +110,13 @@ The app computes the selected plan/cycle price on the server, subtracts eligible
 VND upgrade credit, stores a payment session and returns a VietQR image with that
 exact amount and a unique `QR` + 30 uppercase hexadecimal-character reference.
 The existing billing modal displays the image and polls the local payment status.
+While the modal is open, SePay API reconciliation runs automatically every 30
+seconds, alongside database status checks every three seconds. Confirmed paid
+status opens a success dialog; API failures show support contact information and
+continue retrying. Server logs use `sepay.configuration_missing`,
+`sepay.transactions_api_failed` (HTTP status only), and `billing.reconciliation_*`
+to distinguish configuration/API errors from payments needing review, without
+logging tokens or bank payloads.
 Client-supplied amounts and the “I have transferred” button cannot activate a plan.
 
 Set these server-only values in `/opt/qrstu/.env` (never `NEXT_PUBLIC_*`):

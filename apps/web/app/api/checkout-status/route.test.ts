@@ -10,6 +10,9 @@ const checkStatus = mock(async (...args: unknown[]) => {
 });
 const ingest = mock(async (...args: unknown[]) => { void args; return { status: "processed" }; });
 const membership = mock(async () => "owner");
+const rateLimit = mock(async () => ({ allowed: true }));
+mock.module("@/lib/auth/deps", () => ({ getRateStore: () => ({}) }));
+mock.module("@qr/auth", () => ({ checkRateLimit: rateLimit }));
 mock.module("@qr/db", () => ({
   getDb: () => ({ query: { paymentSessions: { findFirst: findSession } } }),
   schema: { paymentSessions: { id: "id" } },
@@ -27,6 +30,8 @@ beforeEach(() => {
   ingest.mockReset();
   ingest.mockImplementation(async () => ({ status: "processed" }));
   membership.mockClear();
+  rateLimit.mockReset();
+  rateLimit.mockImplementation(async () => ({ allowed: true }));
 });
 describe("SePay manual reconciliation", () => {
   test("passes stored code/amount and provider time, reporting only persisted paid status", async () => {
@@ -39,5 +44,17 @@ describe("SePay manual reconciliation", () => {
   test("a duplicate review event is not mistaken for a paid session", async () => {
     ingest.mockImplementation(async () => ({ status: "duplicate" }));
     expect(await (await POST(request())).json()).toEqual({ status: "pending" });
+  });
+  test("provider failures are errors rather than unpaid payments", async () => {
+    checkStatus.mockRejectedValueOnce(new Error("provider unavailable"));
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: "unknown", error: "reconciliation_unavailable" });
+    expect(ingest).not.toHaveBeenCalled();
+  });
+  test("multiple tabs cannot repeatedly call the provider for the same session", async () => {
+    rateLimit.mockImplementation(async () => ({ allowed: false }));
+    expect(await (await POST(request())).json()).toEqual({ status: "pending", throttled: true });
+    expect(checkStatus).not.toHaveBeenCalled();
   });
 });

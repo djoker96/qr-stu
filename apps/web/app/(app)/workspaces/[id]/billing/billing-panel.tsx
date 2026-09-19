@@ -361,8 +361,15 @@ export default function BillingPanel({
   const [residencyConfirmed, setResidencyConfirmed] = useState(false);
   const [selectedGateway, setSelectedGateway] = useState<"sepay" | "paddle">(defaultCountry === "VN" ? "sepay" : "paddle");
   const [creatingSession, setCreatingSession] = useState(false);
+  const [paymentError, setPaymentError] = useState(false);
+  const [paymentSucceeded, setPaymentSucceeded] = useState(false);
+  const successDialog = useRef<HTMLDialogElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (paymentSucceeded) successDialog.current?.showModal();
+  }, [paymentSucceeded]);
 
   // Cleanup polling khi unmount
   useEffect(() => {
@@ -373,27 +380,49 @@ export default function BillingPanel({
   useEffect(() => {
     if (!checkout?.checkoutResult?.sessionId) return;
     const sessionId = checkout.checkoutResult.sessionId;
-    pollRef.current = setInterval(async () => {
+    const isSePay = checkout.checkoutResult.gateway === "sepay";
+    const expiresAt = new Date(checkout.checkoutResult.expiresAt).getTime();
+    let cancelled = false;
+    let checking = false;
+    let nextReconcile = 0;
+    const check = async () => {
+      if (checking || cancelled) return;
+      checking = true;
       try {
-        const res = await fetch(`/api/checkout-status?sessionId=${sessionId}`);
-        const data = await res.json() as { status: "pending" | "paid" | "expired" };
+        const reconcile = isSePay && Date.now() >= nextReconcile;
+        if (reconcile) nextReconcile = Date.now() + 30_000;
+        const res = await fetch(reconcile ? "/api/checkout-status" : `/api/checkout-status?sessionId=${sessionId}`, reconcile ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, force: true }),
+        } : { cache: "no-store" });
+        if (!res.ok) throw new Error("Payment status unavailable");
+        const data = await res.json() as { status: "pending" | "paid" | "expired" | "unknown" };
+        if (cancelled) return;
         if (data.status === "paid") {
           if (pollRef.current) clearInterval(pollRef.current);
-          showToast(dashboardText(locale, "Thanh toán đã hoàn tất"));
-          setTimeout(() => router.refresh(), 1500);
+          cancelled = true;
+          setPaymentError(false);
+          setPaymentSucceeded(true);
+          router.refresh();
           setCheckout(null);
         } else if (data.status === "expired") {
           if (pollRef.current) clearInterval(pollRef.current);
-          showToast(dashboardText(locale, "Phiên thanh toán hết hạn. Vui lòng thử lại."));
-          setCheckout(null);
+          setPaymentError(true);
+        } else if (reconcile && !(data as { throttled?: boolean }).throttled) {
+          setPaymentError(data.status === "unknown" || Date.now() >= expiresAt);
         }
-        // pending → continue polling
       } catch {
-        // Lỗi mạng → silent retry lần sau
+        if (!cancelled) setPaymentError(true);
+      } finally {
+        checking = false;
       }
-    }, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [checkout?.checkoutResult?.sessionId, locale, router]);
+    };
+    setPaymentError(false);
+    void check();
+    pollRef.current = setInterval(check, 3000);
+    return () => { cancelled = true; if (pollRef.current) clearInterval(pollRef.current); };
+  }, [checkout?.checkoutResult?.sessionId, checkout?.checkoutResult?.gateway, checkout?.checkoutResult?.expiresAt, router]);
 
   // Tạo checkout session qua /api/checkout
   async function createCheckoutSession(newTier: Tier) {
@@ -1093,35 +1122,12 @@ export default function BillingPanel({
                   {tx("Đang chờ thanh toán…")}
                 </div>
 
-                <Button
-                  variant="outline"
-                  className="w-full mb-2"
-                  onClick={async () => {
-                    try {
-                      const res = await fetch("/api/checkout-status", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          sessionId: checkout.checkoutResult!.sessionId,
-                          force: true,
-                        }),
-                      });
-                      const data = await res.json() as { status: "paid" | "pending" | "expired" | "unknown" };
-                      if (data.status === "paid") {
-                        if (pollRef.current) clearInterval(pollRef.current);
-                        showToast(tx("Thanh toán đã hoàn tất"));
-                        setTimeout(() => router.refresh(), 1000);
-                        setCheckout(null);
-                      } else {
-                        showToast(tx("Chưa phát hiện thanh toán. Vui lòng thử lại sau."));
-                      }
-                    } catch {
-                      showToast(tx("Lỗi mạng. Vui lòng thử lại."));
-                    }
-                  }}
-                >
-                  {checkout.checkoutResult.currency === "VND" ? tx("Tôi đã chuyển khoản") : tx("Kiểm tra trạng thái thanh toán")}
-                </Button>
+                {paymentError && (
+                  <p role="alert" className="mb-4 text-[13px] text-destructive">
+                    {tx("Hệ thống chưa thể xác nhận thanh toán. Vui lòng thử lại. Nếu tài khoản đã bị trừ tiền, vui lòng không chuyển lại và liên hệ admin:")} {" "}
+                    <a href="mailto:contact@qr-stu.com" className="underline">contact@qr-stu.com</a>
+                  </p>
+                )}
 
                 <Button variant="ghost" className="w-full" onClick={() => setCheckout(null)}>
                   {tx("Đóng")}
@@ -1131,6 +1137,13 @@ export default function BillingPanel({
           </div>
         </div>
       )}
+
+      <dialog ref={successDialog} onClose={() => setPaymentSucceeded(false)} aria-labelledby="payment-success-title"
+        className="m-auto w-full max-w-md rounded-xl border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/50">
+        <h2 id="payment-success-title" className="text-lg font-semibold">{tx("Chúc mừng! Thanh toán thành công.")}</h2>
+        <p className="my-4 text-sm">{tx("Gói dịch vụ của bạn đã được kích hoạt.")}</p>
+        <Button autoFocus onClick={() => successDialog.current?.close()}>{tx("Đóng")}</Button>
+      </dialog>
 
       {/* ── toast ── */}
       {toast && (
