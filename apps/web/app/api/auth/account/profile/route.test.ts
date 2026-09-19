@@ -34,4 +34,19 @@ describe("PATCH /api/auth/account/profile", () => {
     expect(response.status).toBe(200);
     expect(mockUpdateProfile).toHaveBeenCalledWith({}, "user-1", { timezone: "America/New_York" });
   });
+
+  test("normalizes and saves a supported billing country", async () => {
+    const response = await PATCH(request({ country: "vn" }));
+
+    expect(response.status).toBe(200);
+    expect(mockUpdateProfile).toHaveBeenCalledWith({}, "user-1", { country: "VN" });
+  });
+
+  test("rejects an unsupported billing country", async () => {
+    const response = await PATCH(request({ country: "ZZ" }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_country" });
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+  });
 });

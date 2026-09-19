@@ -7,8 +7,6 @@ import {
   GatewayNotConfiguredError,
   CheckoutRoutingError,
   CouponsDisabledError,
-  isGatewayName,
-  normalizeCountry,
   priceForCurrency,
   prorationCredit,
   type Tier,
@@ -17,6 +15,10 @@ import {
 import { renderPngDataUrl } from "@qr/qr";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
+import {
+  isBillingCountryCode,
+  normalizeBillingCountry,
+} from "@/lib/billing-country.ts";
 
 export const runtime = "nodejs";
 
@@ -24,9 +26,6 @@ interface Body {
   workspaceId?: string;
   planTier?: Tier;
   billingCycle?: BillingCycle;
-  gateway?: string;
-  billingCountry?: string;
-  residencyConfirmed?: boolean;
   couponCode?: string;
 }
 
@@ -35,9 +34,9 @@ export async function POST(req: Request): Promise<Response> {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const body = ((await req.json().catch(() => ({}))) ?? {}) as Body;
-  const { workspaceId, planTier, billingCycle, gateway, billingCountry, residencyConfirmed } = body;
+  const { workspaceId, planTier, billingCycle } = body;
 
-  if (!workspaceId || !planTier || !billingCycle || !gateway || !isGatewayName(gateway)) {
+  if (!workspaceId || !planTier || !billingCycle) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   }
   if (!(planTier === "pro" || planTier === "premium") || !(billingCycle === "monthly" || billingCycle === "yearly")) {
@@ -46,20 +45,19 @@ export async function POST(req: Request): Promise<Response> {
   if (Object.prototype.hasOwnProperty.call(body, "couponCode")) {
     return NextResponse.json({ error: "coupons_disabled" }, { status: 400 });
   }
-  const country = normalizeCountry(billingCountry);
-  if (typeof billingCountry !== "string" || !billingCountry.trim() || !/^[A-Z]{2}$/.test(country) || residencyConfirmed !== true) {
-    return NextResponse.json({ error: "billing_country_required" }, { status: 400 });
-  }
   try {
     await requireMembership(user.id, workspaceId, "billing:write");
   } catch {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  if (gateway === "paddle" && process.env.PADDLE_ENABLED !== "true") {
-    return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
+  const country = normalizeBillingCountry(user.country);
+  if (!isBillingCountryCode(country)) {
+    return NextResponse.json({ error: "billing_country_required" }, { status: 400 });
   }
-  if (gateway === "paddle" && country === "VN" && process.env.PADDLE_ALLOW_VN !== "true") {
+  const gateway = country === "VN" ? "sepay" : "paddle";
+
+  if (gateway === "paddle" && process.env.PADDLE_ENABLED !== "true") {
     return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
   }
 
@@ -96,7 +94,6 @@ export async function POST(req: Request): Promise<Response> {
         billingCycle,
         gateway,
         billingCountry: country,
-        residencyConfirmed: true,
         customerEmail: user.email,
         subscriptionId: currentSubscription?.id,
         creditApplied,

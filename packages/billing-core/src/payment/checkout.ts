@@ -18,7 +18,6 @@ export interface CheckoutRequest {
   subscriptionId?: string;
   returnUrl?: string;
   billingCountry?: string;
-  residencyConfirmed?: boolean;
   customerEmail?: string;
   /** Server-computed VND proration only; never accept this from a client body. */
   creditApplied?: number;
@@ -79,7 +78,7 @@ export async function prepareCheckout(
   const billingCountry = normalizeCountry(input.billingCountry);
   if (
     input.enforceRouting &&
-    (typeof input.billingCountry !== "string" || !input.billingCountry.trim() || !/^[A-Z]{2}$/.test(billingCountry) || input.residencyConfirmed !== true)
+    (typeof input.billingCountry !== "string" || !input.billingCountry.trim() || !/^[A-Z]{2}$/.test(billingCountry))
   ) {
     throw new CheckoutRoutingError();
   }
@@ -140,7 +139,6 @@ export async function prepareCheckout(
       expiresAt,
       subscriptionId: input.subscriptionId ?? null,
       billingCountry: input.billingCountry ? billingCountry : null,
-      residencyConfirmedAt: input.residencyConfirmed ? now : null,
     })
     .returning({ id: schema.paymentSessions.id });
 
