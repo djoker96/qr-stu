@@ -37,6 +37,7 @@ export interface CheckoutResult {
   couponCode?: string;
   payContent: string;
   qrPayload: string;
+  qrImage?: string;
   gatewayOrderId: string;
   expiresAt: Date;
   subscriptionId?: string;
@@ -108,6 +109,8 @@ export async function prepareCheckout(
   }
 
   const amount = originalAmount - discountAmount;
+  // A zero-value bank QR lets the payer choose the amount. Never issue one.
+  if (input.gateway === "sepay" && amount <= 0) throw new NotCheckoutableError(input.planTier);
   const expiresAt = new Date(now.getTime() + PAYMENT_SESSION_TTL_MINUTES * 60_000);
 
   // Mark pending sessions cũ của workspace = expired (mới hủy cũ)
@@ -192,6 +195,7 @@ export async function prepareCheckout(
     couponCode,
     payContent,
     qrPayload: checkoutSession.qrPayload,
+    qrImage: checkoutSession.qrImage,
     gatewayOrderId: checkoutSession.gatewayOrderId,
     expiresAt,
     subscriptionId: input.subscriptionId,

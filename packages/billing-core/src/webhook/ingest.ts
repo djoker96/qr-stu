@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { WebhookEvent } from "../payment/gateway.ts";
@@ -94,6 +94,13 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       .returning({ id: schema.webhookLogs.id });
     if (!logged) return { status: "duplicate" };
 
+    const needsReview = async (reason: string): Promise<IngestResult> => {
+      await tx.update(schema.webhookLogs).set({
+        payload: { ...redactWebhookPayload(event.raw) as Record<string, unknown>, _billing: { status: "refund_required", reason } },
+      }).where(eq(schema.webhookLogs.id, logged.id));
+      return { status: "refund_required", reason };
+    };
+
     const providerId = event.subscription?.providerSubscriptionId;
     const occurredAt = validDate(event.occurredAt) ?? new Date();
 
@@ -135,9 +142,30 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     if (event.orderId && !isUuid(event.orderId)) {
       return { status: "refund_required", reason: "invalid_order_id" };
     }
-    let session = event.orderId
+    let session = event.gateway !== "sepay" && event.orderId
       ? await tx.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, event.orderId) })
       : undefined;
+
+    if (event.gateway === "sepay") {
+      if (!event.paymentCode) return needsReview("payment_code_missing");
+      // Lock against expiry/new checkout while applying payment. API v2 uses
+      // UUID transaction IDs, bank webhooks numeric IDs; the existing unique
+      // successful-payment/session constraint covers both sources.
+      const matches = await tx.select().from(schema.paymentSessions).where(and(
+        eq(schema.paymentSessions.gateway, "sepay"),
+        eq(schema.paymentSessions.payContent, event.paymentCode),
+      )).limit(2).for("update");
+      const matched = matches[0];
+      if (matches.length !== 1 || !matched) return needsReview(matches.length ? "payment_code_ambiguous" : "session_not_found");
+      session = matched;
+      if (event.orderId && event.orderId !== session.id) return needsReview("payment_code_mismatch");
+      if (session.status === "paid") return { status: "duplicate" };
+      if (session.status !== "pending") return needsReview("session_expired");
+      const paidAt = validDate(event.occurredAt);
+      if (!paidAt || paidAt.getTime() < Math.floor(session.createdAt.getTime() / 1000) * 1000 || paidAt > session.expiresAt) {
+        return needsReview("payment_outside_session");
+      }
+    }
 
     if (session && session.gateway !== event.gateway) {
       return { status: "refund_required", reason: "gateway_mismatch" };
@@ -170,10 +198,10 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     let subscriptionId: string | undefined;
 
     if (session) {
-      if (session.currency !== currency) return { status: "refund_required", reason: "currency_mismatch" };
-      if (session.amount !== event.amount) return { status: "refund_required", reason: "amount_mismatch" };
+      if (session.currency !== currency) return needsReview("currency_mismatch");
+      if (session.amount !== event.amount) return needsReview("amount_mismatch");
       if (session.gateway === "sepay" && !event.providerTransactionId) {
-        return { status: "refund_required", reason: "provider_transaction_missing" };
+        return needsReview("provider_transaction_missing");
       }
       if (session.gateway === "paddle" && event.subscription?.providerPriceId) {
         const configured = configuredPaddlePrice(session.planTier, asCycle(session.billingCycle));

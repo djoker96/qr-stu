@@ -105,11 +105,11 @@ export async function POST(req: Request): Promise<Response> {
       },
       new Date(),
     );
-    const qrImage = result.qrPayload
+    const qrImage = result.qrImage ?? (result.qrPayload
       ? result.qrPayload.startsWith("data:")
         ? result.qrPayload
         : await renderPngDataUrl(result.qrPayload)
-      : undefined;
+      : undefined);
     return NextResponse.json({
       sessionId: result.sessionId,
       gateway: result.gateway,

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { PAYMENT_SESSION_TTL_MINUTES } from "../subscription/state-machine.ts";
 import type { GatewayName } from "./gateway.ts";
 import type { Tier, BillingCycle } from "../plans.ts";
@@ -47,5 +48,6 @@ export function isExpired(session: PaymentSessionData, now: Date): boolean {
 
 // Nội dung chuyển khoản: dễ đối soát + an toàn ký tự.
 export function buildPayContent(input: NewSessionInput): string {
+  if (input.gateway === "sepay") return `QR${randomBytes(15).toString("hex").toUpperCase()}`;
   return `QRSAAS ${input.planTier.toUpperCase()} ${input.orderId}`.toUpperCase();
 }

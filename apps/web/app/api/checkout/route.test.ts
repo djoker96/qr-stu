@@ -12,9 +12,10 @@ const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
   couponCode: undefined,
   payContent: "QRSAAS PREMIUM SESSION-1",
   qrPayload: "",
+  qrImage: "https://vietqr.app/img?acc=0123456789&bank=VCB&amount=229000&des=QR0123456789ABCDEF0123456789ABCD",
   gatewayOrderId: "order-1",
   currency: "VND",
-  checkoutType: "form_post",
+  checkoutType: "qr",
   expiresAt: new Date("2026-09-15T01:00:00Z"),
   subscriptionId: "subscription-1",
   });
@@ -71,6 +72,9 @@ describe("POST /api/checkout plan tier validation", () => {
 
     expect(response.status).toBe(200);
     expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({ planTier: "premium" });
+    const body = await response.json();
+    expect(body.checkoutType).toBe("qr");
+    expect(body.qrImage).toContain("https://vietqr.app/img?");
   });
 
   test("rejects the retired Business tier", async () => {

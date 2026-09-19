@@ -101,8 +101,61 @@ For email, Google and Turnstile setup and acceptance, follow [production authent
 - Turnstile: authorize `qr-stu.com` and store the production site/secret keys.
 - Resend: verify an isolated sending subdomain using SPF and DKIM; add DMARC after delivery is confirmed.
 - Google OAuth: register `https://qr-stu.com/api/auth/oauth/google/callback` exactly.
-- SePay: validate sandbox first, then configure the production merchant, `/api/webhooks/sepay`, and production return URLs.
+- SePay: use the live bank QR + HMAC flow below (not hosted Checkout/IPN).
 - Paddle: verify the live domain and catalog, create the four Pro/Premium monthly/yearly prices, configure `/api/webhooks/paddle`, then set `PADDLE_ENABLED=true`. Keep it false until a real live checkout and webhook have passed.
+
+### SePay live QR payments
+
+The app computes the selected plan/cycle price on the server, subtracts eligible
+VND upgrade credit, stores a payment session and returns a VietQR image with that
+exact amount and a unique `QR` + 30 uppercase hexadecimal-character reference.
+The existing billing modal displays the image and polls the local payment status.
+Client-supplied amounts and the “I have transferred” button cannot activate a plan.
+
+Set these server-only values in `/opt/qrstu/.env` (never `NEXT_PUBLIC_*`):
+
+- `SEPAY_BANK_ACCOUNT`: the linked receiving bank account number.
+- `SEPAY_BANK_CODE`: the bank identifier supported by VietQR.
+- `SEPAY_ACCOUNT_HOLDER`: optional account-holder display name, without accents.
+- `SEPAY_WEBHOOK_SECRET`: the exact HMAC secret configured on the live webhook.
+- `SEPAY_BANK_ACCOUNT_ID`: the linked account's **API v2 UUID**, not its account number.
+- `SEPAY_API_TOKEN`: live API token with transaction read access, for reconciliation.
+- `SEPAY_API_BASE_URL=https://userapi.sepay.vn`.
+
+In SePay Live, enable payment-code extraction with prefix `QR`, suffix minimum
+and maximum **30**, numbers and letters. Configure the selected account's
+incoming-only JSON webhook at `https://qr-stu.com/api/webhooks/sepay`, choose
+HMAC-SHA256 and enable retries. Keep the server clock synchronized (NTP).
+This integration assumes the previously selected normal linked bank account,
+not a VA/TKP setup; check SePay's bank-specific QR requirements before changing banks.
+
+The backend verifies HMAC over `timestamp.rawBody` with a five-minute signature
+window, then matches code, account, VND amount and transaction time. A payment
+made within the session window can arrive by webhook later. Transfers outside
+the window or against superseded/expired sessions are not automatically applied.
+They and amount mismatches are stored in `webhook_logs.payload._billing` as
+`refund_required` for operator review; **no automatic refund is issued**.
+Payment, subscription, invoice and webhook record commit together before ACK.
+The existing payment/session uniqueness constraint prevents duplicate grants
+even when both webhook and API reconciliation report the payment.
+
+Manual checks and `/api/cron/reconcile` use the live API v2, not hosted Checkout.
+Unavailable, rate-limited, ambiguous or incomplete API responses remain unknown.
+Keep the existing reconciliation cron enabled for missed webhooks.
+
+Before rollout, drain/review old hosted SePay sessions: merchant/form-post IPNs
+are no longer accepted by this adapter. No payment history is deleted and no new
+migration is needed; existing billing migration `0012` must already be applied.
+Deploy the reviewed image through the normal release workflow and recreate the
+web container so it loads the new environment. Do not overwrite the existing env
+file with the example. Verify all four plan/cycle QR amounts, then authorize a
+real live transfer and verify one payment, one invoice and the correct active plan.
+Local automated tests use synthetic data, not SePay sandbox or real bank money.
+
+Official references: [QR image parameters](https://developer.sepay.vn/vi/tien-ich-khac/tao-qr-code),
+[HMAC verification](https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc),
+[webhook ACK/retries](https://developer.sepay.vn/vi/sepay-webhooks/tich-hop-webhook),
+[API v2 transactions](https://developer.sepay.vn/vi/sepay-api/v2/giao-dich/danh-sach).
 
 ## 7. Acceptance and rollback
 

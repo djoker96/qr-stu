@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { setTimeout } from "node:timers/promises";
 import { eq, and, lt } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getGateway, ingestWebhook, type WebhookEvent } from "@qr/billing-core";
@@ -33,8 +34,11 @@ export async function POST(req: Request) {
   let expired = 0;
   for (const session of stale) {
     try {
+      // API v2 allows 3 requests/second/IP. Leave room between cron requests;
+      // concurrent manual checks may still receive 429 and retry later.
+      if (session.gateway === "sepay") await setTimeout(400);
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id);
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount });
       if (
         result.status === "paid" &&
         result.amount === session.amount &&
@@ -47,6 +51,8 @@ export async function POST(req: Request) {
           gateway: session.gateway,
           eventId: `cron-${result.providerTransactionId}`,
           orderId: session.id,
+          paymentCode: session.gateway === "sepay" ? session.payContent : undefined,
+          occurredAt: result.occurredAt,
           amount: result.amount,
           currency: result.currency,
           success: true,
@@ -54,13 +60,13 @@ export async function POST(req: Request) {
           raw: { cron: true, provider: result },
         };
         const ingested = await ingestWebhook(db, event);
-        if (ingested.status === "processed" || ingested.status === "duplicate") processed++;
+        if (ingested.status === "processed") processed++;
       } else if (result.status === "pending") {
         // Vẫn pending sau grace → mark expired
         await db
           .update(schema.paymentSessions)
           .set({ status: "expired" })
-          .where(eq(schema.paymentSessions.id, session.id));
+          .where(and(eq(schema.paymentSessions.id, session.id), eq(schema.paymentSessions.status, "pending")));
         expired++;
       }
     } catch {

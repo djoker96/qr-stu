@@ -20,6 +20,7 @@ export interface CheckoutInput {
 export interface CheckoutSession {
   payContent: string;
   qrPayload: string; // payload để render mã QR thanh toán
+  qrImage?: string; // Provider image URL; never encode this URL into another QR.
   payUrl?: string;
   gatewayOrderId: string;   // orderId từ gateway (khác our sessionId)
   expiresAt: Date;
@@ -43,6 +44,7 @@ export interface WebhookEvent {
   gateway: GatewayName;
   eventId: string; // dùng cho idempotency unique (gateway, eventId)
   orderId: string;
+  paymentCode?: string; // Bank-transfer reference, distinct from a session UUID.
   amount: number;
   currency?: Currency;
   success: boolean;
@@ -65,6 +67,14 @@ export interface StatusCheckResult {
   amount?: number;
   currency?: Currency;
   providerTransactionId?: string;
+  occurredAt?: Date;
+}
+
+export class InvalidWebhookError extends Error {
+  constructor() {
+    super("Invalid webhook payload");
+    this.name = "InvalidWebhookError";
+  }
 }
 
 export class InvalidSignatureError extends Error {
@@ -78,7 +88,7 @@ export interface PaymentGateway {
   readonly name: GatewayName;
   createCheckout(input: CheckoutInput): Promise<CheckoutSession>;
   verifyWebhook(req: RawWebhook): WebhookEvent; // throws InvalidSignatureError
-  checkStatus(orderId: string): Promise<StatusCheckResult>;
+  checkStatus(orderId: string, expected?: { amount: number }): Promise<StatusCheckResult>;
 }
 
 export { GatewayNotConfiguredError } from "./gateway-not-configured-error.ts";

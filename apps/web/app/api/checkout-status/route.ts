@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   if (body.force) {
     try {
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id);
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount });
       if (
         result.status === "paid" &&
         result.amount === session.amount &&
@@ -68,6 +68,8 @@ export async function POST(req: Request) {
           gateway: session.gateway,
           eventId: `force-${result.providerTransactionId}`,
           orderId: session.id,
+          paymentCode: session.gateway === "sepay" ? session.payContent : undefined,
+          occurredAt: result.occurredAt,
           amount: result.amount,
           currency: result.currency,
           success: true,
@@ -76,7 +78,8 @@ export async function POST(req: Request) {
         };
         const ingested = await ingestWebhook(db, event);
         if (ingested.status === "processed" || ingested.status === "duplicate") {
-          return NextResponse.json({ status: "paid" });
+          const stored = await db.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, session.id) });
+          return NextResponse.json({ status: stored?.status ?? "unknown" });
         }
         return NextResponse.json({ status: "unknown" });
       }

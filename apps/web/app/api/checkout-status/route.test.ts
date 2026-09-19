@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+const code = `QR${"A".repeat(30)}`;
+const paidAt = new Date("2026-09-19T04:00:00Z");
+const session = { id: "e9e2b19d-9c1b-4348-aad5-854e214c0cbe", workspaceId: "workspace-1", gateway: "sepay", gatewayOrderId: code, payContent: code, amount: 149000, currency: "VND", status: "pending" };
+const findSession = mock(async () => ({ ...session }));
+const checkStatus = mock(async (...args: unknown[]) => {
+  void args;
+  return { status: "paid", amount: 149000, currency: "VND", providerTransactionId: "api-synthetic-uuid", occurredAt: paidAt };
+});
+const ingest = mock(async (...args: unknown[]) => { void args; return { status: "processed" }; });
+const membership = mock(async () => "owner");
+mock.module("@qr/db", () => ({
+  getDb: () => ({ query: { paymentSessions: { findFirst: findSession } } }),
+  schema: { paymentSessions: { id: "id" } },
+}));
+mock.module("@qr/billing-core", () => ({ getGateway: () => ({ checkStatus }), ingestWebhook: ingest }));
+mock.module("@/lib/auth-guard", () => ({ getCurrentUser: async () => ({ id: "user-1" }) }));
+mock.module("@/lib/workspace-guard", () => ({ requireMembership: membership }));
+const { POST } = await import("./route.ts");
+const request = () => new Request("https://app.example/api/checkout-status", { method: "POST", body: JSON.stringify({ sessionId: session.id, force: true }) });
+
+beforeEach(() => {
+  findSession.mockReset();
+  findSession.mockImplementation(async () => ({ ...session }));
+  checkStatus.mockClear();
+  ingest.mockReset();
+  ingest.mockImplementation(async () => ({ status: "processed" }));
+  membership.mockClear();
+});
+describe("SePay manual reconciliation", () => {
+  test("passes stored code/amount and provider time, reporting only persisted paid status", async () => {
+    findSession.mockResolvedValueOnce({ ...session }).mockResolvedValueOnce({ ...session, status: "paid" });
+    expect(await (await POST(request())).json()).toEqual({ status: "paid" });
+    expect(checkStatus).toHaveBeenCalledWith(code, { amount: 149000 });
+    expect(ingest.mock.calls[0]?.[1]).toMatchObject({ paymentCode: code, orderId: session.id, amount: 149000, occurredAt: paidAt });
+    expect(membership).toHaveBeenCalledWith("user-1", "workspace-1", "billing:write");
+  });
+  test("a duplicate review event is not mistaken for a paid session", async () => {
+    ingest.mockImplementation(async () => ({ status: "duplicate" }));
+    expect(await (await POST(request())).json()).toEqual({ status: "pending" });
+  });
+});
