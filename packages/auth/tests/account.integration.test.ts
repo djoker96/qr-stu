@@ -71,6 +71,7 @@ d("profile + session mgmt + login history (Task 12)", () => {
     await updateProfile(db, userId, {
       name: "Tên Mới",
       company: "HBLAB",
+      country: "VN",
       // @ts-expect-error — field không whitelisted bị bỏ
       status: "deleted",
       email: "hacker@x.vn",
@@ -78,6 +79,7 @@ d("profile + session mgmt + login history (Task 12)", () => {
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, userId));
     expect(u!.name).toBe("Tên Mới");
     expect(u!.company).toBe("HBLAB");
+    expect(u!.country).toBe("VN");
     expect(u!.status).toBe("active"); // không bị mass-assign
     expect(u!.email).toBe("u@x.vn");
   });

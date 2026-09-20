@@ -22,6 +22,7 @@ import {
   AlertCircle,
   Palette,
   Globe,
+  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LOCALES, LOCALE_LABELS, isLocale, type Locale } from "@/i18n/config.ts";
@@ -42,6 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import BillingPanel, { type BillingPanelProps } from "../billing/billing-panel";
 
 /* ─── types ─── */
 
@@ -62,9 +64,11 @@ interface Props {
   sessions: Session[];
   initialLocale: Locale;
   initialTimezone: string | null;
+  initialTab: Tab;
+  billing: BillingPanelProps;
 }
 
-type Tab = "workspace" | "security" | "notifications" | "branding" | "integrations";
+type Tab = "workspace" | "security" | "notifications" | "billing" | "branding" | "integrations";
 
 /* ─── helpers ─── */
 
@@ -1618,6 +1622,7 @@ const TABS: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "workspace", label: "Workspace", icon: Building2 },
   { id: "security", label: "Tài khoản & Bảo mật", icon: ShieldCheck },
   { id: "notifications", label: "Thông báo", icon: Bell },
+  { id: "billing", label: "Thanh toán", icon: CreditCard },
   { id: "branding", label: "Thương hiệu & Tên miền", icon: Palette },
   { id: "integrations", label: "Tích hợp & API", icon: Zap },
 ];
@@ -1632,13 +1637,15 @@ export default function SettingsPanel({
   sessions,
   initialLocale,
   initialTimezone,
+  initialTab,
+  billing,
 }: Props) {
   const { tx } = useDashboardCopy();
-  const [tab, setTab] = useState<Tab>("workspace");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const toast = useToast();
 
   return (
-    <div data-testid="workspace-settings-panel" className="flex gap-6 min-h-0">
+    <div data-testid="workspace-settings-panel" className="flex min-h-0 flex-col gap-6 md:flex-row">
 
       {/* ── left sidebar nav ── */}
       <nav className="flex w-[200px] shrink-0 flex-col gap-0.5 max-md:hidden">
@@ -1649,6 +1656,7 @@ export default function SettingsPanel({
             <button
               key={t.id}
               type="button"
+              aria-current={active ? "page" : undefined}
               onClick={() => setTab(t.id)}
               className={cn(
                 "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] font-medium transition-colors text-left",
@@ -1674,6 +1682,7 @@ export default function SettingsPanel({
             <button
               key={t.id}
               type="button"
+              aria-current={active ? "page" : undefined}
               onClick={() => setTab(t.id)}
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap",
@@ -1711,6 +1720,7 @@ export default function SettingsPanel({
           </div>
         )}
         {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
+        {tab === "billing" && <BillingPanel {...billing} view="settings" />}
         {tab === "branding" && (
           <BlurredSection>
             <BrandingSection workspaceId={workspaceId} onToast={toast.show} />

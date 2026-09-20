@@ -12,7 +12,12 @@ export function isBillingCountryCode(value: unknown): value is string {
   return BILLING_COUNTRY_SET.has(normalizeBillingCountry(value));
 }
 
-export function billingCountryOptions(locale: string): Array<{ code: string; name: string }> {
+export interface BillingCountryOption {
+  code: string;
+  name: string;
+}
+
+export function billingCountryOptions(locale: string): BillingCountryOption[] {
   const names = new Intl.DisplayNames([locale], { type: "region" });
   return BILLING_COUNTRY_CODES
     .map((code) => ({ code, name: names.of(code) ?? code }))

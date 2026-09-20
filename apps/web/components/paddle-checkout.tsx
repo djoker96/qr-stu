@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 declare global {
@@ -17,12 +17,15 @@ export function PaddleCheckoutButton({
   transactionId,
   fallbackUrl,
   label,
+  autoOpen = false,
 }: {
   transactionId?: string;
   fallbackUrl?: string;
   label: string;
+  autoOpen?: boolean;
 }) {
   const [ready, setReady] = useState(false);
+  const opened = useRef(false);
 
   useEffect(() => {
     const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
@@ -47,6 +50,12 @@ export function PaddleCheckoutButton({
     document.head.appendChild(script);
     return () => script.removeEventListener("load", initialize);
   }, []);
+
+  useEffect(() => {
+    if (!autoOpen || opened.current || !ready || !transactionId || !window.Paddle) return;
+    opened.current = true;
+    window.Paddle.Checkout.open({ transactionId });
+  }, [autoOpen, ready, transactionId]);
 
   function open() {
     if (ready && transactionId && window.Paddle) {
