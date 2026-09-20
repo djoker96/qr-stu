@@ -103,6 +103,8 @@ jobs:
       GOOGLE_CLIENT_ID: e2e-google-client
       GOOGLE_CLIENT_SECRET: e2e-google-only
       GOOGLE_REDIRECT_URI: http://127.0.0.1:4000/api/auth/oauth/google/callback
+      NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: e2e-paddle-token
+      NEXT_PUBLIC_PADDLE_ENVIRONMENT: sandbox
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
