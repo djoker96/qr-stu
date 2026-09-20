@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import {
   prepareCheckout,
@@ -7,8 +7,8 @@ import {
   GatewayNotConfiguredError,
   CheckoutRoutingError,
   CouponsDisabledError,
-  priceForCurrency,
-  prorationCredit,
+  quoteCheckout,
+  getGateway,
   type Tier,
   type BillingCycle,
 } from "@qr/billing-core";
@@ -27,6 +27,7 @@ interface Body {
   planTier?: Tier;
   billingCycle?: BillingCycle;
   couponCode?: string;
+  quotedAmount?: number;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -66,29 +67,56 @@ export async function POST(req: Request): Promise<Response> {
     const currentSubscription = await db.query.subscriptions.findFirst({
       where: eq(schema.subscriptions.workspaceId, workspaceId),
     });
-    let creditApplied = 0;
-    // Only same-currency VND upgrades receive the existing proration credit.
-    // Switching to Paddle/USD starts at the catalog price; no cross-currency credit.
+    if (currentSubscription && currentSubscription.status !== "active") {
+      return NextResponse.json({ error: "subscription_not_active" }, { status: 400 });
+    }
+    if (currentSubscription?.billingCycle === "yearly" && billingCycle === "monthly") {
+      return NextResponse.json({ error: "cycle_change_not_supported" }, { status: 400 });
+    }
     if (
-      gateway === "sepay" &&
-      country === "VN" &&
-      currentSubscription?.status === "active" &&
-      currentSubscription.currency === "VND" &&
-      currentSubscription.currentPeriodEnd &&
-      (currentSubscription.planTier !== planTier || currentSubscription.billingCycle !== billingCycle)
+      currentSubscription?.paymentProvider &&
+      currentSubscription.paymentProvider !== gateway &&
+      currentSubscription.planTier !== "free"
     ) {
-      const periodDays = currentSubscription.billingCycle === "yearly" ? 365 : 30;
-      const daysLeft = Math.max(0, Math.ceil((currentSubscription.currentPeriodEnd.getTime() - Date.now()) / 86_400_000));
-      creditApplied = Math.min(
-        priceForCurrency(planTier, billingCycle, "VND"),
-        prorationCredit(currentSubscription.planTier, currentSubscription.billingCycle === "yearly" ? "yearly" : "monthly", daysLeft, periodDays),
+      return NextResponse.json({ error: "gateway_change_not_supported" }, { status: 400 });
+    }
+    const quote = quoteCheckout({
+      now: new Date(),
+      currency: country === "VN" ? "VND" : "USD",
+      targetTier: planTier,
+      targetCycle: billingCycle,
+      current: currentSubscription ? {
+        tier: currentSubscription.planTier,
+        cycle: currentSubscription.billingCycle === "yearly" ? "yearly" : "monthly",
+        currency: currentSubscription.currency,
+        periodEnd: currentSubscription.currentPeriodEnd,
+      } : undefined,
+    });
+    let amountDue = quote.amountDue;
+    let taxAmount = 0;
+    let totalAmount = amountDue;
+    let providerPeriodEnd: Date | undefined;
+    const updatesExistingPaddle = gateway === "paddle" && quote.operation === "change" &&
+      currentSubscription?.status === "active" && currentSubscription.providerSubscriptionId;
+    if (updatesExistingPaddle) {
+      const providerQuote = await getGateway("paddle").previewSubscriptionChange?.(
+        currentSubscription.providerSubscriptionId!, planTier, billingCycle,
       );
+      if (!providerQuote) return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
+      amountDue = providerQuote.amount;
+      taxAmount = providerQuote.tax;
+      totalAmount = providerQuote.total;
+      providerPeriodEnd = providerQuote.nextBilledAt;
+    }
+    if (body.quotedAmount !== undefined && body.quotedAmount !== amountDue) {
+      return NextResponse.json({
+        error: "quote_changed",
+        quote: { ...quote, amountDue, taxAmount, totalAmount, periodEnd: providerPeriodEnd ?? quote.periodEnd },
+      }, { status: 409 });
     }
     const configuredAppUrl = (process.env.PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL)?.replace(/\/$/, "");
     if (!configuredAppUrl) return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
-    const result = await prepareCheckout(
-      db,
-      {
+    const checkoutInput = {
         workspaceId,
         planTier,
         billingCycle,
@@ -96,12 +124,64 @@ export async function POST(req: Request): Promise<Response> {
         billingCountry: country,
         customerEmail: user.email,
         subscriptionId: currentSubscription?.id,
-        creditApplied,
+        creditApplied: gateway === "sepay" ? quote.creditApplied : 0,
+        amountOverride: updatesExistingPaddle ? amountDue : undefined,
+        providerSubscriptionId: updatesExistingPaddle ? currentSubscription.providerSubscriptionId! : undefined,
         returnUrl: `${configuredAppUrl}/workspaces/${encodeURIComponent(workspaceId)}/billing`,
         enforceRouting: true,
-      },
-      new Date(),
-    );
+      } as const;
+    const checkout = updatesExistingPaddle
+      ? await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`paddle-change:${currentSubscription.id}`}, 0))`);
+          const pending = await tx.query.paymentSessions.findFirst({
+            where: and(
+              eq(schema.paymentSessions.workspaceId, workspaceId),
+              eq(schema.paymentSessions.subscriptionId, currentSubscription.id),
+              eq(schema.paymentSessions.gateway, "paddle"),
+              eq(schema.paymentSessions.planTier, planTier),
+              eq(schema.paymentSessions.billingCycle, billingCycle),
+              eq(schema.paymentSessions.status, "pending"),
+            ),
+          });
+          if (pending && pending.expiresAt > new Date()) {
+            return { pending, result: undefined, error: undefined };
+          }
+          try {
+            return { pending: undefined, result: await prepareCheckout(tx, checkoutInput, new Date()), error: undefined };
+          } catch (error) {
+            // Commit the pending session so an uncertain Paddle response can be
+            // reconciled by transaction custom_data before any retry.
+            return { pending: undefined, result: undefined, error };
+          }
+        })
+      : { pending: undefined, result: await prepareCheckout(db, checkoutInput, new Date()), error: undefined };
+    if (checkout.error) throw checkout.error;
+    if (checkout.pending) {
+      const { pending } = checkout;
+      return NextResponse.json({
+        sessionId: pending.id,
+        gateway: pending.gateway,
+        originalAmount: pending.amount + pending.discountAmount,
+        discountAmount: pending.discountAmount,
+        creditApplied: 0,
+        amount: pending.amount,
+        payContent: pending.payContent,
+        gatewayOrderId: pending.gatewayOrderId,
+        currency: pending.currency,
+        checkoutType: "provider",
+        expiresAt: pending.expiresAt.toISOString(),
+        subscriptionId: pending.subscriptionId,
+        operation: quote.operation,
+        billingCycle: quote.billingCycle,
+        periodStart: quote.periodStart.toISOString(),
+        periodEnd: (providerPeriodEnd ?? quote.periodEnd).toISOString(),
+        daysLeft: quote.daysLeft,
+        periodDays: quote.periodDays,
+        taxAmount,
+        totalAmount,
+      });
+    }
+    const result = checkout.result!;
     const qrImage = result.qrImage ?? (result.qrPayload
       ? result.qrPayload.startsWith("data:")
         ? result.qrPayload
@@ -126,6 +206,14 @@ export async function POST(req: Request): Promise<Response> {
       providerTransactionId: result.providerTransactionId,
       expiresAt: result.expiresAt.toISOString(),
       subscriptionId: result.subscriptionId,
+      operation: quote.operation,
+      billingCycle: quote.billingCycle,
+      periodStart: quote.periodStart.toISOString(),
+      periodEnd: (providerPeriodEnd ?? quote.periodEnd).toISOString(),
+      daysLeft: quote.daysLeft,
+      periodDays: quote.periodDays,
+      taxAmount,
+      totalAmount,
     });
   } catch (e) {
     if (e instanceof NotCheckoutableError) {

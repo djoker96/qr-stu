@@ -80,6 +80,8 @@ export async function loadBillingPanelData(workspaceId: string, locale: string):
       usdMonthly: usd.monthly,
       usdYearly: usd.yearlyTotal,
       usdMonthlyEquivYearly: usd.yearlyMonthly,
+      discountPercent: vnd.discountPercent,
+      usdDiscountPercent: usd.discountPercent,
     }];
   })) as BillingPanelData["planPrices"];
   const currency = (sub[0]?.currency ?? "VND") as Currency;

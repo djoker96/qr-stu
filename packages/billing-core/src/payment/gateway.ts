@@ -25,12 +25,21 @@ export interface CheckoutSession {
   gatewayOrderId: string;   // orderId từ gateway (khác our sessionId)
   expiresAt: Date;
   raw: Record<string, unknown>;
-  checkoutType?: "qr" | "redirect" | "form_post" | "paddle";
+  checkoutType?: "qr" | "redirect" | "form_post" | "paddle" | "provider";
   formAction?: string;
   formFields?: Record<string, string>;
   providerTransactionId?: string;
   providerCustomerId?: string;
   providerSubscriptionId?: string;
+}
+
+export interface ProviderSubscriptionQuote {
+  amount: number;
+  tax: number;
+  total: number;
+  currency: Currency;
+  nextBilledAt?: Date;
+  transactionId?: string;
 }
 
 export interface RawWebhook {
@@ -67,6 +76,8 @@ export interface StatusCheckResult {
   amount?: number;
   currency?: Currency;
   providerTransactionId?: string;
+  providerSubscriptionId?: string;
+  currentPeriodEnd?: Date;
   occurredAt?: Date;
 }
 
@@ -88,7 +99,14 @@ export interface PaymentGateway {
   readonly name: GatewayName;
   createCheckout(input: CheckoutInput): Promise<CheckoutSession>;
   verifyWebhook(req: RawWebhook): WebhookEvent; // throws InvalidSignatureError
-  checkStatus(orderId: string, expected?: { amount: number }): Promise<StatusCheckResult>;
+  checkStatus(orderId: string, expected?: { amount: number; orderId?: string }): Promise<StatusCheckResult>;
+  previewSubscriptionChange?(subscriptionId: string, tier: Tier, cycle: BillingCycle): Promise<ProviderSubscriptionQuote>;
+  updateSubscription?(
+    subscriptionId: string,
+    tier: Tier,
+    cycle: BillingCycle,
+    customData: { orderId: string; workspaceId: string },
+  ): Promise<CheckoutSession>;
 }
 
 export { GatewayNotConfiguredError } from "./gateway-not-configured-error.ts";

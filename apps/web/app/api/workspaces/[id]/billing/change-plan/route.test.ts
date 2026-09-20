@@ -20,7 +20,15 @@ mock.module("@qr/db", () => ({
   getDb: () => ({
     query: {
       subscriptions: {
-        findFirst: () => Promise.resolve({ id: "subscription-1" }),
+        findFirst: () => Promise.resolve({
+          id: "subscription-1",
+          planTier: "free",
+          billingCycle: "monthly",
+          status: "active",
+          currentPeriodEnd: null,
+          paymentProvider: null,
+          providerSubscriptionId: null,
+        }),
       },
     },
   }),
@@ -30,6 +38,17 @@ mock.module("@qr/billing-core", () => ({
   previewPlanChange: mockPreviewPlanChange,
   priceForCurrency: (tier: string, cycle: string, currency: string) =>
     tier === "pro" && cycle === "monthly" && currency === "USD" ? 600 : 0,
+  tierRank: (tier: string) => ({ free: 0, pro: 1, premium: 2 }[tier] ?? 3),
+  quoteCheckout: ({ targetTier, targetCycle, currency }: {
+    targetTier: string; targetCycle: string; currency: string;
+  }) => ({
+    operation: "change", tier: targetTier, billingCycle: targetCycle, currency,
+    originalAmount: currency === "USD" ? 600 : 149_000,
+    creditApplied: 0, amountDue: currency === "USD" ? 600 : 149_000,
+    daysLeft: 0, periodDays: targetCycle === "yearly" ? 365 : 30,
+    periodStart: new Date("2026-09-15T00:00:00Z"), periodEnd: new Date("2026-10-15T00:00:00Z"),
+  }),
+  getGateway: () => ({}),
 }));
 
 const { POST } = await import("./route.ts");

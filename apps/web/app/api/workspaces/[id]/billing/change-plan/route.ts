@@ -3,7 +3,15 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership, MembershipError } from "@/lib/workspace-guard";
-import { previewPlanChange, priceForCurrency, type Tier, type BillingCycle } from "@qr/billing-core";
+import {
+  getGateway,
+  previewPlanChange,
+  quoteCheckout,
+  tierRank,
+  type Tier,
+  type BillingCycle,
+  type Currency,
+} from "@qr/billing-core";
 import { isBillingCountryCode, normalizeBillingCountry } from "@/lib/billing-country";
 
 export const dynamic = "force-dynamic";
@@ -31,52 +39,79 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const db = getDb();
-    let subs = await db.query.subscriptions.findFirst({
+    const storedSubscription = await db.query.subscriptions.findFirst({
       where: eq(schema.subscriptions.workspaceId, workspaceId),
     });
-
-    // Free user chưa có subscription row → tạo mới
-    if (!subs) {
-      const now = new Date();
-      const periodEnd = new Date(now.getTime() + 30 * 86400000);
-      [subs] = await db
-        .insert(schema.subscriptions)
-        .values({
-          workspaceId,
-          planTier: "free",
-          billingCycle: "monthly",
-          status: "active",
-          currentPeriodEnd: periodEnd,
-        })
-        .returning();
-      if (!subs) return NextResponse.json({ error: "subscription_create_failed" }, { status: 500 });
+    const subs = storedSubscription ?? {
+      id: "",
+      workspaceId,
+      planTier: "free" as const,
+      billingCycle: "monthly",
+      currency: "VND" as const,
+      status: "active" as const,
+      currentPeriodEnd: null,
+      paymentProvider: null,
+      providerSubscriptionId: null,
+    };
+    if (storedSubscription && subs.status !== "active") {
+      return NextResponse.json({ error: "subscription_not_active" }, { status: 400 });
     }
 
-    const result = await previewPlanChange(
-      db,
-      subs.id,
-      planTier as Tier,
-      billingCycle as BillingCycle,
-      new Date(),
-    );
-    if (result.type === "payment_required") {
-      const country = normalizeBillingCountry(user.country);
-      if (!isBillingCountryCode(country)) {
-        return NextResponse.json({ ...result, currency: null });
-      }
-      if (country !== "VN") {
-        const amount = priceForCurrency(planTier as Tier, billingCycle as BillingCycle, "USD");
-        return NextResponse.json({
-          ...result,
-          amountDue: amount,
-          originalAmount: amount,
-          creditApplied: 0,
-          currency: "USD",
-        });
-      }
-      return NextResponse.json({ ...result, currency: "VND" });
+    const targetTier = planTier as Tier;
+    const targetCycle = billingCycle as BillingCycle;
+    if (subs.billingCycle === "yearly" && targetCycle === "monthly") {
+      return NextResponse.json({ error: "cycle_change_not_supported" }, { status: 400 });
     }
-    return NextResponse.json(result);
+
+    // Keep existing end-of-period behavior for tier downgrades.
+    if (tierRank(targetTier) < tierRank(subs.planTier)) {
+      return NextResponse.json(await previewPlanChange(db, subs.id, targetTier, targetCycle, new Date()));
+    }
+
+    const country = normalizeBillingCountry(user.country);
+    const currency: Currency | null = !isBillingCountryCode(country) ? null : country === "VN" ? "VND" : "USD";
+    if (!currency) {
+      return NextResponse.json({
+        type: "payment_required",
+        operation: subs.planTier === targetTier && subs.billingCycle === targetCycle ? "renewal" : "change",
+        tier: targetTier,
+        billingCycle: targetCycle,
+        currency: null,
+      });
+    }
+    const gateway = country === "VN" ? "sepay" : "paddle";
+    if (subs.paymentProvider && subs.paymentProvider !== gateway && subs.planTier !== "free") {
+      return NextResponse.json({ error: "gateway_change_not_supported" }, { status: 400 });
+    }
+
+    const quote = quoteCheckout({
+      now: new Date(),
+      currency,
+      targetTier,
+      targetCycle,
+      current: {
+        tier: subs.planTier,
+        cycle: subs.billingCycle === "yearly" ? "yearly" : "monthly",
+        currency: subs.currency,
+        periodEnd: subs.currentPeriodEnd,
+      },
+    });
+    if (gateway === "paddle" && quote.operation === "change" && subs.providerSubscriptionId) {
+      const adapter = getGateway("paddle");
+      const providerQuote = await adapter.previewSubscriptionChange?.(subs.providerSubscriptionId, targetTier, targetCycle);
+      if (!providerQuote) return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
+      return NextResponse.json({
+        type: "payment_required",
+        ...quote,
+        originalAmount: quote.originalAmount,
+        amountDue: providerQuote.amount,
+        creditApplied: Math.max(0, quote.originalAmount - providerQuote.amount),
+        taxAmount: providerQuote.tax,
+        totalAmount: providerQuote.total,
+        periodEnd: providerQuote.nextBilledAt ?? quote.periodEnd,
+      });
+    }
+    return NextResponse.json({ type: "payment_required", ...quote, totalAmount: quote.amountDue, taxAmount: 0 });
   } catch (err) {
     if (err instanceof MembershipError) {
       const status = err.reason === "not_member" ? 403 : 403;
