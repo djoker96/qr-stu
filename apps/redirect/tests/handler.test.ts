@@ -52,6 +52,22 @@ function req(slug: string, opts: { method?: string; ua?: string; password?: stri
 }
 
 describe("redirect hot path (Task 5)", () => {
+  test("public content proxies the original request and response without recording a scan", async () => {
+    const { env, ctx, sent, flush } = setup({});
+    const original = new Request("https://scan.qr-stu.com/p/qr-id?x=1", { method: "POST", body: "password=test", headers: { cookie: "qr_access=token" } });
+    const response = new Response(null, { status: 303, headers: { location: original.url, "set-cookie": "qr_access=accepted; HttpOnly; Secure", "cache-control": "private, no-store" } });
+    env.fetcher = (async (request: Request) => {
+      expect(request).toBe(original);
+      expect(await request.text()).toBe("password=test");
+      expect(request.headers.get("cookie")).toBe("qr_access=token");
+      return response;
+    }) as typeof fetch;
+    expect(await handler.fetch(original, env, ctx)).toBe(response);
+    await flush();
+    expect(sent).toHaveLength(0);
+    expect((await handler.fetch(req("api/auth/login"), env, ctx)).status).toBe(404);
+  });
+
   test("active hit -> 302 destination, 0 origin call, scan enqueued (not bot)", async () => {
     const { env, ctx, sent, flush, originCalls } = setup({
       abc: { qrId: "q1", destination: "https://dest.vn", status: "active" },

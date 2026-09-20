@@ -59,7 +59,7 @@ const SECTIONS_VI = [
   {
     h: "privacyCookies",
     p: [
-      "Chúng tôi dùng một cookie phiên để giữ đăng nhập, một mục localStorage để nhớ lựa chọn giao diện sáng/tối và một mục localStorage tạm thời để giữ bản nháp QR trên cùng thiết bị tối đa 7 ngày. Bản nháp không lưu mật khẩu, mật khẩu Wi‑Fi hoặc danh tính WPA‑EAP.",
+      "Chúng tôi dùng một cookie phiên để giữ đăng nhập, một mục localStorage để nhớ lựa chọn giao diện sáng/tối và một mục localStorage tạm thời để giữ bản nháp QR trên cùng thiết bị tối đa 7 ngày. Khi chuyển sang ứng dụng, bản nháp được lưu tạm trên máy chủ tối đa 120 giây để chuyển an toàn giữa hai tên miền. Bản nháp không lưu mật khẩu, mật khẩu Wi‑Fi hoặc danh tính WPA‑EAP.",
       "Không có cookie quảng cáo hay theo dõi xuyên trang.",
     ],
   },
@@ -89,7 +89,7 @@ const SECTIONS_EN = [
     "Send access, correction or deletion requests to privacy@qrstudio.vn. We respond within 30 days.",
   ] },
   { h: "privacyCookies", p: [
-    "We use a session cookie to keep you signed in, local storage to remember light/dark mode and temporary local storage for QR drafts on the same device for up to 7 days. Drafts do not store passwords, Wi‑Fi passwords or WPA‑EAP identities.",
+    "We use a session cookie to keep you signed in, local storage to remember light/dark mode and temporary local storage for QR drafts on the same device for up to 7 days. When opening the app, a draft is temporarily stored on our server for up to 120 seconds to transfer it securely between our domains. Drafts do not store passwords, Wi‑Fi passwords or WPA‑EAP identities.",
     "There are no advertising or cross-site tracking cookies.",
   ] },
 ];

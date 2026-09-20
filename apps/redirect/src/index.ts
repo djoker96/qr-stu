@@ -5,6 +5,7 @@ import { visitorHash, ymdUtc } from "./visitor.ts";
 import { expiredPage, type BrandParams } from "./status-page.ts";
 import { parseUa } from "./ua.ts";
 import { lookupDomain } from "./domain.ts";
+import { isPublicContentPath } from "@qr/qr-core/public-routes";
 import {
   parsePreferredLanguage,
   utmFromDestination,
@@ -24,7 +25,20 @@ export interface Env {
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const slug = new URL(req.url).pathname.slice(1);
+    const url = new URL(req.url);
+    const pathname = url.pathname;
+    if (isPublicContentPath(pathname)) {
+      // Worker Route fetches the Tunnel origin while preserving the scan host,
+      // body, cookies and streaming response (including Set-Cookie and Location).
+      return (env.fetcher ?? fetch)(req);
+    }
+    if (pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", {
+      headers: { "content-type": "text/plain" },
+    });
+    if (pathname.includes("/", 1) || !["GET", "HEAD", "POST"].includes(req.method)) {
+      return new Response("Not found", { status: 404 });
+    }
+    const slug = pathname.slice(1);
     if (!slug) return new Response("Not found", { status: 404 });
 
     const cacheEnv = env as unknown as CacheEnv;

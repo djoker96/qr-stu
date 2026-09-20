@@ -1,5 +1,7 @@
 "use client";
 
+import { siteHref } from "@/lib/urls";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -78,7 +80,7 @@ export default function RegisterPage() {
             {t("login")}
           </Link>
           <span className="mx-2 text-border">·</span>
-          <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
+          <Link href={siteHref("/")} className="underline-offset-4 hover:text-foreground hover:underline">
             {t("home")}
           </Link>
         </>
@@ -218,11 +220,11 @@ export default function RegisterPage() {
 
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             {t("termsLead")} {" "}
-            <Link href="/terms" className="text-foreground underline underline-offset-2">
+            <Link href={siteHref("/terms")} className="text-foreground underline underline-offset-2">
               {t("terms")}
             </Link>{" "}
             và{" "}
-            <Link href="/privacy" className="text-foreground underline underline-offset-2">
+            <Link href={siteHref("/privacy")} className="text-foreground underline underline-offset-2">
               {t("privacy")}
             </Link>
             .

@@ -14,6 +14,8 @@ import { getTranslations } from "next-intl/server";
 import AppSidebar from "@/components/AppSidebar.tsx";
 import AppTopbar from "@/components/AppTopbar.tsx";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

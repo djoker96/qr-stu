@@ -1,5 +1,7 @@
 "use client";
 
+import { appHref } from "@/lib/urls";
+
 import {
   startTransition,
   useDeferredValue,
@@ -246,7 +248,7 @@ function UpgradeCallout({
       <Lock className="size-4 shrink-0 text-primary" />
       <span className="text-sm">{children}</span>
       <Link
-        href={publicMode ? `/register?next=${PUBLIC_AUTH_NEXT}` : `/workspaces/${workspaceId}/billing`}
+        href={publicMode ? appHref(`/register?next=${PUBLIC_AUTH_NEXT}`, true) : `/workspaces/${workspaceId}/billing`}
         className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
       >
         {publicMode ? t("wizardRegister") : t("upgradePlan")}
@@ -2102,8 +2104,8 @@ export default function QrWizard({
           <p className="text-sm font-semibold">{t("wizardAuthDraft")}</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("wizardAuthBody")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/register?next=${PUBLIC_AUTH_NEXT}`} className={cn(buttonVariants({ size: "sm" }))}>{t("wizardRegister")} <ArrowRight /></Link>
-            <Link href={`/login?next=${PUBLIC_AUTH_NEXT}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>{t("wizardLogin")}</Link>
+            <Link href={appHref(`/register?next=${PUBLIC_AUTH_NEXT}`, true)} className={cn(buttonVariants({ size: "sm" }))}>{t("wizardRegister")} <ArrowRight /></Link>
+            <Link href={appHref(`/login?next=${PUBLIC_AUTH_NEXT}`, true)} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>{t("wizardLogin")}</Link>
           </div>
         </div>
       )}

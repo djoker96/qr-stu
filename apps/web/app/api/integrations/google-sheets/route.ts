@@ -1,3 +1,4 @@
+import { requestUrl } from "@/lib/urls";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const url = new URL(req.url);
+  const url = requestUrl(req);
   const workspaceId = url.searchParams.get("workspaceId");
   const connId = url.searchParams.get("connId");
 

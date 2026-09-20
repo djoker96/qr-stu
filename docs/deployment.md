@@ -2,15 +2,57 @@
 
 The production layout is one isolated Compose project on the shared VPS, a Cloudflare Tunnel for the web app, and a Cloudflare Worker for QR redirects. The GitHub repository and GHCR image remain private.
 
+## Domain cutover
+
+- `qr-stu.com`: marketing, pricing and legal pages; existing signed payment webhooks and internal Worker endpoints remain here.
+- `dashboard.qr-stu.com`: authentication and application. `/` displays the dashboard; `/dashboard` redirects to `/`.
+- `scan.qr-stu.com`: short links, `/p/:id`, public QR files and their assets. The Worker Route handles short links and forwards only the public content paths to the Tunnel origin. Do not add a blanket redirect or cache-everything rule.
+
+Runtime `/opt/qrstu/.env` must contain:
+
+```dotenv
+NEXT_PUBLIC_SITE_URL=https://qr-stu.com
+NEXT_PUBLIC_APP_URL=https://dashboard.qr-stu.com
+PUBLIC_APP_URL=https://dashboard.qr-stu.com
+REDIRECT_BASE_URL=https://scan.qr-stu.com
+GOOGLE_REDIRECT_URI=https://dashboard.qr-stu.com/api/auth/oauth/google/callback
+```
+
+The two `NEXT_PUBLIC_*_URL` values are also image build arguments. Rebuild and release the image after changing them; a container restart alone does not update browser links. Keep Redis enabled for the short-lived session/draft handoff. The handoff reuses the original session record so revocation/logout still applies, and retains the source draft until the receiving browser has saved it. Browser-bound codes expire after 120 seconds; no session token is sent to JavaScript or put in a URL.
+
+Before release, register the new Google callback and, if Sheets is enabled,
+`https://dashboard.qr-stu.com/api/integrations/google-sheets/callback`.
+Update configured OIDC providers and approve the dashboard domain in Paddle if enabled.
+Keep the existing SePay/Paddle webhook URLs and email sender DNS records.
+
+Release web and Worker together using the existing pipeline after CI passes. Verify
+session transfer, guest draft transfer, Google/2FA, email links, checkout/webhooks,
+scan password forms, PDF/assets and scan event ingestion. Stored hosted destinations on
+`qr-stu.com/p/:id` temporarily redirect to `scan.qr-stu.com/p/:id`; no data rewrite
+is required. The same applies to old public file and `/api/render/:id` links.
+
+Rollback must restore the prior image, runtime URL values, Worker configuration
+and domain attachment together. Record the prior image digest and Worker version
+before release. Redirects between hosts are temporary and marked `no-store`.
+Watch `handoff.start_failed`, `handoff.transfer_failed`, `redis.connection_failed`,
+Worker ingest failures and existing billing reconciliation logs; do not log codes,
+session tokens or drafts.
+
+The HTTPS regression suite is `bun run --filter '@qr/web' test:e2e:domains` after
+building with the three `*.qr.test:4443` origins and `QRSTU_DOMAIN_E2E=1`.
+It uses only `qr_saas_test`, synthetic accounts, an isolated Redis database, a
+temporary certificate and the provider mock. The CI `domain-e2e` job supplies
+these settings. Ordinary development and the existing E2E suite keep one origin.
+
 ## 1. Accounts and DNS
 
 1. Create a private GitHub repository named `qr-stu`. Before the first push, inspect the complete staged set and run a secret scan over the Git history.
 2. Add `qr-stu.com` to Cloudflare. Export the current GoDaddy DNS zone first, reproduce every required MX/TXT/CNAME record, then change the authoritative nameservers. The current apex and `www` records must be replaced only after Cloudflare reports the zone active.
-3. Create a named Cloudflare Tunnel. Publish `qr-stu.com` to `http://web:4000` and add `www.qr-stu.com` as a redirect rule to `https://qr-stu.com${uri}` with status 308.
+3. Create a named Cloudflare Tunnel. Publish `qr-stu.com`, `dashboard.qr-stu.com`, and `scan.qr-stu.com` to `http://web:4000` and add `www.qr-stu.com` as a redirect rule to `https://qr-stu.com${uri}` with status 308.
 4. Create KV namespace `qr-stu-production`, queues `qr-scan-events` and `qr-scan-events-dlq`, and an R2 bucket named `qr-stu-production`. Keep the R2 bucket private and disable its `r2.dev` URL.
-5. Attach `qr.qr-stu.com` to the `qr-redirect` Worker as its Custom Domain.
+5. Attach Worker Route `scan.qr-stu.com/*` in zone `qr-stu.com` to `qr-redirect`. Keep the proxied Tunnel DNS record for `scan`; do not configure it as a Worker Custom Domain.
 
-For the Worker API token, grant only Workers Scripts, Workers KV Storage and Queues edit access for the QR-Stu account/zone. The application token used for KV synchronization only needs write access to the selected namespace.
+For the Worker API token, grant only Workers Scripts, Workers KV Storage, Queues edit access, and Workers Routes write access on zone `qr-stu.com` for the QR-Stu account/zone. The application token used for KV synchronization only needs write access to the selected namespace.
 
 ## 2. GitHub settings
 
@@ -84,7 +126,7 @@ This runs at 01:15 Asia/Ho_Chi_Minh on a UTC host. Configure `BACKUP_REMOTE` as 
 
 Run CI and fix every failed gate. Trigger **Release production** with the full reviewed commit SHA. The workflow builds and publishes an immutable GHCR image, then the VPS script backs up an existing running database (the first deployment has nothing to back up), pulls the image, migrates, restarts the stack and checks `/api/health`. Finally it updates the Worker secret and deploys the redirect Worker.
 
-For the first Worker deployment, verify the `INTERNAL_SECRET` exists after the workflow and that its value equals the VPS value. Verify `qr.qr-stu.com` has no pre-existing CNAME before attaching it as a Worker Custom Domain.
+For the first Worker deployment, verify the `INTERNAL_SECRET` exists after the workflow and that its value equals the VPS value. Verify `scan.qr-stu.com` has its proxied Tunnel DNS record and the Worker Route points to `qr-redirect`.
 
 Register the owner through the public registration and email verification flow, then run:
 
@@ -98,9 +140,9 @@ Do not run any demo seed script in production.
 
 For email, Google and Turnstile setup and acceptance, follow [production authentication](auth-production.md).
 
-- Turnstile: authorize `qr-stu.com` and store the production site/secret keys.
+- Turnstile: authorize `dashboard.qr-stu.com` and store the production site/secret keys.
 - Resend: verify an isolated sending subdomain using SPF and DKIM; add DMARC after delivery is confirmed.
-- Google OAuth: register `https://qr-stu.com/api/auth/oauth/google/callback` exactly.
+- Google OAuth: register `https://dashboard.qr-stu.com/api/auth/oauth/google/callback` exactly.
 - SePay: use the live bank QR + HMAC flow below (not hosted Checkout/IPN).
 - Paddle: verify the live domain and catalog, create the four Pro/Premium monthly/yearly prices, configure `/api/webhooks/paddle`, then set `PADDLE_ENABLED=true`. Keep it false until a real live checkout and webhook have passed.
 

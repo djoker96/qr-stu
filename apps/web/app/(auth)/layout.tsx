@@ -21,6 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = t(copy.description);
   const canonical = localizedPath(locale, `/${page}`);
   return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000"),
+    robots: { index: false, follow: false },
     title,
     description,
     alternates: {

@@ -3,8 +3,8 @@ main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
 [[routes]]
-pattern = "qr.qr-stu.com"
-custom_domain = true
+pattern = "scan.qr-stu.com/*"
+zone_name = "qr-stu.com"
 
 [vars]
 ORIGIN_BASE_URL = "https://qr-stu.com"

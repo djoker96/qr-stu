@@ -1,3 +1,4 @@
+import { publicQrOrigin } from "@/lib/urls";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
@@ -123,7 +124,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         const fileIds = collectContentFileIds(body.content);
         await assertWorkspaceFiles(id, fileIds);
         qrId = randomUUID();
-        const appUrl = (process.env.PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
+        const appUrl = publicQrOrigin();
         destination = `${appUrl}/p/${qrId}`;
       } else {
         destination = encodeContent(body.contentType, body.content);
@@ -148,7 +149,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // Fire webhook + audit async
     dispatchWebhookEvent(getDb(), "qr.created", { qrId: qr.id, workspaceId: id, name: body.name, type: "dynamic", slug: qr.slug }).catch(() => {});
     recordAudit(getDb(), { workspaceId: id, actorUserId: user.id, action: "qr:create", targetType: "qr", targetId: qr.id, metadata: { name: body.name, type: "dynamic" } }).catch(() => {});
-    const redirectBaseUrl = (process.env.REDIRECT_BASE_URL || new URL(req.url).origin).replace(/\/$/, "");
+    const redirectBaseUrl = publicQrOrigin().replace(/\/$/, "");
     return NextResponse.json({
       id: qr.id,
       slug: qr.slug,

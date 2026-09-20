@@ -1,5 +1,7 @@
 "use client";
 
+import { siteHref } from "@/lib/urls";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -70,7 +72,7 @@ export default function VerifyPage() {
                   {t("verifyBackLogin")}
                 </Link>
                 <Link
-                  href="/"
+                  href={siteHref("/")}
                   className="text-[13px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
                   {t("home")}

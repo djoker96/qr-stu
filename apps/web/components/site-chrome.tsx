@@ -1,3 +1,4 @@
+import { appHref } from "@/lib/urls";
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -34,12 +35,12 @@ export async function SiteHeader() {
           <LanguageSwitcher compact />
           <ThemeToggle />
           <Link
-            href={localizedPath(locale, "/login")}
+            href={appHref(localizedPath(locale, "/login"))}
             className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "max-sm:hidden")}
           >
             {t("signIn")}
           </Link>
-          <Link href={localizedPath(locale, "/register")} className={cn(buttonVariants({ size: "lg" }), "max-sm:px-2 max-sm:text-xs")}>
+          <Link href={appHref(localizedPath(locale, "/register"))} className={cn(buttonVariants({ size: "lg" }), "max-sm:px-2 max-sm:text-xs")}>
             {t("createAccount")}
           </Link>
         </div>
@@ -65,7 +66,7 @@ export async function SiteFooter() {
           <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="transition-colors hover:text-foreground">
             {t("pricing")}
           </Link>
-          <Link href={localizedPath(locale, "/login")} className="transition-colors hover:text-foreground">
+          <Link href={appHref(localizedPath(locale, "/login"))} className="transition-colors hover:text-foreground">
             {t("signIn")}
           </Link>
           <Link href={localizedPath(locale, "/privacy")} className="transition-colors hover:text-foreground">

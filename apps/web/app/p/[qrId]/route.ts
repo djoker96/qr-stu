@@ -1,3 +1,4 @@
+import { requestUrl } from "@/lib/urls";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { checkRateLimit, rateLimitKey } from "@qr/auth";
@@ -130,7 +131,7 @@ export async function POST(
   if (!qr || qr.status !== "active" || (qr.expiresAt && qr.expiresAt <= new Date())) {
     return new Response("Không tìm thấy", { status: 404 });
   }
-  if (!qr.passwordHash || !qr.passwordSalt) return Response.redirect(req.url, 303);
+  if (!qr.passwordHash || !qr.passwordSalt) return Response.redirect(requestUrl(req).href, 303);
 
   const ip = requestContext(req).ipAddress ?? "unknown";
   const rate = await checkRateLimit(getRateStore(), rateLimitKey("qr-password", `${qrId}:${ip}`), {
@@ -146,7 +147,7 @@ export async function POST(
     return passwordPage("Mật khẩu không đúng");
   }
 
-  const response = Response.redirect(req.url, 303);
+  const response = Response.redirect(requestUrl(req).href, 303);
   response.headers.append(
     "set-cookie",
     `${qrAccessCookieName(qrId)}=${createQrAccessToken(qrId, qr.passwordHash)}; Max-Age=300; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,

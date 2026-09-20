@@ -7,10 +7,11 @@ import { getAuthSecret, requestContext } from "@/lib/auth/deps";
 import { acceptSession, requireSecondFactor } from "@/lib/auth/complete";
 import { decodeGoogleFlow, GOOGLE_FLOW_COOKIE, authAppUrl } from "@/lib/auth/google-flow";
 import { getCurrentUser } from "@/lib/auth-guard";
+import { requestUrl } from "@/lib/urls";
 export const runtime = "nodejs";
 export async function GET(req: Request) {
   const jar = await cookies();
-  const url = new URL(req.url);
+  const url = requestUrl(req);
   const flow = decodeGoogleFlow(jar.get(GOOGLE_FLOW_COOKIE)?.value, url.searchParams.get("state"), getAuthSecret());
   jar.delete(GOOGLE_FLOW_COOKIE);
   const errorPage = flow?.link ? "/settings" : "/login";
