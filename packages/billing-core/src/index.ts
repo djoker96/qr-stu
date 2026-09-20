@@ -1,6 +1,7 @@
 export * from "./plans.ts";
 export * from "./subscription/state-machine.ts";
 export * from "./subscription/lifecycle.ts";
+export * from "./subscription/quote.ts";
 export * from "./subscription/reminders.ts";
 export * from "./payment/gateway.ts";
 export * from "./payment/currency.ts";

@@ -208,6 +208,19 @@ Official references: [QR image parameters](https://developer.sepay.vn/vi/tien-ic
 
 ## 7. Acceptance and rollback
 
+Keep cloudflared on `2026.8.2` or a later verified release. Versions `2026.8.0`
+and `2026.8.1` normalize URL paths and break Next.js route chunks containing
+route groups and dynamic segments ([upstream regression](https://github.com/cloudflare/cloudflared/issues/1719)).
+After updating `deploy/compose.yml` or `deploy/release.sh`, synchronize those files
+to `/opt/qrstu`; the release workflow does not copy host deployment configuration.
+For a Tunnel-only update, set `export QR_STU_IMAGE=$(cat current-image)`,
+then run `docker compose pull cloudflared` followed by
+`docker compose up -d --no-deps cloudflared` from `/opt/qrstu` with the existing
+environment. Verify the originally failing chunk URL returns JavaScript with
+HTTP 200. Releases also check every built JavaScript chunk through the public
+Tunnel using `node apps/web/scripts/check-static-assets.mjs https://qr-stu.com`
+inside the web container; an origin health check alone cannot catch this error.
+
 Smoke-test registration, verification, password reset, Google login, workspace authorization, QR create/edit/scan, password and expiry behavior, R2 upload/download, bulk generation and analytics. Test successful and rejected/duplicate payment webhooks. Confirm the existing VPS applications remain healthy.
 
 Monitor web health, a synthetic QR redirect, Worker/Queue failures, disk usage and backup completion. Keep at least the previous application image and Worker version. To roll application code back without touching the database:

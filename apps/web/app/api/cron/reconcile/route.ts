@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       // concurrent manual checks may still receive 429 and retry later.
       if (session.gateway === "sepay") await setTimeout(400);
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount });
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount, orderId: session.id });
       if (
         result.status === "paid" &&
         result.amount === session.amount &&
@@ -57,6 +57,10 @@ export async function POST(req: Request) {
           currency: result.currency,
           success: true,
           providerTransactionId: result.providerTransactionId,
+          subscription: result.providerSubscriptionId ? {
+            providerSubscriptionId: result.providerSubscriptionId,
+            currentPeriodEnd: result.currentPeriodEnd,
+          } : undefined,
           raw: { cron: true, provider: result },
         };
         const ingested = await ingestWebhook(db, event);

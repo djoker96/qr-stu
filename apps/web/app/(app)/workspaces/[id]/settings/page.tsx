@@ -5,20 +5,26 @@ import { getMembership } from "@qr/workspace";
 import { listUserSessions } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { isLocale, type Locale } from "@/i18n/config.ts";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import SettingsPanel from "./settings-panel.tsx";
+import { loadBillingPanelData } from "@/lib/billing-panel-data";
+import { billingCountryOptions } from "@/lib/billing-country";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function WorkspaceSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
   const t = await getTranslations("App");
+  const locale = await getLocale();
   const { id } = await params;
+  const query = await searchParams;
   const db = getDb();
 
   const role = await getMembership(db, id, user.id);
@@ -37,7 +43,10 @@ export default async function WorkspaceSettingsPage({
 
   if (!ws) redirect("/workspaces");
 
-  const sessions = await listUserSessions(db, user.id, user.sessionId);
+  const [sessions, billingData] = await Promise.all([
+    listUserSessions(db, user.id, user.sessionId),
+    loadBillingPanelData(id, locale),
+  ]);
 
   return (
     <div className="flex w-full max-w-[960px] flex-col gap-5 p-6">
@@ -61,6 +70,13 @@ export default async function WorkspaceSettingsPage({
         }))}
         initialLocale={(isLocale(user.locale) ? user.locale : "vi") as Locale}
         initialTimezone={user.timezone}
+        initialTab={query.tab === "billing" ? "billing" : "workspace"}
+        billing={{
+          workspaceId: id,
+          billingCountry: user.country,
+          countryOptions: billingCountryOptions(locale),
+          ...billingData,
+        }}
       />
     </div>
   );

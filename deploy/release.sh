@@ -33,5 +33,8 @@ do
   sleep 5
 done
 
+docker compose --env-file "$env_file" -f "$compose_file" exec -T web \
+  node apps/web/scripts/check-static-assets.mjs https://qr-stu.com
+
 printf '%s\n' "$image" > "$deploy_dir/current-image"
 echo "Released $image"

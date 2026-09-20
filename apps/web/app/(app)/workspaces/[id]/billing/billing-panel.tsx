@@ -29,10 +29,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  MAX_YEARLY_DISCOUNT,
   PLANS,
   TIER_LIST,
-  currencyForLocale,
   localizedPlanBullet,
   planBulletEntries,
   formatUsd,
@@ -42,6 +40,11 @@ import {
 import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 import { PaddleCheckoutButton } from "@/components/paddle-checkout";
+import {
+  isBillingCountryCode,
+  normalizeBillingCountry,
+  type BillingCountryOption,
+} from "@/lib/billing-country";
 
 /* ─── types ─── */
 interface UsageData {
@@ -74,16 +77,26 @@ interface PlanPrice {
   usdMonthly: string;
   usdYearly: string;
   usdMonthlyEquivYearly: string;
+  discountPercent: number;
+  usdDiscountPercent: number;
 }
 
 interface CheckoutState {
   tier: Tier;
+  billingCycle: "monthly" | "yearly";
+  operation: "new" | "renewal" | "change";
+  originalAmount: number;
   amount: number;
+  taxAmount: number;
+  totalAmount: number;
   creditApplied: number;
-  gateway: string | null;
+  daysLeft: number;
+  periodDays: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  currency: Currency | null;
+  countryRequired: boolean;
   checkoutResult: CheckoutResult | null;
-  loading: boolean;
-  billingCountry: string;
 }
 
 interface CheckoutResult {
@@ -98,16 +111,27 @@ interface CheckoutResult {
   gatewayOrderId: string;
   expiresAt: string;
   currency: Currency;
-  checkoutType?: "qr" | "redirect" | "form_post" | "paddle";
+  checkoutType?: "qr" | "redirect" | "form_post" | "paddle" | "provider";
   payUrl?: string;
   formAction?: string;
   formFields?: Record<string, string>;
   providerTransactionId?: string;
   subscriptionId?: string;
+  operation?: "new" | "renewal" | "change";
+  billingCycle?: "monthly" | "yearly";
+  periodStart?: string;
+  periodEnd?: string;
+  daysLeft?: number;
+  periodDays?: number;
+  taxAmount?: number;
+  totalAmount?: number;
 }
 
-interface Props {
+export interface BillingPanelProps {
   workspaceId: string;
+  billingCountry: string | null;
+  countryOptions?: BillingCountryOption[];
+  view?: "full" | "settings";
   tier: Tier;
   planName: string;
   billingCycle: "monthly" | "yearly";
@@ -208,36 +232,44 @@ function UsageBar({
 function PlanCard({
   tier,
   currentTier,
+  currentCycle,
   cycle,
   prices,
+  currency,
   onSelect,
 }: {
   tier: Tier;
   currentTier: Tier;
+  currentCycle: "monthly" | "yearly";
   cycle: "monthly" | "yearly";
   prices: PlanPrice;
+  currency: Currency | null;
   onSelect?: (tier: Tier) => void;
 }) {
   const plan = PLANS[tier];
   const locale = useOptionalLocale();
-  const tx = (value: string) => dashboardText(locale, value);
+  const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const t = useOptionalTranslations("Home");
   const feats = planBulletEntries(tier)
     .slice(0, 5)
     .map(({ id }) => localizedPlanBullet(tier, id, t));
-  const isCurrent = tier === currentTier;
+  const isCurrentTier = tier === currentTier;
+  const isCurrent = isCurrentTier && cycle === currentCycle;
   const isComingSoon = plan.comingSoon === true;
   const isContactOnly = plan.priceMonthly < 0;
   const isFree = plan.priceMonthly === 0;
   const isDowngrade = !isCurrent && !isContactOnly &&
     PLAN_TIERS.indexOf(tier) < PLAN_TIERS.indexOf(currentTier);
-  const displayCurrency = currencyForLocale(locale);
-  const displayMonthly = displayCurrency === "USD" ? prices.usdMonthly : prices.monthly;
-  const displayYearlyMonthly = displayCurrency === "USD" ? prices.usdMonthlyEquivYearly : prices.monthlyEquivYearly;
+  const displayMonthly = currency === "USD" ? prices.usdMonthly : prices.monthly;
+  const displayYearlyMonthly = currency === "USD" ? prices.usdMonthlyEquivYearly : prices.monthlyEquivYearly;
+  const displayYearlyTotal = currency === "USD" ? prices.usdYearly : prices.yearly;
+  const yearlyDiscount = currency === "USD" ? prices.usdDiscountPercent : prices.discountPercent;
 
   const displayPrice =
     isContactOnly || isFree
       ? displayMonthly
+      : currency === null
+        ? "—"
       : cycle === "yearly" ? displayYearlyMonthly : displayMonthly;
 
   return (
@@ -291,10 +323,15 @@ function PlanCard({
         {displayPrice}
         {!isContactOnly && !isFree && (
           <small className="text-[11px] font-medium text-muted-foreground">
-            {" "}{tx("/ tháng")}
+            {currency === null ? ` ${tx("Cài đặt quốc gia")}` : ` ${tx("/ tháng")}`}
           </small>
         )}
       </div>
+      {cycle === "yearly" && !isContactOnly && !isFree && currency && (
+        <div className="text-[11.5px] text-muted-foreground">
+          {tx("Thanh toán {total} mỗi năm · Tiết kiệm {percent}%", { total: displayYearlyTotal, percent: yearlyDiscount })}
+        </div>
+      )}
       <div className="flex flex-col gap-1.5 my-3">
         {feats.map((f) => (
           <div key={f} className="flex items-start gap-1.5 text-[12px] text-muted-foreground leading-[1.35]">
@@ -309,6 +346,10 @@ function PlanCard({
       {isCurrent ? (
         <Button variant="outline" size="sm" className="w-full justify-center" disabled>
           {tx("Gói hiện tại")}
+        </Button>
+      ) : isCurrentTier && currentCycle === "yearly" && cycle === "monthly" ? (
+        <Button variant="outline" size="sm" className="w-full justify-center" disabled>
+          {tx("Không hỗ trợ chuyển sang tháng")}
         </Button>
       ) : isComingSoon ? (
         <Button variant="outline" size="sm" className="w-full justify-center" disabled>
@@ -325,7 +366,9 @@ function PlanCard({
           className="w-full justify-center"
           onClick={() => onSelect?.(tier)}
         >
-          {isDowngrade ? tx("Hạ xuống") : tx("Nâng lên")}
+          {isCurrentTier && cycle === "yearly"
+            ? tx("Chuyển sang thanh toán năm")
+            : isDowngrade ? tx("Hạ xuống") : tx("Nâng lên")}
         </Button>
       )}
     </div>
@@ -334,6 +377,9 @@ function PlanCard({
 
 export default function BillingPanel({
   workspaceId,
+  billingCountry,
+  countryOptions = [],
+  view = "full",
   tier,
   planName,
   billingCycle,
@@ -345,7 +391,7 @@ export default function BillingPanel({
   usage,
   planPrices,
   invoices,
-}: Props) {
+}: BillingPanelProps) {
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const [cycle, setCycle] = useState<"monthly" | "yearly">(billingCycle);
@@ -354,22 +400,43 @@ export default function BillingPanel({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [checkout, setCheckout] = useState<CheckoutState | null>(null);
+  const initialBillingCountry = isBillingCountryCode(billingCountry)
+    ? normalizeBillingCountry(billingCountry)
+    : null;
+  const [savedBillingCountry, setSavedBillingCountry] = useState(initialBillingCountry);
+  const [countryDraft, setCountryDraft] = useState(initialBillingCountry ?? "");
+  const [savingCountry, setSavingCountry] = useState(false);
+  const countrySelect = useRef<HTMLSelectElement>(null);
 
-  /* ── gateway selection + polling ── */
-  const defaultCountry = locale.toLowerCase().startsWith("vi") ? "VN" : "US";
-  const [billingCountry, setBillingCountry] = useState(defaultCountry);
-  const [residencyConfirmed, setResidencyConfirmed] = useState(false);
-  const [selectedGateway, setSelectedGateway] = useState<"sepay" | "paddle">(defaultCountry === "VN" ? "sepay" : "paddle");
+  /* ── checkout + polling ── */
   const [creatingSession, setCreatingSession] = useState(false);
   const [paymentError, setPaymentError] = useState(false);
   const [paymentSucceeded, setPaymentSucceeded] = useState(false);
+  const [confirmedPeriodEnd, setConfirmedPeriodEnd] = useState<string | null>(null);
   const successDialog = useRef<HTMLDialogElement>(null);
+  const checkoutDialog = useRef<HTMLDialogElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     if (paymentSucceeded) successDialog.current?.showModal();
   }, [paymentSucceeded]);
+
+  useEffect(() => {
+    const country = isBillingCountryCode(billingCountry)
+      ? normalizeBillingCountry(billingCountry)
+      : null;
+    setSavedBillingCountry(country);
+    setCountryDraft(country ?? "");
+  }, [billingCountry]);
+
+  useEffect(() => {
+    if (!checkout || !checkoutDialog.current) return;
+    if (!checkoutDialog.current.open) checkoutDialog.current.showModal();
+    requestAnimationFrame(() =>
+      checkoutDialog.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus(),
+    );
+  }, [checkout]);
 
   // Cleanup polling khi unmount
   useEffect(() => {
@@ -397,12 +464,13 @@ export default function BillingPanel({
           body: JSON.stringify({ sessionId, force: true }),
         } : { cache: "no-store" });
         if (!res.ok) throw new Error("Payment status unavailable");
-        const data = await res.json() as { status: "pending" | "paid" | "expired" | "unknown" };
+        const data = await res.json() as { status: "pending" | "paid" | "expired" | "unknown"; periodEnd?: string };
         if (cancelled) return;
         if (data.status === "paid") {
           if (pollRef.current) clearInterval(pollRef.current);
           cancelled = true;
           setPaymentError(false);
+          setConfirmedPeriodEnd(data.periodEnd ?? checkout.periodEnd);
           setPaymentSucceeded(true);
           router.refresh();
           setCheckout(null);
@@ -422,10 +490,15 @@ export default function BillingPanel({
     void check();
     pollRef.current = setInterval(check, 3000);
     return () => { cancelled = true; if (pollRef.current) clearInterval(pollRef.current); };
-  }, [checkout?.checkoutResult?.sessionId, checkout?.checkoutResult?.gateway, checkout?.checkoutResult?.expiresAt, router]);
+  }, [checkout?.checkoutResult?.sessionId, checkout?.checkoutResult?.gateway, checkout?.checkoutResult?.expiresAt, checkout?.periodEnd, router]);
 
   // Tạo checkout session qua /api/checkout
-  async function createCheckoutSession(newTier: Tier) {
+  async function createCheckoutSession() {
+    if (!checkout) return;
+    if (!savedBillingCountry) {
+      setCheckout((prev) => prev ? { ...prev, countryRequired: true } : prev);
+      return;
+    }
     setCreatingSession(true);
     try {
       const res = await fetch("/api/checkout", {
@@ -433,32 +506,46 @@ export default function BillingPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workspaceId,
-          planTier: newTier,
-          billingCycle: cycle,
-          gateway: selectedGateway,
-          billingCountry,
-          residencyConfirmed,
+          planTier: checkout.tier,
+          billingCycle: checkout.billingCycle,
+          quotedAmount: checkout.amount,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         const errMap: Record<string, string> = {
-          gateway_not_configured: tx("Phương thức thanh toán chưa cấu hình. Vui lòng chọn phương thức khác."),
+          gateway_not_configured: tx("Phương thức thanh toán chưa được cấu hình."),
           not_checkoutable: tx("Gói này không thể thanh toán trực tiếp."),
           invalid_input: tx("Dữ liệu không hợp lệ."),
-          billing_country_required: tx("Vui lòng xác nhận quốc gia thanh toán."),
-          gateway_country_mismatch: tx("Phương thức này không khả dụng cho quốc gia đã chọn."),
+          billing_country_required: tx("Vui lòng cài đặt quốc gia thanh toán trước khi tiếp tục."),
           coupons_disabled: tx("Mã giảm giá đang tạm thời tắt."),
         };
+        if (data.error === "billing_country_required") {
+          setCheckout((prev) => prev ? { ...prev, countryRequired: true } : prev);
+          return;
+        }
+        if (data.error === "quote_changed" && data.quote) {
+          setCheckout((prev) => prev ? {
+            ...prev,
+            originalAmount: data.quote.originalAmount,
+            amount: data.quote.amountDue,
+            creditApplied: data.quote.creditApplied,
+            taxAmount: data.quote.taxAmount ?? 0,
+            totalAmount: data.quote.totalAmount ?? data.quote.amountDue,
+            daysLeft: data.quote.daysLeft,
+            periodStart: data.quote.periodStart,
+            periodEnd: data.quote.periodEnd,
+          } : prev);
+          showToast(tx("Báo giá đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán."));
+          return;
+        }
         showToast(errMap[data.error] ?? tx("Không thể tạo phiên thanh toán."));
         return;
       }
       setCheckout((prev) => prev ? {
         ...prev,
-          gateway: selectedGateway,
           checkoutResult: data as CheckoutResult,
-          loading: false,
-          billingCountry,
+          currency: (data as CheckoutResult).currency,
         } : prev);
     } catch {
       showToast(tx("Lỗi mạng. Vui lòng thử lại."));
@@ -509,17 +596,31 @@ export default function BillingPanel({
     plansRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function changePlan(newTier: Tier) {
+  async function changePlan(newTier: Tier, requestedCycle = cycle) {
     if (changing) return;
     setChanging(true);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/billing/change-plan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planTier: newTier, billingCycle: cycle }),
+        body: JSON.stringify({ planTier: newTier, billingCycle: requestedCycle }),
       });
       const data = (await res.json()) as
-        | { type: string; amountDue?: number; creditApplied?: number; originalAmount?: number }
+        | {
+            type: string;
+            operation?: "new" | "renewal" | "change";
+            billingCycle?: "monthly" | "yearly";
+            amountDue?: number;
+            creditApplied?: number;
+            originalAmount?: number;
+            currency?: Currency | null;
+            taxAmount?: number;
+            totalAmount?: number;
+            daysLeft?: number;
+            periodDays?: number;
+            periodStart?: string;
+            periodEnd?: string;
+          }
         | { error: string };
       if (!res.ok) {
         const errKey = "error" in data ? data.error : "unknown";
@@ -528,6 +629,8 @@ export default function BillingPanel({
           subscription_not_found: tx("Không tìm thấy đăng ký. Vui lòng thử lại."),
           subscription_not_active: tx("Đăng ký không còn hoạt động."),
           same_plan: tx("Bạn đang ở gói này rồi."),
+          cycle_change_not_supported: tx("Hiện chưa hỗ trợ chuyển từ thanh toán năm sang tháng."),
+          gateway_change_not_supported: tx("Quốc gia thanh toán hiện tại yêu cầu cổng khác. Vui lòng liên hệ hỗ trợ để chuyển cổng."),
           server_error: tx("Lỗi máy chủ. Vui lòng thử lại sau."),
           not_checkoutable: tx("Gói này không thể thanh toán trực tiếp."),
         };
@@ -535,19 +638,23 @@ export default function BillingPanel({
         return;
       }
       if ("type" in data && data.type === "payment_required") {
-        // Mở modal chọn gateway, user sẽ click "Tạo QR" → createCheckoutSession
         setCheckout({
           tier: newTier,
+          billingCycle: data.billingCycle ?? requestedCycle,
+          operation: data.operation ?? "change",
+          originalAmount: data.originalAmount ?? data.amountDue ?? 0,
           amount: data.amountDue ?? 0,
+          taxAmount: data.taxAmount ?? 0,
+          totalAmount: data.totalAmount ?? data.amountDue ?? 0,
           creditApplied: data.creditApplied ?? 0,
-          gateway: null,
+          daysLeft: data.daysLeft ?? 0,
+          periodDays: data.periodDays ?? (requestedCycle === "yearly" ? 365 : 30),
+          periodStart: data.periodStart ?? null,
+          periodEnd: data.periodEnd ?? null,
+          currency: data.currency ?? null,
+          countryRequired: false,
           checkoutResult: null,
-          loading: false,
-          billingCountry: defaultCountry,
         });
-        setBillingCountry(defaultCountry);
-        setResidencyConfirmed(false);
-        setSelectedGateway(defaultCountry === "VN" ? "sepay" : "paddle");
         return;
       }
       if ("type" in data && data.type === "scheduled") {
@@ -563,19 +670,52 @@ export default function BillingPanel({
   }
 
   function startManualRenewal() {
-    setBillingCountry("VN");
-    setSelectedGateway("sepay");
-    setResidencyConfirmed(false);
-    setCheckout({
-      tier,
-      amount: cycle === "yearly" ? PLANS[tier].priceYearly : PLANS[tier].priceMonthly,
-      creditApplied: 0,
-      gateway: "sepay",
-      checkoutResult: null,
-      loading: false,
-      billingCountry: "VN",
-    });
+    void changePlan(tier, billingCycle);
   }
+
+  function closeCheckout() {
+    checkoutDialog.current?.close();
+    setCheckout(null);
+  }
+
+  function openBillingSettings() {
+    closeCheckout();
+    if (view === "settings") {
+      requestAnimationFrame(() => countrySelect.current?.focus());
+      return;
+    }
+    router.push(`/workspaces/${encodeURIComponent(workspaceId)}/settings?tab=billing`);
+  }
+
+  async function saveBillingCountry() {
+    if (!countryDraft || savingCountry) return;
+    setSavingCountry(true);
+    try {
+      const response = await fetch("/api/auth/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ country: countryDraft }),
+      });
+      if (!response.ok) {
+        showToast(tx("Không thể lưu quốc gia thanh toán."));
+        return;
+      }
+      setSavedBillingCountry(countryDraft);
+      showToast(tx("Đã lưu quốc gia thanh toán."));
+      router.refresh();
+    } catch {
+      showToast(tx("Không thể lưu quốc gia thanh toán."));
+    } finally {
+      setSavingCountry(false);
+    }
+  }
+
+  const planCurrency: Currency | null = savedBillingCountry
+    ? savedBillingCountry === "VN" ? "VND" : "USD"
+    : null;
+  const maxYearlyDiscount = Math.max(...PLAN_TIERS.map((planTier) =>
+    planCurrency === "USD" ? planPrices[planTier].usdDiscountPercent : planPrices[planTier].discountPercent,
+  ));
 
   const renewalDateStr = renewsAt ? fmtDate(renewsAt, locale) : null;
   const isActive = subStatus === "active";
@@ -585,7 +725,7 @@ export default function BillingPanel({
     <div className="flex flex-col gap-5">
 
       {/* ── page header ── */}
-      <div className="flex items-end justify-between flex-wrap gap-3">
+      {view === "full" && <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
           <div className="mb-1 text-[13px] text-muted-foreground">{tx("Tài khoản · Thanh toán")}</div>
           <h1 className="text-[23px] font-semibold tracking-tight leading-none">
@@ -608,10 +748,10 @@ export default function BillingPanel({
             {tx("Gia hạn qua SePay")}
           </Button>
         )}
-      </div>
+      </div>}
 
       {/* ── renewal alert ── */}
-      {renewalDateStr && !cancelAtPeriodEnd && (
+      {view === "full" && renewalDateStr && !cancelAtPeriodEnd && (
         <div
           className="flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
           style={{
@@ -657,7 +797,7 @@ export default function BillingPanel({
         </div>
       )}
 
-      {cancelAtPeriodEnd && renewalDateStr && (
+      {view === "full" && cancelAtPeriodEnd && renewalDateStr && (
         <div
           className="flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 text-[13px]"
           style={{
@@ -677,8 +817,52 @@ export default function BillingPanel({
         </div>
       )}
 
+      {view === "settings" && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-[14px] font-semibold">{tx("Quốc gia thanh toán")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col items-start gap-3">
+            <div className="w-full">
+              <label htmlFor="billing-country" className="mb-1.5 block text-[12.5px] font-medium text-muted-foreground">
+                {tx("Quốc gia dùng để thanh toán")}
+              </label>
+              <select
+                ref={countrySelect}
+                id="billing-country"
+                data-testid="billing-country"
+                value={countryDraft}
+                onChange={(event) => setCountryDraft(event.target.value)}
+                disabled={savingCountry}
+                className="h-9 w-max max-w-full min-w-52 cursor-pointer appearance-none rounded-lg border border-input bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+              >
+                <option value="" disabled>{tx("Chọn quốc gia")}</option>
+                {countryOptions.map(({ code, name }) => (
+                  <option key={code} value={code}>{name} ({code})</option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[12.5px] leading-5 text-muted-foreground">
+              {countryDraft === "VN"
+                ? tx("Thanh toán tại Việt Nam sử dụng SePay và VND.")
+                : countryDraft
+                  ? tx("Thanh toán quốc tế sử dụng Paddle và USD.")
+                  : tx("Chọn quốc gia để hệ thống xác định tiền tệ và phương thức thanh toán.")}
+            </p>
+            <Button
+              size="sm"
+              disabled={!countryDraft || countryDraft === savedBillingCountry || savingCountry}
+              onClick={saveBillingCountry}
+            >
+              {savingCountry ? <Loader2 className="size-4 animate-spin" /> : null}
+              {tx("Lưu quốc gia thanh toán")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ── plan hero + usage ── */}
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+      <div className={cn("grid gap-5", view === "full" && "lg:grid-cols-[1.3fr_1fr]")}>
 
         {/* current plan hero */}
         <div
@@ -750,6 +934,12 @@ export default function BillingPanel({
           {!renewalDateStr && <div className="mb-4" />}
 
           <div className="flex flex-wrap gap-2">
+            {!isFree && tier !== "enterprise" && billingCycle === "monthly" && (
+              <Button size="sm" onClick={() => changePlan(tier, "yearly")}>
+                <Repeat className="size-4" />
+                {tx("Chuyển sang thanh toán năm")}
+              </Button>
+            )}
             {!isFree && tier !== "enterprise" && (
               <Button size="sm" onClick={() => showToast(tx("Vui lòng liên hệ Sales để nâng lên Enterprise."))}>
                 <ArrowUpCircle className="size-4" />
@@ -776,7 +966,7 @@ export default function BillingPanel({
         </div>
 
         {/* usage card */}
-        <Card>
+        {view === "full" && <Card>
           <CardHeader className="flex-row items-center gap-2 pb-0">
             <CardTitle className="text-[14px] font-semibold whitespace-nowrap">
               {tx("Mức sử dụng kỳ này")}
@@ -792,23 +982,26 @@ export default function BillingPanel({
             <UsageBar label={tx("Lượt quét / tháng")} used={usage.scans} limit={usage.scansLimit} />
             <UsageBar label={tx("Thành viên")} used={usage.seats} limit={usage.seatsLimit} />
           </CardContent>
-        </Card>
+        </Card>}
       </div>
 
       {/* ── payment methods info ── */}
-      <Card>
+      {view === "full" && <Card>
         <CardHeader>
           <CardTitle className="text-[14px] font-semibold">{tx("Phương thức thanh toán")}</CardTitle>
         </CardHeader>
         <CardContent className="text-[13px] text-muted-foreground">
           {tx("Việt Nam: SePay (VND) được ưu tiên qua QR/chuyển khoản. Quốc tế: Paddle (USD) hỗ trợ Visa, Mastercard và PayPal; Paddle xử lý thuế và tự gia hạn. Đổi nhà cung cấp áp dụng từ kỳ tiếp theo, không chuyển credit giữa VND và USD.")}
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* ── plan comparison ── */}
       <Card ref={plansRef}>
         <CardHeader className="flex-row items-center pb-0 flex-wrap gap-3">
           <CardTitle className="text-[14px] font-semibold">{tx("Các gói khả dụng")}</CardTitle>
+          <span className="text-[11.5px] text-muted-foreground">
+            {tx("Tiết kiệm tối đa {percent}%", { percent: maxYearlyDiscount })}
+          </span>
           {/* billing cycle toggle */}
           <div
             className="ml-auto flex items-center gap-0.5 rounded-lg p-[3px]"
@@ -834,21 +1027,26 @@ export default function BillingPanel({
                       color: "var(--success)",
                     }}
                   >
-                    -{MAX_YEARLY_DISCOUNT}%
+                    -{maxYearlyDiscount}%
                   </span>
                 )}
               </button>
             ))}
           </div>
         </CardHeader>
-        <CardContent className="mt-4 grid gap-3.5 grid-cols-2 xl:grid-cols-4">
+        <CardContent className={cn(
+          "mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2",
+          view === "full" && "xl:grid-cols-4",
+        )}>
           {PLAN_TIERS.map((t) => (
             <PlanCard
               key={t}
               tier={t}
               currentTier={tier}
+              currentCycle={billingCycle}
               cycle={cycle}
               prices={planPrices[t]}
+              currency={planCurrency}
               onSelect={changePlan}
             />
           ))}
@@ -856,7 +1054,7 @@ export default function BillingPanel({
       </Card>
 
       {/* ── invoice history ── */}
-      <Card className="overflow-hidden p-0">
+      {view === "full" && <Card className="overflow-hidden p-0">
         <div className="flex items-center gap-2 border-b px-[18px] py-4">
           <span className="text-[14px] font-semibold">{tx("Lịch sử biên nhận thanh toán")}</span>
           <Button
@@ -953,114 +1151,137 @@ export default function BillingPanel({
             </Table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {/* ── checkout modal ── */}
       {checkout && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.45)" }}
-          onClick={(e) => { if (e.target === e.currentTarget) setCheckout(null); }}
+        <dialog
+          ref={checkoutDialog}
+          aria-labelledby="checkout-title"
+          onClose={() => setCheckout(null)}
+          onClick={(event) => { if (event.target === event.currentTarget) closeCheckout(); }}
+          className="m-auto w-full max-w-md border-0 bg-transparent p-0 text-foreground backdrop:bg-black/45"
         >
           <div
             className="relative w-full max-w-md rounded-[calc(var(--radius)+4px)] border p-6 shadow-2xl"
             style={{ background: "var(--card)", borderColor: "var(--border)" }}
           >
             <button
+              type="button"
+              aria-label={tx("Đóng")}
               className="absolute right-4 top-4 text-muted-foreground hover:text-foreground transition-colors"
-              onClick={() => setCheckout(null)}
+              onClick={closeCheckout}
             >
               <X className="size-4" />
             </button>
 
-            {!checkout.checkoutResult ? (
+            {checkout.countryRequired ? (
+              <>
+                <h2 id="checkout-title" className="pr-8 text-[16px] font-bold">
+                  {tx("Cài đặt quốc gia thanh toán")}
+                </h2>
+                <p className="my-4 text-[13px] leading-5 text-muted-foreground">
+                  {tx("Vui lòng cài đặt quốc gia thanh toán trước khi tiếp tục.")}
+                </p>
+                <Button data-initial-focus className="w-full" onClick={openBillingSettings}>
+                  {tx("Đến cài đặt thanh toán")}
+                </Button>
+              </>
+            ) : !checkout.checkoutResult ? (
               <>
                 <div className="mb-5">
-                  <div className="text-[15px] font-bold mb-1">{tx("Thanh toán gói {plan}", { plan: PLANS[checkout.tier].name })}</div>
-                  <div className="text-[13px] text-muted-foreground">
-                    {tx("Số tiền cần thanh toán:")}{" "}
-                    <span className="font-mono font-semibold text-foreground">
-                      {billingCountry === "VN" && selectedGateway === "sepay"
-                        ? checkout.amount.toLocaleString(locale) + "đ"
-                        : cycle === "yearly" ? planPrices[checkout.tier].usdYearly : planPrices[checkout.tier].usdMonthly}
-                    </span>
-                    {billingCountry === "VN" && selectedGateway === "sepay" && checkout.creditApplied > 0 && (
-                      <span className="ml-2 text-[12px]" style={{ color: "var(--success)" }}>
-                        {tx("(đã trừ {credit}đ credit)", { credit: checkout.creditApplied.toLocaleString(locale) })}
-                      </span>
-                    )}
+                  <h2 id="checkout-title" className="pr-8 text-[15px] font-bold mb-1">
+                    {tx("Thanh toán gói {plan}", { plan: PLANS[checkout.tier].name })}
+                  </h2>
+                  <dl className="mt-4 grid gap-2.5 text-[12.5px]">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Đăng ký hiện tại")}</dt>
+                      <dd className="text-right font-medium">{planName} · {billingCycle === "yearly" ? tx("Hàng năm") : tx("Hàng tháng")}{renewalDateStr ? ` · ${tx("đến {date}", { date: renewalDateStr })}` : ""}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Đăng ký sau thay đổi")}</dt>
+                      <dd className="text-right font-medium">{PLANS[checkout.tier].name} · {checkout.billingCycle === "yearly" ? tx("Hàng năm (365 ngày)") : tx("Hàng tháng (30 ngày)")}</dd>
+                    </div>
+                    {checkout.currency && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Giá gói")}</dt>
+                      <dd className="font-mono font-medium">{checkout.currency === "USD" ? formatUsd(checkout.originalAmount, locale) : `${checkout.originalAmount.toLocaleString(locale)}đ`}</dd>
+                    </div>}
+                    {checkout.currency && checkout.billingCycle === "yearly" && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Tương đương mỗi tháng")}</dt>
+                      <dd className="text-right font-medium">
+                        {checkout.currency === "USD" ? planPrices[checkout.tier].usdMonthlyEquivYearly : planPrices[checkout.tier].monthlyEquivYearly}
+                        {" · "}{tx("Tiết kiệm {percent}%", { percent: checkout.currency === "USD" ? planPrices[checkout.tier].usdDiscountPercent : planPrices[checkout.tier].discountPercent })}
+                      </dd>
+                    </div>}
+                    {checkout.creditApplied > 0 && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Khấu trừ {days} ngày còn lại", { days: checkout.daysLeft })}</dt>
+                      <dd className="font-mono" style={{ color: "var(--success)" }}>−{checkout.currency === "USD" ? formatUsd(checkout.creditApplied, locale) : `${checkout.creditApplied.toLocaleString(locale)}đ`}</dd>
+                    </div>}
+                    {checkout.taxAmount > 0 && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Thuế do Paddle tính")}</dt>
+                      <dd className="font-mono">{formatUsd(checkout.taxAmount, locale)}</dd>
+                    </div>}
+                    {checkout.currency && <div className="flex justify-between gap-4 border-t pt-2.5">
+                      <dt className="font-semibold">{tx("Thanh toán hôm nay")}</dt>
+                      <dd className="font-mono font-semibold">{checkout.currency === "USD" ? formatUsd(checkout.totalAmount, locale) : `${checkout.totalAmount.toLocaleString(locale)}đ`}</dd>
+                    </div>}
+                    {checkout.periodEnd && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{checkout.operation === "renewal" ? tx("Sử dụng đến") : tx("Thời hạn mới dự kiến")}</dt>
+                      <dd className="font-medium">{fmtDate(checkout.periodEnd, locale)}</dd>
+                    </div>}
+                    {checkout.periodEnd && <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{tx("Lần thanh toán tiếp theo")}</dt>
+                      <dd className="text-right">{savedBillingCountry === "VN"
+                        ? tx("Gia hạn thủ công trước {date}", { date: fmtDate(checkout.periodEnd, locale) })
+                        : tx("Tự động gia hạn {amount} vào {date}", {
+                            amount: formatUsd(checkout.originalAmount, locale),
+                            date: fmtDate(checkout.periodEnd, locale),
+                          })}</dd>
+                    </div>}
+                  </dl>
+                  {savedBillingCountry && savedBillingCountry !== "VN" && checkout.operation === "change" && (
+                    <p className="mt-3 text-[12px] leading-5 text-muted-foreground">{tx("Paddle sẽ thu tiền qua phương thức thanh toán đã lưu. Thay đổi chỉ áp dụng khi thanh toán thành công.")}</p>
+                  )}
+                  {!checkout.currency && (
+                    <div className="mt-1 text-[13px] text-muted-foreground">
+                      {tx("Cài đặt quốc gia thanh toán để xem số tiền.")}
+                    </div>
+                  )}
                   </div>
-                </div>
-
-                <div className="mb-4">
-                  <label className="mb-2 block text-[12.5px] font-semibold text-muted-foreground">
-                    {tx("Quốc gia thanh toán (ISO 2 ký tự)")}
-                  </label>
-                  <input
-                    value={billingCountry}
-                    maxLength={2}
-                    onChange={(e) => {
-                      const country = e.target.value.toUpperCase().replace(/[^A-Z]/g, "");
-                      setBillingCountry(country);
-                      setSelectedGateway(country === "VN" ? "sepay" : "paddle");
-                      setResidencyConfirmed(false);
-                    }}
-                    placeholder="VN"
-                    disabled={creatingSession}
-                    className="w-full rounded-md border px-3 py-2 text-[13px] uppercase"
-                    style={{ borderColor: "var(--border)", background: "var(--card)" }}
-                  />
-                  <label className="mt-2 flex items-start gap-2 text-[12px] text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={residencyConfirmed}
-                      onChange={(e) => setResidencyConfirmed(e.target.checked)}
-                      disabled={creatingSession}
-                      className="mt-0.5"
-                    />
-                    <span>{tx("Tôi xác nhận quốc gia thanh toán đã chọn là chính xác.")}</span>
-                  </label>
-                </div>
-
-                <div className="mb-4">
-                  <div className="text-[12.5px] font-semibold text-muted-foreground mb-2">{tx("Chọn phương thức thanh toán")}</div>
-                  <select
-                    value={selectedGateway}
-                    onChange={(e) => setSelectedGateway(e.target.value as "sepay" | "paddle")}
-                    disabled={creatingSession}
-                    className="w-full rounded-md border px-3 py-2 text-[13px]"
-                    style={{ borderColor: "var(--border)", background: "var(--card)" }}
-                  >
-                    {billingCountry === "VN" && <option value="sepay">SePay (QR / chuyển khoản VND)</option>}
-                    <option value="paddle">Paddle (Visa / Mastercard / PayPal · USD)</option>
-                  </select>
-                </div>
 
                 <Button
+                  data-initial-focus
                   className="w-full"
-                  disabled={creatingSession || !/^[A-Z]{2}$/.test(billingCountry) || !residencyConfirmed}
-                  onClick={() => createCheckoutSession(checkout.tier)}
+                  disabled={creatingSession}
+                  onClick={createCheckoutSession}
                 >
                   {creatingSession ? (
                     <><Loader2 className="size-4 animate-spin" /> {tx("Đang tạo phiên thanh toán…")}</>
                   ) : (
-                    selectedGateway === "paddle" ? tx("Tạo Paddle Checkout") : tx("Tạo phiên SePay")
+                    tx("Tiếp tục thanh toán")
                   )}
                 </Button>
               </>
             ) : (
               <>
                 <div className="mb-4">
-                  <div className="text-[15px] font-bold mb-1">{tx("Hoàn tất thanh toán")}</div>
+                  <h2 id="checkout-title" className="pr-8 text-[15px] font-bold mb-1">{tx("Hoàn tất thanh toán")}</h2>
                   <div className="text-[13px] text-muted-foreground">
                     {tx("Gói:")} <strong>{PLANS[checkout.tier].name}</strong> ·{" "}
+                    {checkout.billingCycle === "yearly" ? tx("Hàng năm") : tx("Hàng tháng")} ·{" "}
                     <span className="font-mono">
                       {checkout.checkoutResult.currency === "USD"
-                        ? formatUsd(checkout.checkoutResult.amount, locale)
+                        ? formatUsd(checkout.checkoutResult.totalAmount ?? checkout.checkoutResult.amount, locale)
                         : checkout.checkoutResult.amount.toLocaleString(locale) + "đ"}
                     </span>
                   </div>
                 </div>
+
+                {checkout.checkoutResult.periodEnd && (
+                  <p className="mb-4 text-center text-[12px] text-muted-foreground">
+                    {tx("Sử dụng đến {date}", { date: fmtDate(checkout.checkoutResult.periodEnd, locale) })}
+                  </p>
+                )}
 
                 {checkout.checkoutResult.checkoutType === "paddle" && (
                   <div className="mb-4">
@@ -1068,6 +1289,7 @@ export default function BillingPanel({
                       transactionId={checkout.checkoutResult.providerTransactionId ?? checkout.checkoutResult.gatewayOrderId}
                       fallbackUrl={checkout.checkoutResult.payUrl}
                       label={tx("Mở Paddle Checkout")}
+                      autoOpen
                     />
                     <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
                       {tx("Visa, Mastercard và PayPal được xử lý an toàn bởi Paddle.")}
@@ -1129,25 +1351,31 @@ export default function BillingPanel({
                   </p>
                 )}
 
-                <Button variant="ghost" className="w-full" onClick={() => setCheckout(null)}>
+                <Button variant="ghost" className="w-full" onClick={closeCheckout}>
                   {tx("Đóng")}
                 </Button>
               </>
             )}
           </div>
-        </div>
+        </dialog>
       )}
 
       <dialog ref={successDialog} onClose={() => setPaymentSucceeded(false)} aria-labelledby="payment-success-title"
         className="m-auto w-full max-w-md rounded-xl border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/50">
         <h2 id="payment-success-title" className="text-lg font-semibold">{tx("Chúc mừng! Thanh toán thành công.")}</h2>
-        <p className="my-4 text-sm">{tx("Gói dịch vụ của bạn đã được kích hoạt.")}</p>
+        <p className="my-4 text-sm">
+          {confirmedPeriodEnd
+            ? tx("Gói dịch vụ đã được kích hoạt đến {date}.", { date: fmtDate(confirmedPeriodEnd, locale) })
+            : tx("Gói dịch vụ của bạn đã được kích hoạt.")}
+        </p>
         <Button autoFocus onClick={() => successDialog.current?.close()}>{tx("Đóng")}</Button>
       </dialog>
 
       {/* ── toast ── */}
       {toast && (
         <div
+          role="status"
+          aria-live="polite"
           className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-[var(--radius)] px-[18px] py-3 text-[13.5px] font-medium shadow-2xl"
           style={{
             background: "var(--foreground)",

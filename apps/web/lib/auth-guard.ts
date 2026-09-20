@@ -16,6 +16,7 @@ export interface CurrentUser {
   isAdmin: boolean;
   locale: string | null;
   timezone: string | null;
+  country: string | null;
   sessionId: string;
 }
 
@@ -38,6 +39,7 @@ export async function resolveUserFromToken(
       isAdmin: schema.users.isAdmin,
       locale: schema.users.locale,
       timezone: schema.users.timezone,
+      country: schema.users.country,
       status: schema.users.status,
     })
     .from(schema.users)

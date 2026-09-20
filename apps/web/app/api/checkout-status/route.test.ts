@@ -14,8 +14,11 @@ const rateLimit = mock(async () => ({ allowed: true }));
 mock.module("@/lib/auth/deps", () => ({ getRateStore: () => ({}) }));
 mock.module("@qr/auth", () => ({ checkRateLimit: rateLimit }));
 mock.module("@qr/db", () => ({
-  getDb: () => ({ query: { paymentSessions: { findFirst: findSession } } }),
-  schema: { paymentSessions: { id: "id" } },
+  getDb: () => ({ query: {
+    paymentSessions: { findFirst: findSession },
+    subscriptions: { findFirst: async () => undefined },
+  } }),
+  schema: { paymentSessions: { id: "id" }, subscriptions: { id: "id", workspaceId: "workspace_id" } },
 }));
 mock.module("@qr/billing-core", () => ({ getGateway: () => ({ checkStatus }), ingestWebhook: ingest }));
 mock.module("@/lib/auth-guard", () => ({ getCurrentUser: async () => ({ id: "user-1" }) }));
@@ -37,7 +40,7 @@ describe("SePay manual reconciliation", () => {
   test("passes stored code/amount and provider time, reporting only persisted paid status", async () => {
     findSession.mockResolvedValueOnce({ ...session }).mockResolvedValueOnce({ ...session, status: "paid" });
     expect(await (await POST(request())).json()).toEqual({ status: "paid" });
-    expect(checkStatus).toHaveBeenCalledWith(code, { amount: 149000 });
+    expect(checkStatus).toHaveBeenCalledWith(code, { amount: 149000, orderId: session.id });
     expect(ingest.mock.calls[0]?.[1]).toMatchObject({ paymentCode: code, orderId: session.id, amount: 149000, occurredAt: paidAt });
     expect(membership).toHaveBeenCalledWith("user-1", "workspace-1", "billing:write");
   });

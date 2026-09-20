@@ -18,10 +18,12 @@ export interface CheckoutRequest {
   subscriptionId?: string;
   returnUrl?: string;
   billingCountry?: string;
-  residencyConfirmed?: boolean;
   customerEmail?: string;
   /** Server-computed VND proration only; never accept this from a client body. */
   creditApplied?: number;
+  /** Provider-verified subtotal for an existing subscription change. */
+  amountOverride?: number;
+  providerSubscriptionId?: string;
   /** New API routes set this; legacy internal callers can keep their old gateway. */
   enforceRouting?: boolean;
 }
@@ -41,7 +43,7 @@ export interface CheckoutResult {
   gatewayOrderId: string;
   expiresAt: Date;
   subscriptionId?: string;
-  checkoutType: "qr" | "redirect" | "form_post" | "paddle";
+  checkoutType: "qr" | "redirect" | "form_post" | "paddle" | "provider";
   payUrl?: string;
   formAction?: string;
   formFields?: Record<string, string>;
@@ -79,7 +81,7 @@ export async function prepareCheckout(
   const billingCountry = normalizeCountry(input.billingCountry);
   if (
     input.enforceRouting &&
-    (typeof input.billingCountry !== "string" || !input.billingCountry.trim() || !/^[A-Z]{2}$/.test(billingCountry) || input.residencyConfirmed !== true)
+    (typeof input.billingCountry !== "string" || !input.billingCountry.trim() || !/^[A-Z]{2}$/.test(billingCountry))
   ) {
     throw new CheckoutRoutingError();
   }
@@ -87,7 +89,7 @@ export async function prepareCheckout(
   if (input.enforceRouting && !policy.allowed) throw new CheckoutRoutingError();
   const currency = policy.currency;
   if (input.couponCode && currency === "USD") throw new CouponsDisabledError();
-  const originalAmount = priceForCurrency(input.planTier, input.billingCycle, currency);
+  const originalAmount = input.amountOverride ?? priceForCurrency(input.planTier, input.billingCycle, currency);
   // Free = 0, Enterprise = -1 (báo giá riêng) → không checkout tự phục vụ.
   if (originalAmount <= 0) throw new NotCheckoutableError(input.planTier);
 
@@ -140,7 +142,7 @@ export async function prepareCheckout(
       expiresAt,
       subscriptionId: input.subscriptionId ?? null,
       billingCountry: input.billingCountry ? billingCountry : null,
-      residencyConfirmedAt: input.residencyConfirmed ? now : null,
+      gatewayOrderId: input.providerSubscriptionId ?? null,
     })
     .returning({ id: schema.paymentSessions.id });
 
@@ -158,20 +160,29 @@ export async function prepareCheckout(
   const adapter = getGateway(input.gateway);
   let checkoutSession;
   try {
-    checkoutSession = await adapter.createCheckout({
-      workspaceId: input.workspaceId,
-      amount,
-      currency,
-      orderId: sessionId,
-      payContent,
-      returnUrl: input.returnUrl,
-      planTier: input.planTier,
-      billingCycle: input.billingCycle,
-      customerEmail: input.customerEmail,
-      billingCountry: input.billingCountry,
-    });
+    checkoutSession = input.gateway === "paddle" && input.providerSubscriptionId && "updateSubscription" in adapter
+      ? await adapter.updateSubscription!(input.providerSubscriptionId, input.planTier, input.billingCycle, {
+          orderId: sessionId,
+          workspaceId: input.workspaceId,
+        })
+      : await adapter.createCheckout({
+          workspaceId: input.workspaceId,
+          amount,
+          currency,
+          orderId: sessionId,
+          payContent,
+          returnUrl: input.returnUrl,
+          planTier: input.planTier,
+          billingCycle: input.billingCycle,
+          customerEmail: input.customerEmail,
+          billingCountry: input.billingCountry,
+        });
   } catch (error) {
-    await db.update(schema.paymentSessions).set({ status: "expired" }).where(eq(schema.paymentSessions.id, sessionId));
+    // Paddle has no client-supplied idempotency key for subscription updates.
+    // Keep an ambiguous attempt pending so retries reconcile it instead of charging again.
+    if (!(input.gateway === "paddle" && input.providerSubscriptionId)) {
+      await db.update(schema.paymentSessions).set({ status: "expired" }).where(eq(schema.paymentSessions.id, sessionId));
+    }
     throw error;
   }
 

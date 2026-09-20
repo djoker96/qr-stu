@@ -23,9 +23,69 @@ const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
 
 class MockBillingError extends Error {}
 
+const mockGetCurrentUser = mock(() => Promise.resolve({
+  id: "user-1",
+  email: "user@example.com",
+  country: "VN" as string | null,
+}));
+interface MockSubscription {
+  id: string;
+  planTier: "free" | "pro" | "premium";
+  billingCycle: "monthly" | "yearly";
+  status: string;
+  currency: "VND" | "USD";
+  paymentProvider: "sepay" | "paddle" | null;
+  providerSubscriptionId: string | null;
+  currentPeriodEnd: Date | null;
+}
+interface MockPaymentSession {
+  id: string;
+  gateway: "paddle";
+  amount: number;
+  discountAmount: number;
+  payContent: string;
+  gatewayOrderId: string | null;
+  currency: "USD";
+  expiresAt: Date;
+  subscriptionId: string;
+}
+let mockSubscription: MockSubscription | undefined;
+let mockPendingSession: MockPaymentSession | undefined;
+const mockExecute = mock(() => Promise.resolve());
+interface MockDb {
+  query: {
+    subscriptions: { findFirst: () => Promise<MockSubscription | undefined> };
+    paymentSessions: { findFirst: () => Promise<MockPaymentSession | undefined> };
+  };
+  execute: () => Promise<void>;
+  transaction: <T>(callback: (tx: MockDb) => Promise<T>) => Promise<T>;
+}
+const mockDb: MockDb = {
+  query: {
+    subscriptions: { findFirst: () => Promise.resolve(mockSubscription) },
+    paymentSessions: { findFirst: () => Promise.resolve(mockPendingSession) },
+  },
+  execute: mockExecute,
+  transaction: <T>(callback: (tx: typeof mockDb) => Promise<T>) => callback(mockDb),
+};
+const mockPreviewSubscriptionChange = mock(() => Promise.resolve({
+  amount: 7_050, tax: 705, total: 7_755, currency: "USD" as const,
+  nextBilledAt: new Date("2028-01-10T00:00:00Z"), transactionId: "txn_change",
+}));
+
 mock.module("@qr/db", () => ({
-  getDb: () => ({ query: { subscriptions: { findFirst: () => Promise.resolve(undefined) } } }),
-  schema: { subscriptions: { workspaceId: "workspace_id" } },
+  getDb: () => mockDb,
+  schema: {
+    subscriptions: { workspaceId: "workspace_id" },
+    paymentSessions: {
+      workspaceId: "workspace_id",
+      subscriptionId: "subscription_id",
+      gateway: "gateway",
+      planTier: "plan_tier",
+      billingCycle: "billing_cycle",
+      status: "status",
+    },
+  },
 }));
 mock.module("@qr/billing-core", () => ({
   prepareCheckout: mockPrepareCheckout,
@@ -37,16 +97,26 @@ mock.module("@qr/billing-core", () => ({
   normalizeCountry: (value: string) => value.trim().toUpperCase(),
   priceForCurrency: () => 229_000,
   prorationCredit: () => 0,
+  quoteCheckout: ({ targetTier, targetCycle, currency, current }: {
+    targetTier: string; targetCycle: string; currency: string; current?: object;
+  }) => ({
+    operation: current ? "change" : "new", tier: targetTier, billingCycle: targetCycle, currency,
+    originalAmount: currency === "USD" ? 7_200 : 229_000, creditApplied: 0,
+    amountDue: currency === "USD" ? 7_200 : 229_000, daysLeft: 0,
+    periodDays: targetCycle === "yearly" ? 365 : 30,
+    periodStart: new Date("2026-09-15T00:00:00Z"), periodEnd: new Date("2026-10-15T00:00:00Z"),
+  }),
+  getGateway: () => ({ previewSubscriptionChange: mockPreviewSubscriptionChange }),
 }));
 mock.module("@qr/qr", () => ({ renderPngDataUrl: mock(() => Promise.resolve("data:image/png;base64,test")) }));
 mock.module("@/lib/auth-guard.ts", () => ({
-  getCurrentUser: mock(() => Promise.resolve({ id: "user-1", email: "user@example.com" })),
+  getCurrentUser: mockGetCurrentUser,
 }));
 mock.module("@/lib/workspace-guard.ts", () => ({ requireMembership: mock(() => Promise.resolve("billing")) }));
 
 const { POST } = await import("./route.ts");
 
-function request(planTier: string): Request {
+function request(planTier: string, extra: Record<string, unknown> = {}): Request {
   return new Request("https://app.example/api/checkout", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -54,9 +124,7 @@ function request(planTier: string): Request {
       workspaceId: "workspace-1",
       planTier,
       billingCycle: "monthly",
-      gateway: "sepay",
-      billingCountry: "VN",
-      residencyConfirmed: true,
+      ...extra,
     }),
   });
 }
@@ -64,14 +132,26 @@ function request(planTier: string): Request {
 describe("POST /api/checkout plan tier validation", () => {
   beforeEach(() => {
     process.env.PUBLIC_APP_URL = "https://app.example";
+    process.env.PADDLE_ENABLED = "true";
     mockPrepareCheckout.mockClear();
+    mockPreviewSubscriptionChange.mockClear();
+    mockExecute.mockClear();
+    mockSubscription = undefined;
+    mockPendingSession = undefined;
+    mockGetCurrentUser.mockReset();
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "VN" });
   });
 
   test("accepts Premium checkout", async () => {
     const response = await POST(request("premium"));
 
     expect(response.status).toBe(200);
-    expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({ planTier: "premium" });
+    expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({
+      planTier: "premium",
+      gateway: "sepay",
+      billingCountry: "VN",
+    });
+    expect(mockPrepareCheckout.mock.calls[0]?.[1]).not.toHaveProperty("residencyConfirmed");
     const body = await response.json();
     expect(body.checkoutType).toBe("qr");
     expect(body.qrImage).toContain("https://vietqr.app/img?");
@@ -82,6 +162,100 @@ describe("POST /api/checkout plan tier validation", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "invalid_input" });
+    expect(mockPrepareCheckout).not.toHaveBeenCalled();
+  });
+
+  test("routes an international account to Paddle and ignores client routing fields", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "US" });
+
+    const response = await POST(request("pro", {
+      gateway: "sepay",
+      billingCountry: "VN",
+      residencyConfirmed: true,
+    }));
+
+    expect(response.status).toBe(200);
+    expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({
+      gateway: "paddle",
+      billingCountry: "US",
+    });
+  });
+
+  test("rejects checkout before creating a session when billing country is missing", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: null });
+
+    const response = await POST(request("pro"));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "billing_country_required" });
+    expect(mockPrepareCheckout).not.toHaveBeenCalled();
+  });
+
+  test("returns a refreshed quote instead of creating a session when the amount changed", async () => {
+    const response = await POST(request("premium", { quotedAmount: 1 }));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: "quote_changed",
+      quote: { amountDue: 229_000, totalAmount: 229_000 },
+    });
+    expect(mockPrepareCheckout).not.toHaveBeenCalled();
+  });
+
+  test("updates an existing Paddle subscription instead of creating a second subscription", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "US" });
+    mockSubscription = {
+      id: "subscription-1",
+      planTier: "premium",
+      billingCycle: "monthly",
+      status: "active",
+      currency: "USD",
+      paymentProvider: "paddle",
+      providerSubscriptionId: "sub_paddle",
+      currentPeriodEnd: new Date("2027-01-17T00:00:00Z"),
+    };
+
+    const response = await POST(request("premium", { billingCycle: "yearly", quotedAmount: 7_050 }));
+
+    expect(response.status).toBe(200);
+    expect(mockPreviewSubscriptionChange).toHaveBeenCalledWith("sub_paddle", "premium", "yearly");
+    expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({
+      gateway: "paddle",
+      providerSubscriptionId: "sub_paddle",
+      amountOverride: 7_050,
+    });
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+  });
+
+  test("reuses the pending Paddle change after serializing requests", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "US" });
+    mockSubscription = {
+      id: "subscription-1",
+      planTier: "premium",
+      billingCycle: "monthly",
+      status: "active",
+      currency: "USD",
+      paymentProvider: "paddle",
+      providerSubscriptionId: "sub_paddle",
+      currentPeriodEnd: new Date("2027-01-17T00:00:00Z"),
+    };
+    mockPendingSession = {
+      id: "pending-change",
+      gateway: "paddle",
+      amount: 7_050,
+      discountAmount: 0,
+      payContent: "PENDING",
+      gatewayOrderId: "sub_paddle",
+      currency: "USD",
+      expiresAt: new Date(Date.now() + 60_000),
+      subscriptionId: "subscription-1",
+    };
+
+    const response = await POST(request("premium", { billingCycle: "yearly", quotedAmount: 7_050 }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ sessionId: "pending-change", checkoutType: "provider" });
+    expect(mockExecute).toHaveBeenCalledTimes(1);
     expect(mockPrepareCheckout).not.toHaveBeenCalled();
   });
 });
