@@ -42,7 +42,7 @@ test.beforeEach(async () => {
   const db = drizzle(sql, { schema });
   try {
     await db.delete(schema.userSessions).where(inArray(schema.userSessions.userId, [ownerId, editorId]));
-    await db.update(schema.users).set({ locale: "vi", timezone: "Asia/Ho_Chi_Minh" }).where(eq(schema.users.id, ownerId));
+    await db.update(schema.users).set({ locale: "vi", timezone: "Asia/Ho_Chi_Minh", country: null }).where(eq(schema.users.id, ownerId));
     await db.update(schema.workspaces).set({ name: "Settings E2E", logoUrl: null }).where(eq(schema.workspaces.id, workspaceId));
   } finally {
     await sql.end();
@@ -145,6 +145,49 @@ test("lưu timezone đầy đủ và đổi ngôn ngữ", async ({ page }) => {
   await localeResponse;
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("settings-locale")).toHaveValue("en");
+});
+
+test("mở trực tiếp tab thanh toán và lưu quốc gia theo tài khoản", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+
+  const country = page.getByTestId("billing-country");
+  await expect(page.getByRole("button", { name: "Thanh toán", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(country).toHaveValue("");
+  await country.selectOption("VN");
+  await page.getByRole("button", { name: "Lưu quốc gia thanh toán", exact: true }).click();
+  await expect(page.getByText("Đã lưu quốc gia thanh toán.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId("billing-country")).toHaveValue("VN");
+});
+
+test("giữ nguyên quốc gia đã lưu khi API cập nhật thất bại", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+  await page.route("**/api/auth/account/profile", async (route) => {
+    if (route.request().method() === "PATCH") {
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "failed" }) });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByTestId("billing-country").selectOption("US");
+  await page.getByRole("button", { name: "Lưu quốc gia thanh toán", exact: true }).click();
+  await expect(page.getByText("Không thể lưu quốc gia thanh toán.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("billing-country")).toHaveValue("");
+});
+
+test("hiển thị cài đặt thanh toán vừa màn hình mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await authenticate(page.context(), ownerId);
+  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+
+  await expect(page.getByTestId("billing-country")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gói hiện tại", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("thu hồi session phụ, giữ session hiện tại", async ({ page }) => {

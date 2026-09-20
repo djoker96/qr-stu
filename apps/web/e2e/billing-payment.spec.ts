@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
@@ -33,7 +34,9 @@ test.afterAll(async () => {
 test("automatically reconciles, explains errors and opens success dialog only after paid", async ({ page, context }) => {
   const sql = postgres(databaseUrl, { max: 1 });
   try {
-    const session = await createSession(drizzle(sql, { schema }), userId);
+    const db = drizzle(sql, { schema });
+    await db.update(schema.users).set({ country: "VN" }).where(eq(schema.users.id, userId));
+    const session = await createSession(db, userId);
     await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }, { name: "NEXT_LOCALE", value: "vi", url: baseURL }]);
   } finally { await sql.end(); }
   let paid = false;
@@ -51,15 +54,90 @@ test("automatically reconciles, explains errors and opens success dialog only af
   });
   await page.goto(`/workspaces/${workspaceId}/billing`);
   await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Tạo phiên SePay", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Thanh toán gói Pro" })).toBeVisible();
+  const continueButton = page.getByRole("button", { name: "Tiếp tục thanh toán", exact: true });
+  await expect(continueButton).toBeFocused();
+  await continueButton.click();
   await expect(page.getByRole("alert").filter({ hasText: "Hệ thống chưa thể xác nhận thanh toán" })).toBeVisible();
   await expect(page.getByRole("link", { name: "contact@qr-stu.com" })).toBeVisible();
   expect(reconciliationCalls).toBe(1);
   await expect(page.getByRole("button", { name: "Tôi đã chuyển khoản" })).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Hoàn tất thanh toán" })).toBeVisible();
   paid = true;
   await expect(page.getByRole("dialog", { name: "Chúc mừng! Thanh toán thành công." })).toBeVisible({ timeout: 10000 });
   await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("requires billing country before creating a checkout session", async ({ page, context }) => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    const db = drizzle(sql, { schema });
+    await db.update(schema.users).set({ country: null }).where(eq(schema.users.id, userId));
+    const session = await createSession(db, userId);
+    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }]);
+  } finally { await sql.end(); }
+
+  let checkoutCalls = 0;
+  await page.route("**/api/checkout", async (route) => {
+    checkoutCalls++;
+    await route.fulfill({ json: { error: "unexpected" }, status: 500 });
+  });
+  await page.goto(`/workspaces/${workspaceId}/billing`);
+  await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
+  await page.getByRole("button", { name: "Tiếp tục thanh toán", exact: true }).click();
+
+  await expect(page.getByRole("dialog", { name: "Cài đặt quốc gia thanh toán" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
+  await page.getByRole("button", { name: "Tiếp tục thanh toán", exact: true }).click();
+  const settingsButton = page.getByRole("button", { name: "Đến cài đặt thanh toán" });
+  await expect(settingsButton).toBeFocused();
+  expect(checkoutCalls).toBe(0);
+  await settingsButton.click();
+  await expect(page).toHaveURL(`/workspaces/${workspaceId}/settings?tab=billing`);
+});
+
+test("opens Paddle automatically for a saved international country", async ({ page, context }) => {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    const db = drizzle(sql, { schema });
+    await db.update(schema.users).set({ country: "US" }).where(eq(schema.users.id, userId));
+    const session = await createSession(db, userId);
+    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }]);
+  } finally { await sql.end(); }
+
+  await page.addInitScript(() => {
+    window.Paddle = {
+      Environment: { set: () => undefined },
+      Initialize: () => undefined,
+      Checkout: {
+        open: ({ transactionId }) => {
+          (window as Window & { __openedPaddle?: string }).__openedPaddle = transactionId;
+        },
+      },
+    };
+  });
+  await page.route("**/api/checkout", route => route.fulfill({ json: {
+    sessionId: "paddle-session",
+    gateway: "paddle",
+    amount: 19,
+    currency: "USD",
+    payContent: "",
+    checkoutType: "paddle",
+    gatewayOrderId: "txn_test",
+    providerTransactionId: "txn_test",
+    expiresAt: new Date(Date.now() + 900000).toISOString(),
+  } }));
+  await page.route("**/api/checkout-status**", route =>
+    route.fulfill({ json: { status: "pending" } }),
+  );
+
+  await page.goto(`/workspaces/${workspaceId}/billing`);
+  await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
+  await page.getByRole("button", { name: "Tiếp tục thanh toán", exact: true }).click();
+  await expect.poll(() => page.evaluate(() =>
+    (window as Window & { __openedPaddle?: string }).__openedPaddle,
+  )).toBe("txn_test");
 });

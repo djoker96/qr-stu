@@ -24,7 +24,7 @@ let userId: string;
 beforeEach(async () => {
   if (!HAS_DB) return;
   await sql`TRUNCATE user_sessions, users RESTART IDENTITY CASCADE`;
-  const [u] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "g@x.vn" }).returning();
+  const [u] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "g@x.vn", country: "VN" }).returning();
   userId = u!.id;
 });
 afterAll(async () => {
@@ -40,6 +40,7 @@ d("auth-guard resolveUserFromToken", () => {
     const u = await resolveUserFromToken(asDb, token);
     expect(u?.id).toBe(userId);
     expect(u?.email).toBe("g@x.vn");
+    expect(u?.country).toBe("VN");
     expect("status" in (u ?? {})).toBe(false);
     expect("passwordHash" in (u ?? {})).toBe(false);
   });

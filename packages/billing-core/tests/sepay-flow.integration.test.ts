@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function checkout(tier: "pro" | "premium" = "pro", cycle: "monthly" | "yearly" = "monthly", creditApplied = 0) {
   const [ws] = await db.insert(schema.workspaces).values({ name: "SePay integration", ownerId: userId }).returning();
-  return prepareCheckout(db, { workspaceId: ws!.id, gateway: "sepay", planTier: tier, billingCycle: cycle, creditApplied, billingCountry: "VN", residencyConfirmed: true, enforceRouting: true }, new Date());
+  return prepareCheckout(db, { workspaceId: ws!.id, gateway: "sepay", planTier: tier, billingCycle: cycle, creditApplied, billingCountry: "VN", enforceRouting: true }, new Date());
 }
 
 function event(session: Awaited<ReturnType<typeof checkout>>, overrides: Partial<WebhookEvent> = {}): WebhookEvent {
