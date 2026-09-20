@@ -124,6 +124,7 @@ jobs:
           done
           cat /tmp/qrstu-web.log
           exit 1
+      - run: node apps/web/scripts/check-static-assets.mjs http://127.0.0.1:4000
       - run: bun run --filter '@qr/web' test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
