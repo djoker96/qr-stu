@@ -7,6 +7,7 @@ import type {
   RawWebhook,
   StatusCheckResult,
   WebhookEvent,
+  ProviderSubscriptionQuote,
 } from "../gateway.ts";
 import type { BillingCycle, Currency, Tier } from "../../plans.ts";
 import { GatewayNotConfiguredError, InvalidSignatureError } from "../gateway.ts";
@@ -36,6 +37,26 @@ function numberValue(value: unknown): number | undefined {
 
 function currencyValue(value: unknown): Currency | undefined {
   return String(value ?? "").toUpperCase() === "USD" ? "USD" : undefined;
+}
+
+function transactionQuote(value: unknown, nextBilledAt?: unknown): ProviderSubscriptionQuote {
+  const transaction = record(value);
+  const totals = record(record(transaction.details).totals);
+  const amount = numberValue(totals.subtotal);
+  const tax = numberValue(totals.tax) ?? 0;
+  const total = numberValue(totals.total) ?? (amount === undefined ? undefined : amount + tax);
+  if (amount === undefined || total === undefined || ![amount, tax, total].every(Number.isSafeInteger) || amount < 0 || tax < 0 || total < amount) {
+    throw new Error("Paddle subscription preview returned invalid totals");
+  }
+  const nextDate = nextBilledAt ? new Date(String(nextBilledAt)) : undefined;
+  return {
+    amount,
+    tax,
+    total,
+    currency: "USD",
+    nextBilledAt: nextDate && Number.isFinite(nextDate.getTime()) ? nextDate : undefined,
+    transactionId: typeof transaction.id === "string" ? transaction.id : undefined,
+  };
 }
 
 function parsePaddleSignature(value: string): { timestamp: number; signatures: string[] } | null {
@@ -78,6 +99,59 @@ export class PaddleAdapter implements PaymentGateway {
     const url = [general.overview, general.transaction_history, data.url].find((value) => typeof value === "string");
     if (!url) throw new Error("Paddle portal session returned no URL");
     return url as string;
+  }
+
+  async previewSubscriptionChange(
+    subscriptionId: string,
+    tier: Tier,
+    cycle: BillingCycle,
+  ): Promise<ProviderSubscriptionQuote> {
+    const data = await this.subscriptionChangeRequest(subscriptionId, tier, cycle, undefined, true);
+    return transactionQuote(data.immediate_transaction, data.next_billed_at);
+  }
+
+  async updateSubscription(
+    subscriptionId: string,
+    tier: Tier,
+    cycle: BillingCycle,
+    customData: { orderId: string; workspaceId: string },
+  ): Promise<CheckoutSession> {
+    const data = await this.subscriptionChangeRequest(subscriptionId, tier, cycle, customData, false);
+    return {
+      payContent: "",
+      qrPayload: "",
+      // Paddle returns the updated subscription here. The resulting payment
+      // transaction is linked by custom_data and confirmed by its webhook.
+      gatewayOrderId: subscriptionId,
+      expiresAt: new Date(Date.now() + 30 * 60_000),
+      raw: data,
+      checkoutType: "provider",
+    };
+  }
+
+  private async subscriptionChangeRequest(
+    subscriptionId: string,
+    tier: Tier,
+    cycle: BillingCycle,
+    customData: { orderId: string; workspaceId: string } | undefined,
+    preview: boolean,
+  ): Promise<Record<string, unknown>> {
+    const apiKey = requireEnv("PADDLE_API_KEY", this.name);
+    const payload = {
+      items: [{ price_id: requireEnv(priceEnv(tier, cycle), this.name), quantity: 1 }],
+      proration_billing_mode: "prorated_immediately",
+      on_payment_failure: "prevent_change",
+      ...(customData ? { custom_data: { ...customData, planTier: tier, billingCycle: cycle, currency: "USD" } } : {}),
+    };
+    const suffix = preview ? "/preview" : "";
+    const response = await fetch(`${apiBase()}/subscriptions/${encodeURIComponent(subscriptionId)}${suffix}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = record(await response.json().catch(() => ({})));
+    if (!response.ok) throw new Error(`Paddle subscription ${preview ? "preview" : "update"} failed: ${String(body.error ?? body.message ?? response.status)}`);
+    return record(body.data);
   }
 
   async createCheckout(input: CheckoutInput): Promise<CheckoutSession> {
@@ -200,14 +274,23 @@ export class PaddleAdapter implements PaymentGateway {
     };
   }
 
-  async checkStatus(orderId: string): Promise<StatusCheckResult> {
+  async checkStatus(orderId: string, expected?: { amount: number; orderId?: string }): Promise<StatusCheckResult> {
     const apiKey = requireEnv("PADDLE_API_KEY", this.name);
-    const response = await fetch(`${apiBase()}/transactions/${encodeURIComponent(orderId)}`, {
+    const subscriptionUpdate = orderId.startsWith("sub_") && expected?.orderId;
+    const url = subscriptionUpdate
+      ? `${apiBase()}/transactions?subscription_id=${encodeURIComponent(orderId)}&per_page=30`
+      : `${apiBase()}/transactions/${encodeURIComponent(orderId)}`;
+    const response = await fetch(url, {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     if (!response.ok) return { status: "unknown" };
     const body = record(await response.json().catch(() => ({})));
-    const data = record(body.data);
+    const data = subscriptionUpdate
+      ? record((Array.isArray(body.data) ? body.data : []).find((candidate) =>
+          record(record(candidate).custom_data).orderId === expected.orderId,
+        ))
+      : record(body.data);
+    if (!Object.keys(data).length) return { status: "unknown" };
     const details = record(data.details);
     const totals = record(details.totals);
     const items = Array.isArray(data.items) ? data.items : [];
@@ -215,13 +298,22 @@ export class PaddleAdapter implements PaymentGateway {
     const price = record(firstItem.price);
     const unitPrice = record(price.unit_price);
     const status = String(data.status ?? "");
+    const billingPeriod = record(data.billing_period);
     return {
       status: ["paid", "completed"].includes(status) ? "paid" : status ? "pending" : "unknown",
       amount: numberValue(totals.subtotal ?? record(price.unit_totals).subtotal ?? unitPrice.amount),
       currency: currencyValue(data.currency_code),
       providerTransactionId: typeof data.id === "string" ? data.id : undefined,
+      providerSubscriptionId: typeof data.subscription_id === "string" ? data.subscription_id : orderId.startsWith("sub_") ? orderId : undefined,
+      currentPeriodEnd: validPaddleDate(billingPeriod.ends_at),
+      occurredAt: validPaddleDate(data.billed_at ?? data.updated_at ?? data.created_at),
     };
   }
+}
+
+function validPaddleDate(value: unknown): Date | undefined {
+  const date = value ? new Date(String(value)) : undefined;
+  return date && Number.isFinite(date.getTime()) ? date : undefined;
 }
 
 function header(headers: Record<string, string>, name: string): string | undefined {

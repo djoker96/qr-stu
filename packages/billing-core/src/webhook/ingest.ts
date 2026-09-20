@@ -179,7 +179,8 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       if (!event.providerTransactionId) {
         return { status: "refund_required", reason: "provider_transaction_missing" };
       }
-      if (event.providerTransactionId !== session.gatewayOrderId) {
+      const subscriptionUpdateSession = session.gatewayOrderId?.startsWith("sub_");
+      if (event.providerTransactionId !== session.gatewayOrderId && !subscriptionUpdateSession) {
         const linked = providerId
           ? await tx.query.subscriptions.findFirst({
               where: eq(schema.subscriptions.providerSubscriptionId, providerId),
@@ -245,7 +246,10 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       : await tx.query.subscriptions.findFirst({ where: eq(schema.subscriptions.workspaceId, workspaceId) });
     // Paddle may deliver an older transaction after a newer subscription
     // update. Ignore it before creating a payment or invoice.
-    if (event.gateway === "paddle" && current?.providerUpdatedAt && current.providerUpdatedAt > occurredAt) {
+    const staleProviderEvent = Boolean(
+      event.gateway === "paddle" && current?.providerUpdatedAt && current.providerUpdatedAt > occurredAt,
+    );
+    if (staleProviderEvent && !session) {
       return { status: "ignored_stale" };
     }
 
@@ -271,21 +275,26 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     if (session) {
       await tx
         .update(schema.paymentSessions)
-        .set({ status: "paid", gatewayOrderId: session.gatewayOrderId ?? event.providerTransactionId ?? event.eventId })
+        .set({
+          status: "paid",
+          gatewayOrderId: session.gateway === "paddle" && session.gatewayOrderId?.startsWith("sub_")
+            ? event.providerTransactionId ?? event.eventId
+            : session.gatewayOrderId ?? event.providerTransactionId ?? event.eventId,
+        })
         .where(eq(schema.paymentSessions.id, session.id));
     }
 
-    const providerPeriodEnd = validDate(event.subscription?.currentPeriodEnd);
-    const existingPeriodEnd = current?.currentPeriodEnd;
-    const renewalBase = existingPeriodEnd && existingPeriodEnd > occurredAt
-      ? existingPeriodEnd
-      : occurredAt;
-    const periodEnd = providerPeriodEnd ?? nextPeriodEnd(billingCycle, renewalBase);
-    const providerChanged = Boolean(current && current.paymentProvider && current.paymentProvider !== event.gateway);
     const changesPlan = Boolean(
       session && current &&
       (current.planTier !== planTier || asCycle(current.billingCycle) !== billingCycle),
     );
+    const providerPeriodEnd = validDate(event.subscription?.currentPeriodEnd);
+    const existingPeriodEnd = current?.currentPeriodEnd;
+    const periodBase = !changesPlan && existingPeriodEnd && existingPeriodEnd > occurredAt
+      ? existingPeriodEnd
+      : occurredAt;
+    const periodEnd = providerPeriodEnd ?? nextPeriodEnd(billingCycle, periodBase);
+    const providerChanged = Boolean(current && current.paymentProvider && current.paymentProvider !== event.gateway);
     const values = {
       planTier,
       billingCycle,
@@ -310,8 +319,19 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       updatedAt: occurredAt,
     };
     if (current) {
-      if (!current.providerUpdatedAt || current.providerUpdatedAt <= occurredAt) {
+      if (!staleProviderEvent) {
         await tx.update(schema.subscriptions).set(values).where(eq(schema.subscriptions.id, current.id));
+      } else if (changesPlan) {
+        // A newer subscription.updated event can arrive before its older paid
+        // transaction. Preserve provider dates while applying paid entitlements.
+        await tx.update(schema.subscriptions).set({
+          planTier,
+          billingCycle,
+          currency,
+          paymentProvider: event.gateway,
+          pendingTier: null,
+          pendingCycle: null,
+        }).where(eq(schema.subscriptions.id, current.id));
       }
     } else {
       await tx.insert(schema.subscriptions).values({ workspaceId, ...values });

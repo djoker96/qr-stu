@@ -76,6 +76,89 @@ describe("PaddleAdapter", () => {
     }
   });
 
+  test("previews and applies a monthly-to-yearly change on the existing subscription", async () => {
+    Object.assign(process.env, ENV);
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      const preview = String(url).endsWith("/preview");
+      return new Response(JSON.stringify({ data: {
+        id: "sub_1",
+        next_billed_at: "2028-01-10T00:00:00Z",
+        immediate_transaction: {
+          id: "txn_change",
+          details: { totals: { subtotal: "7050", total: "7755", tax: "705" } },
+        },
+      } }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const adapter = new PaddleAdapter();
+      const preview = await adapter.previewSubscriptionChange("sub_1", "premium", "yearly");
+      const result = await adapter.updateSubscription("sub_1", "premium", "yearly", {
+        orderId: "ord-1",
+        workspaceId: "ws-1",
+      });
+
+      expect(preview).toEqual({
+        amount: 7050,
+        tax: 705,
+        total: 7755,
+        currency: "USD",
+        nextBilledAt: new Date("2028-01-10T00:00:00Z"),
+        transactionId: "txn_change",
+      });
+      expect(requests[0]?.url).toEndWith("/subscriptions/sub_1/preview");
+      expect(requests[1]?.url).toEndWith("/subscriptions/sub_1");
+      for (const request of requests) {
+        expect(request.body).toMatchObject({
+          items: [{ price_id: "pri_premium_yearly", quantity: 1 }],
+          proration_billing_mode: "prorated_immediately",
+          on_payment_failure: "prevent_change",
+        });
+      }
+      expect(requests[1]?.body.custom_data).toMatchObject({ orderId: "ord-1", workspaceId: "ws-1" });
+      expect(result.gatewayOrderId).toBe("sub_1");
+      expect(result.providerTransactionId).toBeUndefined();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("reconciles an ambiguous subscription update from its payment-session custom data", async () => {
+    Object.assign(process.env, ENV);
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = "";
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      requestedUrl = String(url);
+      return new Response(JSON.stringify({ data: [{
+        id: "txn_change",
+        status: "paid",
+        currency_code: "USD",
+        subscription_id: "sub_existing",
+        billing_period: { ends_at: "2028-01-10T00:00:00Z" },
+        billed_at: "2027-01-10T00:00:01Z",
+        custom_data: { orderId: "session-1" },
+        details: { totals: { subtotal: "7050" } },
+      }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const result = await new PaddleAdapter().checkStatus("sub_existing", { amount: 7_050, orderId: "session-1" });
+      expect(requestedUrl).toContain("/transactions?subscription_id=sub_existing");
+      expect(result).toEqual({
+        status: "paid",
+        amount: 7_050,
+        currency: "USD",
+        providerTransactionId: "txn_change",
+        providerSubscriptionId: "sub_existing",
+        currentPeriodEnd: new Date("2028-01-10T00:00:00Z"),
+        occurredAt: new Date("2027-01-10T00:00:01Z"),
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("verifies Paddle raw-body HMAC signature", () => {
     Object.assign(process.env, ENV);
     const rawBody = JSON.stringify({

@@ -9,6 +9,16 @@ import { getGateway, ingestWebhook, type WebhookEvent } from "@qr/billing-core";
 
 export const runtime = "nodejs";
 
+async function statusPayload(db: ReturnType<typeof getDb>, session: typeof schema.paymentSessions.$inferSelect) {
+  if (session.status !== "paid") return { status: session.status };
+  const subscription = await db.query.subscriptions.findFirst({
+    where: session.subscriptionId
+      ? eq(schema.subscriptions.id, session.subscriptionId)
+      : eq(schema.subscriptions.workspaceId, session.workspaceId),
+  });
+  return { status: session.status, periodEnd: subscription?.currentPeriodEnd?.toISOString() };
+}
+
 // GET /api/checkout-status?sessionId=... — polling endpoint
 // Trả status từ DB (được update bởi webhook). Không gọi gateway API.
 export async function GET(req: Request) {
@@ -29,7 +39,7 @@ export async function GET(req: Request) {
   await requireMembership(user.id, session.workspaceId, "billing:write");
 
   // Trả status từ DB: "pending" | "paid" | "expired"
-  return NextResponse.json({ status: session.status });
+  return NextResponse.json(await statusPayload(db, session));
 }
 
 // POST /api/checkout-status  body: { sessionId, force?: boolean }
@@ -51,7 +61,7 @@ export async function POST(req: Request) {
 
   // Nếu đã paid hoặc expired, trả về luôn (không gọi gateway)
   if (session.status !== "pending") {
-    return NextResponse.json({ status: session.status });
+    return NextResponse.json(await statusPayload(db, session));
   }
 
   // Force check: gọi adapter API 1 lần
@@ -60,7 +70,7 @@ export async function POST(req: Request) {
       const limit = await checkRateLimit(getRateStore(), `billing:reconcile:${session.id}`, { max: 1, windowMs: 25_000 });
       if (!limit.allowed) return NextResponse.json({ status: session.status, throttled: true });
       const adapter = getGateway(session.gateway);
-      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount });
+      const result = await adapter.checkStatus(session.gatewayOrderId ?? session.id, { amount: session.amount, orderId: session.id });
       if (
         result.status === "paid" &&
         result.amount === session.amount &&
@@ -78,12 +88,16 @@ export async function POST(req: Request) {
           currency: result.currency,
           success: true,
           providerTransactionId: result.providerTransactionId,
+          subscription: result.providerSubscriptionId ? {
+            providerSubscriptionId: result.providerSubscriptionId,
+            currentPeriodEnd: result.currentPeriodEnd,
+          } : undefined,
           raw: { force: true, provider: result },
         };
         const ingested = await ingestWebhook(db, event);
         if (ingested.status === "processed" || ingested.status === "duplicate") {
           const stored = await db.query.paymentSessions.findFirst({ where: eq(schema.paymentSessions.id, session.id) });
-          return NextResponse.json({ status: stored?.status ?? "unknown" });
+          return NextResponse.json(stored ? await statusPayload(db, stored) : { status: "unknown" });
         }
         console.warn("billing.reconciliation_review", { sessionId: session.id, gateway: session.gateway, result: ingested });
         return NextResponse.json({ status: "unknown", error: "payment_requires_review" });

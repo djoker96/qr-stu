@@ -70,6 +70,34 @@ suite("SePay QR → verified webhook → subscription/invoice", () => {
     expect(await db.query.invoices.findFirst({ where: eq(schema.invoices.paymentId, payments[0]!.id) })).toBeDefined();
   });
 
+  test("starts a changed yearly cycle at payment time after unused monthly time was credited", async () => {
+    const [ws] = await db.insert(schema.workspaces).values({ name: "Cycle change", ownerId: userId }).returning();
+    const paidAt = new Date("2027-01-10T00:00:00Z");
+    const [subscription] = await db.insert(schema.subscriptions).values({
+      workspaceId: ws!.id,
+      planTier: "premium",
+      billingCycle: "monthly",
+      currency: "VND",
+      paymentProvider: "sepay",
+      status: "active",
+      currentPeriodEnd: new Date("2027-01-17T00:00:00Z"),
+    }).returning();
+    const session = await prepareCheckout(db, {
+      workspaceId: ws!.id,
+      gateway: "sepay",
+      planTier: "premium",
+      billingCycle: "yearly",
+      creditApplied: 53_433,
+      subscriptionId: subscription!.id,
+      billingCountry: "VN",
+      enforceRouting: true,
+    }, paidAt);
+
+    expect((await ingestWebhook(db, event(session, { occurredAt: paidAt }))).status).toBe("processed");
+    const updated = await db.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, subscription!.id) });
+    expect(updated?.currentPeriodEnd).toEqual(new Date("2028-01-10T00:00:00Z"));
+  });
+
   test("webhook + API reconciliation racing grant only one payment/invoice/period", async () => {
     const session = await checkout();
     const results = await Promise.all([
