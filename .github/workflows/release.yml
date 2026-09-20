@@ -61,6 +61,7 @@ jobs:
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=${{ secrets.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
             NEXT_PUBLIC_PADDLE_ENVIRONMENT=production
+            NEXT_DEPLOYMENT_ID=${{ inputs.ref }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
