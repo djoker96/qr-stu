@@ -2,10 +2,19 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@node-rs/argon2"],
   allowedDevOrigins: ["localhost", "127.0.0.1"],
   transpilePackages: ["@qr/billing-core", "@qr/db", "@qr/qr", "@qr/qr-core"],
   experimental: {
     proxyClientMaxBodySize: "15mb",
+  },
+  webpack(config, { isServer }) {
+    if (isServer) {
+      config.externals.push({
+        "@node-rs/argon2": "commonjs @node-rs/argon2",
+      });
+    }
+    return config;
   },
   async headers() {
     return [{
