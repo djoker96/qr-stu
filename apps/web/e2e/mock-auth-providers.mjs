@@ -7,11 +7,12 @@ if (process.env.NODE_ENV !== "test" || process.env.QRSTU_AUTH_E2E !== "1" || !/q
 }
 const realFetch = globalThis.fetch;
 const usedCodes = new Set();
+const captchaHostname = new URL(process.env.PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://qr-stu.com").hostname;
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
     const body = new URLSearchParams(init.body);
-    return Response.json({ success: body.get("secret") === "e2e-turnstile-only" && body.get("response") === "e2e-captcha", hostname: "qr-stu.com" });
+    return Response.json({ success: body.get("secret") === "e2e-turnstile-only" && body.get("response") === "e2e-captcha", hostname: captchaHostname });
   }
   if (url === "https://api.resend.com/emails") {
     if (init?.headers?.authorization !== "Bearer e2e-resend-only") throw new Error("Unexpected Resend credentials in E2E");
