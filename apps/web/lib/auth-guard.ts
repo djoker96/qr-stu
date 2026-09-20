@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { validateSession } from "@qr/auth";
 import { readSessionCookie } from "./auth/cookie.ts";
+import { safeReturnTo } from "./auth/return-to";
+import { splitOrigins } from "./urls";
 
 export interface CurrentUser {
   id: string;
@@ -58,6 +60,15 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 // Bắt buộc đăng nhập — chưa login thì redirect /login.
 export async function requireUser(redirectTo = "/login"): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect(redirectTo);
+  if (!user) {
+    const next = splitOrigins() && redirectTo === "/login" ? await requestReturnTo() : null;
+    redirect(next ? `/login?next=${encodeURIComponent(safeReturnTo(next))}` : redirectTo);
+  }
   return user;
+}
+
+async function requestReturnTo(): Promise<string | null> {
+  const headersModule = await import("next/headers");
+  const readHeaders = (headersModule as { headers?: () => Promise<Headers> }).headers;
+  return typeof readHeaders === "function" ? (await readHeaders()).get("x-return-to") : null;
 }

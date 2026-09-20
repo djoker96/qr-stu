@@ -8,7 +8,7 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
 const title = "QR Studio - Create. Manage. Track.";
 const description = "Tạo, quản lý và theo dõi mã QR động.";
 

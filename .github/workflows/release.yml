@@ -57,7 +57,8 @@ jobs:
           tags: ${{ steps.meta.outputs.image }}
           labels: org.opencontainers.image.revision=${{ inputs.ref }}
           build-args: |
-            NEXT_PUBLIC_APP_URL=https://qr-stu.com
+            NEXT_PUBLIC_SITE_URL=https://qr-stu.com
+            NEXT_PUBLIC_APP_URL=https://dashboard.qr-stu.com
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=${{ secrets.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
             NEXT_PUBLIC_PADDLE_ENVIRONMENT=production

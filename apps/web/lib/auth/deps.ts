@@ -8,11 +8,12 @@ import {
   type RateStore,
 } from "@qr/auth";
 import { createClient, type RedisClientType } from "redis";
+import { appOrigin } from "../urls";
 
 // Captcha: Turnstile khi có secret, else AllowAll (dev). KHÔNG dùng AllowAll ở prod.
 export function getCaptcha(): CaptchaVerifier {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (secret) return new TurnstileVerifier(secret, process.env.NODE_ENV === "production" ? "qr-stu.com" : undefined);
+  if (secret) return new TurnstileVerifier(secret, process.env.NODE_ENV === "production" ? new URL(appOrigin()).hostname : undefined);
   if (process.env.NODE_ENV === "production") {
     throw new Error("TURNSTILE_SECRET_KEY required in production");
   }

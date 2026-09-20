@@ -1,3 +1,4 @@
+import { appHref } from "@/lib/urls";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -179,7 +180,7 @@ function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; local
               </span>
             ) : (
               <Link
-                href={localizedPath(locale as Locale, "/register")}
+                href={appHref(localizedPath(locale as Locale, "/register"))}
                 className={cn(
                   buttonVariants({ variant: featured ? "default" : "outline", size: "lg" }),
                   "mt-8 w-full",

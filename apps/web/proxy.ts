@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isPublicContentPath } from "@qr/qr-core/public-routes";
+import { appOrigin, siteOrigin, scanOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
@@ -67,6 +69,51 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const cspHeader = contentSecurityPolicy(nonce);
   const pathname = normalizedPath(request.nextUrl.pathname);
+  const prefixed = stripLocalePrefix(pathname);
+  const pagePath = prefixed?.pathname ?? pathname;
+  const split = splitOrigins();
+  const origin = requestOrigin(request);
+  const onApp = split && origin === appOrigin();
+  const onSite = split && origin === siteOrigin();
+  const onScan = split && origin === scanOrigin();
+  const appPage = ["/login", "/register", "/invite", "/reset", "/verify", "/dashboard", "/workspaces", "/settings", "/admin"]
+    .some((path) => pagePath === path || pagePath.startsWith(`${path}/`));
+  const go = (path: string, base: string) => {
+    const url = new URL(path, base);
+    url.search = request.nextUrl.search;
+    const response = NextResponse.redirect(url, 307);
+    response.headers.set("cache-control", "private, no-store");
+    return withContentSecurityPolicy(response, cspHeader);
+  };
+  if (onScan) {
+    if (!isPublicContentPath(pathname)) return new NextResponse(null, { status: 404 });
+    // Public handlers own their CSP (PDF scripts, password forms and embeds).
+    return NextResponse.next();
+  }
+  if (split && (onSite || onApp) && (pathname.startsWith("/p/") || pathname.startsWith("/api/public/qr/") || pathname.startsWith("/api/render/"))) {
+    const path = pathname.replace(/^\/api\/render\//, "/p/");
+    return go(path, scanOrigin());
+  }
+  if (onSite && appPage) return go(pathname, appOrigin());
+  if (onApp && pathname === "/robots.txt") return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
+  if (onApp && pathname === "/sitemap.xml") return go(pathname, siteOrigin());
+  if (onSite && (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/integrations/"))) {
+    if (request.method === "GET") return go(pathname, appOrigin());
+    return NextResponse.json({ error: "use_dashboard" }, { status: 409 });
+  }
+  if (onSite && pathname.startsWith("/api/") && !["/api/health", "/api/locale"].includes(pathname) &&
+    !["/api/handoff/", "/api/webhooks/", "/api/internal/", "/api/cron/"].some((prefix) => pathname.startsWith(prefix))) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+  if (onApp && ["/privacy", "/terms"].includes(pagePath)) return go(pathname, siteOrigin());
+  if (onApp && pagePath === "/dashboard") return go("/", appOrigin());
+  if (onApp && (appPage || pagePath === "/") && !request.cookies.has("qr_session") && !request.cookies.has("qr_handoff_checked")) {
+    const url = new URL("/api/handoff/start", appOrigin());
+    url.searchParams.set("next", pathname + request.nextUrl.search);
+    const response = NextResponse.redirect(url, 307);
+    response.headers.set("cache-control", "private, no-store");
+    return withContentSecurityPolicy(response, cspHeader);
+  }
   const unsafeMethod = !["GET", "HEAD", "OPTIONS"].includes(request.method);
   // Provider callbacks are authenticated by their gateway signature/secret,
   // not by a browser Origin header (Paddle/SePay may send cross-site requests).
@@ -74,8 +121,8 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/") && unsafeMethod && !isProviderWebhook) {
     const origin = request.headers.get("origin");
     const fetchSite = request.headers.get("sec-fetch-site");
-    const allowedOrigins = new Set([request.nextUrl.origin]);
-    for (const configured of [process.env.PUBLIC_APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
+    const allowedOrigins = new Set([requestOrigin(request)]);
+    for (const configured of split ? [] : [process.env.PUBLIC_APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
       if (!configured) continue;
       try {
         allowedOrigins.add(new URL(configured).origin);
@@ -89,13 +136,29 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", request.nextUrl.pathname);
+  requestHeaders.set("x-return-to", request.nextUrl.pathname + request.nextUrl.search);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
-
-  const prefixed = stripLocalePrefix(pathname);
+  if (onApp) requestHeaders.set("x-surface", "app");
+  if (onApp && pagePath === "/") {
+    requestHeaders.set("x-pathname", "/");
+    if (prefixed) requestHeaders.set("x-locale", prefixed.locale);
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return withContentSecurityPolicy(response, cspHeader);
+  }
+  if (pathname === "/transfer" || pathname.startsWith("/api/handoff/")) {
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return withContentSecurityPolicy(response, cspHeader);
+  }
   if (prefixed && isPublicPath(prefixed.pathname)) {
     if (prefixed.locale === DEFAULT_LOCALE) {
-      const url = request.nextUrl.clone();
+      const url = requestUrl(request);
       url.pathname = prefixed.pathname;
       const response = NextResponse.redirect(url, 308);
       setLocaleCookie(response, prefixed.locale);
@@ -115,7 +178,7 @@ export function proxy(request: NextRequest) {
     const locale = isLocale(rewrittenLocale) ? rewrittenLocale : localeFromRequest(request);
     requestHeaders.set("x-locale", locale);
     if (isPublicPath(pathname) && locale !== DEFAULT_LOCALE && !isLocale(rewrittenLocale)) {
-      const url = request.nextUrl.clone();
+      const url = requestUrl(request);
       url.pathname = localizedPath(locale, pathname);
       const response = NextResponse.redirect(url, 307);
       setLocaleCookie(response, locale);

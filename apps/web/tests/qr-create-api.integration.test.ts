@@ -6,6 +6,7 @@ import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
+process.env.NEXT_PUBLIC_SITE_URL = "https://site.example.test";
 process.env.PUBLIC_APP_URL = "https://app.example.test";
 process.env.REDIRECT_BASE_URL = "https://go.example.test";
 process.env.INTERNAL_SECRET = "qr-create-secret";
@@ -252,7 +253,7 @@ d("QR create HTTP API", () => {
     expect(redirectResponse.status).toBe(200);
     expect(await redirectResponse.json()).toMatchObject({
       qrId: created.id,
-      destination: `https://app.example.test/p/${created.id}`,
+      destination: `https://go.example.test/p/${created.id}`,
       status: "active",
     });
 
@@ -335,7 +336,7 @@ d("QR create HTTP API", () => {
     );
     expect(await redirectResponse.json()).toMatchObject({
       qrId: duplicate.id,
-      destination: `https://app.example.test/p/${duplicate.id}`,
+      destination: `https://go.example.test/p/${duplicate.id}`,
     });
   });
 

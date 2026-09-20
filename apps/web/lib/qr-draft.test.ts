@@ -3,6 +3,8 @@ import {
   QR_DRAFT_STORAGE_KEY,
   readQrDraft,
   saveQrDraft,
+  sanitizeQrDraft,
+  QR_DRAFT_TTL_MS,
 } from "./qr-draft";
 
 class MemoryStorage {
@@ -46,5 +48,15 @@ describe("qr draft storage", () => {
     const state: Record<string, unknown> = {};
     state.self = state;
     expect(saveQrDraft(state, 1000)).toBe(false);
+  });
+
+  it("sanitizes transferred drafts without extending expiry or accepting oversized input", () => {
+    const raw = JSON.stringify({ version: 1, updatedAt: 1000, expiresAt: 1000 + QR_DRAFT_TTL_MS, state: { advanced: { password: "secret" } } });
+    const result = JSON.parse(sanitizeQrDraft(raw, 2000)!);
+    expect(result.expiresAt).toBe(1000 + QR_DRAFT_TTL_MS);
+    expect(result.state.advanced.password).toBe("");
+    expect(sanitizeQrDraft(raw, 1000 + QR_DRAFT_TTL_MS)).toBeNull();
+    expect(sanitizeQrDraft("x".repeat(1024 * 1024 + 1))).toBeNull();
+    expect(sanitizeQrDraft(raw, 500)).toBeNull();
   });
 });

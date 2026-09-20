@@ -30,6 +30,20 @@ function safeState(value: unknown): RecordValue | null {
   return state;
 }
 
+/** Validate again at the handoff boundary; preserve the original draft expiry. */
+export function sanitizeQrDraft(raw: unknown, now = Date.now()): string | null {
+  if (typeof raw !== "string" || new TextEncoder().encode(raw).byteLength > QR_DRAFT_MAX_BYTES) return null;
+  try {
+    const draft: unknown = JSON.parse(raw);
+    if (!isRecord(draft) || draft.version !== QR_DRAFT_VERSION ||
+      typeof draft.updatedAt !== "number" || typeof draft.expiresAt !== "number" ||
+      !Number.isFinite(draft.updatedAt) || !Number.isFinite(draft.expiresAt) ||
+      draft.updatedAt > now || draft.expiresAt <= now || draft.expiresAt > draft.updatedAt + QR_DRAFT_TTL_MS) return null;
+    const state = safeState(draft.state);
+    return state ? JSON.stringify({ version: QR_DRAFT_VERSION, updatedAt: draft.updatedAt, expiresAt: draft.expiresAt, state }) : null;
+  } catch { return null; }
+}
+
 export function saveQrDraft(value: unknown, now = Date.now()): boolean {
   if (typeof window === "undefined") return false;
   try {

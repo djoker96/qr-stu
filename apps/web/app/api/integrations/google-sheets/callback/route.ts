@@ -1,3 +1,4 @@
+import { requestUrl } from "@/lib/urls";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getDb } from "@qr/db";
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const url = new URL(req.url);
+  const url = requestUrl(req);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const error = url.searchParams.get("error");

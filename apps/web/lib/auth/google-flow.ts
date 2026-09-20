@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { safeReturnTo } from "./return-to";
+import { appOrigin } from "../urls";
 
 export const GOOGLE_FLOW_COOKIE = "qr_google_flow";
 export const GOOGLE_FLOW_TTL = 600;
@@ -31,6 +32,5 @@ export function decodeGoogleFlow(raw: string | undefined, state: string | null, 
   } catch { return null; }
 }
 export function authAppUrl(path: string): URL {
-  const origin = process.env.PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL || (process.env.NODE_ENV === "production" ? "https://qr-stu.com" : "http://localhost:4000");
-  return new URL(safeReturnTo(path), origin);
+  return new URL(safeReturnTo(path), appOrigin());
 }

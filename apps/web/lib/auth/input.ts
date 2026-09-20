@@ -1,5 +1,5 @@
 // Public auth bodies are small. Bound reads before parsing or hashing passwords.
-export async function readAuthBody(req: Request): Promise<Record<string, unknown> | null> {
+export async function readAuthBody(req: Request, maxBytes = 16_384): Promise<Record<string, unknown> | null> {
   if (!req.body) return null;
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -9,7 +9,7 @@ export async function readAuthBody(req: Request): Promise<Record<string, unknown
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > 16_384) { await reader.cancel(); return null; }
+      if (size > maxBytes) { await reader.cancel(); return null; }
       chunks.push(value);
     }
     const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));

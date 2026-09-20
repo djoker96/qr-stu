@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:e2e": "playwright test",
+    "test:e2e:domains": "playwright test --config playwright.domains.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

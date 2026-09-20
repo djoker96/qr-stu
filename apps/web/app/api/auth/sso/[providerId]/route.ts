@@ -1,3 +1,4 @@
+import { requestUrl } from "@/lib/urls";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { buildOidcAuthUrl } from "@qr/auth";
@@ -21,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     const state = Array.from(stateBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 
     // Determine redirect URI
-    const url = new URL(req.url);
+    const url = requestUrl(req);
     const redirectUri = `${url.origin}/api/auth/sso/${providerId}/callback`;
     const next = safeReturnTo(url.searchParams.get("next"));
 

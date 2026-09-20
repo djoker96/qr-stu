@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicQrOrigin } from "@/lib/urls";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import {
@@ -74,7 +75,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
 
     const cache = getQrCache();
-    const redirectBaseUrl = (process.env.REDIRECT_BASE_URL || new URL(req.url).origin).replace(/\/$/, "");
+    const redirectBaseUrl = publicQrOrigin().replace(/\/$/, "");
     const results: {
       name: string;
       url: string;

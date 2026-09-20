@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, localizedPath, type Locale } from "@/i18n/config.ts";
 
-const PUBLIC_PATHS = ["/", "/login", "/register", "/privacy", "/terms"] as const;
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+const PUBLIC_PATHS = ["/", "/privacy", "/terms"] as const;
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return PUBLIC_PATHS.map((pathname) => ({

@@ -20,7 +20,7 @@ References: https://resend.com/docs/dashboard/domains/introduction and https://r
 1. In Google Cloud Console, create **QR-Stu Production**; open **Google Auth Platform**.
 2. Configure branding **QR-Stu**, audience **External**, and owner-controlled contact/support email. Add authorized domain `qr-stu.com`, home `https://qr-stu.com`, privacy `/privacy`, terms `/terms`.
 3. Use only `openid email profile`. Add the owner's Gmail under test users for initial acceptance.
-4. Create a **Web application** client named `QR-Stu Production Web` with redirect URI exactly `https://qr-stu.com/api/auth/oauth/google/callback`.
+4. Create a **Web application** client named `QR-Stu Production Web` with redirect URI exactly `https://dashboard.qr-stu.com/api/auth/oauth/google/callback`.
 5. Save `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `/opt/qrstu/.env`.
 6. After a real sign-in passes, publish the audience **In production** and complete any verification Google requests.
 
@@ -29,7 +29,7 @@ References: https://developers.google.com/workspace/guides/configure-oauth-conse
 ### Turnstile
 
 1. Cloudflare Dashboard → **Turnstile → Add widget**.
-2. Name **QR-Stu Production**, hostname `qr-stu.com`, mode **Managed**.
+2. Name **QR-Stu Production**, hostname `dashboard.qr-stu.com`, mode **Managed**.
 3. Set `TURNSTILE_SECRET_KEY` on the VPS. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` both on the VPS and in GitHub environment `production` before building the image. Changing only the VPS site key does not update the browser bundle.
 
 Reference: https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/
@@ -44,7 +44,7 @@ Reference: https://developers.cloudflare.com/turnstile/get-started/widget-manage
 - Correct credentials allow unverified email/password accounts to sign in. Verification expires after 24 hours; reset expires after 1 hour. Reset consumes outstanding reset tokens and revokes all sessions.
 - Unverified accounts can use the dashboard and QR features, but accepting workspace invitations, linking Google, enabling 2FA and administrator access return HTTP 403, `verification_required`.
 - `POST /api/auth/oauth/google/link` requires an authenticated verified session and returns the Google authorization URL. Signed state binds intent to that exact session for ten minutes. Linking cannot transfer a Google identity.
-- OAuth callbacks redirect to the configured application origin (`PUBLIC_APP_URL=https://qr-stu.com` in production), with allowlisted error messages. Google 2FA challenges are stored in HttpOnly cookies for five minutes, never in URLs.
+- OAuth callbacks redirect to the configured application origin (`PUBLIC_APP_URL=https://dashboard.qr-stu.com` in production), with allowlisted error messages. Google 2FA challenges are stored in HttpOnly cookies for five minutes, never in URLs.
 - Suspended and deleted accounts cannot use sessions. Existing unverified users can sign in and verify later; no migration or demo seed is needed.
 
 ## Verification and release
