@@ -154,6 +154,7 @@ test("existing email needs explicit Google linking from Settings", async ({ page
   await page.getByRole("button", { name: "Liên kết Google", exact: true }).click();
   await expect(page.getByRole("button", { name: "Đã liên kết Google", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await page.getByRole("link", { name: "Đăng nhập với Google" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
