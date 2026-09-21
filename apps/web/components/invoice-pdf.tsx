@@ -68,7 +68,7 @@ export function InvoiceDocument({ data }: { data: InvoicePdfData }) {
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>BIÊN NHẬN THANH TOÁN</Text>
-          <Text style={styles.subtitle}>xQRcode — Dịch vụ QR Code SaaS</Text>
+          <Text style={styles.subtitle}>QR Studio - Create. Manage. Track.</Text>
         </View>
 
         <View style={styles.divider} />

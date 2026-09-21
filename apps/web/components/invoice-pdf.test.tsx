@@ -34,6 +34,8 @@ describe("InvoiceDocument", () => {
 
     expect(pdfText).toContain("NotoSans");
     expect(text).toContain("BIÊN NHẬN THANH TOÁN");
+    expect(text).toContain("QR Studio - Create. Manage. Track.");
+    expect(text).not.toContain("xQRcode");
     expect(text).toContain(data.taxInfo.companyName);
     expect(text).toContain(data.taxInfo.address);
     expect(text).toContain("₫");
