@@ -1,10 +1,33 @@
 // apps/web/components/invoice-pdf.tsx
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { Document, Font, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { formatMoney, type InvoicePdfData } from "@qr/billing-core";
+
+const fontDirectories = [
+  join(process.cwd(), "public/fonts"),
+  join(process.cwd(), "apps/web/public/fonts"),
+];
+
+function invoiceFontPath(fileName: string): string {
+  const directory = fontDirectories.find((candidate) =>
+    existsSync(join(candidate, fileName)),
+  );
+  if (!directory) throw new Error(`invoice_font_missing: ${fileName}`);
+  return join(directory, fileName);
+}
+
+Font.register({
+  family: "NotoSans",
+  fonts: [
+    { src: invoiceFontPath("NotoSans-Regular.ttf"), fontWeight: 400 },
+    { src: invoiceFontPath("NotoSans-Bold.ttf"), fontWeight: 700 },
+  ],
+});
 
 const styles = StyleSheet.create({
   page: {
-    fontFamily: "Helvetica",
+    fontFamily: "NotoSans",
     fontSize: 11,
     padding: 48,
     color: "#111",

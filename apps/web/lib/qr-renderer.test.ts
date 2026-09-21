@@ -48,10 +48,17 @@ describe("QR print exports", () => {
     expect(getQrFrameBounds("caption", 300)).toEqual({ width: 300, height: 360 });
   });
 
-  test("đặt tên file với tiền tố xQRcode và tên tiếng Việt không dấu", () => {
+  test("đặt tên file với tiền tố QR-STU và tên tiếng Việt không dấu", () => {
     expect(createQrDownloadFileName("Đặc sản Cà phê #1", "svg")).toBe(
-      "xQRcode_Dac_san_Ca_phe_1.svg",
+      "QR-STU_Dac_san_Ca_phe_1.svg",
     );
+  });
+
+  test("giữ tên an toàn cho ký tự đặc biệt và dùng tên mặc định khi rỗng", () => {
+    expect(createQrDownloadFileName("  Khuyến mãi / 50%  ", "png")).toBe(
+      "QR-STU_Khuyen_mai_50.png",
+    );
+    expect(createQrDownloadFileName("   ", "svg")).toBe("QR-STU_ma_QR.svg");
   });
 
   test("chuẩn hóa SVG có khung thành file vuông mà không cắt nội dung", () => {

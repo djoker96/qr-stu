@@ -401,7 +401,7 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   const downloadPromise = page.waitForEvent("download");
   await modalExport.getByRole("button", { name: "SVG", exact: true }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("xQRcode_Website_E2E.svg");
+  expect(download.suggestedFilename()).toBe("QR-STU_Website_E2E.svg");
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
   expect(await readFile(downloadPath!, "utf8")).toContain("QUÉT ƯU ĐÃI");
@@ -421,7 +421,7 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   const epsDownloadPromise = page.waitForEvent("download");
   await modalExport.getByRole("button", { name: "EPS", exact: true }).click();
   const epsDownload = await epsDownloadPromise;
-  expect(epsDownload.suggestedFilename()).toBe("xQRcode_Website_E2E.eps");
+  expect(epsDownload.suggestedFilename()).toBe("QR-STU_Website_E2E.eps");
   const epsPath = await epsDownload.path();
   expect(epsPath).toBeTruthy();
   const eps = await readFile(epsPath!, "utf8");

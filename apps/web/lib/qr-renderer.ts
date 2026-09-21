@@ -1045,7 +1045,7 @@ function qrDownloadFileStem(name: string): string {
     .replace(/[^a-zA-Z0-9_-]+/g, "_")
     .replace(/_+/g, "_")
     .replace(/^_+|_+$/g, "");
-  return `xQRcode_${normalized || "ma_QR"}`;
+  return `QR-STU_${normalized || "ma_QR"}`;
 }
 
 export function createQrDownloadFileName(
