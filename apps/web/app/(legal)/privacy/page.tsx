@@ -40,6 +40,7 @@ const SECTIONS_VI = [
       "Hạ tầng máy chủ và cơ sở dữ liệu đặt tại Singapore. Thanh toán VND do SePay (và các gateway cũ) xử lý; thanh toán USD do Paddle xử lý — chúng tôi chỉ nhận mã giao dịch, trạng thái và thông tin thuê bao, không lưu số thẻ. Paddle có thể xử lý thuế và cung cấp chứng từ qua Customer Portal.",
       "Email giao dịch (xác minh, đặt lại mật khẩu, hoá đơn) gửi qua nhà cung cấp email của chúng tôi và chứa địa chỉ email của bạn.",
       "Biểu mẫu đăng ký có thể dùng Cloudflare Turnstile để chống lạm dụng; Turnstile nhận thông tin kỹ thuật cần thiết để xác minh yêu cầu.",
+      "Google Analytics chỉ được tải sau khi bạn đồng ý cho phép phân tích trong banner consent. Khi được bật, Google có thể xử lý dữ liệu sử dụng website và đặt cookie phân tích theo chính sách của Google.",
     ],
   },
   {
@@ -60,7 +61,7 @@ const SECTIONS_VI = [
     h: "privacyCookies",
     p: [
       "Chúng tôi dùng một cookie phiên để giữ đăng nhập, một mục localStorage để nhớ lựa chọn giao diện sáng/tối và một mục localStorage tạm thời để giữ bản nháp QR trên cùng thiết bị tối đa 7 ngày. Khi chuyển sang ứng dụng, bản nháp được lưu tạm trên máy chủ tối đa 120 giây để chuyển an toàn giữa hai tên miền. Bản nháp không lưu mật khẩu, mật khẩu Wi‑Fi hoặc danh tính WPA‑EAP.",
-      "Không có cookie quảng cáo hay theo dõi xuyên trang.",
+      "Google Analytics chỉ được tải sau khi bạn chọn Cho phép phân tích; khi đó Google có thể đặt cookie phân tích để đo lượt truy cập và cách sử dụng website. Nếu bạn chọn Từ chối, mã Google Analytics không được tải. Chúng tôi không dùng cookie quảng cáo.",
     ],
   },
 ];
@@ -79,6 +80,7 @@ const SECTIONS_EN = [
     "Our servers and database are hosted in Singapore. VND payments are processed by SePay (and legacy gateways); USD payments are processed by Paddle. We receive transaction and subscription metadata, never card numbers. Paddle may process applicable taxes and provides documents through its Customer Portal.",
     "Transactional email (verification, password reset and invoices) is sent through our email provider and contains your email address.",
     "Registration may use Cloudflare Turnstile to prevent abuse. Turnstile receives the technical information needed to verify the request.",
+    "Google Analytics loads only after you allow analytics in the consent banner. When enabled, Google may process website usage data and set analytics cookies under Google's policies.",
   ] },
   { h: "privacyRetention", p: [
     "Raw scan records are stored for 24 months, after which only daily aggregate data remains. Workspace audit logs are stored for 12 months.",
@@ -90,7 +92,7 @@ const SECTIONS_EN = [
   ] },
   { h: "privacyCookies", p: [
     "We use a session cookie to keep you signed in, local storage to remember light/dark mode and temporary local storage for QR drafts on the same device for up to 7 days. When opening the app, a draft is temporarily stored on our server for up to 120 seconds to transfer it securely between our domains. Drafts do not store passwords, Wi‑Fi passwords or WPA‑EAP identities.",
-    "There are no advertising or cross-site tracking cookies.",
+    "Google Analytics only loads after you choose Allow analytics; Google may then set analytics cookies to measure visits and website usage. If you choose Decline, the Google Analytics code is not loaded. We do not use advertising cookies.",
   ] },
 ];
 
@@ -105,7 +107,7 @@ export default async function PrivacyPage() {
         {t("privacyTitle")}
       </h1>
       <p className="measure mt-4 text-muted-foreground">
-        {t("updated")} {t("privacyScope")}
+        {t("privacyUpdated")} {t("privacyScope")}
       </p>
 
       <div className="mt-12 flex flex-col gap-10">

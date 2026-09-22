@@ -6,7 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getLocale, getTranslations } from "next-intl/server";
+import { headers } from "next/headers";
 import { localizedPath, type Locale } from "@/i18n/config.ts";
+import GoogleAnalyticsConsent from "@/components/google-analytics-consent";
 
 // Chrome dùng chung cho trang giới thiệu và các trang pháp lý.
 
@@ -52,6 +54,7 @@ export async function SiteHeader() {
 export async function SiteFooter() {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Common");
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <footer className="border-t bg-muted/40">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-4 px-6 py-10 text-[13px]">
@@ -80,6 +83,7 @@ export async function SiteFooter() {
           © {new Date().getFullYear()} QR-Stu
         </p>
       </div>
+      <GoogleAnalyticsConsent nonce={nonce} privacyHref={localizedPath(locale, "/privacy")} />
     </footer>
   );
 }

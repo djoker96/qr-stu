@@ -18,7 +18,11 @@
     "signIn": "ログイン",
     "createAccount": "アカウントを作成",
     "privacy": "プライバシーポリシー",
-    "terms": "利用規約"
+    "terms": "利用規約",
+    "analyticsConsentTitle": "アクセス解析を許可",
+    "analyticsConsentBody": "サイトの利用状況を理解し、QR-Stuを改善するためにGoogle Analyticsを使用します。Google Analyticsは同意後にのみ読み込まれます。",
+    "analyticsConsentAccept": "解析を許可",
+    "analyticsConsentDecline": "拒否"
   },
   "Home": {
     "badge": "オンラインでQRコードを作成・カスタマイズ",
@@ -222,6 +226,7 @@
     "termsTitle": "利用規約",
     "termsDescription": "アカウント、請求、禁止コンテンツ、責任制限に関するQR-Stuの規約です。",
     "updated": "最終更新日：2026年6月12日",
+    "privacyUpdated": "最終更新日：2026年9月23日",
     "privacyScope": "qrstudio.vnと本サービスで作成されたすべてのQRに適用されます。",
     "termsScope": "規約に関するお問い合わせ：legal@qrstudio.vn",
     "privacyData": "収集するデータ",

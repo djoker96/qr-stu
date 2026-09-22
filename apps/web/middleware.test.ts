@@ -13,6 +13,7 @@ describe("mutation origin guard", () => {
     if (!nonce) throw new Error("CSP nonce missing");
     expect(requestNonce).toBe(nonce);
     expect(policy).toContain(`script-src 'self' 'nonce-${nonce}'`);
+    expect(policy).toContain("https://www.googletagmanager.com");
     expect(policy).not.toContain("script-src 'self' 'unsafe-inline'");
   });
 

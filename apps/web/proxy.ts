@@ -18,7 +18,7 @@ const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/invite", "/reset", "
 function contentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com https://cdn.paddle.com${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+    `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com https://cdn.paddle.com https://www.googletagmanager.com${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",

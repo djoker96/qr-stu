@@ -18,7 +18,11 @@
     "signIn": "Đăng nhập",
     "createAccount": "Tạo tài khoản",
     "privacy": "Chính sách bảo mật",
-    "terms": "Điều khoản dịch vụ"
+    "terms": "Điều khoản dịch vụ",
+    "analyticsConsentTitle": "Cho phép phân tích truy cập",
+    "analyticsConsentBody": "Chúng tôi dùng Google Analytics để hiểu cách mọi người sử dụng website và cải thiện QR-Stu. Google Analytics chỉ được tải sau khi bạn đồng ý.",
+    "analyticsConsentAccept": "Cho phép phân tích",
+    "analyticsConsentDecline": "Từ chối"
   },
   "Home": {
     "badge": "Tạo và tùy chỉnh QR trực tuyến",
@@ -244,6 +248,7 @@
     "termsTitle": "Điều khoản dịch vụ",
     "termsDescription": "Điều kiện sử dụng QR-Stu: tài khoản, thanh toán, nội dung bị cấm và giới hạn trách nhiệm.",
     "updated": "Cập nhật lần cuối 12 tháng 6, 2026.",
+    "privacyUpdated": "Cập nhật lần cuối 23 tháng 9, 2026.",
     "privacyScope": "Áp dụng cho qrstudio.vn và mọi mã QR được tạo qua dịch vụ.",
     "termsScope": "Câu hỏi về điều khoản gửi về legal@qrstudio.vn.",
     "privacyData": "Dữ liệu chúng tôi thu thập",

@@ -18,7 +18,11 @@
     "signIn": "로그인",
     "createAccount": "계정 만들기",
     "privacy": "개인정보처리방침",
-    "terms": "서비스 약관"
+    "terms": "서비스 약관",
+    "analyticsConsentTitle": "분석 허용",
+    "analyticsConsentBody": "사이트 이용 방식을 파악하고 QR-Stu를 개선하기 위해 Google Analytics를 사용합니다. 동의한 후에만 Google Analytics가 로드됩니다.",
+    "analyticsConsentAccept": "분석 허용",
+    "analyticsConsentDecline": "거부"
   },
   "Home": {
     "badge": "온라인에서 QR 코드 만들기 및 맞춤 설정",
@@ -222,6 +226,7 @@
     "termsTitle": "서비스 약관",
     "termsDescription": "계정, 결제, 금지 콘텐츠 및 책임 제한에 관한 QR-Stu 약관입니다.",
     "updated": "최종 업데이트: 2026년 6월 12일",
+    "privacyUpdated": "최종 업데이트: 2026년 9월 23일",
     "privacyScope": "qrstudio.vn 및 서비스로 생성된 모든 QR에 적용됩니다.",
     "termsScope": "약관 문의: legal@qrstudio.vn",
     "privacyData": "수집하는 데이터",

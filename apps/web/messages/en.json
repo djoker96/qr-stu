@@ -18,7 +18,11 @@
     "signIn": "Sign in",
     "createAccount": "Create an account",
     "privacy": "Privacy policy",
-    "terms": "Terms of service"
+    "terms": "Terms of service",
+    "analyticsConsentTitle": "Allow analytics",
+    "analyticsConsentBody": "We use Google Analytics to understand how people use the website and improve QR-Stu. Google Analytics loads only after you allow it.",
+    "analyticsConsentAccept": "Allow analytics",
+    "analyticsConsentDecline": "Decline"
   },
   "Home": {
     "badge": "Create and customize QR codes online",
@@ -222,6 +226,7 @@
     "termsTitle": "Terms of service",
     "termsDescription": "QR-Stu terms covering accounts, billing, prohibited content and liability limits.",
     "updated": "Last updated June 12, 2026.",
+    "privacyUpdated": "Last updated September 23, 2026.",
     "privacyScope": "Applies to qrstudio.vn and every QR code created through the service.",
     "termsScope": "Questions about these terms: legal@qrstudio.vn.",
     "privacyData": "Data we collect",

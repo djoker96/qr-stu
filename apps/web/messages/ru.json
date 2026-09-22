@@ -18,7 +18,11 @@
     "signIn": "Войти",
     "createAccount": "Создать аккаунт",
     "privacy": "Политика конфиденциальности",
-    "terms": "Условия использования"
+    "terms": "Условия использования",
+    "analyticsConsentTitle": "Разрешить аналитику",
+    "analyticsConsentBody": "Мы используем Google Analytics, чтобы понимать использование сайта и улучшать QR-Stu. Google Analytics загружается только после вашего согласия.",
+    "analyticsConsentAccept": "Разрешить аналитику",
+    "analyticsConsentDecline": "Отклонить"
   },
   "Home": {
     "badge": "Создавайте и настраивайте QR онлайн",
@@ -222,6 +226,7 @@
     "termsTitle": "Условия использования",
     "termsDescription": "Условия QR-Stu об аккаунтах, оплате, запрещённом контенте и ограничении ответственности.",
     "updated": "Последнее обновление: 12 июня 2026 г.",
+    "privacyUpdated": "Последнее обновление: 23 сентября 2026 г.",
     "privacyScope": "Применяется к qrstudio.vn и всем QR, созданным через сервис.",
     "termsScope": "Вопросы по условиям: legal@qrstudio.vn.",
     "privacyData": "Собираемые данные",
