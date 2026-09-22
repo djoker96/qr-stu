@@ -82,7 +82,13 @@ async function authenticate(context: BrowserContext, userId: string, extraSessio
 
 async function openSettings(page: Page) {
   await page.goto(`/workspaces/${workspaceId}/settings`);
+  await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("workspace-settings-panel")).toBeVisible();
+}
+
+async function openBillingSettings(page: Page) {
+  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+  await page.waitForLoadState("networkidle");
 }
 
 test("lưu tên và logo, validation tên rỗng, dữ liệu còn sau reload", async ({ page }) => {
@@ -149,7 +155,7 @@ test("lưu timezone đầy đủ và đổi ngôn ngữ", async ({ page }) => {
 
 test("mở trực tiếp tab thanh toán và lưu quốc gia theo tài khoản", async ({ page }) => {
   await authenticate(page.context(), ownerId);
-  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+  await openBillingSettings(page);
 
   const country = page.getByTestId("billing-country");
   await expect(page.getByRole("button", { name: "Thanh toán", exact: true })).toHaveAttribute("aria-current", "page");
@@ -164,7 +170,7 @@ test("mở trực tiếp tab thanh toán và lưu quốc gia theo tài khoản",
 
 test("giữ nguyên quốc gia đã lưu khi API cập nhật thất bại", async ({ page }) => {
   await authenticate(page.context(), ownerId);
-  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+  await openBillingSettings(page);
   await page.route("**/api/auth/account/profile", async (route) => {
     if (route.request().method() === "PATCH") {
       await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "failed" }) });
@@ -183,7 +189,7 @@ test("giữ nguyên quốc gia đã lưu khi API cập nhật thất bại", asy
 test("hiển thị cài đặt thanh toán vừa màn hình mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await authenticate(page.context(), ownerId);
-  await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+  await openBillingSettings(page);
 
   await expect(page.getByTestId("billing-country")).toBeVisible();
   await expect(page.getByRole("button", { name: "Gói hiện tại", exact: true })).toBeVisible();
