@@ -28,7 +28,7 @@ test("does not load Google Analytics when consent is declined", async ({ page })
 
 test("loads Google Analytics only after consent is granted", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Cho phép phân tích" }).click();
+  await page.getByRole("button", { name: "Cho phép" }).click();
 
   await expect(page.locator(GA_SCRIPT)).toHaveAttribute("src", /G-JW9DME4QFX/);
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), CONSENT_KEY)).toBe("granted");
