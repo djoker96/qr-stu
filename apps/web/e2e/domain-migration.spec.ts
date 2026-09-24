@@ -44,7 +44,8 @@ test.afterAll(async () => {
 });
 
 test("manager login requires 2FA, can audit a suspended account, and stays on its host", async ({ page, context }) => {
-  expect((await page.goto(`${app}/api/admin/revenue`))?.status()).toBe(404);
+  await page.goto(`${app}/login`);
+  expect(await page.evaluate(async () => (await fetch("/api/admin/revenue")).status)).toBe(404);
   await page.goto(`${app}/admin/users`);
   await expect(page).toHaveURL(`${manager}/login`);
   await page.getByLabel("Email").fill(managerEmail);
