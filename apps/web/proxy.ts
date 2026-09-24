@@ -6,14 +6,13 @@ import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
+  getPublicRoute,
   isLocale,
   localizedPath,
   negotiateLocale,
   stripLocalePrefix,
   type Locale,
 } from "./i18n/config.ts";
-
-const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/invite", "/reset", "/verify", "/privacy", "/terms"]);
 
 function contentSecurityPolicy(nonce: string): string {
   return [
@@ -39,10 +38,6 @@ function withContentSecurityPolicy(response: NextResponse, policy: string): Next
 function normalizedPath(pathname: string): string {
   if (pathname === "/") return pathname;
   return pathname.replace(/\/+$/, "") || "/";
-}
-
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(normalizedPath(pathname));
 }
 
 function isPublicQrPath(pathname: string): boolean {
@@ -71,6 +66,7 @@ export function proxy(request: NextRequest) {
   const pathname = normalizedPath(request.nextUrl.pathname);
   const prefixed = stripLocalePrefix(pathname);
   const pagePath = prefixed?.pathname ?? pathname;
+  const publicRoute = getPublicRoute(pathname);
   const split = splitOrigins();
   const origin = requestOrigin(request);
   const onApp = split && origin === appOrigin();
@@ -145,7 +141,9 @@ export function proxy(request: NextRequest) {
     !["/api/handoff/", "/api/webhooks/", "/api/internal/", "/api/cron/"].some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  if (onApp && ["/privacy", "/terms"].includes(pagePath)) return go(pathname, siteOrigin());
+  if (onApp && publicRoute?.surface === "marketing" && publicRoute.pathname !== "/") {
+    return go(pathname, siteOrigin());
+  }
   if (onApp && pagePath === "/dashboard") return go("/", appOrigin());
   if (onApp && (appPage || pagePath === "/") && !request.cookies.has("qr_session") && !request.cookies.has("qr_handoff_checked")) {
     const url = new URL("/api/handoff/start", appOrigin());
@@ -197,34 +195,53 @@ export function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return withContentSecurityPolicy(response, cspHeader);
   }
-  if (prefixed && isPublicPath(prefixed.pathname)) {
+  if (publicRoute && !publicRoute.published) return new NextResponse(null, { status: 404 });
+
+  if (prefixed && publicRoute) {
+    if (!publicRoute.locales.includes(prefixed.locale)) {
+      if (publicRoute.fallbackLocale) {
+        const url = requestUrl(request);
+        url.pathname = localizedPath(publicRoute.fallbackLocale, publicRoute.pathname);
+        return withContentSecurityPolicy(NextResponse.redirect(url, 308), cspHeader);
+      }
+      return new NextResponse(null, { status: 404 });
+    }
     if (prefixed.locale === DEFAULT_LOCALE) {
       const url = requestUrl(request);
-      url.pathname = prefixed.pathname;
+      url.pathname = publicRoute.pathname;
       const response = NextResponse.redirect(url, 308);
-      setLocaleCookie(response, prefixed.locale);
+      if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
       return withContentSecurityPolicy(response, cspHeader);
     }
     requestHeaders.set("x-locale", prefixed.locale);
     const url = request.nextUrl.clone();
-    url.pathname = prefixed.pathname;
+    url.pathname = publicRoute.pathname;
     const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-    setLocaleCookie(response, prefixed.locale);
+    if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
-  const localeAwareUnprefixed = isPublicPath(pathname) || isPublicQrPath(pathname);
-  if (localeAwareUnprefixed) {
+  if (publicRoute) {
     const rewrittenLocale = request.headers.get("x-locale");
-    const locale = isLocale(rewrittenLocale) ? rewrittenLocale : localeFromRequest(request);
+    const locale = publicRoute.surface === "marketing"
+      ? DEFAULT_LOCALE
+      : isLocale(rewrittenLocale) ? rewrittenLocale : localeFromRequest(request);
     requestHeaders.set("x-locale", locale);
-    if (isPublicPath(pathname) && locale !== DEFAULT_LOCALE && !isLocale(rewrittenLocale)) {
+    if (publicRoute.surface === "app" && locale !== DEFAULT_LOCALE && !isLocale(rewrittenLocale)) {
       const url = requestUrl(request);
       url.pathname = localizedPath(locale, pathname);
       const response = NextResponse.redirect(url, 307);
       setLocaleCookie(response, locale);
       return withContentSecurityPolicy(response, cspHeader);
     }
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    if (publicRoute.surface === "app") setLocaleCookie(response, locale);
+    return withContentSecurityPolicy(response, cspHeader);
+  }
+
+  if (isPublicQrPath(pathname)) {
+    const locale = localeFromRequest(request);
+    requestHeaders.set("x-locale", locale);
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     setLocaleCookie(response, locale);
     return withContentSecurityPolicy(response, cspHeader);

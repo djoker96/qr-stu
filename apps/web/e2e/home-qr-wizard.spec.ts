@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PLANS } from "@qr/billing-core/plans";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -31,9 +32,120 @@ test("homepage SSR exposes all supported locale metadata", async ({ request }) =
     expect(html).toContain(`property="og:locale" content="${ogLocale}"`);
     expect(html).toContain(`hrefLang="${locale}"`);
     expect(html).toContain('hrefLang="x-default"');
-    expect(html).toContain('rel="canonical"');
+    const canonical = route === "/" ? "https://qr-stu.com" : new URL(route, "https://qr-stu.com").toString();
+    expect(html).toContain(`rel="canonical" href="${canonical}"`);
     expect(html).toContain(languageLabel);
   }
+});
+
+test("marketing URL stays authoritative over cookie and browser language", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "accept-language": "fr-FR,fr;q=0.9" });
+  await page.context().addCookies([{
+    name: "NEXT_LOCALE",
+    value: "en",
+    url: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000",
+  }]);
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  expect((await page.context().cookies()).find((cookie) => cookie.name === "NEXT_LOCALE")?.value).toBe("en");
+
+  await page.goto("/en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("unknown and unpublished localized routes return 404", async ({ request }) => {
+  for (const path of ["/not-published-t04", "/en/not-published-t04", "/pricing", "/fr/pricing"]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});
+
+test("legal pages publish only Vietnamese and English metadata", async ({ request }) => {
+  for (const pathname of ["/privacy", "/terms"]) {
+    for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
+      const response = await request.get(route);
+      expect(response.status(), route).toBe(200);
+      const html = await response.text();
+      expect(html).toContain(`<html lang="${lang}"`);
+      expect(html).toContain('hrefLang="vi"');
+      expect(html).toContain('hrefLang="en"');
+      expect(html).toContain('hrefLang="x-default"');
+      for (const locale of ["fr", "es", "de", "ja", "ko", "ru"]) {
+        expect(html).not.toContain(`hrefLang="${locale}"`);
+      }
+      expect(html).toContain(`rel="canonical" href="${new URL(route, "https://qr-stu.com").toString()}"`);
+    }
+  }
+});
+
+test("legal fallbacks, links and switcher follow the two published locales", async ({ page, request }) => {
+  for (const pathname of ["/privacy", "/terms"]) {
+    for (const locale of ["fr", "es", "de", "ja", "ko", "ru"]) {
+      const response = await request.get(`/${locale}${pathname}?from=t05`, { maxRedirects: 0 });
+      expect(response.status()).toBe(308);
+      const location = response.headers().location;
+      expect(location).toBeTruthy();
+      if (!location) throw new Error("Missing legal redirect location");
+      const redirect = new URL(location, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000");
+      expect(redirect.pathname).toBe(`/en${pathname}`);
+      expect(redirect.search).toBe("?from=t05");
+    }
+  }
+
+  await page.goto("/fr");
+  await expect(page.locator('a[href="/en/privacy"]').first()).toBeVisible();
+  await expect(page.locator('a[href="/en/terms"]').first()).toBeVisible();
+
+  await page.goto("/fr/register");
+  await expect(page.locator('a[href="/en/privacy"]')).toBeVisible();
+  await expect(page.locator('a[href="/en/terms"]')).toBeVisible();
+
+  await page.goto("/en/privacy");
+  const trigger = page.getByRole("button", { name: "Choose language" }).first();
+  await trigger.click();
+  await expect(page.getByText("Tiếng Việt (VI)", { exact: true })).toBeVisible();
+  await expect(page.getByText("English (EN)", { exact: true })).toBeVisible();
+  await expect(page.getByText("Français (FR)", { exact: true })).toHaveCount(0);
+});
+
+test("About publishes factual Vietnamese and English content with policy links", async ({ page, request }) => {
+  for (const [route, lang, title, privacy, terms, creator] of [
+    ["/about", "vi", "Giới thiệu QR-Stu", "/privacy", "/terms", "/#tao-qr"],
+    ["/en/about", "en", "About QR-Stu", "/en/privacy", "/en/terms", "/en#tao-qr"],
+  ] as const) {
+    const response = await request.get(route);
+    expect(response.status(), route).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`<html lang="${lang}"`);
+    expect(html).toContain(`rel="canonical" href="${new URL(route, "https://qr-stu.com").toString()}"`);
+    expect(html).toContain('hrefLang="vi"');
+    expect(html).toContain('hrefLang="en"');
+    expect(html).toContain('hrefLang="x-default"');
+    expect(html).not.toMatch(/hrefLang="(?:fr|es|de|ja|ko|ru)"/);
+
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    const main = page.locator("main");
+    await expect(main).toContainText("contact@qr-stu.com");
+    await expect(main).toContainText(lang === "vi" ? "một loại QR tĩnh" : "one static Wi‑Fi QR type");
+    await expect(main).toContainText(lang === "vi" ? "10 loại QR động" : "10 dynamic types");
+    await expect(main.locator(`a[href="${privacy}"]`)).toBeVisible();
+    await expect(main.locator(`a[href="${terms}"]`)).toBeVisible();
+    await expect(main.locator(`a[href="${creator}"]`)).toBeVisible();
+    await expect(page.locator(`a[href="${route}"]`)).toHaveCount(2);
+  }
+
+  const fallback = await request.get("/fr/about?from=t08", { maxRedirects: 0 });
+  expect(fallback.status()).toBe(308);
+  const location = fallback.headers().location;
+  expect(location).toBeTruthy();
+  if (!location) throw new Error("Missing About fallback location");
+  const redirect = new URL(location, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000");
+  expect(redirect.pathname).toBe("/en/about");
+  expect(redirect.search).toBe("?from=t08");
+
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("language switcher shows flags and filters names without accents", async ({ page }) => {
@@ -82,7 +194,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
   expect(html).toContain('name="twitter:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
   expect(html).toContain('rel="canonical"');
-  expect(html).toContain('id="faq-structured-data"');
+  expect(html).toContain('id="home-structured-data"');
   expect(html).toContain('"@type":"FAQPage"');
   for (const heading of [
     "Trình tạo mã QR trực tuyến dễ sử dụng",
@@ -177,6 +289,49 @@ test("pricing table uses USD outside Vietnamese", async ({ page }) => {
   await expect(yearly).not.toContainText("159.000");
 });
 
+test("homepage publishes factual product schema and a working social image", async ({ page, request }) => {
+  for (const [route, currency, prices, dynamicCopy, comparisonCopy, cta] of [
+    ["/", "VND", [PLANS.free.priceMonthly, PLANS.pro.priceMonthly, PLANS.premium.priceMonthly], "10 loại còn lại là QR động", "10 loại nội dung còn lại", "Chọn Pro"],
+    ["/en", "USD", [PLANS.free.priceUsdMonthly / 100, PLANS.pro.priceUsdMonthly / 100, PLANS.premium.priceUsdMonthly / 100], "the other 10 types are dynamic", "The other 10 content types", "Choose Pro"],
+  ] as const) {
+    await page.goto(route);
+    const raw = await page.locator("#home-structured-data").textContent();
+    expect(raw).toBeTruthy();
+    const structuredData = JSON.parse(raw ?? "{}") as { "@graph"?: Array<Record<string, unknown>> };
+    const graph = structuredData["@graph"] ?? [];
+    expect(graph.map((item) => item["@type"])).toEqual([
+      "Organization",
+      "WebSite",
+      "SoftwareApplication",
+      "FAQPage",
+    ]);
+
+    const application = graph.find((item) => item["@type"] === "SoftwareApplication");
+    const offers = application?.offers as Array<Record<string, unknown>>;
+    expect(offers.map((offer) => offer.name)).toEqual(["Free", "Pro", "Premium"]);
+    expect(offers.map((offer) => offer.price)).toEqual([...prices]);
+    expect(offers.every((offer) => offer.priceCurrency === currency)).toBe(true);
+    expect(raw).not.toContain("Enterprise");
+    expect(raw).not.toContain("custom domain");
+
+    const html = await page.content();
+    expect(html).toContain(dynamicCopy);
+    expect(html).toContain(comparisonCopy);
+    await expect(page.locator("#bang-gia")).toContainText(cta);
+    await expect(page.locator("#bang-gia")).not.toContainText("Enterprise");
+    expect(await page.locator('meta[property="og:image"]').evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("content")),
+    )).toEqual(["https://qr-stu.com/opengraph-image"]);
+    expect(await page.locator('meta[name="twitter:image"]').getAttribute("content"))
+      .toBe("https://qr-stu.com/opengraph-image");
+  }
+
+  const image = await request.get("/opengraph-image");
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toContain("image/png");
+  expect((await image.body()).byteLength).toBeGreaterThan(10_000);
+});
+
 test("homepage publishes a crawlable robots.txt", async ({ request }) => {
   const response = await request.get("/robots.txt");
 
@@ -184,12 +339,45 @@ test("homepage publishes a crawlable robots.txt", async ({ request }) => {
   const body = await response.text();
   expect(body).toContain("User-Agent: *");
   expect(body).toContain("Allow: /");
-  expect(body).toContain(
-    `Sitemap: ${new URL(
-      "/sitemap.xml",
-      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000",
-    ).toString()}`,
-  );
+  expect(body).toContain("Sitemap: https://qr-stu.com/sitemap.xml");
+});
+
+test("sitemap publishes every live locale with reciprocal alternates", async ({ page, request }) => {
+  const response = await request.get("/sitemap.xml");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("application/xml");
+  const xml = await response.text();
+  expect(xml).not.toMatch(/localhost|dashboard|manager|scan|<lastmod>/);
+
+  const rows = await page.evaluate((source) => {
+    const document = new DOMParser().parseFromString(source, "application/xml");
+    if (document.querySelector("parsererror")) throw new Error("Invalid sitemap XML");
+    return Array.from(document.querySelectorAll("url")).map((node) => ({
+      loc: node.querySelector("loc")?.textContent ?? "",
+      alternates: Object.fromEntries(Array.from(node.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link")).map((link) => [
+        link.getAttribute("hreflang") ?? "",
+        link.getAttribute("href") ?? "",
+      ])),
+    }));
+  }, xml);
+
+  const expectedPaths = [
+    "/", "/en", "/fr", "/es", "/de", "/ja", "/ko", "/ru",
+    "/privacy", "/en/privacy", "/terms", "/en/terms", "/about", "/en/about",
+  ];
+  expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
+  expect(rows).toHaveLength(14);
+  const locations = new Set(rows.map((row) => row.loc));
+  for (const row of rows) {
+    expect(new URL(row.loc).origin).toBe("https://qr-stu.com");
+    expect(row.alternates["x-default"]).toMatch(/^https:\/\/qr-stu\.com\/(?:privacy|terms|about)?$/);
+    for (const alternate of Object.values(row.alternates)) {
+      expect(locations.has(alternate), `${row.loc} -> ${alternate}`).toBe(true);
+      expect(rows.find((candidate) => candidate.loc === alternate)?.alternates).toEqual(row.alternates);
+    }
+    expect((await request.get(new URL(row.loc).pathname)).status(), row.loc).toBe(200);
+  }
+  expect((await request.get("/not-published-t06")).status()).toBe(404);
 });
 
 test("homepage passes the automated accessibility scan", async ({ page }) => {

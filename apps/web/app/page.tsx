@@ -34,19 +34,20 @@ import {
 import {
   MAX_YEARLY_DISCOUNT,
   PLANS,
-  TIER_LIST,
   currencyForLocale,
   localizedPlanBullet,
   planBulletEntries,
   planPricingForCurrency,
 } from "@/lib/plan-copy";
+import { marketingOrigin, marketingUrl } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { HomeQrCreator } from "@/components/home-qr-creator";
-import { LOCALES, OG_LOCALES, localizedPath, type Locale } from "@/i18n/config.ts";
+import { LOCALES, OG_LOCALES, localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
 type HomeTranslator = (key: string, values?: Record<string, string | number>) => string;
+const PUBLIC_PLAN_TIERS = ["free", "pro", "premium"] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
@@ -54,10 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const pageTitle = t("title");
   const pageDescription = t("description");
   const canonical = localizedPath(locale, "/");
-  const languages = Object.fromEntries([
-    ...LOCALES.map((item) => [item, localizedPath(item, "/")]),
-    ["x-default", "/"],
-  ]);
+  const languages = publicRouteAlternates("/");
 
   return {
     title: pageTitle,
@@ -70,11 +68,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title: `${pageTitle} | QR-Stu`,
       description: pageDescription,
       url: canonical,
+      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${pageTitle} | QR-Stu`,
       description: pageDescription,
+      images: [marketingUrl("/opengraph-image")],
     },
   };
 }
@@ -105,8 +105,8 @@ function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; local
   const yearly = cycle === "yearly";
 
   return (
-    <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
-      {TIER_LIST.map((tier) => {
+    <div className="grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
+      {PUBLIC_PLAN_TIERS.map((tier) => {
         const p = PLANS[tier];
         const planKey = tier.charAt(0).toUpperCase() + tier.slice(1);
         const featured = p.popular === true;
@@ -227,15 +227,15 @@ const INDUSTRY_ICONS: LucideIcon[] = [UtensilsCrossed, TicketPercent, Activity, 
 const TRUST_ICONS: LucideIcon[] = [Eye, QrCode, ShieldCheck, Lock];
 
 export default async function Home() {
-  const locale = await getLocale();
+  const locale = (await getLocale()) as Locale;
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const translations = await getTranslations("Home");
   const t = translations as unknown as HomeTranslator & { raw: (key: string) => unknown };
   const appTranslations = await getTranslations("App");
   const catalog = (appTranslations as unknown as { raw: (key: string) => unknown }).raw("homeCatalog") as HomeCatalog;
   const faqStructuredData = {
-    "@context": "https://schema.org",
     "@type": "FAQPage",
+    inLanguage: locale,
     mainEntity: catalog.faq.map(({ q, a }) => ({
       "@type": "Question",
       name: q,
@@ -245,15 +245,57 @@ export default async function Home() {
       },
     })),
   };
+  const siteUrl = marketingOrigin();
+  const organizationId = `${siteUrl}/#organization`;
+  const currency = currencyForLocale(locale);
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": organizationId,
+        name: "QR-Stu",
+        url: siteUrl,
+        logo: marketingUrl("/QR-STU-FAVICON.svg"),
+        email: "contact@qr-stu.com",
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        name: "QR-Stu",
+        url: siteUrl,
+        inLanguage: LOCALES,
+        publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${siteUrl}/#software`,
+        name: "QR-Stu",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        url: marketingUrl(localizedPath(locale, "/")),
+        description: t("description"),
+        provider: { "@id": organizationId },
+        offers: PUBLIC_PLAN_TIERS.map((tier) => ({
+          "@type": "Offer",
+          name: PLANS[tier].name,
+          price: currency === "VND" ? PLANS[tier].priceMonthly : PLANS[tier].priceUsdMonthly / 100,
+          priceCurrency: currency,
+          url: `${marketingUrl(localizedPath(locale, "/"))}#bang-gia`,
+        })),
+      },
+      faqStructuredData,
+    ],
+  };
   return (
     <>
       <script
-        id="faq-structured-data"
+        id="home-structured-data"
         type="application/ld+json"
         nonce={nonce}
         suppressHydrationWarning
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqStructuredData).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
       <SiteHeader />
@@ -623,7 +665,7 @@ export default async function Home() {
                   </>
                 );
                 return signal.href ? (
-                  <Link key={signal.title} href={localizedPath(locale as Locale, `/${signal.href}`)} className="group rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+                  <Link key={signal.title} href={localizedPublicPath(locale as Locale, `/${signal.href}`)} className="group rounded-xl bg-card p-5 ring-1 ring-foreground/10">
                     {content}
                   </Link>
                 ) : (

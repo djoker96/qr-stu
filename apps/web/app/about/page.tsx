@@ -1,0 +1,149 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getLocale } from "next-intl/server";
+import { ArrowRight, CircleCheck, Mail } from "lucide-react";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { buttonVariants } from "@/components/ui/button";
+import { localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config";
+import { marketingUrl } from "@/lib/seo";
+import { cn } from "@/lib/utils";
+
+const COPY = {
+  vi: {
+    title: "Giới thiệu QR-Stu",
+    description: "QR-Stu là công cụ web để tạo, tùy chỉnh, quản lý và theo dõi mã QR tĩnh hoặc động.",
+    eyebrow: "Về QR-Stu",
+    intro: "QR-Stu giúp cá nhân và đội ngũ đưa nội dung số vào mã QR, kiểm tra trước khi phát hành và quản lý mã đã tạo trong một workspace.",
+    productTitle: "QR-Stu làm gì?",
+    productBody: "Công cụ hiện có 11 lựa chọn nội dung: một loại QR tĩnh cho Wi‑Fi và 10 loại QR động cho website, tài liệu, trang nội dung và các nhu cầu tương tự. Gói Free hỗ trợ Trang web, PDF và Danh sách liên kết; Pro và Premium mở thêm loại nội dung, định dạng xuất và hạn mức theo bảng giá hiện tại.",
+    operationTitle: "Vận hành và hỗ trợ",
+    operationBody: "QR-Stu là tên sản phẩm được sử dụng công khai trên website, ứng dụng và email dịch vụ. Đầu mối vận hành và hỗ trợ được công bố là contact@qr-stu.com.",
+    accuracyTitle: "Thông tin rõ ràng",
+    accuracyItems: [
+      "Giá và hạn mức hiển thị từ cùng dữ liệu đang dùng trong sản phẩm.",
+      "Trang chính sách mô tả cách xử lý dữ liệu và điều kiện sử dụng.",
+      "Kênh hỗ trợ dùng địa chỉ email công khai trên tên miền qr-stu.com.",
+    ],
+    policiesTitle: "Chính sách và liên hệ",
+    policiesBody: "Bạn có thể đọc chính sách bảo mật, điều khoản dịch vụ hoặc gửi câu hỏi về tài khoản, sản phẩm và hỗ trợ vận hành.",
+    email: "Gửi email hỗ trợ",
+    privacy: "Chính sách bảo mật",
+    terms: "Điều khoản dịch vụ",
+    pricing: "Xem bảng giá",
+    cta: "Bắt đầu tạo QR",
+  },
+  en: {
+    title: "About QR-Stu",
+    description: "QR-Stu is a web tool for creating, customizing, managing and tracking static or dynamic QR codes.",
+    eyebrow: "About QR-Stu",
+    intro: "QR-Stu helps individuals and teams turn digital content into QR codes, check them before publishing and manage saved codes in a workspace.",
+    productTitle: "What does QR-Stu do?",
+    productBody: "The current tool has 11 content choices: one static Wi‑Fi QR type and 10 dynamic types for websites, documents, hosted pages and similar needs. Free supports Website, PDF and Link list; Pro and Premium add content types, export formats and limits shown in the current pricing table.",
+    operationTitle: "Operations and support",
+    operationBody: "QR-Stu is the product name used publicly across the website, application and service email. The published operations and support contact is contact@qr-stu.com.",
+    accuracyTitle: "Clear information",
+    accuracyItems: [
+      "Prices and limits come from the same data used by the product.",
+      "The policy pages explain data handling and terms of use.",
+      "Support uses the published email address on the qr-stu.com domain.",
+    ],
+    policiesTitle: "Policies and contact",
+    policiesBody: "Read the privacy policy and terms of service, or send a question about your account, the product or operational support.",
+    email: "Email support",
+    privacy: "Privacy policy",
+    terms: "Terms of service",
+    pricing: "View pricing",
+    cta: "Start creating QR codes",
+  },
+} as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = (await getLocale()) as Locale;
+  const copy = locale === "vi" ? COPY.vi : COPY.en;
+  const canonical = localizedPath(locale, "/about");
+  return {
+    title: copy.title,
+    description: copy.description,
+    alternates: { canonical, languages: publicRouteAlternates("/about") },
+    openGraph: {
+      type: "website",
+      siteName: "QR-Stu",
+      title: copy.title,
+      description: copy.description,
+      url: canonical,
+      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: copy.title,
+      description: copy.description,
+      images: [marketingUrl("/opengraph-image")],
+    },
+  };
+}
+
+export default async function AboutPage() {
+  const locale = (await getLocale()) as Locale;
+  const copy = locale === "vi" ? COPY.vi : COPY.en;
+  const home = localizedPath(locale, "/");
+
+  return (
+    <>
+      <SiteHeader />
+      <main id="content">
+        <article className="mx-auto max-w-5xl px-6 py-20 max-md:py-14">
+          <header className="max-w-3xl">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-contrast">{copy.eyebrow}</p>
+            <h1 className="mt-3 text-[46px] font-semibold leading-tight tracking-[-0.035em] max-md:text-[34px]">{copy.title}</h1>
+            <p className="measure mt-5 text-[17px] leading-relaxed text-muted-foreground">{copy.intro}</p>
+          </header>
+
+          <div className="mt-14 grid gap-5 md:grid-cols-2">
+            <section className="rounded-2xl border bg-card p-7">
+              <h2 className="text-[22px] font-semibold tracking-tight">{copy.productTitle}</h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">{copy.productBody}</p>
+              <Link href={`${home}#bang-gia`} className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">{copy.pricing}</Link>
+            </section>
+
+            <section className="rounded-2xl border bg-card p-7">
+              <h2 className="text-[22px] font-semibold tracking-tight">{copy.operationTitle}</h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">{copy.operationBody}</p>
+              <a href="mailto:contact@qr-stu.com" className="mt-5 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4">
+                <Mail className="size-4" aria-hidden="true" />
+                contact@qr-stu.com
+              </a>
+            </section>
+          </div>
+
+          <section className="mt-5 rounded-2xl bg-muted/50 p-7">
+            <h2 className="text-[22px] font-semibold tracking-tight">{copy.accuracyTitle}</h2>
+            <ul className="mt-5 grid gap-3 md:grid-cols-3">
+              {copy.accuracyItems.map((item) => (
+                <li key={item} className="flex gap-3 text-[14px] leading-relaxed text-muted-foreground">
+                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary-contrast" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-5 rounded-2xl border bg-card p-7">
+            <h2 className="text-[22px] font-semibold tracking-tight">{copy.policiesTitle}</h2>
+            <p className="measure mt-3 text-[15px] leading-relaxed text-muted-foreground">{copy.policiesBody}</p>
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
+              <a href="mailto:contact@qr-stu.com" className="underline underline-offset-4">{copy.email}</a>
+              <Link href={localizedPublicPath(locale, "/privacy")} className="underline underline-offset-4">{copy.privacy}</Link>
+              <Link href={localizedPublicPath(locale, "/terms")} className="underline underline-offset-4">{copy.terms}</Link>
+            </div>
+          </section>
+
+          <Link href={`${home}#tao-qr`} className={cn(buttonVariants({ size: "lg" }), "mt-8 h-11 px-5")}>
+            {copy.cta}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </article>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

@@ -119,3 +119,69 @@ export function stripLocalePrefix(pathname: string): { locale: Locale; pathname:
   if (!match || !isLocale(match[1])) return null;
   return { locale: match[1], pathname: match[2] || "/" };
 }
+
+export type PublicRoute = Readonly<{
+  pathname: string;
+  surface: "marketing" | "app";
+  locales: readonly Locale[];
+  published: boolean;
+  fallbackLocale?: Locale;
+}>;
+
+export const CONTENT_LOCALES = ["vi", "en"] as const satisfies readonly Locale[];
+
+export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  { pathname: "/", surface: "marketing", locales: LOCALES, published: true },
+  { pathname: "/privacy", surface: "marketing", locales: CONTENT_LOCALES, published: true, fallbackLocale: "en" },
+  { pathname: "/terms", surface: "marketing", locales: CONTENT_LOCALES, published: true, fallbackLocale: "en" },
+  { pathname: "/about", surface: "marketing", locales: CONTENT_LOCALES, published: true, fallbackLocale: "en" },
+  { pathname: "/login", surface: "app", locales: LOCALES, published: true },
+  { pathname: "/register", surface: "app", locales: LOCALES, published: true },
+  { pathname: "/invite", surface: "app", locales: LOCALES, published: true },
+  { pathname: "/reset", surface: "app", locales: LOCALES, published: true },
+  { pathname: "/verify", surface: "app", locales: LOCALES, published: true },
+  ...[
+    "/pricing",
+    "/dynamic-qr-code",
+    "/pdf-qr-code",
+    "/guides",
+    "/qr-code-menu",
+    "/qr-code-analytics",
+    "/guides/static-vs-dynamic-qr-code",
+    "/guides/change-qr-code-destination",
+    "/guides/update-pdf-qr-code",
+    "/guides/qr-code-expiration",
+    "/guides/print-qr-code",
+    "/guides/qr-code-scan-tracking",
+    "/guides/bulk-qr-code-csv",
+    "/guides/qr-code-not-scanning",
+  ].map((pathname) => ({
+    pathname,
+    surface: "marketing" as const,
+    locales: CONTENT_LOCALES,
+    published: false,
+  })),
+];
+
+const PUBLIC_ROUTE_MAP = new Map(PUBLIC_ROUTES.map((route) => [route.pathname, route]));
+
+export function getPublicRoute(pathname: string): PublicRoute | null {
+  const normalized = pathname === "/" ? pathname : pathname.replace(/\/+$/, "") || "/";
+  const routePath = stripLocalePrefix(normalized)?.pathname ?? normalized;
+  return PUBLIC_ROUTE_MAP.get(routePath) ?? null;
+}
+
+export function publicRouteAlternates(pathname: string): Record<string, string> {
+  const route = getPublicRoute(pathname);
+  if (!route?.published) return {};
+  return Object.fromEntries([
+    ...route.locales.map((locale) => [locale, localizedPath(locale, route.pathname)]),
+    ["x-default", localizedPath(DEFAULT_LOCALE, route.pathname)],
+  ]);
+}
+
+export function localizedPublicPath(locale: Locale, pathname: string): string {
+  const route = getPublicRoute(pathname);
+  const resolvedLocale = route?.locales.includes(locale) ? locale : route?.fallbackLocale ?? locale;
+  return localizedPath(resolvedLocale, route?.pathname ?? pathname);
+}

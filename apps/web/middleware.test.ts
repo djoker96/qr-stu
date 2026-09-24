@@ -91,9 +91,11 @@ describe("mutation origin guard", () => {
 
   test("allows locale cookies on an HTTP test origin", () => {
     const previous = process.env.PUBLIC_APP_URL;
-    process.env.PUBLIC_APP_URL = "http://127.0.0.1:4000";
+    process.env.PUBLIC_APP_URL = "http://app.example";
     try {
-      const response = proxy(new NextRequest("http://127.0.0.1:4000/"));
+      const response = proxy(new NextRequest("http://app.example/login", {
+        headers: { "accept-language": "en", cookie: "qr_handoff_checked=1" },
+      }));
       expect(response.headers.get("set-cookie")).not.toContain("Secure");
     } finally {
       if (previous === undefined) delete process.env.PUBLIC_APP_URL;
@@ -101,21 +103,48 @@ describe("mutation origin guard", () => {
     }
   });
 
-  test("rewrites a prefixed public route and keeps the locale header", () => {
-    const response = proxy(new NextRequest("https://app.example/fr/privacy"));
+  test("rewrites an English legal route and keeps the locale header", () => {
+    const response = proxy(new NextRequest("https://app.example/en/privacy"));
 
     expect(response.headers.get("x-middleware-rewrite")).toContain("https://app.example/privacy");
-    expect(response.headers.get("x-middleware-request-x-locale")).toBe("fr");
-    expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=fr");
+    expect(response.headers.get("x-middleware-request-x-locale")).toBe("en");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
-  test("does not redirect the internal pass of a localized rewrite", () => {
+  test("redirects every unpublished legal locale permanently to English", () => {
+    for (const pathname of ["/privacy", "/terms"]) {
+      for (const locale of ["fr", "es", "de", "ja", "ko", "ru"]) {
+        const response = proxy(new NextRequest(`https://app.example/${locale}${pathname}?from=t05`));
+        expect(response.status).toBe(308);
+        expect(response.headers.get("location")).toBe(`https://app.example/en${pathname}?from=t05`);
+        expect(response.headers.get("set-cookie")).toBeNull();
+      }
+    }
+  });
+
+  test("keeps all eight homepage locales while canonicalizing Vietnamese legal URLs", () => {
+    const homepage = proxy(new NextRequest("https://app.example/fr"));
+    expect(homepage.headers.get("x-middleware-rewrite")).toBe("https://app.example/");
+    expect(homepage.headers.get("x-middleware-request-x-locale")).toBe("fr");
+
+    const legal = proxy(new NextRequest("https://app.example/vi/terms?from=t05"));
+    expect(legal.status).toBe(308);
+    expect(legal.headers.get("location")).toBe("https://app.example/terms?from=t05");
+  });
+
+  test("keeps unprefixed marketing Vietnamese despite cookie and headers", () => {
     const response = proxy(new NextRequest("https://app.example/privacy", {
-      headers: { cookie: "NEXT_LOCALE=vi", "x-locale": "fr" },
+      headers: {
+        cookie: "NEXT_LOCALE=en",
+        "accept-language": "fr-FR,fr;q=0.9",
+        "x-locale": "en",
+      },
     }));
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("x-middleware-request-x-locale")).toBe("fr");
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-request-x-locale")).toBe("vi");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   test("redirects /vi to the unprefixed canonical route", () => {
@@ -123,5 +152,12 @@ describe("mutation origin guard", () => {
 
     expect(response.status).toBe(308);
     expect(response.headers.get("location")).toBe("https://app.example/?from=menu");
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("returns 404 for planned routes until their page is published", () => {
+    expect(proxy(new NextRequest("https://app.example/pricing")).status).toBe(404);
+    expect(proxy(new NextRequest("https://app.example/en/pricing")).status).toBe(404);
+    expect(proxy(new NextRequest("https://app.example/fr/pricing")).status).toBe(404);
   });
 });

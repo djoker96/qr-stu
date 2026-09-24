@@ -15,6 +15,7 @@
     "features": "Características",
     "pricing": "Precios",
     "faq": "Preguntas",
+    "about": "Acerca de",
     "signIn": "Iniciar sesión",
     "createAccount": "Crear una cuenta",
     "privacy": "Política de privacidad",
@@ -105,7 +106,7 @@
     "planFreeCta": "Empezar gratis",
     "planProName": "Pro",
     "planProBlurb": "Para equipos que necesitan más contenido y analítica.",
-    "planProCta": "Probar Pro",
+    "planProCta": "Elegir Pro",
     "planPremiumName": "Premium",
     "planPremiumBlurb": "Para campañas y espacios en crecimiento.",
     "planPremiumCta": "Elegir Premium",
@@ -346,7 +347,7 @@
     "wizardDynamic": "Dinámico",
     "wizardModeHeading": "¿Qué diferencia hay entre QR dinámico y estático?",
     "wizardModeBodyPrefix": "El tipo de contenido determina el modo: solo",
-    "wizardModeBodyMiddle": "crea un QR estático; los otros 11 son dinámicos.",
+    "wizardModeBodyMiddle": "crea un QR estático; los otros 10 son dinámicos.",
     "wizardModeBoth": "Ambos modos están disponibles en tu plan actual.",
     "wizardModeDynamicOnly": "Tu plan admite QR dinámicos; el QR Wi‑Fi requiere Pro.",
     "wizardDynamicTitle": "QR dinámico",
@@ -436,7 +437,7 @@
       "tips": ["Mantén un contraste claro entre el código y el fondo.","Deja espacio blanco alrededor y no tapes los patrones de posición.","No estires el cuadrado ni cambies sus proporciones.","No lo hagas más pequeño que la distancia real de escaneo.","Evita fondos recargados o reflectantes.","Prueba con varios teléfonos antes de imprimir o publicar.","Usa SVG, PDF o EPS para impresiones grandes.","Añade una llamada a la acción para indicar qué hacer."],
       "trustSignals": [{"title":"Previsualiza antes de guardar","body":"Comprueba el código y su destino antes de registrarte o descargar."},{"title":"Sin marca de agua","body":"Las exportaciones respetan tu diseño sin marca de QR-Stu."},{"title":"Política de privacidad clara","body":"Consulta cómo tratamos los datos de cuenta y escaneo.","href":"privacy"},{"title":"Términos y precios transparentes","body":"Duraciones, planes y límites se publican antes de usar el servicio.","href":"terms"}],
       "faq": [{"q":"¿Qué es un código QR?","a":"Es una imagen cuadrada que la cámara del teléfono puede escanear para abrir una URL o mostrar contenido."},{"q":"¿Cómo creo un QR gratis?","a":"Elige URL, PDF o lista de enlaces, introduce el contenido, personaliza, previsualiza y regístrate."},{"q":"¿Qué incluye Free?","a":"Free incluye Sitio web, PDF y Lista de enlaces, además de PNG/JPEG hasta 512 px."},{"q":"¿Caducan los códigos QR?","a":"Wi‑Fi es estático porque los datos están en el código. Los dinámicos usan redirección y pueden caducar."},{"q":"¿Puedo cambiar un enlace después?","a":"Sí, en QR dinámicos de Sitio web. La imagen permanece y el destino se cambia en el espacio de trabajo."},{"q":"¿Puedo añadir un logo?","a":"Sí. Inicia sesión, sube un logo, colócalo en el centro y prueba el contraste."},{"q":"¿PNG o SVG?","a":"PNG/JPEG sirven para web y redes; SVG, PDF o EPS para impresión grande."},{"q":"¿Qué tamaño debe tener?","a":"Depende de distancia, material y entorno. Mantén espacio blanco y prueba en condiciones reales."},{"q":"¿Puedo seguir los escaneos?","a":"Los QR dinámicos ofrecen estadísticas por fecha, dispositivo, sistema, navegador y país."},{"q":"¿Puedo crear códigos en masa?","a":"Sí. La creación CSV está disponible en Pro para hasta 200 URL por importación."},{"q":"¿Cómo pruebo un código?","a":"Usa la vista previa y escanéalo con varios teléfonos antes de imprimir."},{"q":"¿Están seguros los datos?","a":"QR-Stu ofrece contraseñas y límites para códigos dinámicos. Consulta la política de privacidad."}],
-      "comparison": {"rows":[{"label":"Tipos disponibles","staticValue":"Wi‑Fi","dynamicValue":"Los otros 11 tipos"},{"label":"Cambiar destino después","staticValue":"No","dynamicValue":"Sí para Sitio web"},{"label":"Seguir escaneos","staticValue":"No","dynamicValue":"Sí, según plan y tiempo"},{"label":"Depende de redirección","staticValue":"No","dynamicValue":"Sí"},{"label":"Ideal para","staticValue":"Wi‑Fi y datos fijos","dynamicValue":"Websites, campañas y contenido alojado"}],"staticTitle":"Elige estático si los datos no cambian","staticBody":"El QR Wi‑Fi estático guarda los datos de red en la imagen y no necesita internet ni redirección.","dynamicTitle":"Elige dinámico si necesitas control","dynamicBody":"El QR dinámico permite cambiar una URL, seguir escaneos, añadir contraseña o límites."}
+      "comparison": {"rows":[{"label":"Tipos disponibles","staticValue":"Wi‑Fi","dynamicValue":"Los otros 10 tipos"},{"label":"Cambiar destino después","staticValue":"No","dynamicValue":"Sí para Sitio web"},{"label":"Seguir los escaneos","staticValue":"No","dynamicValue":"Sí, según plan y tiempo"},{"label":"Depende de redirección","staticValue":"No","dynamicValue":"Sí"},{"label":"Ideal para","staticValue":"Wi‑Fi y datos fijos","dynamicValue":"Websites, campañas y contenido alojado"}],"staticTitle":"Elige estático si los datos no cambian","staticBody":"El QR Wi‑Fi estático guarda los datos de red en la imagen y no necesita internet ni redirección.","dynamicTitle":"Elige dinámico si necesitas control","dynamicBody":"El QR dinámico permite cambiar una URL, seguir escaneos, añadir contraseña o límites."}
     }
   }
 }

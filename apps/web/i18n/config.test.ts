@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  getPublicRoute,
   LOCALES,
+  localizedPublicPath,
   localizedPath,
   negotiateLocale,
   resolveAppLocale,
@@ -31,5 +33,54 @@ describe("locale configuration", () => {
     expect(resolveAppLocale("de", "fr", "ja-JP")).toBe("de");
     expect(resolveAppLocale(null, "fr", "ja-JP")).toBe("fr");
     expect(resolveAppLocale(null, null, "ja-JP")).toBe("ja");
+  });
+
+  test("uses one public route registry for published and planned locales", () => {
+    expect(getPublicRoute("/")).toMatchObject({
+      pathname: "/",
+      surface: "marketing",
+      locales: LOCALES,
+      published: true,
+    });
+    expect(getPublicRoute("/en/pricing/")).toMatchObject({
+      pathname: "/pricing",
+      surface: "marketing",
+      locales: ["vi", "en"],
+      published: false,
+    });
+    expect(getPublicRoute("/fr/login")).toMatchObject({
+      pathname: "/login",
+      surface: "app",
+      locales: LOCALES,
+      published: true,
+    });
+    expect(getPublicRoute("/en/not-published")).toBeNull();
+  });
+
+  test("publishes legal pages only in Vietnamese and English", () => {
+    for (const pathname of ["/privacy", "/terms"]) {
+      expect(getPublicRoute(pathname)).toMatchObject({
+        pathname,
+        locales: ["vi", "en"],
+        fallbackLocale: "en",
+      });
+      expect(localizedPublicPath("vi", pathname)).toBe(pathname);
+      expect(localizedPublicPath("en", pathname)).toBe(`/en${pathname}`);
+      expect(localizedPublicPath("fr", pathname)).toBe(`/en${pathname}`);
+    }
+    expect(getPublicRoute("/fr")?.locales).toEqual(LOCALES);
+  });
+
+  test("publishes About in Vietnamese and English with English fallback", () => {
+    expect(getPublicRoute("/about")).toMatchObject({
+      pathname: "/about",
+      surface: "marketing",
+      locales: ["vi", "en"],
+      published: true,
+      fallbackLocale: "en",
+    });
+    expect(localizedPublicPath("vi", "/about")).toBe("/about");
+    expect(localizedPublicPath("en", "/about")).toBe("/en/about");
+    expect(localizedPublicPath("fr", "/about")).toBe("/en/about");
   });
 });

@@ -4,7 +4,7 @@ import { siteHref } from "@/lib/urls";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Check, Circle, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { getPasswordRules, isPasswordValid } from "@qr/auth/password-policy";
 import { AuthCaptcha } from "@/components/auth-captcha";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { safeReturnTo } from "@/lib/auth/return-to";
+import { localizedPublicPath, type Locale } from "@/i18n/config.ts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,6 +27,7 @@ const PASSWORD_RULES = [
 
 export default function RegisterPage() {
   const t = useTranslations("Auth");
+  const locale = useLocale() as Locale;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -220,11 +222,11 @@ export default function RegisterPage() {
 
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             {t("termsLead")} {" "}
-            <Link href={siteHref("/terms")} className="text-foreground underline underline-offset-2">
+            <Link href={siteHref(localizedPublicPath(locale, "/terms"))} className="text-foreground underline underline-offset-2">
               {t("terms")}
             </Link>{" "}
             và{" "}
-            <Link href={siteHref("/privacy")} className="text-foreground underline underline-offset-2">
+            <Link href={siteHref(localizedPublicPath(locale, "/privacy"))} className="text-foreground underline underline-offset-2">
               {t("privacy")}
             </Link>
             .

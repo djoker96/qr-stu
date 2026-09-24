@@ -41,6 +41,46 @@ test("marketing, content and private APIs stay on their assigned hosts", () => {
   expect(request("https://scan.qr-stu.com/api/public/qr/id/files/file").status).toBe(200);
 });
 
+test("marketing URL decides locale without changing the dashboard preference", () => {
+  const headers = {
+    cookie: "NEXT_LOCALE=en",
+    "accept-language": "fr-FR,fr;q=0.9",
+    "x-locale": "en",
+  };
+  const vietnamese = request("https://qr-stu.com/", { headers });
+  expect(vietnamese.status).toBe(200);
+  expect(vietnamese.headers.get("location")).toBeNull();
+  expect(vietnamese.headers.get("x-middleware-request-x-locale")).toBe("vi");
+  expect(vietnamese.headers.get("set-cookie")).toBeNull();
+
+  const english = request("https://qr-stu.com/en", { headers });
+  expect(english.headers.get("x-middleware-rewrite")).toBe("https://qr-stu.com/");
+  expect(english.headers.get("x-middleware-request-x-locale")).toBe("en");
+  expect(english.headers.get("set-cookie")).toBeNull();
+
+  const auth = request("https://dashboard.qr-stu.com/login", {
+    headers: { cookie: "qr_handoff_checked=1", "accept-language": "en-US" },
+  });
+  expect(auth.headers.get("location")).toBe("https://dashboard.qr-stu.com/en/login");
+});
+
+test("legal locale redirects stay on the site host without loops", () => {
+  for (const pathname of ["/privacy", "/terms"]) {
+    const moved = request(`https://dashboard.qr-stu.com/fr${pathname}?from=t05`);
+    expect(moved.status).toBe(307);
+    expect(moved.headers.get("location")).toBe(`https://qr-stu.com/fr${pathname}?from=t05`);
+
+    const fallback = request(`https://qr-stu.com/fr${pathname}?from=t05`);
+    expect(fallback.status).toBe(308);
+    expect(fallback.headers.get("location")).toBe(`https://qr-stu.com/en${pathname}?from=t05`);
+
+    const english = request(`https://qr-stu.com/en${pathname}?from=t05`);
+    expect(english.status).toBe(200);
+    expect(english.headers.get("location")).toBeNull();
+    expect(english.headers.get("x-middleware-request-x-locale")).toBe("en");
+  }
+});
+
 test("same-site siblings cannot POST into the authenticated API", () => {
   expect(request("https://dashboard.qr-stu.com/api/checkout", { method: "POST", headers: { origin: "https://qr-stu.com", "sec-fetch-site": "same-site" } }).status).toBe(403);
   expect(request("https://qr-stu.com/api/webhooks/sepay", { method: "POST", headers: { origin: "https://sepay.vn" } }).status).toBe(200);

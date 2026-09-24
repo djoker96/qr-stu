@@ -15,6 +15,7 @@
     "features": "Funktionen",
     "pricing": "Preise",
     "faq": "Fragen",
+    "about": "Über uns",
     "signIn": "Anmelden",
     "createAccount": "Konto erstellen",
     "privacy": "Datenschutzerklärung",
@@ -105,7 +106,7 @@
     "planFreeCta": "Kostenlos starten",
     "planProName": "Pro",
     "planProBlurb": "Für Teams mit mehr Inhalten und Analysen.",
-    "planProCta": "Pro testen",
+    "planProCta": "Pro wählen",
     "planPremiumName": "Premium",
     "planPremiumBlurb": "Für wachsende Kampagnen und Workspaces.",
     "planPremiumCta": "Premium wählen",
@@ -346,7 +347,7 @@
     "wizardDynamic": "Dynamisch",
     "wizardModeHeading": "Was ist der Unterschied zwischen dynamischen und statischen QR-Codes?",
     "wizardModeBodyPrefix": "Der Inhalt bestimmt den Modus: Nur",
-    "wizardModeBodyMiddle": "erzeugt einen statischen QR; die anderen 11 sind dynamisch.",
+    "wizardModeBodyMiddle": "erzeugt einen statischen QR; die anderen 10 sind dynamisch.",
     "wizardModeBoth": "Beide Modi sind in deinem aktuellen Tarif verfügbar.",
     "wizardModeDynamicOnly": "Dein Tarif unterstützt dynamische QR; WLAN-QR erfordert Pro.",
     "wizardDynamicTitle": "Dynamischer QR",
@@ -436,7 +437,7 @@
       "tips": ["Sorge für klaren Kontrast zwischen Code und Hintergrund.","Lass Weißraum rundherum und verdecke keine Suchmuster.","Strecke das Quadrat nicht und ändere seine Proportionen nicht.","Wähle den Code nicht kleiner als die reale Scan-Distanz erlaubt.","Vermeide unruhige oder spiegelnde Hintergründe.","Teste mit mehreren Smartphones vor Druck oder Veröffentlichung.","Nutze SVG, PDF oder EPS für große Drucke.","Setze einen Call-to-Action daneben, der den nächsten Schritt erklärt."],
       "trustSignals": [{"title":"Vor dem Speichern prüfen","body":"Prüfe Code und Ziel, bevor du dich anmeldest oder herunterlädst."},{"title":"Kein Wasserzeichen","body":"Exporte folgen deinem Design ohne QR-Stu-Wasserzeichen."},{"title":"Klare Datenschutzrichtlinie","body":"Lies, wie Konto- und Scan-Daten verarbeitet werden.","href":"privacy"},{"title":"Transparente Bedingungen und Preise","body":"Laufzeiten, Tarife und Limits sind vor der Nutzung veröffentlicht.","href":"terms"}],
       "faq": [{"q":"Was ist ein QR-Code?","a":"Ein QR-Code ist ein quadratisches Bild, das eine Handykamera scannt, um eine URL oder Inhalt zu öffnen."},{"q":"Wie erstelle ich kostenlos einen QR-Code?","a":"Wähle URL, PDF oder Linkliste, gib Inhalte ein, passe an, prüfe die Vorschau und registriere dich."},{"q":"Was enthält Free?","a":"Free enthält Website, PDF und Linkliste sowie PNG/JPEG bis 512 px."},{"q":"Laufen QR-Codes ab?","a":"WLAN ist statisch, weil die Daten im Bild liegen. Dynamische Codes nutzen eine Weiterleitung und können ablaufen."},{"q":"Kann ich einen Link später ändern?","a":"Ja, bei dynamischen Website-QRs. Das Bild bleibt gleich, das Ziel wird im Workspace geändert."},{"q":"Kann ich ein Logo hinzufügen?","a":"Ja. Anmelden, Logo hochladen, mittig platzieren und Kontrast vor der Veröffentlichung prüfen."},{"q":"PNG oder SVG?","a":"PNG/JPEG eignen sich für Web und Social, SVG/PDF/EPS für große Drucke."},{"q":"Wie groß sollte ein QR-Code sein?","a":"Das hängt von Abstand, Material und Umgebung ab. Lass Weißraum und teste unter echten Bedingungen."},{"q":"Kann ich Scans verfolgen?","a":"Dynamische QR-Codes liefern Statistiken nach Zeit, Gerät, System, Browser und Land."},{"q":"Kann ich QR-Codes in Serie erstellen?","a":"Ja. CSV ist in Pro verfügbar und unterstützt bis zu 200 URLs je Import."},{"q":"Wie teste ich einen QR-Code?","a":"Nutze die Vorschau und scanne mit mehreren Smartphones vor dem Druck."},{"q":"Sind QR-Daten sicher?","a":"QR-Stu bietet Passwortschutz und Limits für dynamische Codes. Details stehen in der Datenschutzrichtlinie."}],
-      "comparison": {"rows":[{"label":"Verfügbare Typen","staticValue":"WLAN","dynamicValue":"Die übrigen 11 Inhaltstypen"},{"label":"Ziel nach Erstellung ändern","staticValue":"Nein","dynamicValue":"Ja, für Website-QR"},{"label":"Scans verfolgen","staticValue":"Nein","dynamicValue":"Ja, nach Tarif und Zeit"},{"label":"Benötigt Weiterleitung","staticValue":"Nein","dynamicValue":"Ja"},{"label":"Geeignet für","staticValue":"WLAN und feste Daten","dynamicValue":"Websites, Kampagnen und gehostete Inhalte"}],"staticTitle":"Statisch wählen, wenn Daten fest bleiben","staticBody":"Der statische WLAN-QR speichert Netzwerkdaten im Bild und braucht weder Internet noch Weiterleitung.","dynamicTitle":"Dynamisch wählen, wenn du Kontrolle brauchst","dynamicBody":"Dynamische QR-Codes erlauben URL-Änderungen, Scan-Tracking, Passwort und Limits."}
+      "comparison": {"rows":[{"label":"Verfügbare Typen","staticValue":"WLAN","dynamicValue":"Die übrigen 10 Inhaltstypen"},{"label":"Ziel nach Erstellung ändern","staticValue":"Nein","dynamicValue":"Ja, für Website-QR"},{"label":"Scans verfolgen","staticValue":"Nein","dynamicValue":"Ja, nach Tarif und Zeit"},{"label":"Benötigt Weiterleitung","staticValue":"Nein","dynamicValue":"Ja"},{"label":"Geeignet für","staticValue":"WLAN und feste Daten","dynamicValue":"Websites, Kampagnen und gehostete Inhalte"}],"staticTitle":"Statisch wählen, wenn Daten fest bleiben","staticBody":"Der statische WLAN-QR speichert Netzwerkdaten im Bild und braucht weder Internet noch Weiterleitung.","dynamicTitle":"Dynamisch wählen, wenn du Kontrolle brauchst","dynamicBody":"Dynamische QR-Codes erlauben URL-Änderungen, Scan-Tracking, Passwort und Limits."}
     }
   }
 }

@@ -7,7 +7,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
-import { localizedPath, type Locale } from "@/i18n/config.ts";
+import { localizedPath, localizedPublicPath, type Locale } from "@/i18n/config.ts";
 import GoogleAnalyticsConsent from "@/components/google-analytics-consent";
 
 // Chrome dùng chung cho trang giới thiệu và các trang pháp lý.
@@ -31,6 +31,9 @@ export async function SiteHeader() {
           </Link>
           <Link href={`${localizedPath(locale, "/")}#cau-hoi`} className="text-muted-foreground transition-colors hover:text-foreground">
             {t("faq")}
+          </Link>
+          <Link href={localizedPublicPath(locale, "/about")} className="text-muted-foreground transition-colors hover:text-foreground">
+            {t("about")}
           </Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
@@ -69,13 +72,16 @@ export async function SiteFooter() {
           <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="transition-colors hover:text-foreground">
             {t("pricing")}
           </Link>
+          <Link href={localizedPublicPath(locale, "/about")} className="transition-colors hover:text-foreground">
+            {t("about")}
+          </Link>
           <Link href={appHref(localizedPath(locale, "/login"))} className="transition-colors hover:text-foreground">
             {t("signIn")}
           </Link>
-          <Link href={localizedPath(locale, "/privacy")} className="transition-colors hover:text-foreground">
+          <Link href={localizedPublicPath(locale, "/privacy")} className="transition-colors hover:text-foreground">
             {t("privacy")}
           </Link>
-          <Link href={localizedPath(locale, "/terms")} className="transition-colors hover:text-foreground">
+          <Link href={localizedPublicPath(locale, "/terms")} className="transition-colors hover:text-foreground">
             {t("terms")}
           </Link>
         </nav>
@@ -83,7 +89,7 @@ export async function SiteFooter() {
           © {new Date().getFullYear()} QR-Stu
         </p>
       </div>
-      <GoogleAnalyticsConsent nonce={nonce} privacyHref={localizedPath(locale, "/privacy")} />
+      <GoogleAnalyticsConsent nonce={nonce} privacyHref={localizedPublicPath(locale, "/privacy")} />
     </footer>
   );
 }

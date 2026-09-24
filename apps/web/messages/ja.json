@@ -15,6 +15,7 @@
     "features": "機能",
     "pricing": "料金",
     "faq": "よくある質問",
+    "about": "概要",
     "signIn": "ログイン",
     "createAccount": "アカウントを作成",
     "privacy": "プライバシーポリシー",
@@ -105,7 +106,7 @@
     "planFreeCta": "無料で始める",
     "planProName": "Pro",
     "planProBlurb": "より多くのコンテンツと分析が必要なチーム向け。",
-    "planProCta": "Proを試す",
+    "planProCta": "Proを選択",
     "planPremiumName": "Premium",
     "planPremiumBlurb": "成長するキャンペーンとワークスペース向け。",
     "planPremiumCta": "Premiumを選択",
@@ -346,7 +347,7 @@
     "wizardDynamic": "動的",
     "wizardModeHeading": "動的 QR と静的 QR の違いは？",
     "wizardModeBodyPrefix": "内容によって方式が決まり、",
-    "wizardModeBodyMiddle": "だけが静的 QR、ほか 11 種類は動的 QR です。",
+    "wizardModeBodyMiddle": "だけが静的 QR、ほか 10 種類は動的 QR です。",
     "wizardModeBoth": "現在のプランでは両方の方式を利用できます。",
     "wizardModeDynamicOnly": "現在のプランは動的 QR に対応しています。Wi‑Fi QR には Pro が必要です。",
     "wizardDynamicTitle": "動的 QR",
@@ -436,7 +437,7 @@
       "tips": ["コードと背景のコントラストを明確にします。","周囲に余白を残し、位置検出パターンを隠さないでください。","正方形を変形したり比率を変えたりしないでください。","実際の読み取り距離に対して小さくしすぎないでください。","複雑で反射する背景を避けます。","印刷・公開前に複数のスマホで試します。","大きな印刷には SVG、PDF、EPS を使います。","何をすればよいか分かる CTA をコードのそばに置きます。"],
       "trustSignals": [{"title":"保存前にプレビュー","body":"登録やダウンロードの前にコードと移動先を確認できます。"},{"title":"透かしなし","body":"QR-Stu の透かしを付けず、デザインどおりに書き出します。"},{"title":"明確なプライバシー方針","body":"アカウントとスキャンデータの扱いを確認できます。","href":"privacy"},{"title":"透明な規約と料金","body":"期間、プラン、上限を利用前に公開しています。","href":"terms"}],
       "faq": [{"q":"QR コードとは？","a":"スマホのカメラで読み取り、URL を開いたりコード化された内容を表示したりできる正方形の画像です。"},{"q":"無料で QR を作るには？","a":"URL、PDF、リンクリストを選び、内容を入力、調整、プレビューして登録します。"},{"q":"Free には何が含まれますか？","a":"Free はウェブサイト、PDF、リンクリストと 512px までの PNG/JPEG に対応します。"},{"q":"QR は期限切れになりますか？","a":"Wi‑Fi は情報がコード内にある静的 QR です。動的 QR はリダイレクトを使い期限を設定できます。"},{"q":"作成後にリンクを変えられますか？","a":"動的なウェブサイト QR なら可能です。画像はそのままでワークスペースから移動先を変更します。"},{"q":"ロゴを追加できますか？","a":"はい。ログインしてロゴを中央に配置し、公開前にコントラストを確認してください。"},{"q":"PNG と SVG のどちらがよいですか？","a":"PNG/JPEG はウェブや SNS、SVG/PDF/EPS は大きな印刷に向いています。"},{"q":"QR はどのくらいの大きさにしますか？","a":"距離、素材、環境によります。余白を残し、実際の距離で試してください。"},{"q":"スキャンを追跡できますか？","a":"動的 QR は日時、端末、OS、ブラウザ、国別の統計を提供します。"},{"q":"一括作成できますか？","a":"はい。Pro の CSV 機能で 1 回最大 200 URL を取り込めます。"},{"q":"QR をテストする方法は？","a":"プレビューを使い、印刷前に複数のスマホで読み取ります。"},{"q":"QR データは安全ですか？","a":"動的 QR にパスワードと上限を設定できます。処理の詳細はプライバシー方針をご覧ください。"}],
-      "comparison": {"rows":[{"label":"利用できるタイプ","staticValue":"Wi‑Fi","dynamicValue":"その他 11 種類"},{"label":"作成後に移動先を変更","staticValue":"不可","dynamicValue":"ウェブサイト QR は可"},{"label":"スキャンを追跡","staticValue":"不可","dynamicValue":"プランと期間に応じて可"},{"label":"リダイレクトに依存","staticValue":"しない","dynamicValue":"する"},{"label":"おすすめ","staticValue":"Wi‑Fi と固定データ","dynamicValue":"ウェブサイト、キャンペーン、ホストコンテンツ"}],"staticTitle":"内容が固定なら静的 QR","staticBody":"静的 Wi‑Fi QR はネットワーク情報を画像に保存し、インターネットやリダイレクトを必要としません。","dynamicTitle":"管理したいなら動的 QR","dynamicBody":"動的 QR は URL の変更、スキャン追跡、パスワード、上限の設定に便利です。"}
+      "comparison": {"rows":[{"label":"利用できるタイプ","staticValue":"Wi‑Fi","dynamicValue":"その他 10 種類"},{"label":"作成後に移動先を変更","staticValue":"不可","dynamicValue":"ウェブサイト QR は可"},{"label":"スキャンを追跡","staticValue":"不可","dynamicValue":"プランと期間に応じて可"},{"label":"リダイレクトに依存","staticValue":"しない","dynamicValue":"する"},{"label":"おすすめ","staticValue":"Wi‑Fi と固定データ","dynamicValue":"ウェブサイト、キャンペーン、ホストコンテンツ"}],"staticTitle":"内容が固定なら静的 QR","staticBody":"静的 Wi‑Fi QR はネットワーク情報を画像に保存し、インターネットやリダイレクトを必要としません。","dynamicTitle":"管理したいなら動的 QR","dynamicBody":"動的 QR は URL の変更、スキャン追跡、パスワード、上限の設定に便利です。"}
     }
   }
 }

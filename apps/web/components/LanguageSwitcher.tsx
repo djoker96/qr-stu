@@ -10,8 +10,8 @@ import {
   LOCALE_CODES,
   LOCALE_FLAGS,
   LOCALE_LABELS,
+  getPublicRoute,
   localizedPath,
-  stripLocalePrefix,
   type Locale,
 } from "@/i18n/config.ts";
 import {
@@ -23,14 +23,6 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
-
-const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/invite", "/reset", "/verify", "/privacy", "/terms"]);
-
-function publicPathname(pathname: string): string | null {
-  const prefixed = stripLocalePrefix(pathname);
-  const path = prefixed?.pathname ?? pathname;
-  return PUBLIC_PATHS.has(path) ? path : null;
-}
 
 export function normalizeLanguageSearch(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
@@ -44,8 +36,9 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
   const [mounted, setMounted] = useState(false);
   const [pending, setPending] = useState(false);
   const [query, setQuery] = useState("");
+  const publicRoute = getPublicRoute(pathname);
   const normalizedQuery = normalizeLanguageSearch(query.trim());
-  const filteredLocales = LOCALES.filter((locale) =>
+  const filteredLocales = (publicRoute?.locales ?? LOCALES).filter((locale) =>
     normalizeLanguageSearch(`${LOCALE_LABELS[locale]} ${LOCALE_CODES[locale]}`).includes(normalizedQuery),
   );
 
@@ -61,9 +54,8 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         body: JSON.stringify({ locale }),
       });
       if (!response.ok) return;
-      const publicPath = publicPathname(pathname);
-      if (publicPath) {
-        window.location.assign(`${localizedPath(locale, publicPath)}${window.location.search}`);
+      if (publicRoute?.published) {
+        window.location.assign(`${localizedPath(locale, publicRoute.pathname)}${window.location.search}`);
       } else {
         router.refresh();
       }

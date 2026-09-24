@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { LOCALES, localizedPath, type Locale } from "@/i18n/config.ts";
+import { localizedPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
@@ -10,10 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("termsDescription"),
     alternates: {
       canonical: localizedPath(locale, "/terms"),
-      languages: Object.fromEntries([
-        ...LOCALES.map((item) => [item, localizedPath(item, "/terms")]),
-        ["x-default", "/terms"],
-      ]),
+      languages: publicRouteAlternates("/terms"),
     },
   };
 }

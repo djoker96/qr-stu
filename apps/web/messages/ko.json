@@ -15,6 +15,7 @@
     "features": "기능",
     "pricing": "요금",
     "faq": "자주 묻는 질문",
+    "about": "소개",
     "signIn": "로그인",
     "createAccount": "계정 만들기",
     "privacy": "개인정보처리방침",
@@ -105,7 +106,7 @@
     "planFreeCta": "무료로 시작",
     "planProName": "Pro",
     "planProBlurb": "더 많은 콘텐츠와 분석이 필요한 팀을 위한 플랜입니다.",
-    "planProCta": "Pro 체험",
+    "planProCta": "Pro 선택",
     "planPremiumName": "Premium",
     "planPremiumBlurb": "성장하는 캠페인과 워크스페이스를 위한 플랜입니다.",
     "planPremiumCta": "Premium 선택",
@@ -346,7 +347,7 @@
     "wizardDynamic": "동적",
     "wizardModeHeading": "동적 QR과 정적 QR의 차이는 무엇인가요?",
     "wizardModeBodyPrefix": "콘텐츠 유형에 따라 방식이 정해지며,",
-    "wizardModeBodyMiddle": "만 정적 QR을 만들고 나머지 11개는 동적 QR입니다.",
+    "wizardModeBodyMiddle": "만 정적 QR을 만들고 나머지 10개는 동적 QR입니다.",
     "wizardModeBoth": "현재 요금제에서 두 방식을 모두 사용할 수 있습니다.",
     "wizardModeDynamicOnly": "현재 요금제는 동적 QR을 지원하며 Wi‑Fi QR에는 Pro가 필요합니다.",
     "wizardDynamicTitle": "동적 QR",
@@ -436,7 +437,7 @@
       "tips": ["QR 코드와 배경 사이의 대비를 선명하게 유지하세요.","주변에 여백을 두고 위치 패턴을 가리지 마세요.","정사각형을 늘리거나 비율을 바꾸지 마세요.","실제 스캔 거리에서 너무 작게 만들지 마세요.","복잡하거나 반사되는 배경을 피하세요.","인쇄 또는 공개 전에 여러 휴대폰으로 테스트하세요.","큰 인쇄에는 SVG, PDF 또는 EPS를 사용하세요.","사용자가 다음 행동을 알 수 있도록 CTA를 옆에 배치하세요."],
       "trustSignals": [{"title":"저장 전 미리 보기","body":"가입 또는 다운로드 전에 코드와 목적지를 확인합니다."},{"title":"워터마크 없음","body":"QR-Stu 워터마크 없이 디자인 그대로 내보냅니다."},{"title":"명확한 개인정보 보호","body":"계정과 스캔 데이터 처리 방식을 확인합니다.","href":"privacy"},{"title":"투명한 약관과 요금","body":"기간, 요금제와 한도를 사용 전에 공개합니다.","href":"terms"}],
       "faq": [{"q":"QR 코드란 무엇인가요?","a":"휴대폰 카메라로 스캔해 URL을 열거나 인코딩된 콘텐츠를 보여 주는 정사각형 이미지입니다."},{"q":"무료 QR 코드는 어떻게 만드나요?","a":"URL, PDF 또는 링크 목록을 선택하고 입력·맞춤 설정·미리 보기를 한 뒤 가입합니다."},{"q":"Free에는 무엇이 포함되나요?","a":"Free는 웹사이트, PDF, 링크 목록과 512px 이하 PNG/JPEG를 지원합니다."},{"q":"QR 코드는 만료되나요?","a":"Wi‑Fi는 데이터가 코드에 있는 정적 QR입니다. 동적 QR은 리디렉션을 사용하며 만료일을 설정할 수 있습니다."},{"q":"만든 후 링크를 바꿀 수 있나요?","a":"동적 웹사이트 QR이라면 가능합니다. 이미지는 그대로 두고 워크스페이스에서 목적지를 변경합니다."},{"q":"로고를 추가할 수 있나요?","a":"가능합니다. 로그인 후 로고를 업로드해 중앙에 놓고 공개 전에 대비를 확인하세요."},{"q":"PNG와 SVG 중 무엇을 받아야 하나요?","a":"PNG/JPEG는 웹과 소셜, SVG/PDF/EPS는 큰 인쇄에 적합합니다."},{"q":"QR 코드는 얼마나 크게 해야 하나요?","a":"거리, 소재와 환경에 따라 다릅니다. 여백을 두고 실제 거리에서 테스트하세요."},{"q":"스캔을 추적할 수 있나요?","a":"동적 QR은 시간, 기기, 운영체제, 브라우저와 국가별 통계를 제공합니다."},{"q":"QR을 일괄 생성할 수 있나요?","a":"가능합니다. Pro CSV 기능으로 한 번에 최대 200개 URL을 가져옵니다."},{"q":"QR 코드를 어떻게 테스트하나요?","a":"미리 보기를 사용한 뒤 인쇄 전에 여러 휴대폰으로 스캔하세요."},{"q":"QR 데이터는 안전한가요?","a":"동적 코드에 비밀번호와 한도를 설정할 수 있습니다. 자세한 내용은 개인정보 보호정책을 확인하세요."}],
-      "comparison": {"rows":[{"label":"사용 가능한 유형","staticValue":"Wi‑Fi","dynamicValue":"나머지 11개 콘텐츠 유형"},{"label":"생성 후 목적지 변경","staticValue":"불가","dynamicValue":"웹사이트 QR은 가능"},{"label":"스캔 추적","staticValue":"불가","dynamicValue":"요금제와 기간에 따라 가능"},{"label":"리디렉션 의존","staticValue":"없음","dynamicValue":"있음"},{"label":"적합한 용도","staticValue":"Wi‑Fi와 고정 데이터","dynamicValue":"웹사이트, 캠페인과 호스팅 콘텐츠"}],"staticTitle":"내용이 고정이면 정적 QR","staticBody":"정적 Wi‑Fi QR은 네트워크 정보를 이미지에 저장하며 인터넷이나 리디렉션이 필요하지 않습니다.","dynamicTitle":"관리가 필요하면 동적 QR","dynamicBody":"동적 QR은 URL 변경, 스캔 추적, 비밀번호와 한도 설정에 유용합니다."}
+      "comparison": {"rows":[{"label":"사용 가능한 유형","staticValue":"Wi‑Fi","dynamicValue":"나머지 10개 콘텐츠 유형"},{"label":"생성 후 목적지 변경","staticValue":"불가","dynamicValue":"웹사이트 QR은 가능"},{"label":"스캔 추적","staticValue":"불가","dynamicValue":"요금제와 기간에 따라 가능"},{"label":"리디렉션 의존","staticValue":"없음","dynamicValue":"있음"},{"label":"적합한 용도","staticValue":"Wi‑Fi와 고정 데이터","dynamicValue":"웹사이트, 캠페인과 호스팅 콘텐츠"}],"staticTitle":"내용이 고정이면 정적 QR","staticBody":"정적 Wi‑Fi QR은 네트워크 정보를 이미지에 저장하며 인터넷이나 리디렉션이 필요하지 않습니다.","dynamicTitle":"관리가 필요하면 동적 QR","dynamicBody":"동적 QR은 URL 변경, 스캔 추적, 비밀번호와 한도 설정에 유용합니다."}
     }
   }
 }
