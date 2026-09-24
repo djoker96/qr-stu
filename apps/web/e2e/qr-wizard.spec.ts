@@ -66,6 +66,7 @@ test.afterAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, userId));
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
