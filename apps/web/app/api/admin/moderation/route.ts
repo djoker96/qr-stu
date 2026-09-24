@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { eq, desc, and, inArray } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb, schema, type Db } from "@qr/db";
+import { setStatus } from "@qr/qr-core";
 import { adminAccessResponse, getAdminAccess } from "@/lib/admin-guard.ts";
+import { getQrCache } from "@/lib/qr/deps.ts";
 
 export const runtime = "nodejs";
 
@@ -111,17 +113,21 @@ export async function POST(req: Request) {
       .set({ status: "dismissed", reviewedBy: admin.id, reviewedAt: new Date() })
       .where(eq(schema.qrFlags.id, flagId));
   } else {
-    // Take down: update flag + set QR status to taken_down
+    const [qr] = await db
+      .select({ workspaceId: schema.qrCodes.workspaceId })
+      .from(schema.qrCodes)
+      .where(eq(schema.qrCodes.id, flag.qrId))
+      .limit(1);
+    if (!qr) return NextResponse.json({ error: "QR not found" }, { status: 404 });
+
+    const cache = getQrCache();
+    // Commit only after the edge payload is taken down; a cache failure keeps the flag retryable.
     await db.transaction(async (tx) => {
       await tx
         .update(schema.qrFlags)
         .set({ status: "taken_down", reviewedBy: admin.id, reviewedAt: new Date() })
         .where(eq(schema.qrFlags.id, flagId));
-
-      await tx
-        .update(schema.qrCodes)
-        .set({ status: "taken_down" })
-        .where(eq(schema.qrCodes.id, flag.qrId));
+      await setStatus(tx as unknown as Db, cache, qr.workspaceId, flag.qrId, "taken_down");
     });
   }
 

@@ -248,6 +248,16 @@ d("destination + setStatus (Task 7)", () => {
     expect(cache.puts.at(-1)!.qr.status).toBe("archived");
   });
 
+  test("setStatus taken_down → ghi trạng thái chặn vào KV", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Moderated", destination: "https://x.vn" });
+
+    await setStatus(db, cache, wsA, qr.id, "taken_down");
+
+    expect((await getQr(db, wsA, qr.id)).status).toBe("taken_down");
+    expect(cache.puts.at(-1)).toMatchObject({ slug: qr.slug, qr: { status: "taken_down" } });
+  });
+
   test("archive giải phóng quota (free lại tạo được)", async () => {
     const cache = new SpyCache();
     const qrs = [];

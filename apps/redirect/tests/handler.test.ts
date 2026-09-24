@@ -137,6 +137,24 @@ describe("redirect hot path (Task 5)", () => {
     expect(res.headers.get("location")).toBe("https://fb.vn");
   });
 
+  test("taken_down không redirect fallback do owner cấu hình", async () => {
+    const { env, ctx, sent, flush } = setup({
+      moderated: {
+        qrId: "q",
+        destination: "https://main.vn",
+        status: "taken_down",
+        fallback: "https://owner.example",
+      },
+    });
+
+    const res = await handler.fetch(req("moderated"), env, ctx);
+
+    expect(res.status).toBe(410);
+    expect(res.headers.get("location")).toBeNull();
+    await flush();
+    expect(sent).toHaveLength(0);
+  });
+
   test("expired không fallback -> trang brand 410", async () => {
     const { env, ctx } = setup({ e: { qrId: "q", destination: "https://main.vn", status: "expired" } });
     const res = await handler.fetch(req("e"), env, ctx);

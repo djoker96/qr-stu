@@ -51,7 +51,7 @@ export default {
     const scanLimitReached = qr.scanLimit !== undefined
       && (qr.scanCount ?? 0) >= qr.scanLimit;
     if (qr.status !== "active" || expiredByTime || scanLimitReached) {
-      if (qr.fallback) return Response.redirect(qr.fallback, 302);
+      if (qr.status !== "taken_down" && qr.fallback) return Response.redirect(qr.fallback, 302);
 
       // Custom domain: lookup workspace branding for the status page
       const host = req.headers.get("host") ?? "";
