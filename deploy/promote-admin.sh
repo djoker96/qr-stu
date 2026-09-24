@@ -3,6 +3,10 @@ set -eu
 
 email=${1:?Usage: promote-admin.sh owner@example.com}
 compose_file=${COMPOSE_FILE:-/opt/qrstu/compose.yml}
-docker compose -f "$compose_file" exec -T postgres psql -U qr_app -d qr_saas \
-  -v email="$email" -v ON_ERROR_STOP=1 \
-  -c "UPDATE users SET is_admin = true WHERE lower(email) = lower(:'email') RETURNING id, email, is_admin;"
+updated=$(docker compose -f "$compose_file" exec -T postgres psql -X -qAt -U qr_app -d qr_saas \
+  -v email="$email" -v ON_ERROR_STOP=1 <<'SQL'
+UPDATE users SET is_admin = true WHERE lower(email) = lower(:'email') RETURNING is_admin;
+SQL
+)
+[ "$updated" = t ] || { echo "Account not found: $email" >&2; exit 1; }
+echo "Admin enabled: $email"
