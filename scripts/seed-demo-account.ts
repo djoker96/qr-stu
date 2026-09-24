@@ -1,6 +1,6 @@
 /**
  * Full demo account setup:
- *   1. Hash password and upsert demo@xqrcode.local with credentials
+ *   1. Hash password and upsert demo@qr-stu.local with credentials
  *   2. Seed workspace, Premium subscription, QR, campaign, and scan analytics
  *
  * Usage:
@@ -15,7 +15,7 @@ import { eq } from "../packages/db/node_modules/drizzle-orm/index.js";
 import { hash } from "../node_modules/.bun/@node-rs+argon2@2.0.2/node_modules/@node-rs/argon2/index.js";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
-const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@xqrcode.local";
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@qr-stu.local";
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "Demo@2026";
 
 const ARGON2_OPTS = { algorithm: 2, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;

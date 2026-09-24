@@ -1,4 +1,4 @@
-# Log Quy Trình — xQRcode (QR Code SaaS)
+# Log Quy Trình — QR-stu.com (QR Code SaaS)
 
 > Nhật ký toàn bộ công việc đã làm, theo thứ tự thời gian. Dùng để bàn giao: bất cứ ai đọc file này biết **đã làm đến đâu, làm thế nào, vì sao**.
 >

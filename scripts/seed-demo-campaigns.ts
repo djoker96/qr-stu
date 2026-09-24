@@ -1,7 +1,7 @@
 import postgres from "../packages/db/node_modules/postgres/src/index.js";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
-const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@xqrcode.local";
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@qr-stu.local";
 const sql = postgres(DATABASE_URL);
 
 async function main() {

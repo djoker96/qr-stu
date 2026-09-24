@@ -1,6 +1,6 @@
 ---
 name: dropdown-fit-content
-description: Keep dropdown, select, menu, submenu, and combobox option popups sized to their content in xQRcode. Use whenever creating or modifying a choice menu or investigating clipped, wrapped, or unnecessarily wide options.
+description: Keep dropdown, select, menu, submenu, and combobox option popups sized to their content in QR-stu.com. Use whenever creating or modifying a choice menu or investigating clipped, wrapped, or unnecessarily wide options.
 ---
 
 # Dropdown Fit Content

@@ -82,7 +82,7 @@ export function verifyTOTP(
   return false;
 }
 
-export function otpauthUrl(secret: string, account: string, issuer = "xQRcode"): string {
+export function otpauthUrl(secret: string, account: string, issuer = "QR-stu.com"): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   const params = new URLSearchParams({ secret, issuer, algorithm: "SHA1", digits: String(DIGITS), period: String(STEP_SECONDS) });
   return `otpauth://totp/${label}?${params}`;

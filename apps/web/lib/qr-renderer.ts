@@ -297,7 +297,7 @@ export async function createVectorQrEps({
       : `${postscriptColor(design.background)} setrgbcolor\n0 0 ${size} ${size} rectfill\n`;
 
   const eps = `%!PS-Adobe-3.0 EPSF-3.0
-%%Creator: xQRcode
+%%Creator: QR-stu.com
 %%DocumentData: Clean7Bit
 %%BoundingBox: 0 0 ${size} ${size}
 %%HiResBoundingBox: 0 0 ${size} ${size}

@@ -286,7 +286,7 @@ async function deliverWebhook(
         "Content-Type": "application/json",
         "X-Webhook-Signature": signature,
         "X-Webhook-Event": payload.event,
-        "User-Agent": "xQRcode-Webhook/1.0",
+        "User-Agent": "QR-stu.com-Webhook/1.0",
       },
       body,
       signal: AbortSignal.timeout(10_000), // 10s timeout
@@ -353,7 +353,7 @@ async function retryDelivery(
         "Content-Type": "application/json",
         "X-Webhook-Signature": signature,
         "X-Webhook-Event": payload.event,
-        "User-Agent": "xQRcode-Webhook/1.0",
+        "User-Agent": "QR-stu.com-Webhook/1.0",
       },
       body,
       signal: AbortSignal.timeout(10_000),
@@ -419,7 +419,7 @@ export async function testWebhookEndpoint(
     timestamp: new Date().toISOString(),
     data: {
       test: true,
-      message: "This is a test webhook from xQRcode",
+      message: "This is a test webhook from QR-stu.com",
       endpoint: endpoint.name,
     },
   };
@@ -446,7 +446,7 @@ export async function testWebhookEndpoint(
         "Content-Type": "application/json",
         "X-Webhook-Signature": signature,
         "X-Webhook-Event": "scan.created",
-        "User-Agent": "xQRcode-Webhook/1.0",
+        "User-Agent": "QR-stu.com-Webhook/1.0",
       },
       body,
       signal: AbortSignal.timeout(10_000),

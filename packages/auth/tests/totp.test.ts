@@ -7,6 +7,7 @@ import {
   base32Encode,
   generateBackupCodes,
   consumeBackupCode,
+  otpauthUrl,
 } from "../src/totp.ts";
 
 describe("TOTP (RFC 6238)", () => {
@@ -20,6 +21,12 @@ describe("TOTP (RFC 6238)", () => {
     const secret = base32Encode(Buffer.from("12345678901234567890"));
     // T=59 → counter 1 → code 287082
     expect(generateTOTP(secret, new Date(59 * 1000))).toBe("287082");
+  });
+
+  test("authenticator setup uses the current brand", () => {
+    const url = otpauthUrl("JBSWY3DPEHPK3PXP", "admin@qr-stu.com");
+    expect(url).toContain("otpauth://totp/QR-stu.com%3Aadmin%40qr-stu.com?");
+    expect(new URL(url).searchParams.get("issuer")).toBe("QR-stu.com");
   });
 
   test("generated code verifies at same time", () => {

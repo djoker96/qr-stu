@@ -8,7 +8,7 @@ describe("brand status page (Task 8)", () => {
     expect(res.headers.get("content-type")).toContain("text/html");
     const html = await res.text();
     expect(html).toContain("hết hạn");
-    expect(html).toContain("xQRcode");
+    expect(html).toContain("QR-stu.com");
   });
 
   test("paused -> copy tạm dừng", async () => {

@@ -4,7 +4,7 @@ import { desc } from "drizzle-orm";
 import { checkQuotaAlerts } from "@qr/billing-core";
 import { SlaDashboardClient } from "./client.tsx";
 
-export const metadata = { title: "SLA & Monitoring — xQRcode Admin" };
+export const metadata = { title: "SLA & Monitoring — QR-stu.com Admin" };
 
 export default async function SlaPage() {
   await requireAdmin();

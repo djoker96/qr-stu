@@ -149,7 +149,7 @@ export async function testConnection(
   const testPayload = {
     event: "test",
     timestamp: new Date().toISOString(),
-    data: { message: `Test from xQRcode — ${conn.label}`, provider: conn.provider },
+    data: { message: `Test from QR-stu.com — ${conn.label}`, provider: conn.provider },
   };
 
   try {
@@ -219,7 +219,7 @@ async function sendIntegrationEvent(
     if (conn.provider === "slack") {
       body = JSON.stringify({
         text: `*${event}*\n${JSON.stringify(data, null, 2)}`,
-        username: "xQRcode",
+        username: "QR-stu.com",
         icon_emoji: ":qr:",
       });
     } else {

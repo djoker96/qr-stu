@@ -1,4 +1,4 @@
-# HANDOVER — xQRcode (QR Code SaaS)
+# HANDOVER — QR-stu.com (QR Code SaaS)
 
 > Tài liệu bàn giao. Cập nhật: 2026-07-26. Đọc file này trước khi code tiếp.
 
@@ -51,7 +51,7 @@ packages/qr-core/    QR CRUD, campaign, bulk, content encoding, storage, worker,
 docs/                phân tích, stack, roster, roadmap, decisions, ADR
 specs/               spec/plan/tasks per module (8 modules)
 UI/                  Claude Design HTML prototypes (dashboard, analytics, wizard, etc.)
-docker-compose.yml   Postgres + Redis (container xqrcode-postgres / xqrcode-redis)
+docker-compose.yml   Postgres + Redis (container qr-stu-postgres / qr-stu-redis)
 agent-skills/        clone bộ skill (gitignored — KHÔNG phải sản phẩm)
 ```
 
@@ -220,7 +220,7 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - `@qr/db` dùng **lazy `getDb()`** (không throw lúc import) — gọi `getDb()` trong route, đừng import eager client.
 - Integration test tự skip nếu Postgres không reachable (`describe.skip`).
 - Tiền **luôn integer** (đồng) — không float.
-- Container tên `xqrcode-postgres`/`xqrcode-redis` (đã rename từ qr-*).
+- Container local tên `qr-stu-postgres`/`qr-stu-redis`.
 - `apps/redirect/wrangler.toml` cần KV id thật khi deploy CF.
 - **Redirect consumer** (`scan-consumer.ts`) dùng postgres-js → deploy dạng Node worker, hoặc CF Queue consumer + Hyperdrive (Worker không chạy TCP postgres trực tiếp).
 - **CF KV/Queue test:** logic test bằng FakeKv/fake queue (Miniflare không bắt buộc); integration KV thật = deploy concern.
@@ -238,7 +238,7 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **Tải QR chạy hoàn toàn client-side** → không có endpoint để gate export; giới hạn định dạng/kích thước nằm ở `downloadFormatOptions`/`downloadSizeOptions` trong `apps/web/lib/qr-renderer.ts`. Hai hàm này **không lọc** — trả đủ mọi option kèm cờ `locked` để UI hiện hết rồi khoá cái ngoài gói (nhãn PRO + `Lock`, bấm vào hiện CTA nâng cấp). Muốn "ẩn" option là đi ngược ý định: user phải thấy mình đang thiếu gì. `downloadStyledQr()` nhận `tier` **bắt buộc** và `assertDownloadAllowed()` throw trước khi render — chốt chặn cuối chống lệch state giữa UI và biến size (bug cũ: default `useState(1024)` trong khi Free chỉ được 512, select hiện 512 nhưng tải ra file 1024). Default size lấy từ `defaultDownloadSize(tier)`, đừng hardcode 1024 lại.
 - **Loại QR ngoài gói ở wizard bước 1 vẫn xem thử được:** bấm thẻ bị khoá → `lockedPeek` (state ở `QrWizard`, không phải `TypeSelector`) đổi **riêng khung xem trước** sang loại đó và nhảy tab "Sau khi quét"; `buildPreviewContent` tự trộn `SAMPLE_CONTENT[type]` nên loại nào cũng có bản mẫu. **Đừng "đơn giản hoá" bằng cách ghi loại bị khoá vào `state.type`** — validate/submit/stepper đều đọc `state.type`, làm vậy là phải rào thêm guard ở bước 2–4 và vẫn hở đường stepper khi `maxStep` đã là 4. Peek bị xoá khi chọn loại thật hoặc đổi bước.
 - **Migration `0011_perf_indexes`:** 3 index (viết tay như `0008`/`0010`, journal drizzle-kit vẫn dừng ở `0009`). **Apply lên prod phải verify trước:** `select qr_id from qr_destinations where is_current group by 1 having count(*) > 1` — có dupe thì `qr_dest_current_idx` (UNIQUE partial) sẽ fail. Sau khi có index, 2 row `is_current` cùng QR ra lỗi `23505` thay vì âm thầm sai — đúng ý định, `updateDestination()` hạ cờ cũ rồi mới insert nên không đụng.
-- **DB dev cạn connection:** `getDb()` gọi `postgres(url)` **không set `max`** (default 10/instance). 2 next-server + workerd + script là đủ kín 100 slot → `FATAL: sorry, too many clients already (53300)`, kể cả slot reserved của superuser, chỉ `docker restart xqrcode-postgres` mới cứu. Nên set `{ max: 5, idle_timeout: 20 }` ở `packages/db/src/index.ts` (chưa làm).
+- **DB dev cạn connection:** `getDb()` gọi `postgres(url)` **không set `max`** (default 10/instance). 2 next-server + workerd + script là đủ kín 100 slot → `FATAL: sorry, too many clients already (53300)`, kể cả slot reserved của superuser, chỉ `docker restart qr-stu-postgres` mới cứu. Nên set `{ max: 5, idle_timeout: 20 }` ở `packages/db/src/index.ts` (chưa làm).
 - **Reset DB demo:** `TRUNCATE TABLE users, workspaces CASCADE` rồi `bun scripts/seed-demo-account.ts` + `bun scripts/seed-demo-campaigns.ts`. KHÔNG `DELETE FROM users` (FK `workspaces.owner_id` không cascade → fail). Login demo: `datjoker96@gmail.com` / `Demo@2026`. Seed tạo 2 dòng users: chỉ `datjoker96` login được, `an.nguyen@demo.local` là collaborator không password. **Số scan random mỗi lần reseed** (~4.6k từ `seed-demo-qr` + ~600 từ `seed-demo-campaigns`) — đừng assert con số cứng. `seed-demo-qr` skip sinh scan nếu QR đã có scan; `seed-demo-campaigns` skip nếu campaign `Tet 2026` đã tồn tại → muốn dữ liệu sạch phải TRUNCATE trước.
 - **Bucket thời gian (`lib/analytics.ts`):** mốc lặp trong JS **phải khớp key `date_trunc` của Postgres**, nếu không map lookup trượt sạch và chart ra toàn 0 (đã dính đúng bug này với tuần). `date_trunc('week')` = **thứ Hai**, session TZ của DB = **UTC**. Cửa sổ query luôn phải phủ hết dải render (12 tuần / 12 tháng), và "30 ngày qua" = 30 bucket **kết thúc hôm nay** để tổng cột == `stats.last30`.
 - **Integration test làm mất tài khoản demo:** hầu hết `apps/web/tests/*.integration.test.ts` mở đầu bằng `TRUNCATE ... users ... CASCADE` → chạy `bun test` là xoá sạch demo, phải seed lại. Test mới nên theo kiểu `tests/analytics-buckets.integration.test.ts`: tự tạo workspace riêng, `afterAll` chỉ xoá dữ liệu của chính nó.

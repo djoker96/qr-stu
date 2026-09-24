@@ -1,5 +1,5 @@
 {
-  "name": "xqrcode",
+  "name": "qr-stu.com",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -12,7 +12,7 @@
     "lint": "bun run --filter '*' lint",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test --isolate --parallel=1 --max-concurrency=1 --reporter=dots --path-ignore-patterns='apps/web/e2e/**'",
-    "test:integration": "test -n \"$TEST_DATABASE_URL\" && DATABASE_URL=\"$TEST_DATABASE_URL\" UPLOAD_DIR=\"${UPLOAD_DIR:-/tmp/xqrcode-tests}\" bun test --isolate --parallel=1 --max-concurrency=1 apps/web/tests packages",
+    "test:integration": "test -n \"$TEST_DATABASE_URL\" && DATABASE_URL=\"$TEST_DATABASE_URL\" UPLOAD_DIR=\"${UPLOAD_DIR:-/tmp/qr-stu-tests}\" bun test --isolate --parallel=1 --max-concurrency=1 apps/web/tests packages",
     "db:generate": "bun run --filter '@qr/db' generate",
     "db:migrate": "bun run --filter '@qr/db' migrate"
   },

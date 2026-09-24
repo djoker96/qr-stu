@@ -1,5 +1,5 @@
 /**
- * Seed demo QR code + scan events for demo@xqrcode.local
+ * Seed demo QR code + scan events for demo@qr-stu.local
  * Run: bun scripts/seed-demo-qr.ts
  */
 import { drizzle } from "../packages/db/node_modules/drizzle-orm/postgres-js/index.js";
@@ -9,7 +9,7 @@ import { eq, and } from "../packages/db/node_modules/drizzle-orm/index.js";
 import crypto from "node:crypto";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://qr:qr@localhost:5432/qr_saas";
-const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@xqrcode.local";
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@qr-stu.local";
 const sql = postgres(DATABASE_URL);
 const db = drizzle(sql, { schema });
 

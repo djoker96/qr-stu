@@ -108,7 +108,7 @@
 **Description:** Response HTML brand cho paused/expired (thay 410 plain).
 **Acceptance:**
 - [ ] QR expired không có fallback → trang brand (status 410, có nội dung).
-**Verify:** ✅ test response body — expired/paused/archived/draft copy riêng, 410 HTML, có brand "xQRcode". **3/3 pass**.
+**Verify:** ✅ test response body — expired/paused/archived/draft copy riêng, 410 HTML, có brand "QR-stu.com". **3/3 pass**.
 **Dependencies:** Task 5
 **Files:** `apps/redirect/src/status-page.ts`, `tests/status-page.test.ts`
 **Scope:** S — ✅ **done**

@@ -23,7 +23,7 @@ export function expiredPage(reason: Reason = "expired", brand?: BrandParams | nu
   const logoUrl = safeImageUrl(brand?.brandLogo);
   const logoHtml = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="max-height:40px;margin-bottom:16px"/>`
-    : `<div class="logo">${escapeHtml(brand?.brandName ?? "xQRcode")}</div>`;
+    : `<div class="logo">${escapeHtml(brand?.brandName ?? "QR-stu.com")}</div>`;
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${c.title}</title>
