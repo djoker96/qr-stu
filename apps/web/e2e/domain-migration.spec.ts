@@ -44,8 +44,10 @@ test.afterAll(async () => {
 });
 
 test("manager login requires 2FA, can audit a suspended account, and stays on its host", async ({ page, context }) => {
-  await page.goto(`${app}/login`);
-  expect(await page.evaluate(async () => (await fetch("/api/admin/revenue")).status)).toBe(404);
+  const denied = await context.request.get("https://127.0.0.1:4443/api/admin/revenue", {
+    headers: { host: "dashboard.qr.test:4443" },
+  });
+  expect(denied.status()).toBe(404);
   await page.goto(`${app}/admin/users`);
   await expect(page).toHaveURL(`${manager}/login`);
   await page.getByLabel("Email").fill(managerEmail);
