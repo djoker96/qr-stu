@@ -318,7 +318,11 @@ export const paymentSessions = pgTable("payment_sessions", {
   billingCountry: text("billing_country"),
   residencyConfirmedAt: timestamp("residency_confirmed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("payment_sessions_pending_workspace_uq")
+    .on(t.workspaceId)
+    .where(sql`${t.status} = 'pending'`),
+]);
 
 export const coupons = pgTable("coupons", {
   id: uuid("id").defaultRandom().primaryKey(),

@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { type Tier, type BillingCycle, type Currency } from "../plans.ts";
@@ -69,6 +69,11 @@ export class CouponsDisabledError extends Error {
     super("Coupons are temporarily disabled for new checkout sessions");
     this.name = "CouponsDisabledError";
   }
+}
+
+/** Serialize checkout issuance and SePay completion inside the caller's transaction. */
+export async function lockCheckoutWorkspace(db: Db, workspaceId: string): Promise<void> {
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${workspaceId}`}, 0))`);
 }
 
 // Tạo PaymentSession (TTL 10') + data màn thanh toán. Clock inject để test.
@@ -143,6 +148,7 @@ export async function prepareCheckout(
       subscriptionId: input.subscriptionId ?? null,
       billingCountry: input.billingCountry ? billingCountry : null,
       gatewayOrderId: input.providerSubscriptionId ?? null,
+      createdAt: now,
     })
     .returning({ id: schema.paymentSessions.id });
 

@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
+const operations: string[] = [];
+
 const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
   void args;
+  operations.push("prepare");
   return Promise.resolve({
   sessionId: "session-1",
   gateway: "sepay",
@@ -62,10 +65,16 @@ interface MockDb {
 }
 const mockDb: MockDb = {
   query: {
-    subscriptions: { findFirst: () => Promise.resolve(mockSubscription) },
+    subscriptions: { findFirst: () => {
+      operations.push("subscription");
+      return Promise.resolve(mockSubscription);
+    } },
     paymentSessions: { findFirst: () => Promise.resolve(mockPendingSession) },
   },
-  execute: mockExecute,
+  execute: () => {
+    operations.push("lock");
+    return mockExecute();
+  },
   transaction: <T>(callback: (tx: typeof mockDb) => Promise<T>) => callback(mockDb),
 };
 const mockPreviewSubscriptionChange = mock(() => Promise.resolve({
@@ -88,6 +97,7 @@ mock.module("@qr/db", () => ({
   },
 }));
 mock.module("@qr/billing-core", () => ({
+  lockCheckoutWorkspace: (db: MockDb) => db.execute(),
   prepareCheckout: mockPrepareCheckout,
   NotCheckoutableError: MockBillingError,
   GatewayNotConfiguredError: MockBillingError,
@@ -136,6 +146,7 @@ describe("POST /api/checkout plan tier validation", () => {
     mockPrepareCheckout.mockClear();
     mockPreviewSubscriptionChange.mockClear();
     mockExecute.mockClear();
+    operations.length = 0;
     mockSubscription = undefined;
     mockPendingSession = undefined;
     mockGetCurrentUser.mockReset();
@@ -155,6 +166,13 @@ describe("POST /api/checkout plan tier validation", () => {
     const body = await response.json();
     expect(body.checkoutType).toBe("qr");
     expect(body.qrImage).toContain("https://vietqr.app/img?");
+  });
+
+  test("serializes the SePay quote before creating its payment session", async () => {
+    const response = await POST(request("premium"));
+
+    expect(response.status).toBe(200);
+    expect(operations).toEqual(["lock", "subscription", "prepare"]);
   });
 
   test("rejects the retired Business tier", async () => {
@@ -179,6 +197,7 @@ describe("POST /api/checkout plan tier validation", () => {
       gateway: "paddle",
       billingCountry: "US",
     });
+    expect(operations).toEqual(["subscription", "prepare"]);
   });
 
   test("rejects checkout before creating a session when billing country is missing", async () => {

@@ -5,6 +5,8 @@ import type { WebhookEvent } from "../payment/gateway.ts";
 import { priceForCurrency, type Currency } from "../payment/currency.ts";
 import { nextPeriodEnd, type BillingCycle } from "../plans.ts";
 import { createInvoice } from "../invoice/generate.ts";
+import { lockCheckoutWorkspace } from "../payment/checkout.ts";
+import { quoteCheckout } from "../subscription/quote.ts";
 
 export type IngestResult =
   | { status: "processed"; paymentId: string }
@@ -148,16 +150,23 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
 
     if (event.gateway === "sepay") {
       if (!event.paymentCode) return needsReview("payment_code_missing");
-      // Lock against expiry/new checkout while applying payment. API v2 uses
-      // UUID transaction IDs, bank webhooks numeric IDs; the existing unique
-      // successful-payment/session constraint covers both sources.
-      const matches = await tx.select().from(schema.paymentSessions).where(and(
+      const matches = await tx.select({
+        id: schema.paymentSessions.id,
+        workspaceId: schema.paymentSessions.workspaceId,
+      }).from(schema.paymentSessions).where(and(
         eq(schema.paymentSessions.gateway, "sepay"),
         eq(schema.paymentSessions.payContent, event.paymentCode),
-      )).limit(2).for("update");
+      )).limit(2);
       const matched = matches[0];
       if (matches.length !== 1 || !matched) return needsReview(matches.length ? "payment_code_ambiguous" : "session_not_found");
-      session = matched;
+      // Use the same workspace lock as checkout issuance, then lock the session.
+      // This prevents a stale quote from becoming payable while another session
+      // is applying the subscription change that supplied its proration credit.
+      await lockCheckoutWorkspace(tx, matched.workspaceId);
+      const [locked] = await tx.select().from(schema.paymentSessions)
+        .where(eq(schema.paymentSessions.id, matched.id)).limit(1).for("update");
+      if (!locked) return needsReview("session_not_found");
+      session = locked;
       if (event.orderId && event.orderId !== session.id) return needsReview("payment_code_mismatch");
       if (session.status === "paid") return { status: "duplicate" };
       if (session.status !== "pending") return needsReview("session_expired");
@@ -244,6 +253,27 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     const current = subscriptionId
       ? await tx.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, subscriptionId) })
       : await tx.query.subscriptions.findFirst({ where: eq(schema.subscriptions.workspaceId, workspaceId) });
+    if (session?.gateway === "sepay" && !session.couponId && session.discountAmount > 0) {
+      const currentQuote = current ? quoteCheckout({
+        now: session.createdAt,
+        currency: session.currency,
+        targetTier: session.planTier,
+        targetCycle: asCycle(session.billingCycle),
+        current: {
+          tier: current.planTier,
+          cycle: asCycle(current.billingCycle),
+          currency: current.currency,
+          periodEnd: current.currentPeriodEnd,
+        },
+      }) : undefined;
+      if (
+        !currentQuote ||
+        currentQuote.creditApplied !== session.discountAmount ||
+        currentQuote.amountDue !== session.amount
+      ) {
+        return needsReview("session_credit_stale");
+      }
+    }
     // Paddle may deliver an older transaction after a newer subscription
     // update. Ignore it before creating a payment or invoice.
     const staleProviderEvent = Boolean(

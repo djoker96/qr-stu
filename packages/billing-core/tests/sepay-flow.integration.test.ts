@@ -2,12 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { eq, sql as query } from "drizzle-orm";
+import { and, eq, sql as query } from "drizzle-orm";
 import { schema } from "@qr/db";
-import { prepareCheckout } from "../src/payment/checkout.ts";
+import { lockCheckoutWorkspace, prepareCheckout } from "../src/payment/checkout.ts";
 import { ingestWebhook } from "../src/webhook/ingest.ts";
 import { SePayAdapter } from "../src/payment/adapters/sepay.ts";
 import type { WebhookEvent } from "../src/payment/gateway.ts";
+import { quoteCheckout } from "../src/subscription/quote.ts";
 
 // Explicit test DB only. Never connect to DATABASE_URL or an implicit default.
 const url = process.env.TEST_DATABASE_URL;
@@ -96,6 +97,188 @@ suite("SePay QR → verified webhook → subscription/invoice", () => {
     expect((await ingestWebhook(db, event(session, { occurredAt: paidAt }))).status).toBe("processed");
     const updated = await db.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, subscription!.id) });
     expect(updated?.currentPeriodEnd).toEqual(new Date("2028-01-10T00:00:00Z"));
+  });
+
+  test("does not reuse proration credit across concurrent SePay sessions", async () => {
+    const [ws] = await db.insert(schema.workspaces).values({ name: "Concurrent change", ownerId: userId }).returning();
+    const now = new Date();
+    const [subscription] = await db.insert(schema.subscriptions).values({
+      workspaceId: ws!.id,
+      planTier: "pro",
+      billingCycle: "monthly",
+      currency: "VND",
+      paymentProvider: "sepay",
+      status: "active",
+      currentPeriodEnd: new Date(now.getTime() + 15 * 86_400_000),
+    }).returning();
+
+    const issueCheckout = () => db.transaction(async (tx) => {
+      await lockCheckoutWorkspace(tx, ws!.id);
+      const current = await tx.query.subscriptions.findFirst({
+        where: eq(schema.subscriptions.id, subscription!.id),
+      });
+      const quote = quoteCheckout({
+        now,
+        currency: "VND",
+        targetTier: "premium",
+        targetCycle: "monthly",
+        current: {
+          tier: current!.planTier,
+          cycle: "monthly",
+          currency: current!.currency,
+          periodEnd: current!.currentPeriodEnd,
+        },
+      });
+      return prepareCheckout(tx, {
+        workspaceId: ws!.id,
+        gateway: "sepay",
+        planTier: "premium",
+        billingCycle: "monthly",
+        subscriptionId: subscription!.id,
+        creditApplied: quote.creditApplied,
+        billingCountry: "VN",
+        enforceRouting: true,
+      }, now);
+    });
+
+    const sessions = await Promise.all([issueCheckout(), issueCheckout()]);
+    const stored = await db.select().from(schema.paymentSessions).where(and(
+      eq(schema.paymentSessions.workspaceId, ws!.id),
+      eq(schema.paymentSessions.gateway, "sepay"),
+    ));
+    expect(stored.filter(session => session.status === "pending")).toHaveLength(1);
+    expect(stored.filter(session => session.status === "expired")).toHaveLength(1);
+
+    await expect((async () => {
+      await db.insert(schema.paymentSessions).values({
+        workspaceId: ws!.id,
+        gateway: "sepay",
+        planTier: "premium",
+        billingCycle: "monthly",
+        amount: 1,
+        payContent: "PENDING BACKSTOP",
+        expiresAt: new Date(now.getTime() + 60_000),
+      });
+    })()).rejects.toThrow();
+
+    const pending = sessions.find(candidate => stored.find(row => row.id === candidate.sessionId)?.status === "pending")!;
+    const superseded = sessions.find(candidate => candidate.sessionId !== pending.sessionId)!;
+    expect(await ingestWebhook(db, event(superseded))).toEqual({ status: "refund_required", reason: "session_expired" });
+    expect((await ingestWebhook(db, event(pending))).status).toBe("processed");
+
+    const current = await db.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, subscription!.id) });
+    const renewal = quoteCheckout({
+      now: new Date(),
+      currency: "VND",
+      targetTier: "premium",
+      targetCycle: "monthly",
+      current: {
+        tier: current!.planTier,
+        cycle: "monthly",
+        currency: current!.currency,
+        periodEnd: current!.currentPeriodEnd,
+      },
+    });
+    expect(renewal.creditApplied).toBe(0);
+    expect(renewal.amountDue).toBe(229_000);
+  });
+
+  test("quotes after an in-flight SePay payment commits its subscription change", async () => {
+    const [ws] = await db.insert(schema.workspaces).values({ name: "Payment lock", ownerId: userId }).returning();
+    const now = new Date();
+    const [subscription] = await db.insert(schema.subscriptions).values({
+      workspaceId: ws!.id,
+      planTier: "pro",
+      billingCycle: "monthly",
+      currency: "VND",
+      paymentProvider: "sepay",
+      status: "active",
+      currentPeriodEnd: new Date(now.getTime() + 15 * 86_400_000),
+    }).returning();
+    const session = await prepareCheckout(db, {
+      workspaceId: ws!.id,
+      gateway: "sepay",
+      planTier: "premium",
+      billingCycle: "monthly",
+      subscriptionId: subscription!.id,
+      creditApplied: 74_500,
+      billingCountry: "VN",
+      enforceRouting: true,
+    }, now);
+
+    let paymentApplied!: () => void;
+    let releasePayment!: () => void;
+    const applied = new Promise<void>(resolve => { paymentApplied = resolve; });
+    const release = new Promise<void>(resolve => { releasePayment = resolve; });
+    const payment = db.transaction(async (tx) => {
+      const result = await ingestWebhook(tx, event(session));
+      paymentApplied();
+      await release;
+      return result;
+    });
+    await applied;
+
+    let checkoutStarted!: () => void;
+    const started = new Promise<void>(resolve => { checkoutStarted = resolve; });
+    const nextQuote = db.transaction(async (tx) => {
+      checkoutStarted();
+      await lockCheckoutWorkspace(tx, ws!.id);
+      const current = await tx.query.subscriptions.findFirst({
+        where: eq(schema.subscriptions.id, subscription!.id),
+      });
+      return quoteCheckout({
+        now: new Date(),
+        currency: "VND",
+        targetTier: "premium",
+        targetCycle: "monthly",
+        current: {
+          tier: current!.planTier,
+          cycle: "monthly",
+          currency: current!.currency,
+          periodEnd: current!.currentPeriodEnd,
+        },
+      });
+    });
+
+    await started;
+    releasePayment();
+    expect((await payment).status).toBe("processed");
+    expect(await nextQuote).toMatchObject({ operation: "renewal", creditApplied: 0, amountDue: 229_000 });
+  });
+
+  test("rejects a stale discounted session written after its source subscription changed", async () => {
+    const [ws] = await db.insert(schema.workspaces).values({ name: "Stale credit", ownerId: userId }).returning();
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 86_400_000);
+    const [subscription] = await db.insert(schema.subscriptions).values({
+      workspaceId: ws!.id,
+      planTier: "premium",
+      billingCycle: "monthly",
+      currency: "VND",
+      paymentProvider: "sepay",
+      status: "active",
+      currentPeriodEnd: periodEnd,
+      updatedAt: new Date(now.getTime() - 1_000),
+    }).returning();
+    const stale = await prepareCheckout(db, {
+      workspaceId: ws!.id,
+      gateway: "sepay",
+      planTier: "premium",
+      billingCycle: "monthly",
+      subscriptionId: subscription!.id,
+      creditApplied: 74_500,
+      billingCountry: "VN",
+      enforceRouting: true,
+    }, now);
+
+    expect(await ingestWebhook(db, event(stale))).toEqual({
+      status: "refund_required",
+      reason: "session_credit_stale",
+    });
+    expect((await db.query.subscriptions.findFirst({
+      where: eq(schema.subscriptions.id, subscription!.id),
+    }))?.currentPeriodEnd).toEqual(periodEnd);
+    expect(await db.select().from(schema.payments).where(eq(schema.payments.sessionId, stale.sessionId))).toHaveLength(0);
   });
 
   test("webhook + API reconciliation racing grant only one payment/invoice/period", async () => {
