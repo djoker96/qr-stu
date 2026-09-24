@@ -63,7 +63,7 @@ test("manager login requires 2FA, can audit a suspended account, and stays on it
   await page.getByRole("button", { name: "Khóa tài khoản" }).click();
   await expect(page.getByText("suspended")).toBeVisible();
   await page.goto(`${manager}/admin/audit`);
-  await expect(page.getByText("admin:user:suspend")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "admin:user:suspend" })).toBeVisible();
   const managerCookies = await context.cookies();
   expect(managerCookies.filter((cookie) => cookie.name.includes("qr_manager_session")).map((cookie) => cookie.domain)).toEqual(["manager.qr.test"]);
   await page.getByRole("button", { name: "Đăng xuất" }).click();
