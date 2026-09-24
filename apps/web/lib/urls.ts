@@ -11,21 +11,34 @@ export function scanOrigin(): string {
   return new URL(process.env.REDIRECT_BASE_URL || "http://localhost:8787").origin;
 }
 
+export function managerOrigin(): string {
+  return new URL(process.env.PUBLIC_MANAGER_URL || appOrigin()).origin;
+}
+
 export function publicQrOrigin(): string {
   return splitOrigins() ? scanOrigin() : appOrigin();
 }
 
-/** next start constructs request.url from its listen address behind a Tunnel.
- * Only map Host to configured origins; never trust an arbitrary forwarded host. */
+/** Next may construct request.url from its listen address behind a Tunnel.
+ * Prefer Host and the request URL before forwarded host, so a forged forwarded
+ * header cannot turn a known dashboard host into the manager host. */
 export function requestOrigin(request: Request): string {
-  const hosts = [request.headers.get("host"), request.headers.get("x-forwarded-host")]
-    .flatMap((value) => value?.split(",") ?? [])
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-  for (const origin of [siteOrigin(), appOrigin(), scanOrigin()]) {
-    if (hosts.includes(new URL(origin).host)) return origin;
+  const url = new URL(request.url);
+  const host = request.headers.get("host")?.split(",")[0]?.trim().toLowerCase();
+  const directHosts = [host, url.host];
+  for (const candidate of directHosts) {
+    for (const origin of [siteOrigin(), appOrigin(), scanOrigin(), managerOrigin()]) {
+      if (candidate === new URL(origin).host) return origin;
+    }
   }
-  return new URL(request.url).origin;
+  const internalHost = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|web)(?::\d+)?$/;
+  if (internalHost.test(host ?? url.host)) {
+    const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim().toLowerCase();
+    for (const origin of [siteOrigin(), appOrigin(), scanOrigin(), managerOrigin()]) {
+      if (forwarded === new URL(origin).host) return origin;
+    }
+  }
+  return url.origin;
 }
 
 export function requestUrl(request: Request): URL {

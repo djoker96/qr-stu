@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { appOrigin, siteOrigin, scanOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
+import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
@@ -76,6 +76,8 @@ export function proxy(request: NextRequest) {
   const onApp = split && origin === appOrigin();
   const onSite = split && origin === siteOrigin();
   const onScan = split && origin === scanOrigin();
+  const managerConfigured = Boolean(process.env.PUBLIC_MANAGER_URL);
+  const onManager = managerConfigured && origin === managerOrigin();
   const appPage = ["/login", "/register", "/invite", "/reset", "/verify", "/dashboard", "/workspaces", "/settings", "/admin"]
     .some((path) => pagePath === path || pagePath.startsWith(`${path}/`));
   const go = (path: string, base: string) => {
@@ -85,6 +87,44 @@ export function proxy(request: NextRequest) {
     response.headers.set("cache-control", "private, no-store");
     return withContentSecurityPolicy(response, cspHeader);
   };
+  if (onManager) {
+    const allowed = pathname === "/" || pathname === "/login" || pathname === "/theme-init.js" ||
+      pathname === "/QR-STU-FAVICON.svg" || pathname === "/admin" || pathname.startsWith("/admin/") ||
+      pathname.startsWith("/api/admin/") || pathname.startsWith("/api/manager/auth/");
+    if (!allowed) return new NextResponse(null, { status: 404 });
+  } else if (managerConfigured && pathname.startsWith("/api/admin/")) {
+    return new NextResponse(null, { status: 404 });
+  } else if (managerConfigured && pathname.startsWith("/api/manager/")) {
+    return new NextResponse(null, { status: 404 });
+  }
+  if (managerConfigured && !onManager && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
+    return go(pathname, managerOrigin());
+  }
+  if (managerConfigured && !onManager && pathname === "/manager-login") return new NextResponse(null, { status: 404 });
+  if (onManager && pathname === "/") {
+    const headers = new Headers(request.headers);
+    headers.set("x-pathname", "/admin");
+    headers.set("x-surface", "manager");
+    headers.set("x-nonce", nonce);
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin";
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return withContentSecurityPolicy(response, cspHeader);
+  }
+  if (onManager && pathname === "/login") {
+    const headers = new Headers(request.headers);
+    headers.set("x-pathname", "/manager-login");
+    headers.set("x-surface", "manager");
+    headers.set("x-nonce", nonce);
+    const url = request.nextUrl.clone();
+    url.pathname = "/manager-login";
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return withContentSecurityPolicy(response, cspHeader);
+  }
   if (onScan) {
     if (!isPublicContentPath(pathname)) return new NextResponse(null, { status: 404 });
     // Public handlers own their CSP (PDF scripts, password forms and embeds).
@@ -129,7 +169,8 @@ export function proxy(request: NextRequest) {
       } catch {}
     }
 
-    if (fetchSite === "cross-site" || (origin !== null && !allowedOrigins.has(origin))) {
+    if (fetchSite === "cross-site" || ((onManager || pathname.startsWith("/api/admin/")) && origin !== requestOrigin(request)) ||
+      (origin !== null && !allowedOrigins.has(origin))) {
       return withContentSecurityPolicy(NextResponse.json({ error: "forbidden_origin" }, { status: 403 }), cspHeader);
     }
   }
@@ -189,8 +230,13 @@ export function proxy(request: NextRequest) {
     return withContentSecurityPolicy(response, cspHeader);
   }
 
-  if (!pathname.startsWith("/api/")) requestHeaders.set("x-surface", "app");
-  return withContentSecurityPolicy(NextResponse.next({ request: { headers: requestHeaders } }), cspHeader);
+  if (onManager || !pathname.startsWith("/api/")) requestHeaders.set("x-surface", onManager ? "manager" : "app");
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  if (onManager) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return withContentSecurityPolicy(response, cspHeader);
 }
 
 export const config = {

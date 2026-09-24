@@ -133,6 +133,19 @@ d("login (password) + 2FA gate", () => {
     if (r2.status === "ok") expect(await validateSession(db, r2.session.token, now)).not.toBeNull();
   });
 
+  test("dashboard challenge cannot mint a manager session", async () => {
+    const now = new Date(1_700_000_000_000);
+    const setup = await setupTotp(db, userId, "u@x.vn");
+    await confirmTotp(db, userId, generateTOTP(setup.secret, now), now);
+    await db.update(schema.users).set({ isAdmin: true }).where(eq(schema.users.id, userId));
+    const store = fakeStore();
+    const login = await loginWithPassword(db, { email: "u@x.vn", password: PASS }, { now, store, challengeSecret: CHALLENGE_SECRET });
+    if (login.status !== "needs_2fa") throw new Error("expected 2FA challenge");
+    const result = await complete2faLogin(db, login.challenge, generateTOTP(setup.secret, now), { ctx: { scope: "manager" } }, { now, store, challengeSecret: CHALLENGE_SECRET });
+    expect(result.status).toBe("invalid");
+    expect(await db.select().from(schema.userSessions)).toHaveLength(0);
+  });
+
   test("2FA không cấp session từ userId nếu thiếu challenge first-factor đã ký", async () => {
     const now = new Date(1_700_000_000_000);
     const s = await setupTotp(db, userId, "u@x.vn");

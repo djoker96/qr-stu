@@ -108,10 +108,13 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "dismiss") {
-    await db
-      .update(schema.qrFlags)
-      .set({ status: "dismissed", reviewedBy: admin.id, reviewedAt: new Date() })
-      .where(eq(schema.qrFlags.id, flagId));
+    await db.transaction(async (tx) => {
+      await tx.update(schema.qrFlags)
+        .set({ status: "dismissed", reviewedBy: admin.id, reviewedAt: new Date() })
+        .where(eq(schema.qrFlags.id, flagId));
+      await tx.insert(schema.auditLogs).values({ workspaceId: null, actorUserId: admin.id,
+        action: "admin:moderation:dismiss", targetType: "qr", targetId: flag.qrId });
+    });
   } else {
     const [qr] = await db
       .select({ workspaceId: schema.qrCodes.workspaceId })
@@ -128,6 +131,8 @@ export async function POST(req: Request) {
         .set({ status: "taken_down", reviewedBy: admin.id, reviewedAt: new Date() })
         .where(eq(schema.qrFlags.id, flagId));
       await setStatus(tx as unknown as Db, cache, qr.workspaceId, flag.qrId, "taken_down");
+      await tx.insert(schema.auditLogs).values({ workspaceId: qr.workspaceId, actorUserId: admin.id,
+        action: "admin:moderation:take_down", targetType: "qr", targetId: flag.qrId });
     });
   }
 

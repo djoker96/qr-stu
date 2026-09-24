@@ -1,13 +1,13 @@
 import { requireAdmin } from "@/lib/admin-guard.ts";
 import { getDb, schema } from "@qr/db";
-import { desc, inArray } from "drizzle-orm";
+import { desc, inArray, count, eq } from "drizzle-orm";
 import { AdminAuditClient } from "./client.tsx";
 
-export const metadata = { title: "Audit Log — xQRcode Admin" };
+export const metadata = { title: "Nhật ký quản trị" };
 
 export interface AuditEntry {
   id: string;
-  workspaceId: string;
+  workspaceId: string | null;
   actorEmail: string;
   actorName: string | null;
   action: string;
@@ -27,18 +27,14 @@ export default async function AdminAuditPage({
   const db = getDb();
 
   const actionFilter = sp.action;
-  const page = parseInt(sp.page ?? "1", 10) || 1;
+  const page = Math.max(1, Math.min(100000, Number.parseInt(sp.page ?? "1", 10) || 1));
   const limit = 50;
   const offset = (page - 1) * limit;
 
   // Build query conditions
-  let conditions = undefined;
-  if (actionFilter) {
-    const { eq } = await import("drizzle-orm");
-    conditions = eq(schema.auditLogs.action, actionFilter);
-  }
+  const conditions = actionFilter ? eq(schema.auditLogs.action, actionFilter) : undefined;
 
-  const [rows, totalRows] = await Promise.all([
+  const [rows, [totalRow]] = await Promise.all([
     db
       .select()
       .from(schema.auditLogs)
@@ -46,9 +42,7 @@ export default async function AdminAuditPage({
       .orderBy(desc(schema.auditLogs.createdAt))
       .limit(limit)
       .offset(offset),
-    conditions
-      ? db.select().from(schema.auditLogs).where(conditions)
-      : db.select().from(schema.auditLogs),
+    db.select({ c: count() }).from(schema.auditLogs).where(conditions),
   ]);
 
   // Resolve actor names
@@ -61,7 +55,7 @@ export default async function AdminAuditPage({
     : [];
 
   // Resolve workspace names
-  const wsIds = [...new Set(rows.map((r) => r.workspaceId))];
+  const wsIds = [...new Set(rows.map((r) => r.workspaceId).filter((id): id is string => id !== null))];
   const workspaces = wsIds.length > 0
     ? await db
         .select({ id: schema.workspaces.id, name: schema.workspaces.name })
@@ -84,7 +78,7 @@ export default async function AdminAuditPage({
     createdAt: r.createdAt,
   }));
 
-  const total = totalRows.length;
+  const total = totalRow?.c ?? 0;
 
   // Get distinct actions for filter dropdown
   const allActions = await db
@@ -101,7 +95,7 @@ export default async function AdminAuditPage({
       limit={limit}
       actions={allActions.map((a) => a.action)}
       currentAction={actionFilter ?? null}
-      actorMap={Object.fromEntries(actorMap)}
+      actorMap={Object.fromEntries(actors.map((actor) => [actor.email, actor]))}
       wsMap={Object.fromEntries(wsMap)}
     />
   );

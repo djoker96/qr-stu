@@ -104,11 +104,15 @@ export async function loginWithPassword(
     return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
+  if (input.ctx?.scope === "manager" && (!user.isAdmin || !user.emailVerifiedAt || !user.twoFactorEnabled)) {
+    return { status: "invalid", attemptsRemaining: rl.remaining };
+  }
+
   if (user.twoFactorEnabled) {
     // password đúng nhưng cần mã 2FA — chưa cấp session
     return {
       status: "needs_2fa",
-      challenge: createTwoFactorChallenge(user.id, deps.challengeSecret, now),
+      challenge: createTwoFactorChallenge(user.id, deps.challengeSecret, now, "password", input.ctx?.scope ?? "app"),
     };
   }
 
@@ -134,9 +138,11 @@ export async function complete2faLogin(
   const now = deps.now ?? new Date();
   const verifiedChallenge = verifyTwoFactorChallenge(challenge, deps.challengeSecret, now);
   if (!verifiedChallenge) return { status: "invalid", attemptsRemaining: 0 };
+  if ((verifiedChallenge.scope ?? "app") !== (input.ctx?.scope ?? "app")) return { status: "invalid", attemptsRemaining: 0 };
   const { userId, nonce, expiresAt, method } = verifiedChallenge;
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!user || user.status !== "active" || !user.twoFactorEnabled) {
+  if (!user || user.status !== "active" || !user.twoFactorEnabled ||
+    (input.ctx?.scope === "manager" && (!user.isAdmin || !user.emailVerifiedAt))) {
     return { status: "invalid", attemptsRemaining: 0 };
   }
 

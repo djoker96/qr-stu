@@ -13,6 +13,9 @@ type WorkspaceRow = {
   id: string; name: string; ownerEmail: string;
   planTier: "free" | "pro" | "premium" | "enterprise" | null;
   memberCount: number; createdAt: Date;
+  ownerPlan: { tier: "free" | "pro" | "premium" | "enterprise";
+    usage: { qrTotal: number; scans: number };
+    limits: { qrLimit: number; scanQuotaMonthly: number } };
 };
 
 const TIER_CLS: Record<string, string> = {
@@ -80,7 +83,7 @@ export default function AdminWorkspacesClient({
       <div className="flex h-[34px] max-w-[280px] items-center gap-2 rounded-(--radius) border border-input bg-card px-[11px]">
         <Search className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
         <input value={searchVal} onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Search by workspace name…"
+          placeholder="Tìm theo tên workspace…"
           className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" />
         {searchVal && (
           <button type="button" onClick={() => handleSearch("")}>
@@ -94,10 +97,13 @@ export default function AdminWorkspacesClient({
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-[18px]">Workspace</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead>Members</TableHead>
-                <TableHead className="pr-[18px]">Created</TableHead>
+                <TableHead>Chủ sở hữu</TableHead>
+                <TableHead>Gói đăng ký</TableHead>
+                <TableHead>Gói thực tế</TableHead>
+                <TableHead>Thành viên</TableHead>
+                <TableHead>QR / hạn mức</TableHead>
+                <TableHead>Quét / hạn mức</TableHead>
+                <TableHead className="pr-[18px]">Ngày tạo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -110,13 +116,16 @@ export default function AdminWorkspacesClient({
                       {PLANS[ws.planTier ?? "free"].name}
                     </Badge>
                   </TableCell>
+                  <TableCell>{PLANS[ws.ownerPlan.tier].name}</TableCell>
                   <TableCell className="mono text-[12.5px]">{ws.memberCount}</TableCell>
+                  <TableCell className="text-xs">{ws.ownerPlan.usage.qrTotal} / {ws.ownerPlan.limits.qrLimit < 0 ? "∞" : ws.ownerPlan.limits.qrLimit}</TableCell>
+                  <TableCell className="text-xs">{ws.ownerPlan.usage.scans} / {ws.ownerPlan.limits.scanQuotaMonthly < 0 ? "∞" : ws.ownerPlan.limits.scanQuotaMonthly}</TableCell>
                   <TableCell className="mono pr-[18px] text-[12px] text-muted-foreground">{fmtDate(ws.createdAt)}</TableCell>
                 </TableRow>
               ))}
               {items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No workspaces found</TableCell>
+                  <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Không có workspace</TableCell>
                 </TableRow>
               )}
             </TableBody>

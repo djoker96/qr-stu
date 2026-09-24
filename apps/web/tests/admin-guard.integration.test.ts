@@ -24,15 +24,17 @@ beforeEach(async () => {
   await sql`TRUNCATE user_sessions, users RESTART IDENTITY CASCADE`;
   const [u] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "user@x.vn" }).returning();
   regularUserId = u!.id;
-  const [a] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "admin@x.vn", isAdmin: true }).returning();
+  const [a] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "admin@x.vn", isAdmin: true, twoFactorEnabled: true }).returning();
   adminUserId = a!.id;
+  await db.insert(schema.twoFactorSecrets).values({ userId: adminUserId, secret: "test", confirmedAt: new Date(Date.now() - 1000) });
 });
 
 afterAll(async () => { await sql.end(); });
 
 d("resolveAdminFromToken", () => {
+  const managerSession = () => createSession(db, adminUserId, { scope: "manager" }, new Date(), true);
   test("admin token → returns AdminUser with isAdmin:true", async () => {
-    const { token } = await createSession(db, adminUserId);
+    const { token } = await managerSession();
     const u = await resolveAdminFromToken(db, token);
     expect(u?.id).toBe(adminUserId);
     expect(u?.isAdmin).toBe(true);
@@ -40,6 +42,11 @@ d("resolveAdminFromToken", () => {
 
   test("regular user token → null", async () => {
     const { token } = await createSession(db, regularUserId);
+    expect(await resolveAdminFromToken(db, token)).toBeNull();
+  });
+
+  test("dashboard session cannot access manager", async () => {
+    const { token } = await createSession(db, adminUserId, {}, new Date(), true);
     expect(await resolveAdminFromToken(db, token)).toBeNull();
   });
 
@@ -52,25 +59,31 @@ d("resolveAdminFromToken", () => {
   });
 
   test("suspended admin → null", async () => {
-    const { token } = await createSession(db, adminUserId);
+    const { token } = await managerSession();
     await db.update(schema.users).set({ status: "suspended" }).where(eq(schema.users.id, adminUserId));
     expect(await resolveAdminFromToken(db, token)).toBeNull();
   });
 
   test("isAdmin revoked mid-session → null", async () => {
-    const { token } = await createSession(db, adminUserId);
+    const { token } = await managerSession();
     await db.update(schema.users).set({ isAdmin: false }).where(eq(schema.users.id, adminUserId));
     expect(await resolveAdminFromToken(db, token)).toBeNull();
   });
 
   test("unverified admin token → null", async () => {
+    const { token } = await managerSession();
     await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, adminUserId));
-    const { token } = await createSession(db, adminUserId);
     expect(await resolveAdminFromToken(db, token)).toBeNull();
     expect(await resolveAdminAccessFromToken(db, token)).toEqual({
       ok: false,
       error: "verification_required",
       status: 403,
     });
+  });
+
+  test("disabling or resetting 2FA revokes manager access", async () => {
+    const { token } = await managerSession();
+    await db.update(schema.twoFactorSecrets).set({ confirmedAt: new Date(Date.now() + 1000) }).where(eq(schema.twoFactorSecrets.userId, adminUserId));
+    expect(await resolveAdminFromToken(db, token)).toBeNull();
   });
 });

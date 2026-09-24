@@ -116,15 +116,14 @@ test("Google creates a Free workspace and honors 2FA on returning login", async 
     const rows = await sql`select w.id from workspaces w join users u on u.id = w.owner_id where u.email = ${email}`;
     expect(rows).toHaveLength(1);
   } finally { await sql.end(); }
-  const setup = await page.evaluate(async () => {
-    const response = await fetch("/api/auth/account/2fa", { method: "POST" });
-    if (!response.ok) throw new Error(`2FA setup returned ${response.status}`);
-    return response.json();
-  });
-  const confirmed = await page.evaluate(async (code) => (await fetch("/api/auth/account/2fa", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }),
-  })).ok, generateTOTP(setup.secret));
-  expect(confirmed).toBe(true);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Bật 2FA" }).click();
+  await expect(page.getByRole("img", { name: "Mã QR thiết lập xác thực hai lớp" })).toHaveAttribute("src", /^data:image\/png;base64,/);
+  const secret = await page.locator("#totp-secret").textContent();
+  expect(secret).toBeTruthy();
+  await page.getByPlaceholder("Mã 6 số").fill(generateTOTP(secret!));
+  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  await expect(page.getByText("Đã bật 2FA.")).toBeVisible();
   await page.evaluate(() => fetch("/api/auth/logout", { method: "POST" }));
   await page.goto("/login");
   await page.getByRole("link", { name: "Đăng nhập với Google" }).click();
@@ -133,7 +132,7 @@ test("Google creates a Free workspace and honors 2FA on returning login", async 
   const pending = (await context.cookies()).find((c) => c.name === "qr_login_challenge");
   expect(pending?.httpOnly).toBe(true);
   expect(page.url()).not.toContain(pending?.value ?? "never");
-  await page.locator("#two-factor-code").fill(generateTOTP(setup.secret));
+  await page.locator("#two-factor-code").fill(generateTOTP(secret!));
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });

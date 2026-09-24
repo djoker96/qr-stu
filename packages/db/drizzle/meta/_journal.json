@@ -113,6 +113,13 @@
       "when": 1790208000000,
       "tag": "0015_single_pending_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790294400000,
+      "tag": "0016_manager_sessions_audit",
+      "breakpoints": true
     }
   ]
 }

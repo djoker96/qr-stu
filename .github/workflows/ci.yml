@@ -158,6 +158,7 @@ jobs:
       NEXT_PUBLIC_APP_URL: https://dashboard.qr.test:4443
       PUBLIC_APP_URL: https://dashboard.qr.test:4443
       REDIRECT_BASE_URL: https://scan.qr.test:4443
+      PUBLIC_MANAGER_URL: https://manager.qr.test:4443
       AUTH_SECRET: domain-e2e-auth-secret-at-least-32-characters
       FILE_ACCESS_SECRET: domain-e2e-file-secret-at-least-32-characters
       QR_ACCESS_SECRET: domain-e2e-qr-secret-at-least-32-characters

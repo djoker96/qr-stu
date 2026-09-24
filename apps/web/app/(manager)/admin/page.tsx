@@ -5,6 +5,8 @@ import { getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans } from 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLANS, type Tier } from "@/lib/plan-copy";
+import { formatMoney } from "@qr/billing-core";
+import { getRevenueSummary, parseRevenueFilters } from "@/lib/admin-revenue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +28,7 @@ function TierBarChart({ data }: { data: { tier: string; count: number }[] }) {
   const BAR_W = 48, GAP = 20, H = 100;
   const width = data.length * (BAR_W + GAP) || 200;
   return (
-    <svg viewBox={`0 0 ${width} ${H + 24}`} className="w-full max-w-xs" aria-label="Subscriptions by tier">
+    <svg viewBox={`0 0 ${width} ${H + 24}`} className="w-full max-w-xs" aria-label="Gói đang hoạt động theo cấp">
       {data.map((d, i) => {
         const barH = Math.max(4, Math.round((d.count / max) * H));
         const x = i * (BAR_W + GAP);
@@ -64,39 +66,49 @@ function StatCard({ label, value, sub, icon: Icon }: {
 export default async function AdminPage() {
   await requireAdmin();
   const db = getDb();
-  const [stats, tierData, topWs] = await Promise.all([
+  const filters = parseRevenueFilters(new URLSearchParams())!;
+  const [stats, tierData, topWs, revenue] = await Promise.all([
     getSystemStats(db),
     getSubscriptionsByTier(db),
     getTopWorkspacesByScans(db),
+    getRevenueSummary(db, filters),
   ]);
 
   return (
     <div className="flex w-full max-w-[1400px] flex-col gap-5 p-6">
       <div>
-        <div className="mb-0.5 text-[13px] text-muted-foreground">System</div>
-        <h1 className="text-[23px] font-semibold tracking-tight">Admin Dashboard</h1>
+        <div className="mb-0.5 text-[13px] text-muted-foreground">Hệ thống</div>
+        <h1 className="text-[23px] font-semibold tracking-tight">Tổng quan hệ thống</h1>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="Gói đang hoạt động" value={fmt(tierData.reduce((sum, item) => sum + item.count, 0))} sub="Các workspace có gói đang hoạt động" icon={LayoutGrid} />
+        {(["VND", "USD"] as const).map((currency) => {
+          const item = revenue.totals.find((row) => row.currency === currency);
+          return <StatCard key={currency} label={`Tiền thu ${currency}`} value={formatMoney(Number(item?.amount ?? 0), currency, "vi-VN")}
+            sub="30 ngày gần nhất · giao dịch thành công" icon={TrendingUp} />;
+        })}
       </div>
       <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">
-        <StatCard label="Total Users" value={fmt(stats.totalUsers)} sub={`+${fmt(stats.newUsers30d)} last 30d`} icon={Users} />
-        <StatCard label="Workspaces" value={fmt(stats.totalWorkspaces)} sub="all time" icon={LayoutGrid} />
-        <StatCard label="QR Codes" value={fmt(stats.totalQrCodes)} sub="all time" icon={QrCode} />
-        <StatCard label="Scans" value={fmt(stats.totalScans)} sub={`+${fmt(stats.newScans30d)} last 30d`} icon={ScanLine} />
+        <StatCard label="Tài khoản" value={fmt(stats.totalUsers)} sub={`+${fmt(stats.newUsers30d)} trong 30 ngày`} icon={Users} />
+        <StatCard label="Workspace" value={fmt(stats.totalWorkspaces)} sub="Từ trước đến nay" icon={LayoutGrid} />
+        <StatCard label="Mã QR" value={fmt(stats.totalQrCodes)} sub="Từ trước đến nay" icon={QrCode} />
+        <StatCard label="Lượt quét" value={fmt(stats.totalScans)} sub={`+${fmt(stats.newScans30d)} trong 30 ngày`} icon={ScanLine} />
       </div>
       <div className="grid grid-cols-[1fr_1.8fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
-          <CardHeader><CardTitle className="text-sm">Active Subscriptions by Tier</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">Gói đang hoạt động theo cấp</CardTitle></CardHeader>
           <CardContent className="px-[18px] pb-[18px]">
             <TierBarChart data={tierData.map((r) => ({ tier: r.tier, count: r.count }))} />
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle className="text-sm">Top 5 Workspaces by Scans</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">5 workspace có nhiều lượt quét nhất</CardTitle></CardHeader>
           <CardContent className="p-0 pb-0">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-[18px]">Workspace</TableHead>
-                  <TableHead className="pr-[18px] text-right">Scans</TableHead>
+                  <TableHead className="pr-[18px] text-right">Lượt quét</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

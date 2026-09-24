@@ -67,16 +67,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `severity must be: ${validSeverities.join(", ")}` }, { status: 400 });
   }
 
-  const [incident] = await db
-    .insert(schema.serviceIncidents)
-    .values({
-      type: body.type,
-      severity: body.severity,
-      title: body.title,
+  const incident = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.serviceIncidents).values({
+      type: body.type!,
+      severity: body.severity!,
+      title: body.title!,
       description: body.description ?? null,
       status: "investigating",
-    })
-    .returning();
+    }).returning();
+    await tx.insert(schema.auditLogs).values({ workspaceId: null, actorUserId: access.user.id,
+      action: "admin:incident:create", targetType: "incident", targetId: row!.id });
+    return row;
+  });
 
   return NextResponse.json({ incident }, { status: 201 });
 }

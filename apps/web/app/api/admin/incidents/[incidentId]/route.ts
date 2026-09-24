@@ -24,14 +24,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ incide
     return NextResponse.json({ error: `status must be: ${validStatuses.join(", ")}` }, { status: 400 });
   }
 
-  const [incident] = await db
-    .update(schema.serviceIncidents)
-    .set({
+  const incident = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.serviceIncidents).set({
       status: body.status,
       resolvedAt: body.status === "resolved" ? new Date() : undefined,
-    })
-    .where(eq(schema.serviceIncidents.id, incidentId))
-    .returning();
+    }).where(eq(schema.serviceIncidents.id, incidentId)).returning();
+    if (row) await tx.insert(schema.auditLogs).values({ workspaceId: null, actorUserId: access.user.id,
+      action: "admin:incident:status", targetType: "incident", targetId: incidentId,
+      metadata: { status: body.status } });
+    return row;
+  });
 
   if (!incident) {
     return NextResponse.json({ error: "Incident not found" }, { status: 404 });

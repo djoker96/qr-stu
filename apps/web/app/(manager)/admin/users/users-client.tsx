@@ -2,7 +2,8 @@
 
 import { useState, useRef, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, X, ChevronLeft, ChevronRight, Shield, ShieldOff, Ban, CheckCircle } from "lucide-react";
+import { Search, X, ChevronLeft, ChevronRight, Ban, CheckCircle, LogOut } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 type UserRow = {
   id: string; email: string; name: string | null;
   status: "active" | "suspended" | "deleted";
-  isAdmin: boolean; emailVerifiedAt: Date | null; createdAt: Date;
+  isAdmin: boolean; twoFactorEnabled: boolean; emailVerifiedAt: Date | null; createdAt: Date;
 };
 
 const STATUS_CLS: Record<string, string> = {
@@ -60,6 +61,7 @@ export default function AdminUsersClient({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [searchVal, setSearchVal] = useState(currentSearch);
+  const [actionError, setActionError] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function pushParams(overrides: Record<string, string>) {
@@ -75,22 +77,27 @@ export default function AdminUsersClient({
     timer.current = setTimeout(() => pushParams({ search: val, page: "1" }), 350);
   }
 
-  async function doAction(userId: string, action: "suspend" | "activate" | "toggleAdmin") {
-    await fetch(`/api/admin/users/${userId}`, {
+  async function doAction(userId: string, action: "suspend" | "activate" | "revokeSessions") {
+    const reason = window.prompt("Lý do thao tác (bắt buộc):")?.trim();
+    if (!reason || !window.confirm("Xác nhận thao tác với tài khoản này?")) return;
+    const response = await fetch(`/api/admin/users/${userId}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, reason, confirmed: true }),
     });
+    if (!response.ok) { setActionError("Không thực hiện được thao tác. Tải lại trang và thử lại."); return; }
+    setActionError("");
     startTransition(() => router.refresh());
   }
 
   return (
     <div className={cn("flex flex-col gap-3", isPending && "pointer-events-none opacity-70")}>
+      {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
       <div className="flex flex-wrap items-center gap-[10px]">
         <div className="flex h-[34px] max-w-[280px] flex-1 items-center gap-2 rounded-(--radius) border border-input bg-card px-[11px]">
           <Search className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
           <input value={searchVal} onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Search by email or name…"
+            placeholder="Tìm theo email hoặc tên…"
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" />
           {searchVal && (
             <button type="button" onClick={() => handleSearch("")}>
@@ -108,7 +115,7 @@ export default function AdminUsersClient({
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}>
-              {s === "" ? "All" : s.charAt(0).toUpperCase() + s.slice(1)}
+              {s === "" ? "Tất cả" : ({ active: "Hoạt động", suspended: "Đã khóa", deleted: "Đã xóa" } as Record<string, string>)[s]}
             </button>
           ))}
         </div>
@@ -118,12 +125,13 @@ export default function AdminUsersClient({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-[18px]">User</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead className="pl-[18px]">Tài khoản</TableHead>
+                <TableHead>Trạng thái</TableHead>
                 <TableHead>Admin</TableHead>
-                <TableHead>Verified</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead className="w-[100px] pr-[18px]">Actions</TableHead>
+                <TableHead>Xác minh email</TableHead>
+                <TableHead>2FA</TableHead>
+                <TableHead>Ngày tạo</TableHead>
+                <TableHead className="w-[100px] pr-[18px]">Thao tác</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -131,7 +139,7 @@ export default function AdminUsersClient({
                 <TableRow key={u.id}>
                   <TableCell className="pl-[18px]">
                     <div>
-                      <div className="font-medium">{u.email}</div>
+                      <Link href={`/admin/users/${u.id}`} className="font-medium underline-offset-2 hover:underline">{u.email}</Link>
                       {u.name && <div className="text-[11.5px] text-muted-foreground">{u.name}</div>}
                     </div>
                   </TableCell>
@@ -147,26 +155,20 @@ export default function AdminUsersClient({
                     }
                   </TableCell>
                   <TableCell className="text-[12px] text-muted-foreground">{fmtDate(u.emailVerifiedAt)}</TableCell>
+                  <TableCell className="text-[12px]">{u.twoFactorEnabled ? "Bật" : "Tắt"}</TableCell>
                   <TableCell className="font-mono text-[12px] text-muted-foreground">{fmtDate(u.createdAt)}</TableCell>
                   <TableCell className="pr-[18px]">
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      {u.status === "active"
-                        ? <button type="button" title="Suspend" onClick={() => doAction(u.id, "suspend")}><Ban className="size-[15px] hover:text-destructive" /></button>
-                        : <button type="button" title="Activate" onClick={() => doAction(u.id, "activate")}><CheckCircle className="size-[15px] hover:text-primary" /></button>
-                      }
-                      <button type="button" title={u.isAdmin ? "Remove admin" : "Make admin"} onClick={() => doAction(u.id, "toggleAdmin")}>
-                        {u.isAdmin
-                          ? <ShieldOff className="size-[15px] hover:text-amber-500" />
-                          : <Shield className="size-[15px] hover:text-primary" />
-                        }
-                      </button>
+                      {!u.isAdmin && u.status === "active" && <button type="button" title="Khóa" aria-label="Khóa tài khoản" onClick={() => doAction(u.id, "suspend")}><Ban className="size-[15px] hover:text-destructive" /></button>}
+                      {!u.isAdmin && u.status === "suspended" && <button type="button" title="Mở khóa" aria-label="Mở khóa tài khoản" onClick={() => doAction(u.id, "activate")}><CheckCircle className="size-[15px] hover:text-primary" /></button>}
+                      {!u.isAdmin && u.status !== "deleted" && <button type="button" title="Thu hồi phiên" aria-label="Thu hồi phiên đăng nhập" onClick={() => doAction(u.id, "revokeSessions")}><LogOut className="size-[15px] hover:text-destructive" /></button>}
                     </div>
                   </TableCell>
                 </TableRow>
               ))}
               {items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No users found</TableCell>
+                  <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Không tìm thấy tài khoản</TableCell>
                 </TableRow>
               )}
             </TableBody>

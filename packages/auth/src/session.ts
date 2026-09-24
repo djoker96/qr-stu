@@ -5,10 +5,12 @@ import { generateToken, hashToken } from "./tokens.ts";
 
 // Session DB-only, sliding 30 ngày (renew khi dùng).
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MANAGER_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 export interface SessionContext {
   ipAddress?: string | null;
   userAgent?: string | null;
+  scope?: "app" | "manager";
 }
 
 export interface CreatedSession {
@@ -21,6 +23,8 @@ export interface ValidatedSession {
   userId: string;
   sessionId: string;
   expiresAt: Date;
+  scope: "app" | "manager";
+  secondFactorVerifiedAt: Date | null;
 }
 
 export class SessionPolicyError extends Error {
@@ -40,13 +44,19 @@ export async function createSession(
     const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
     if (!user || user.status !== "active") throw new SessionPolicyError("invalid", userId);
     if (user.twoFactorEnabled && !secondFactorVerified) throw new SessionPolicyError("needs_2fa", userId);
+    if (ctx.scope === "manager" && (!user.isAdmin || !user.emailVerifiedAt || !user.twoFactorEnabled || !secondFactorVerified)) {
+      throw new SessionPolicyError("invalid", userId);
+    }
     const { raw, hash } = generateToken(32);
-    const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+    const scope = ctx.scope ?? "app";
+    const expiresAt = new Date(now.getTime() + (scope === "manager" ? MANAGER_SESSION_TTL_MS : SESSION_TTL_MS));
     const [row] = await tx
       .insert(schema.userSessions)
       .values({
         userId,
         tokenHash: hash,
+        scope,
+        secondFactorVerifiedAt: secondFactorVerified ? now : null,
         expiresAt,
         ipAddress: ctx.ipAddress ?? null,
         userAgent: ctx.userAgent ?? null,
@@ -74,13 +84,11 @@ export async function validateSession(
     await db.delete(schema.userSessions).where(eq(schema.userSessions.id, row.id));
     return null;
   }
-  // sliding: gia hạn về now + 30d
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
-  await db
-    .update(schema.userSessions)
-    .set({ expiresAt })
-    .where(eq(schema.userSessions.id, row.id));
-  return { userId: row.userId, sessionId: row.id, expiresAt };
+  const scope = row.scope === "manager" ? "manager" : "app";
+  // Manager sessions have an absolute lifetime; app sessions retain sliding renewal.
+  const expiresAt = scope === "manager" ? row.expiresAt : new Date(now.getTime() + SESSION_TTL_MS);
+  if (scope === "app") await db.update(schema.userSessions).set({ expiresAt }).where(eq(schema.userSessions.id, row.id));
+  return { userId: row.userId, sessionId: row.id, expiresAt, scope, secondFactorVerifiedAt: row.secondFactorVerifiedAt };
 }
 
 export async function invalidateSession(db: Db, rawToken: string): Promise<void> {

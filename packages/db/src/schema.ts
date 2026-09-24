@@ -72,6 +72,8 @@ export const userSessions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     // sha256 hash của session token — KHÔNG lưu token thô
     tokenHash: text("token_hash").notNull().unique(),
+    scope: text("scope").notNull().default("app"),
+    secondFactorVerifiedAt: timestamp("second_factor_verified_at", { withTimezone: true }),
     // sliding 30d — renew khi dùng
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ipAddress: text("ip_address"),
@@ -229,8 +231,7 @@ export const auditLogs = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     workspaceId: uuid("workspace_id")
-      .notNull()
-      .references(() => workspaces.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "set null" }),
     actorUserId: uuid("actor_user_id")
       .notNull()
       .references(() => users.id),

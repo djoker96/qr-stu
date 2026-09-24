@@ -42,6 +42,7 @@ function actionColor(action: string): string {
 
 function fmtDate(iso: Date): string {
   return new Date(iso).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit", month: "2-digit", year: "numeric",
     hour: "2-digit", minute: "2-digit",
   });
@@ -58,7 +59,7 @@ export function AdminAuditClient({
   wsMap,
 }: Props) {
   const router = useRouter();
-  const totalPages = Math.ceil(total / limit);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
 
   function setFilter(action: string | null) {
     const params = new URLSearchParams();
@@ -71,9 +72,9 @@ export function AdminAuditClient({
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Audit Log</h1>
+          <h1 className="text-2xl font-bold">Nhật ký quản trị</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {total} entries &middot; Page {page}/{totalPages}
+            {total} mục &middot; Trang {page}/{totalPages}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -82,7 +83,7 @@ export function AdminAuditClient({
             value={currentAction ?? ""}
             onChange={(e) => setFilter(e.target.value || null)}
           >
-            <option value="">All actions</option>
+            <option value="">Tất cả thao tác</option>
             {actions.map((a) => (
               <option key={a} value={a}>{a}</option>
             ))}
@@ -94,19 +95,19 @@ export function AdminAuditClient({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[160px]">Time</TableHead>
+              <TableHead className="w-[160px]">Thời điểm</TableHead>
               <TableHead className="w-[200px]">Workspace</TableHead>
-              <TableHead className="w-[180px]">Actor</TableHead>
-              <TableHead className="w-[140px]">Action</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead>Details</TableHead>
+              <TableHead className="w-[180px]">Người thao tác</TableHead>
+              <TableHead className="w-[140px]">Thao tác</TableHead>
+              <TableHead>Đối tượng</TableHead>
+              <TableHead>Chi tiết</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {log.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  No audit entries found
+                  Chưa có nhật ký phù hợp
                 </TableCell>
               </TableRow>
             ) : (
@@ -116,7 +117,7 @@ export function AdminAuditClient({
                     {fmtDate(entry.createdAt)}
                   </TableCell>
                   <TableCell className="text-[13px]">
-                    {wsMap[entry.workspaceId]?.name ?? entry.workspaceId.slice(0, 8)}
+                    {entry.workspaceId ? wsMap[entry.workspaceId]?.name ?? entry.workspaceId.slice(0, 8) : "Hệ thống"}
                   </TableCell>
                   <TableCell className="text-[13px]">
                     {actorMap[entry.actorEmail]?.name ?? entry.actorEmail}
@@ -158,10 +159,10 @@ export function AdminAuditClient({
               router.push(`/admin/audit?${params.toString()}`);
             }}
           >
-            Previous
+            Trang trước
           </Button>
           <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            Trang {page}/{totalPages}
           </span>
           <Button
             variant="outline"
@@ -174,7 +175,7 @@ export function AdminAuditClient({
               router.push(`/admin/audit?${params.toString()}`);
             }}
           >
-            Next
+            Trang sau
           </Button>
         </div>
       )}

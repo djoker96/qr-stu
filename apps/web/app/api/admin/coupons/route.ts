@@ -44,16 +44,18 @@ export async function POST(req: Request): Promise<Response> {
 
   const db = getDb();
   try {
-    const [created] = await db
-      .insert(schema.coupons)
-      .values({
+  const created = await db.transaction(async (tx) => {
+    const [coupon] = await tx.insert(schema.coupons).values({
         code: code.toUpperCase(),
         discountType,
         discountValue,
         maxUses: maxUses ?? null,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
-      })
-      .returning();
+      }).returning();
+    await tx.insert(schema.auditLogs).values({ workspaceId: null, actorUserId: access.user.id,
+      action: "admin:coupon:create", targetType: "coupon", targetId: coupon!.id });
+    return coupon;
+  });
     return NextResponse.json({ coupon: created }, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);

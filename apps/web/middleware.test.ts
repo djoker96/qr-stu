@@ -3,6 +3,44 @@ import { NextRequest } from "next/server";
 import { proxy } from "./proxy.ts";
 
 describe("mutation origin guard", () => {
+  test("manager host keeps admin routes private and separates other hosts", () => {
+    const previous = process.env.PUBLIC_MANAGER_URL;
+    const previousApp = process.env.PUBLIC_APP_URL;
+    const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
+    process.env.PUBLIC_MANAGER_URL = "https://manager.example";
+    process.env.PUBLIC_APP_URL = "https://dashboard.example";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://site.example";
+    try {
+      const manager = proxy(new NextRequest("https://manager.example/"));
+      expect(manager.headers.get("x-middleware-rewrite")).toBe("https://manager.example/admin");
+      expect(manager.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      expect(manager.headers.get("cache-control")).toBe("private, no-store");
+      expect(proxy(new NextRequest("https://manager.example/dashboard")).status).toBe(404);
+      expect(proxy(new NextRequest("https://dashboard.example/api/admin/revenue")).status).toBe(404);
+      expect(proxy(new NextRequest("https://dashboard.example/api/admin/revenue", {
+        headers: { "x-surface": "manager", "x-forwarded-host": "manager.example" },
+      })).status).toBe(404);
+      expect(proxy(new NextRequest("http://127.0.0.1:4000/api/admin/revenue", {
+        headers: { host: "evil.example", "x-forwarded-host": "manager.example" },
+      })).status).toBe(404);
+      expect(proxy(new NextRequest("http://127.0.0.1:4000/api/admin/revenue", {
+        headers: { host: "web:4000", "x-forwarded-host": "manager.example" },
+      })).status).toBe(200);
+      const moved = proxy(new NextRequest("https://dashboard.example/admin/users?status=active"));
+      expect(moved.headers.get("location")).toBe("https://manager.example/admin/users?status=active");
+      const csrf = proxy(new NextRequest("https://manager.example/api/admin/users/example", {
+        method: "PATCH", headers: { origin: "https://dashboard.example" },
+      }));
+      expect(csrf.status).toBe(403);
+    } finally {
+      if (previous === undefined) delete process.env.PUBLIC_MANAGER_URL;
+      else process.env.PUBLIC_MANAGER_URL = previous;
+      if (previousApp === undefined) delete process.env.PUBLIC_APP_URL;
+      else process.env.PUBLIC_APP_URL = previousApp;
+      if (previousSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = previousSite;
+    }
+  });
   test("gắn cùng CSP nonce cho response và request headers", () => {
     const response = proxy(new NextRequest("https://app.example/"));
     const policy = response.headers.get("content-security-policy");

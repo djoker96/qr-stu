@@ -7,6 +7,7 @@ export interface TwoFactorChallenge {
   nonce: string;
   expiresAt: number;
   method: string;
+  scope?: "app" | "manager";
 }
 
 function signature(body: string, secret: string): Buffer {
@@ -18,12 +19,14 @@ export function createTwoFactorChallenge(
   secret: string,
   now: Date = new Date(),
   method = "password",
+  scope: "app" | "manager" = "app",
 ): string {
   const payload: TwoFactorChallenge = {
     userId,
     nonce: randomBytes(18).toString("base64url"),
     expiresAt: now.getTime() + TWO_FACTOR_CHALLENGE_TTL_MS,
     method,
+    scope,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${body}.${signature(body, secret).toString("base64url")}`;
@@ -49,7 +52,8 @@ export function verifyTwoFactorChallenge(
       typeof parsed.nonce !== "string" || !parsed.nonce ||
       typeof parsed.expiresAt !== "number" || !Number.isSafeInteger(parsed.expiresAt) ||
       parsed.expiresAt <= now.getTime() ||
-      typeof parsed.method !== "string" || !["password", "oauth_google", "oauth_oidc", "magic_link"].includes(parsed.method)
+      typeof parsed.method !== "string" || !["password", "oauth_google", "oauth_oidc", "magic_link"].includes(parsed.method) ||
+      (parsed.scope !== undefined && parsed.scope !== "app" && parsed.scope !== "manager")
     ) {
       return null;
     }

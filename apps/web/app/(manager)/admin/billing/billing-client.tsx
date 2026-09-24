@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,8 @@ type SubRow = {
   id: string; workspaceId: string; workspaceName: string;
   planTier: "free" | "pro" | "premium" | "enterprise";
   status: "trialing" | "active" | "past_due" | "grace" | "cancelled" | "expired";
+  billingCycle: string; currency: string; paymentProvider: string | null;
+  pendingTier: string | null; pendingCycle: string | null;
   currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean; createdAt: Date;
 };
 
@@ -62,40 +64,6 @@ function Pagination({ page, total, pageSize, onPage }: {
   );
 }
 
-function OverrideCell({ sub, onOverride }: { sub: SubRow; onOverride: () => void }) {
-  const [val, setVal] = useState(sub.planTier);
-  const [loading, setLoading] = useState(false);
-
-  async function submit() {
-    if (val === sub.planTier) return;
-    setLoading(true);
-    await fetch(`/api/admin/workspaces/${sub.workspaceId}/billing`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ planTier: val }),
-    });
-    setLoading(false);
-    onOverride();
-  }
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <select value={val} onChange={(e) => setVal(e.target.value as SubRow["planTier"])}
-        className="h-[28px] rounded-[6px] border border-input bg-card px-2 text-[12px] outline-none focus:ring-1 focus:ring-primary">
-        {(["free", "pro", "premium", "enterprise"] as const).map((t) => (
-          <option key={t} value={t}>{PLANS[t].name}</option>
-        ))}
-      </select>
-      {val !== sub.planTier && (
-        <button type="button" disabled={loading} onClick={submit}
-          className="h-[28px] rounded-[6px] bg-primary px-2.5 text-[11.5px] font-medium text-primary-foreground disabled:opacity-60">
-          Save
-        </button>
-      )}
-    </div>
-  );
-}
-
 export default function AdminBillingClient({
   items, total, page, pageSize, currentTier, currentStatus,
 }: {
@@ -117,7 +85,7 @@ export default function AdminBillingClient({
     <div className={cn("flex flex-col gap-3", isPending && "pointer-events-none opacity-70")}>
       <div className="flex flex-wrap gap-3">
         <div className="flex items-center gap-1.5">
-          <span className="text-[12px] text-muted-foreground">Tier:</span>
+          <span className="text-[12px] text-muted-foreground">Gói:</span>
           {(["", "free", "pro", "premium", "enterprise"] as const).map((t) => (
             <button key={t} type="button"
               onClick={() => pushParams({ tier: t, page: "1" })}
@@ -127,13 +95,13 @@ export default function AdminBillingClient({
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}>
-              {t === "" ? "All" : PLANS[t].name}
+              {t === "" ? "Tất cả" : PLANS[t].name}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-[12px] text-muted-foreground">Status:</span>
-          {(["", "active", "trialing", "past_due", "cancelled", "expired"] as const).map((s) => (
+          <span className="text-[12px] text-muted-foreground">Trạng thái:</span>
+          {(["", "active", "trialing", "past_due", "grace", "cancelled", "expired"] as const).map((s) => (
             <button key={s} type="button"
               onClick={() => pushParams({ status: s, page: "1" })}
               className={cn(
@@ -142,7 +110,7 @@ export default function AdminBillingClient({
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}>
-              {s === "" ? "All" : s}
+              {s === "" ? "Tất cả" : s}
             </button>
           ))}
         </div>
@@ -153,10 +121,13 @@ export default function AdminBillingClient({
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-[18px]">Workspace</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Expires</TableHead>
-                <TableHead className="pr-[18px]">Override</TableHead>
+                <TableHead>Gói</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Hạn dùng</TableHead>
+                <TableHead>Chu kỳ</TableHead>
+                <TableHead>Cổng</TableHead>
+                <TableHead>Tiền tệ</TableHead>
+                <TableHead className="pr-[18px]">Lịch đổi/hủy</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -170,14 +141,15 @@ export default function AdminBillingClient({
                     <Badge variant="outline" className={cn("text-[11.5px]", STATUS_CLS[sub.status])}>{sub.status}</Badge>
                   </TableCell>
                   <TableCell className="mono text-[12px] text-muted-foreground">{fmtDate(sub.currentPeriodEnd)}</TableCell>
-                  <TableCell className="pr-[18px]">
-                    <OverrideCell sub={sub} onOverride={() => startTransition(() => router.refresh())} />
-                  </TableCell>
+                  <TableCell>{sub.billingCycle}</TableCell>
+                  <TableCell>{sub.paymentProvider ?? "—"}</TableCell>
+                  <TableCell>{sub.currency}</TableCell>
+                  <TableCell className="pr-[18px] text-xs">{sub.cancelAtPeriodEnd ? "Hủy cuối kỳ" : sub.pendingTier ? `${sub.pendingTier} / ${sub.pendingCycle ?? sub.billingCycle}` : "—"}</TableCell>
                 </TableRow>
               ))}
               {items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No subscriptions found</TableCell>
+                  <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Chưa có đăng ký gói</TableCell>
                 </TableRow>
               )}
             </TableBody>

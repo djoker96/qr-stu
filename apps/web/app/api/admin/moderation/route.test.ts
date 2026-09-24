@@ -9,11 +9,13 @@ const mockGetAdminAccess = mock(() => Promise.resolve({
 }));
 
 const qrFlags = { id: "qr_flags.id" };
+const auditLogs = { id: "audit_logs.id" };
 const qrCodes = { id: "qr_codes.id", workspaceId: "qr_codes.workspace_id" };
 let flagStatus = "pending";
 let pendingFlagStatus = flagStatus;
 
 const transactionDb = {
+  insert: () => ({ values: () => Promise.resolve() }),
   update: (table: unknown) => ({
     set: (values: { status?: string }) => ({
       where: () => {
@@ -52,7 +54,7 @@ const db = {
 
 mock.module("@qr/db", () => ({
   getDb: () => db,
-  schema: { qrFlags, qrCodes },
+  schema: { qrFlags, qrCodes, auditLogs },
 }));
 mock.module("@qr/qr-core", () => ({ setStatus: mockSetStatus }));
 mock.module("@/lib/admin-guard.ts", () => ({

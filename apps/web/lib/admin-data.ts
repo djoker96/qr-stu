@@ -1,5 +1,6 @@
-import { desc, sql, count, eq, ilike, or, and, gte } from "drizzle-orm";
+import { desc, sql, count, eq, ilike, or, and, gte, lte, lt } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
+import { accountTier, accountUsage, periodOf, getLimits } from "@qr/billing-core";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -43,6 +44,42 @@ export async function getSubscriptionsByTier(db: Db) {
     .groupBy(schema.subscriptions.planTier);
 }
 
+export async function getAdminAlerts(db: Db) {
+  const now = new Date();
+  const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
+  const staleAt = new Date(now.getTime() - 30 * 60_000);
+  const [expiring, overdue, pending, [flagCount], owners] = await Promise.all([
+    db.select({ workspaceId: schema.subscriptions.workspaceId, tier: schema.subscriptions.planTier, periodEnd: schema.subscriptions.currentPeriodEnd })
+      .from(schema.subscriptions).where(and(eq(schema.subscriptions.status, "active"), gte(schema.subscriptions.currentPeriodEnd, now), lte(schema.subscriptions.currentPeriodEnd, nextWeek)))
+      .orderBy(schema.subscriptions.currentPeriodEnd).limit(50),
+    db.select({ workspaceId: schema.subscriptions.workspaceId, status: schema.subscriptions.status, periodEnd: schema.subscriptions.currentPeriodEnd })
+      .from(schema.subscriptions).where(sql`${schema.subscriptions.status} in ('past_due', 'grace', 'expired')`)
+      .orderBy(desc(schema.subscriptions.updatedAt)).limit(50),
+    db.select({ workspaceId: schema.paymentSessions.workspaceId, gateway: schema.paymentSessions.gateway, createdAt: schema.paymentSessions.createdAt })
+      .from(schema.paymentSessions).where(and(eq(schema.paymentSessions.status, "pending"), lt(schema.paymentSessions.createdAt, staleAt)))
+      .orderBy(desc(schema.paymentSessions.createdAt)).limit(50),
+    db.select({ c: count() }).from(schema.qrFlags).where(eq(schema.qrFlags.status, "pending")),
+    db.selectDistinct({ id: schema.workspaces.ownerId, email: schema.users.email })
+      .from(schema.workspaces).innerJoin(schema.users, eq(schema.users.id, schema.workspaces.ownerId))
+      .where(eq(schema.users.status, "active")),
+  ]);
+  const quota: { email: string; tier: Awaited<ReturnType<typeof accountTier>>; usage: Awaited<ReturnType<typeof accountUsage>>; limits: ReturnType<typeof getLimits> }[] = [];
+  const period = periodOf();
+  // ponytail: O(owners) quota checks; aggregate in SQL when owner count makes this slow.
+  for (let i = 0; i < owners.length; i += 50) {
+    const batch = await Promise.all(owners.slice(i, i + 50).map(async (owner) => {
+      const tier = await accountTier(db, owner.id);
+      const limits = getLimits(tier);
+      const usage = await accountUsage(db, owner.id, period);
+      const nearQr = limits.qrLimit > 0 && usage.qrTotal / limits.qrLimit >= 0.8;
+      const nearScans = limits.scanQuotaMonthly > 0 && usage.scans / limits.scanQuotaMonthly >= 0.8;
+      return nearQr || nearScans ? { email: owner.email, tier, usage, limits } : null;
+    }));
+    quota.push(...batch.filter((row): row is NonNullable<typeof row> => row !== null));
+  }
+  return { expiring, overdue, pending, pendingFlags: flagCount?.c ?? 0, quota };
+}
+
 export async function getTopWorkspacesByScans(db: Db) {
   return db
     .select({
@@ -59,6 +96,29 @@ export async function getTopWorkspacesByScans(db: Db) {
 }
 
 // ── Users ─────────────────────────────────────────────────────
+export async function getAdminUserDetails(db: Db, id: string) {
+  const [user] = await db.select({
+    id: schema.users.id, email: schema.users.email, name: schema.users.name,
+    phone: schema.users.phone, company: schema.users.company, country: schema.users.country,
+    status: schema.users.status, isAdmin: schema.users.isAdmin,
+    twoFactorEnabled: schema.users.twoFactorEnabled, emailVerifiedAt: schema.users.emailVerifiedAt,
+    createdAt: schema.users.createdAt,
+  }).from(schema.users).where(eq(schema.users.id, id)).limit(1);
+  if (!user) return null;
+  const workspaces = await db.select({
+    id: schema.workspaces.id, name: schema.workspaces.name,
+    planTier: schema.subscriptions.planTier, planStatus: schema.subscriptions.status,
+    periodEnd: schema.subscriptions.currentPeriodEnd,
+  }).from(schema.workspaces)
+    .leftJoin(schema.subscriptions, eq(schema.subscriptions.workspaceId, schema.workspaces.id))
+    .where(eq(schema.workspaces.ownerId, id));
+  const memberships = await db.select({ id: schema.workspaces.id, name: schema.workspaces.name, role: schema.workspaceMembers.role })
+    .from(schema.workspaceMembers)
+    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.workspaceMembers.workspaceId))
+    .where(eq(schema.workspaceMembers.userId, id));
+  return { user, effectiveTier: await accountTier(db, id), workspaces, memberships };
+}
+
 export interface AdminUserListParams {
   page: number; pageSize: number; search: string; status: string;
 }
@@ -80,6 +140,7 @@ export async function listAdminUsers(db: Db, p: AdminUserListParams) {
         name: schema.users.name,
         status: schema.users.status,
         isAdmin: schema.users.isAdmin,
+        twoFactorEnabled: schema.users.twoFactorEnabled,
         emailVerifiedAt: schema.users.emailVerifiedAt,
         createdAt: schema.users.createdAt,
       })
@@ -126,7 +187,12 @@ export async function listAdminWorkspaces(db: Db, p: AdminWorkspaceListParams) {
     db.select({ c: count() }).from(schema.workspaces).where(where),
   ]);
 
-  return { rows, total: total!.c };
+  const owners = [...new Set(rows.map((row) => row.ownerId))];
+  const ownerPlans = new Map(await Promise.all(owners.map(async (ownerId) => {
+    const [tier, usage] = await Promise.all([accountTier(db, ownerId), accountUsage(db, ownerId, periodOf())]);
+    return [ownerId, { tier, usage, limits: getLimits(tier) }] as const;
+  })));
+  return { rows: rows.map((row) => ({ ...row, ownerPlan: ownerPlans.get(row.ownerId)! })), total: total!.c };
 }
 
 // ── Billing ───────────────────────────────────────────────────
@@ -148,9 +214,14 @@ export async function listAdminSubscriptions(db: Db, p: AdminBillingListParams) 
         workspaceId: schema.subscriptions.workspaceId,
         workspaceName: schema.workspaces.name,
         planTier: schema.subscriptions.planTier,
+        billingCycle: schema.subscriptions.billingCycle,
+        currency: schema.subscriptions.currency,
+        paymentProvider: schema.subscriptions.paymentProvider,
         status: schema.subscriptions.status,
         currentPeriodEnd: schema.subscriptions.currentPeriodEnd,
         cancelAtPeriodEnd: schema.subscriptions.cancelAtPeriodEnd,
+        pendingTier: schema.subscriptions.pendingTier,
+        pendingCycle: schema.subscriptions.pendingCycle,
         createdAt: schema.subscriptions.createdAt,
       })
       .from(schema.subscriptions)

@@ -1,13 +1,11 @@
 import { Suspense } from "react";
-import { getCurrentUser } from "@/lib/auth-guard.ts";
-import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin-guard.ts";
 import CouponsClient from "./coupons-client";
 
 export const runtime = "nodejs";
 
 export default async function AdminCouponsPage() {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) redirect("/login");
+  await requireAdmin();
 
   return (
     <div className="flex flex-col gap-5">

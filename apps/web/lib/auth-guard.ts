@@ -27,7 +27,7 @@ export async function resolveUserFromToken(
 ): Promise<CurrentUser | null> {
   if (!token) return null;
   const session = await validateSession(db, token);
-  if (!session) return null;
+  if (!session || session.scope !== "app") return null;
 
   const [user] = await db
     .select({
