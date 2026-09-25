@@ -223,8 +223,12 @@ export function proxy(request: NextRequest) {
 
   if (publicRoute) {
     const rewrittenLocale = request.headers.get("x-locale");
+    const rewrittenPath = request.headers.get("x-pathname");
+    const rewritten = rewrittenPath ? stripLocalePrefix(normalizedPath(rewrittenPath)) : null;
     const locale = publicRoute.surface === "marketing"
-      ? DEFAULT_LOCALE
+      ? rewritten?.pathname === publicRoute.pathname && publicRoute.locales.includes(rewritten.locale)
+        ? rewritten.locale
+        : DEFAULT_LOCALE
       : isLocale(rewrittenLocale) ? rewrittenLocale : localeFromRequest(request);
     requestHeaders.set("x-locale", locale);
     if (publicRoute.surface === "app" && locale !== DEFAULT_LOCALE && !isLocale(rewrittenLocale)) {

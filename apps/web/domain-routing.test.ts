@@ -58,6 +58,11 @@ test("marketing URL decides locale without changing the dashboard preference", (
   expect(english.headers.get("x-middleware-request-x-locale")).toBe("en");
   expect(english.headers.get("set-cookie")).toBeNull();
 
+  const rewritten = request("https://qr-stu.com/", {
+    headers: { ...headers, "x-pathname": "/en" },
+  });
+  expect(rewritten.headers.get("x-middleware-request-x-locale")).toBe("en");
+
   const auth = request("https://dashboard.qr-stu.com/login", {
     headers: { cookie: "qr_handoff_checked=1", "accept-language": "en-US" },
   });

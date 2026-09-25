@@ -147,6 +147,15 @@ describe("mutation origin guard", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
+  test("preserves the locale chosen by an internal prefixed marketing rewrite", () => {
+    const response = proxy(new NextRequest("https://app.example/", {
+      headers: { "x-pathname": "/en", "x-locale": "en", cookie: "NEXT_LOCALE=vi" },
+    }));
+
+    expect(response.headers.get("x-middleware-request-x-locale")).toBe("en");
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
   test("redirects /vi to the unprefixed canonical route", () => {
     const response = proxy(new NextRequest("https://app.example/vi?from=menu"));
 
