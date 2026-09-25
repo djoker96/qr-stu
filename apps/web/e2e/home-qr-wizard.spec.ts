@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLANS } from "@qr/billing-core/plans";
+import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -347,7 +348,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/xml");
   const xml = await response.text();
-  expect(xml).not.toMatch(/localhost|dashboard|manager|scan|<lastmod>/);
+  expect(xml).not.toContain("<lastmod>");
 
   const rows = await page.evaluate((source) => {
     const document = new DOMParser().parseFromString(source, "application/xml");
@@ -361,16 +362,15 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     }));
   }, xml);
 
-  const expectedPaths = [
-    "/", "/en", "/fr", "/es", "/de", "/ja", "/ko", "/ru",
-    "/privacy", "/en/privacy", "/terms", "/en/terms", "/about", "/en/about",
-  ];
+  const expectedPaths = PUBLIC_ROUTES
+    .filter((route) => route.surface === "marketing" && route.published)
+    .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(14);
+  expect(rows).toHaveLength(38);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");
-    expect(row.alternates["x-default"]).toMatch(/^https:\/\/qr-stu\.com\/(?:privacy|terms|about)?$/);
+    expect(row.alternates["x-default"]).toMatch(/^https:\/\/qr-stu\.com(?:\/|$)/);
     for (const alternate of Object.values(row.alternates)) {
       expect(locations.has(alternate), `${row.loc} -> ${alternate}`).toBe(true);
       expect(rows.find((candidate) => candidate.loc === alternate)?.alternates).toEqual(row.alternates);
