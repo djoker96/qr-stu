@@ -67,21 +67,21 @@ Tất cả task bắt đầu ở `TODO`; chưa có công việc triển khai nà
 | T14 | Sự kiện thanh toán đã xác nhận | Ngày 5–12 | T09 | Codex | M | TODO |
 | T15 | Kiểm chứng funnel từ đầu đến cuối | Ngày 10–14 | T10–T14 | Codex | M | TODO |
 | T16 | Đo và xử lý vấn đề hiệu năng thực tế | Ngày 10–14 | T08 | Codex | M | TODO |
-| T17 | Trang Pricing VI–EN | Ngày 15–30 | T06, T07 | Codex | M | TODO |
-| T18 | Trang QR động VI–EN | Ngày 15–30 | T17 | Codex | M | TODO |
-| T19 | Trang QR PDF VI–EN | Ngày 15–30 | T17 | Codex | M | TODO |
-| T20 | Hub Guides VI–EN | Ngày 15–30 | T06 | Codex | M | TODO |
-| T21 | Trang QR menu VI–EN | Ngày 31–60 | T17 | Codex | M | TODO |
-| T22 | Trang QR analytics VI–EN | Ngày 31–60 | T17 | Codex | M | TODO |
-| T23 | Hướng dẫn QR tĩnh và động | Ngày 31–60 | T18, T20 | Codex | M | TODO |
-| T24 | Hướng dẫn đổi đích QR | Ngày 31–60 | T18, T20 | Codex | M | TODO |
-| T25 | Hướng dẫn cập nhật PDF | Ngày 31–60 | T19, T20 | Codex | M | TODO |
-| T26 | Hướng dẫn thời hạn QR | Ngày 31–60 | T17, T20 | Codex | M | TODO |
-| T27 | Thử nghiệm gốc về quét QR in | Ngày 31–60 | T07 | Codex + Chủ web | M | TODO |
-| T28 | Hướng dẫn in QR | Ngày 61–90 | T20, T27 | Codex | M | TODO |
-| T29 | Hướng dẫn đọc báo cáo lượt quét | Ngày 61–90 | T20, T22 | Codex | M | TODO |
-| T30 | Hướng dẫn tạo QR từ CSV | Ngày 61–90 | T17, T20 | Codex | M | TODO |
-| T31 | Hướng dẫn xử lý QR không quét được | Ngày 61–90 | T20, T28 | Codex | M | TODO |
+| T17 | Trang Pricing VI–EN | Ngày 15–30 | T06, T07 | Codex | M | DONE |
+| T18 | Trang QR động VI–EN | Ngày 15–30 | T17 | Codex | M | DONE |
+| T19 | Trang QR PDF VI–EN | Ngày 15–30 | T17 | Codex | M | DONE |
+| T20 | Hub Guides VI–EN | Ngày 15–30 | T06 | Codex | M | DONE |
+| T21 | Trang QR menu VI–EN | Ngày 31–60 | T17 | Codex | M | DONE |
+| T22 | Trang QR analytics VI–EN | Ngày 31–60 | T17 | Codex | M | DONE |
+| T23 | Hướng dẫn QR tĩnh và động | Ngày 31–60 | T18, T20 | Codex | M | DONE |
+| T24 | Hướng dẫn đổi đích QR | Ngày 31–60 | T18, T20 | Codex | M | DONE |
+| T25 | Hướng dẫn cập nhật PDF | Ngày 31–60 | T19, T20 | Codex | M | DONE |
+| T26 | Hướng dẫn thời hạn QR | Ngày 31–60 | T17, T20 | Codex | M | DONE |
+| T27 | Thử nghiệm gốc về quét QR in | Ngày 31–60 | T07 | Codex + Chủ web | M | BLOCKED |
+| T28 | Hướng dẫn in QR | Ngày 61–90 | T20, T27 | Codex | M | BLOCKED |
+| T29 | Hướng dẫn đọc báo cáo lượt quét | Ngày 61–90 | T20, T22 | Codex | M | DONE |
+| T30 | Hướng dẫn tạo QR từ CSV | Ngày 61–90 | T17, T20 | Codex | M | DONE |
+| T31 | Hướng dẫn xử lý QR không quét được | Ngày 61–90 | T20, T28 | Codex | M | BLOCKED |
 | T32 | Video demo và transcript VI–EN | Ngày 31–60 | T18, T19 | Codex + Chủ web | M | TODO |
 | T33 | Đồng nhất hồ sơ thương hiệu hiện có | Ngày 15–30 | T07, T08 | Codex + Chủ web | S | TODO |
 | T34 | Chuẩn bị thử nghiệm tiếp cận người dùng | Ngày 15–21 | T03, R01 | Codex + Chủ web | S | TODO |
@@ -261,9 +261,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/pricing`, `/en/pricing`.
 
-- [ ] Đạt C; Free–Pro–Premium hiển thị đúng giá tháng/năm, giới hạn và tiền tệ theo nguồn billing hiện có.
-- [ ] CTA dùng đường đăng ký/nâng cấp hiện tại; giải thích rõ điều kiện trả phí, không tự thêm trial hoặc Enterprise đang bán.
-- [ ] Bảng giá, metadata, FAQ và schema offer nếu có thống nhất; switch tháng/năm hoạt động bằng bàn phím và mobile.
+- [x] Đạt C; Free–Pro–Premium hiển thị đúng giá tháng/năm, giới hạn và tiền tệ theo nguồn billing hiện có.
+- [x] CTA dùng đường đăng ký/nâng cấp hiện tại; giải thích rõ điều kiện trả phí, không tự thêm trial hoặc Enterprise đang bán.
+- [x] Bảng giá, metadata, FAQ và schema offer nếu có thống nhất; switch tháng/năm hoạt động bằng bàn phím và mobile.
 
 **Kiểm chứng:** V; đối chiếu trực tiếp nguồn gói và chạy thử CTA ở cả locale/kỳ thanh toán, không thanh toán thật.
 
@@ -271,9 +271,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/dynamic-qr-code`, `/en/dynamic-qr-code`.
 
-- [ ] Đạt C; trả lời QR động là gì, đổi đích sau khi in thế nào và những điều kiện duy trì hoạt động.
-- [ ] Demo/ảnh thật cho thấy đổi URL nhưng giữ hình QR; nêu đúng QR động đã có ở Free và giới hạn nâng cấp.
-- [ ] CTA mở công cụ hiện có, có liên kết Pricing và bài liên quan khi bài đã xuất bản.
+- [x] Đạt C; trả lời QR động là gì, đổi đích sau khi in thế nào và những điều kiện duy trì hoạt động.
+- [x] Demo/ảnh thật cho thấy đổi URL nhưng giữ hình QR; nêu đúng QR động đã có ở Free và giới hạn nâng cấp.
+- [x] CTA mở công cụ hiện có, có liên kết Pricing và bài liên quan khi bài đã xuất bản.
 
 **Kiểm chứng:** V; dùng dữ liệu demo để thử quét trước/sau đổi đích; không chỉ dùng ảnh minh họa giả làm bằng chứng chức năng.
 
@@ -281,9 +281,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/pdf-qr-code`, `/en/pdf-qr-code`.
 
-- [ ] Đạt C; có tài liệu mẫu do QR-Stu tạo, các bước tạo QR và cập nhật tài liệu.
-- [ ] Giải thích quyền truy cập, giới hạn file/gói đã đối chiếu code, và yêu cầu đăng ký để lưu/tải.
-- [ ] CTA hoạt động, ví dụ không dùng tài liệu riêng của khách; liên kết Pricing và hướng dẫn cập nhật khi có.
+- [x] Đạt C; có tài liệu mẫu do QR-Stu tạo, các bước tạo QR và cập nhật tài liệu.
+- [x] Giải thích quyền truy cập, giới hạn file/gói đã đối chiếu code, và yêu cầu đăng ký để lưu/tải.
+- [x] CTA hoạt động, ví dụ không dùng tài liệu riêng của khách; liên kết Pricing và hướng dẫn cập nhật khi có.
 
 **Kiểm chứng:** V; quét và mở PDF trên mobile, kiểm tra cập nhật tài liệu và trường hợp thiếu quyền truy cập.
 
@@ -291,9 +291,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides`, `/en/guides`.
 
-- [ ] Đạt C; tổ chức nội dung theo nhu cầu tạo QR, thay nội dung, đo lường và xử lý lỗi.
-- [ ] Có phần hướng dẫn bắt đầu hữu ích và liên kết các landing đã tồn tại khi chưa có bài; không xuất bản hub trống, card 404 hoặc tag/category mỏng.
-- [ ] Navigation/footer có lối vào; bổ sung từng bài khi bài được phát hành, không hiển thị bản dịch chưa có.
+- [x] Đạt C; tổ chức nội dung theo nhu cầu tạo QR, thay nội dung, đo lường và xử lý lỗi.
+- [x] Có phần hướng dẫn bắt đầu hữu ích và liên kết các landing đã tồn tại khi chưa có bài; không xuất bản hub trống, card 404 hoặc tag/category mỏng.
+- [x] Navigation/footer có lối vào; bổ sung từng bài khi bài được phát hành, không hiển thị bản dịch chưa có.
 
 **Kiểm chứng:** V; crawl liên kết hub VI/EN và thử bằng bàn phím/mobile. Sau T23, kiểm tra bài đầu tiên được tìm thấy từ hub.
 
@@ -301,9 +301,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/qr-code-menu`, `/en/qr-code-menu`.
 
-- [ ] Đạt C; phân biệt menu PDF với loại QR Menu và điều kiện gói của từng lựa chọn.
-- [ ] Demo quán/dữ liệu thử được ghi nhãn; hướng dẫn cập nhật menu, không hứa tính năng đặt món/thanh toán chưa có.
-- [ ] Có CTA và liên kết QR PDF/Pricing phù hợp với nhu cầu của quán.
+- [x] Đạt C; phân biệt menu PDF với loại QR Menu và điều kiện gói của từng lựa chọn.
+- [x] Demo quán/dữ liệu thử được ghi nhãn; hướng dẫn cập nhật menu, không hứa tính năng đặt món/thanh toán chưa có.
+- [x] Có CTA và liên kết QR PDF/Pricing phù hợp với nhu cầu của quán.
 
 **Kiểm chứng:** V; thử hai luồng menu mà nội dung đề cập, kiểm tra hiển thị và quét bằng mobile.
 
@@ -311,9 +311,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/qr-code-analytics`, `/en/qr-code-analytics`.
 
-- [ ] Đạt C; ảnh dashboard có dữ liệu test được ghi nhãn, không lộ dữ liệu khách hàng.
-- [ ] Giải thích đúng metric thực có, thời gian lưu và giới hạn Free/Pro/Premium; không đồng nhất lượt quét với người/đơn hàng.
-- [ ] CTA nêu rõ giá trị nâng cấp, liên kết Pricing và hướng dẫn đọc báo cáo khi đã có.
+- [x] Đạt C; ảnh dashboard có dữ liệu test được ghi nhãn, không lộ dữ liệu khách hàng.
+- [x] Giải thích đúng metric thực có, thời gian lưu và giới hạn Free/Pro/Premium; không đồng nhất lượt quét với người/đơn hàng.
+- [x] CTA nêu rõ giá trị nâng cấp, liên kết Pricing và hướng dẫn đọc báo cáo khi đã có.
 
 **Kiểm chứng:** V; đối chiếu từng metric/ảnh với dashboard và billing source, thử giới hạn gói bằng dữ liệu test.
 
@@ -321,9 +321,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/static-vs-dynamic-qr-code`, `/en/guides/static-vs-dynamic-qr-code`.
 
-- [ ] Đạt C; có bảng so sánh sửa đích, phụ thuộc dịch vụ, theo dõi và tình huống nên chọn mỗi loại.
-- [ ] Phân biệt kiến thức QR nói chung với khả năng QR-Stu, không nói mọi QR tĩnh/động đều có cùng điều kiện gói.
-- [ ] Ví dụ đúng sản phẩm, liên kết landing QR động và các bài đã có.
+- [x] Đạt C; có bảng so sánh sửa đích, phụ thuộc dịch vụ, theo dõi và tình huống nên chọn mỗi loại.
+- [x] Phân biệt kiến thức QR nói chung với khả năng QR-Stu, không nói mọi QR tĩnh/động đều có cùng điều kiện gói.
+- [x] Ví dụ đúng sản phẩm, liên kết landing QR động và các bài đã có.
 
 **Kiểm chứng:** V; kiểm tra thực tế một QR tĩnh và một QR động, rà tính đúng đắn VI/EN.
 
@@ -331,9 +331,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/change-qr-code-destination`, `/en/guides/change-qr-code-destination`.
 
-- [ ] Đạt C; chỉ rõ loại QR nào đổi đích được và điều kiện quyền truy cập.
-- [ ] Có các bước/ảnh thật trước và sau, dùng cùng một hình QR để xác minh đích mới.
-- [ ] Nêu trường hợp không sửa được, liên kết landing QR động và bài tĩnh/động nếu đã có.
+- [x] Đạt C; chỉ rõ loại QR nào đổi đích được và điều kiện quyền truy cập.
+- [x] Có các bước/ảnh thật trước và sau, dùng cùng một hình QR để xác minh đích mới.
+- [x] Nêu trường hợp không sửa được, liên kết landing QR động và bài tĩnh/động nếu đã có.
 
 **Kiểm chứng:** V; làm lại toàn bộ hướng dẫn trên tài khoản test và mobile.
 
@@ -341,9 +341,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/update-pdf-qr-code`, `/en/guides/update-pdf-qr-code`.
 
-- [ ] Đạt C; thao tác cập nhật khớp UI hiện hành và quyền của người dùng.
-- [ ] Có bằng chứng cùng QR mở tài liệu mới; giải thích kiểm tra quyền truy cập và lỗi thường gặp.
-- [ ] Dùng tài liệu mẫu an toàn; liên kết landing PDF, tránh sao chép nguyên nội dung landing.
+- [x] Đạt C; thao tác cập nhật khớp UI hiện hành và quyền của người dùng.
+- [x] Có bằng chứng cùng QR mở tài liệu mới; giải thích kiểm tra quyền truy cập và lỗi thường gặp.
+- [x] Dùng tài liệu mẫu an toàn; liên kết landing PDF, tránh sao chép nguyên nội dung landing.
 
 **Kiểm chứng:** V; thực hiện các bước bằng tài liệu A/B, kiểm tra trên thiết bị khác hoặc phiên chưa đăng nhập nếu luồng hỗ trợ.
 
@@ -351,9 +351,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/qr-code-expiration`, `/en/guides/qr-code-expiration`.
 
-- [ ] Đạt C; phân biệt hình QR, đích nội dung, ngày hết hạn cấu hình, quota và trạng thái dịch vụ/gói.
-- [ ] Mọi khẳng định về hết quota/hết gói được đối chiếu code/chính sách; phần chưa xác minh không biến thành cam kết.
-- [ ] Có câu trả lời trực tiếp theo tình huống và liên kết Pricing/chính sách phù hợp.
+- [x] Đạt C; phân biệt hình QR, đích nội dung, ngày hết hạn cấu hình, quota và trạng thái dịch vụ/gói.
+- [x] Mọi khẳng định về hết quota/hết gói được đối chiếu code/chính sách; phần chưa xác minh không biến thành cam kết.
+- [x] Có câu trả lời trực tiếp theo tình huống và liên kết Pricing/chính sách phù hợp.
 
 **Kiểm chứng:** V; bảng đối chiếu khẳng định → nguồn code/chính sách → tình huống kiểm tra sandbox.
 
@@ -361,7 +361,7 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **Đầu ra:** bảng phương pháp, mẫu QR, kết quả và ảnh thật để T28 sử dụng. Codex chuẩn bị quy trình/tổng hợp; chủ web hoặc người có thiết bị thực hiện phần in/quét vật lý.
 
-- [ ] Chốt tập thử nhỏ có kích thước, tương phản/logo, thiết bị, khoảng cách, ánh sáng và số lần thử; giữ điều kiện đủ nhất quán để so sánh.
+- [x] Chốt tập thử nhỏ có kích thước, tương phản/logo, thiết bị, khoảng cách, ánh sáng và số lần thử; giữ điều kiện đủ nhất quán để so sánh.
 - [ ] Ghi kết quả từng mẫu kể cả thất bại; ảnh/dữ liệu thực có nguồn và ngày, không tạo số đo bằng AI hoặc suy từ quét ảnh màn hình sang bản in.
 - [ ] Kết luận giới hạn trong điều kiện thử; dữ liệu sạch có thể công bố và không chứa QR khách hàng.
 
@@ -381,9 +381,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/qr-code-scan-tracking`, `/en/guides/qr-code-scan-tracking`.
 
-- [ ] Đạt C; hướng dẫn đọc metric/bộ lọc thực có với ảnh demo đã ghi nhãn.
-- [ ] Nêu hạn chế đo lường, thời gian lưu theo gói; lượt quét không tự tương đương số người, đơn hàng hay doanh thu.
-- [ ] Có ví dụ quyết định từ báo cáo, liên kết landing analytics/Pricing.
+- [x] Đạt C; hướng dẫn đọc metric/bộ lọc thực có với ảnh demo đã ghi nhãn.
+- [x] Nêu hạn chế đo lường, thời gian lưu theo gói; lượt quét không tự tương đương số người, đơn hàng hay doanh thu.
+- [x] Có ví dụ quyết định từ báo cáo, liên kết landing analytics/Pricing.
 
 **Kiểm chứng:** V; làm lại thao tác bằng dashboard test và đối chiếu con số trong ảnh/ví dụ.
 
@@ -391,9 +391,9 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 **URL:** `/guides/bulk-qr-code-csv`, `/en/guides/bulk-qr-code-csv`.
 
-- [ ] Đạt C; có CSV mẫu khớp định dạng import thực tế, dữ liệu giả và các bước thao tác.
-- [ ] Gói và hạn mức được xác minh khi viết, không mặc định số 200 trong FAQ luôn là giới hạn thực thi.
-- [ ] Có ví dụ lỗi dữ liệu/hạn mức và cách xử lý, liên kết Pricing.
+- [x] Đạt C; có CSV mẫu khớp định dạng import thực tế, dữ liệu giả và các bước thao tác.
+- [x] Gói và hạn mức được xác minh khi viết, không mặc định số 200 trong FAQ luôn là giới hạn thực thi.
+- [x] Có ví dụ lỗi dữ liệu/hạn mức và cách xử lý, liên kết Pricing.
 
 **Kiểm chứng:** V; import mẫu hợp lệ và mẫu lỗi ở sandbox, kiểm tra số QR tạo ra và phản hồi hệ thống.
 
@@ -540,6 +540,21 @@ Mỗi lần kết thúc task hoặc thay đổi trạng thái, thêm một dòng
 | 24/09/2026 | T06 | [Sitemap](../apps/web/app/sitemap.ts) và metadata dùng [registry route chung](../apps/web/i18n/config.ts); 12 URL hiện hữu có alternate đối ứng và `x-default` VI; canonical, robots và sitemap dùng marketing host; bỏ `lastmod` vì chưa có nguồn ngày sửa đáng tin | 29 test sitemap/locale/domain đạt; Playwright SSR/XML `5 pass`; toàn bộ unit `594 pass`, `264 skip`; typecheck/build đạt; lint 0 lỗi, 14 cảnh báo có sẵn; `git diff --check` đạt; kết thúc 23:26 ICT | Codex | DONE; kiểm chứng lại production tại R01; tiếp theo: T07 hoặc T09 |
 | 24/09/2026 | T07 | [Trang chủ](../apps/web/app/page.tsx) chỉ công bố Free/Pro/Premium từ `PLANS`; sửa 11 loại thành 1 tĩnh + 10 động trên 8 locale; thêm graph `Organization`/`WebSite`/`SoftwareApplication`/`FAQPage`, offer theo nguồn giá chung và ảnh OG production | Playwright metadata/pricing/schema/OG/a11y `5 pass`; JSON-LD VI/EN parse được và giá khớp `PLANS`; ảnh OG 200 `image/png`; toàn bộ unit `594 pass`, `264 skip`; typecheck/build đạt; lint 0 lỗi, 14 cảnh báo có sẵn; `git diff --check` đạt; kết thúc 23:41 ICT | Codex | DONE; danh tính chỉ dùng dữ liệu công khai đã kiểm chứng: QR-Stu, `qr-stu.com`, `contact@qr-stu.com`; không suy đoán pháp nhân/địa chỉ; tiếp theo: T08 hoặc T09 |
 | 25/09/2026 | T08 | [About VI–EN](../apps/web/app/about/page.tsx) mô tả phạm vi sản phẩm, đầu mối `contact@qr-stu.com`, hỗ trợ và chính sách; header/footer có About; registry và sitemap tăng lên 14 URL, locale ngoài VI/EN fallback về EN | 11 test registry/sitemap/message đạt; Playwright SSR/nội dung/link/fallback/sitemap/a11y `2 pass`; toàn bộ unit `595 pass`, `264 skip`; typecheck/build 52 route đạt; lint 0 lỗi, 14 cảnh báo có sẵn; `git diff --check` đạt; chủ web xác nhận `contact@qr-stu.com` lúc 00:33 ICT | Codex | DONE; thông tin đầu mối đã được chủ web xác nhận; chưa phát hành production |
+| 25/09/2026 | T17 | [Pricing VI–EN](../apps/web/lib/marketing-content.ts) lấy Free/Pro/Premium trực tiếp từ `PLANS`, hỗ trợ tháng/năm, VND/USD, FAQ và CTA hiện có | Playwright pricing/keyboard/SSR/schema đạt trong suite `10 pass`; unit toàn repo `605 pass`, `266 skip`; typecheck/build đạt; lint 0 lỗi, 14 cảnh báo baseline | Codex | DONE; chưa phát hành production; thuộc R02 |
+| 25/09/2026 | T18 | Landing QR động VI–EN và [ảnh demo trước/sau](../apps/web/public/marketing/dynamic-qr-demo.png) dùng cùng QR | Playwright đổi destination trả 200 và giữ slug/QR; metadata, FAQ, responsive và axe đạt trong suite `10 pass` | Codex | DONE; chưa phát hành production; thuộc R02 |
+| 25/09/2026 | T19 | Landing QR PDF VI–EN, [PDF mẫu](../apps/web/public/downloads/qr-stu-sample-document.pdf) và thao tác thay PDF an toàn | Unit replacement upload/DB rollback `3 pass`; Playwright thay PDF giữ `fileId`, slug và QR; suite liên quan `10 pass` | Codex | DONE; chưa phát hành production; thuộc R02 |
+| 25/09/2026 | T20 | Hub Guides VI–EN chỉ hiển thị sáu bài đã xuất bản; header/footer có lối vào | Playwright crawl hub và internal links đạt; route/registry unit đạt; sitemap xác nhận 38 URL | Codex | DONE; chưa phát hành production; thuộc R02 |
+| 25/09/2026 | T21 | Landing QR Menu VI–EN, editor tái sử dụng `ContentForm` và [ảnh demo](../apps/web/public/marketing/menu-editor-demo.png) | Integration quyền/file/content `5 pass`; Playwright sửa Menu giữ slug, QR và URL hosted, trang công khai hiển thị nội dung mới | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T22 | Landing QR Analytics VI–EN và [dashboard dữ liệu demo](../apps/web/public/marketing/analytics-dashboard-demo.png) | Playwright dùng 24 scan được seed, kiểm tra dashboard và giới hạn Pro; nội dung đối chiếu nguồn billing | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T23 | Hướng dẫn QR tĩnh và động VI–EN, có bảng so sánh, nguồn DENSO và liên kết landing | Playwright SSR/H1/canonical/hreflang/schema/link đạt; marketing registry unit `3 pass` | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T24 | Hướng dẫn đổi đích QR VI–EN dùng [bằng chứng cùng QR](../apps/web/public/marketing/dynamic-qr-demo.png) | Playwright thực hiện đổi URL trên tài khoản demo, giữ slug/QR; nội dung và route đạt suite marketing | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T25 | Hướng dẫn cập nhật PDF VI–EN dùng PDF A/B và [ảnh thay file](../apps/web/public/marketing/pdf-replacement-demo.png) | Unit kiểm tra thứ tự lưu/xóa và rollback; Playwright giữ `fileId`, slug, QR và đổi storage object | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T26 | Hướng dẫn thời hạn QR VI–EN phân biệt hình QR, đích, expiry, quota và trạng thái dịch vụ | Playwright SSR/schema/link đạt; khẳng định gói đối chiếu `PLANS`; marketing registry unit đạt | Codex | DONE; chưa phát hành production; thuộc R03 |
+| 25/09/2026 | T27 | [Quy trình thử QR in và mẫu log](seo-geo-aeo-t27-print-qr-protocol.md) đã chốt ma trận kích thước, logo, vật liệu, thiết bị, ánh sáng và số lần thử | Rà tài liệu và `git diff --check`; chưa có bản in, log đo hoặc ảnh vật lý | Codex | BLOCKED; cần thực hiện in/quét thật và điền log trước khi dùng làm bằng chứng |
+| 25/09/2026 | T28 | Giữ `/guides/print-qr-code` và bản EN chưa xuất bản; không tạo nội dung khi thiếu số liệu T27 | Registry unit và Playwright xác nhận hai route trả 404, không có trong sitemap 38 URL | Codex | BLOCKED; chờ kết quả vật lý T27; chưa phát hành route |
+| 25/09/2026 | T29 | Hướng dẫn đọc báo cáo scan VI–EN và [ảnh dashboard demo](../apps/web/public/marketing/analytics-dashboard-demo.png) | Playwright đối chiếu dashboard seed 24 lượt quét; SSR/schema/link đạt trong suite `10 pass` | Codex | DONE; chưa phát hành production; thuộc R04 |
+| 25/09/2026 | T30 | Hướng dẫn Bulk CSV VI–EN, [CSV mẫu không header](../apps/web/public/downloads/qr-stu-bulk-sample.csv) và ví dụ lỗi scheme | Parser unit `1 pass`; Playwright xác nhận 2 dòng hợp lệ, 1 lỗi và quota Pro; SSR/schema/link đạt | Codex | DONE; chưa phát hành production; thuộc R04 |
+| 25/09/2026 | T31 | Giữ `/guides/qr-code-not-scanning` và bản EN chưa xuất bản theo phạm vi đã duyệt | Registry unit và Playwright xác nhận hai route trả 404, không có trong sitemap 38 URL | Codex | BLOCKED; tạm hoãn theo yêu cầu; chưa phát hành route |
 
 Mẫu báo cáo kết thúc một task:
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import postgres from "postgres";
 import { schema } from "@qr/db";
 import { createSession } from "@qr/auth";
@@ -31,7 +31,7 @@ async function reachable() {
 const HAS_DB = await reachable();
 const d = HAS_DB ? describe : describe.skip;
 const { PUT } = await import("../app/api/workspaces/[id]/qr/[qrId]/destination/route.ts");
-const { DELETE } = await import("../app/api/workspaces/[id]/qr/[qrId]/route.ts");
+const { DELETE, PATCH } = await import("../app/api/workspaces/[id]/qr/[qrId]/route.ts");
 const { POST: POST_RULE } = await import("../app/api/workspaces/[id]/qr/[qrId]/rules/route.ts");
 
 let workspaceId: string;
@@ -101,6 +101,63 @@ d("QR item HTTP API", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "QrNotFoundError" });
+  });
+
+  test("cập nhật nội dung Menu nhưng giữ nguyên slug và destination", async () => {
+    const [menuQr] = await db.insert(schema.qrCodes).values({
+      workspaceId,
+      type: "dynamic",
+      status: "active",
+      name: "Menu demo",
+      slug: `menu-${Date.now()}`,
+      contentType: "menu",
+      content: { restaurantName: "Cũ", sections: [{ name: "Món", items: [{ name: "Cũ" }] }] },
+    }).returning();
+    const destination = `https://qr-stu.com/p/${menuQr!.id}`;
+    await db.insert(schema.qrDestinations).values({ qrId: menuQr!.id, url: destination, isCurrent: true });
+    const originalSlug = menuQr!.slug;
+    const content = {
+      restaurantName: "Bếp Demo",
+      description: "Menu đã cập nhật",
+      sections: [{ name: "Món chính", description: "", items: [{ name: "Cơm rau", translatedName: "", description: "", price: "75.000đ", allergens: [] }] }],
+      openingHours: [{ day: "monday", from: "09:00", to: "18:00", closed: false }],
+      contacts: { phone: "", email: "", website: "https://example.com" },
+      socials: [],
+    };
+
+    const response = await PATCH(new Request(`http://localhost/api/workspaces/${workspaceId}/qr/${menuQr!.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content }),
+    }), { params: Promise.resolve({ id: workspaceId, qrId: menuQr!.id }) });
+
+    expect(response.status).toBe(200);
+    const [updated] = await db.select().from(schema.qrCodes).where(eq(schema.qrCodes.id, menuQr!.id));
+    const [current] = await db.select().from(schema.qrDestinations).where(and(eq(schema.qrDestinations.qrId, menuQr!.id), eq(schema.qrDestinations.isCurrent, true)));
+    expect(updated?.slug).toBe(originalSlug);
+    expect(updated?.content).toEqual(content);
+    expect(current?.url).toBe(destination);
+  });
+
+  test("từ chối file Menu thuộc workspace khác", async () => {
+    const [otherUser] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `menu-file-${Date.now()}@x.vn` }).returning();
+    const [otherWorkspace] = await db.insert(schema.workspaces).values({ name: "Other menu files", ownerId: otherUser!.id }).returning();
+    const [foreignFile] = await db.insert(schema.files).values({ workspaceId: otherWorkspace!.id, originalName: "logo.png", mimeType: "image/png", sizeBytes: 3, storageKey: "foreign/logo.png" }).returning();
+    const [menuQr] = await db.insert(schema.qrCodes).values({
+      workspaceId, type: "dynamic", status: "active", name: "Menu guarded", slug: `menu-guarded-${Date.now()}`,
+      contentType: "menu", content: { restaurantName: "Cũ", sections: [{ name: "Món", items: [{ name: "Cũ" }] }] },
+    }).returning();
+    await db.insert(schema.qrDestinations).values({ qrId: menuQr!.id, url: `https://qr-stu.com/p/${menuQr!.id}`, isCurrent: true });
+
+    const response = await PATCH(new Request(`http://localhost/api/workspaces/${workspaceId}/qr/${menuQr!.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: { restaurantName: "Tấn công", logoFileId: foreignFile!.id, sections: [{ name: "Món", items: [{ name: "Món" }] }] } }),
+    }), { params: Promise.resolve({ id: workspaceId, qrId: menuQr!.id }) });
+
+    expect(response.status).toBe(400);
+    const [unchanged] = await db.select().from(schema.qrCodes).where(eq(schema.qrCodes.id, menuQr!.id));
+    expect(unchanged?.content).toEqual({ restaurantName: "Cũ", sections: [{ name: "Món", items: [{ name: "Cũ" }] }] });
   });
 });
 

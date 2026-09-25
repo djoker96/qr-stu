@@ -151,9 +151,17 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     "/guides/change-qr-code-destination",
     "/guides/update-pdf-qr-code",
     "/guides/qr-code-expiration",
-    "/guides/print-qr-code",
     "/guides/qr-code-scan-tracking",
     "/guides/bulk-qr-code-csv",
+  ].map((pathname) => ({
+    pathname,
+    surface: "marketing" as const,
+    locales: CONTENT_LOCALES,
+    published: true,
+    fallbackLocale: "en" as const,
+  })),
+  ...[
+    "/guides/print-qr-code",
     "/guides/qr-code-not-scanning",
   ].map((pathname) => ({
     pathname,

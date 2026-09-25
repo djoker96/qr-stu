@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { GatewayNotConfiguredError } from "../../../packages/billing-core/src/payment/gateway-not-configured-error.ts";
 
 type MockUser = { id: string; sessionId: string };
 
@@ -43,12 +44,11 @@ mock.module("next/headers", () => ({
 }));
 
 class MockNotCheckoutableError extends Error {}
-class MockGatewayNotConfiguredError extends Error {}
 
 mock.module("@qr/billing-core", () => ({
   prepareCheckout: mockPrepareCheckout,
   NotCheckoutableError: MockNotCheckoutableError,
-  GatewayNotConfiguredError: MockGatewayNotConfiguredError,
+  GatewayNotConfiguredError,
   isGatewayName: (value: string) => value === "vietqr",
 }));
 

@@ -289,6 +289,7 @@ export interface UpdateQrInput {
   scanLimit?: number | null;
   fallbackUrl?: string | null;
   password?: string | null; // null = gỡ password
+  content?: ContentFields;
 }
 
 // Update field hồ sơ/rule (KHÔNG đổi destination/status — dùng hàm riêng ở destination.ts).
@@ -308,6 +309,7 @@ export async function updateQr(
   if (patch.expiresAt !== undefined) set.expiresAt = patch.expiresAt;
   if (patch.scanLimit !== undefined) set.scanLimit = patch.scanLimit;
   if (patch.fallbackUrl !== undefined) set.fallbackUrl = patch.fallbackUrl;
+  if (patch.content !== undefined) set.content = patch.content;
   if (patch.password !== undefined) {
     if (patch.password === null) {
       set.passwordHash = null;

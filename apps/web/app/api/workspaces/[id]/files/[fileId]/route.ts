@@ -10,6 +10,7 @@ import {
   isRequestBodyTooLarge,
 } from "@/lib/upload-limits.ts";
 import { checkSvgUpload } from "@/lib/svg-upload.ts";
+import { checkPdfReplacement, replaceStoredFile } from "@/lib/file-replacement.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -60,13 +61,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: `file exceeds 10MB limit (${(buffer.length / 1024 / 1024).toFixed(1)}MB)` }, { status: 413 });
   }
 
-  // file.type do client khai — chỉ tin sau khi sniff nội dung.
-  const svgCheck = checkSvgUpload(buffer, file.name, file.type || "application/octet-stream");
-  if (!svgCheck.ok) {
-    return NextResponse.json({ error: svgCheck.error }, { status: 400 });
-  }
-  const mimeType = svgCheck.mimeType;
-
   const db = getDb();
 
   // Verify file exists and belongs to this workspace
@@ -84,27 +78,41 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  // Delete old file from storage, upload new one
-  const storage = getStorage();
-  await storage.delete(existing.storageKey).catch(() => {});
-
-  const stored = await storage.upload(id, buffer, file.name, mimeType);
-
-  // Update DB record
-  const [updated] = await db
-    .update(schema.files)
-    .set({
-      originalName: file.name,
-      mimeType,
-      sizeBytes: buffer.length,
-      storageKey: stored.storageKey,
-    })
-    .where(eq(schema.files.id, fileId))
-    .returning();
-
-  if (!updated) {
-    return NextResponse.json({ error: "failed to update file record" }, { status: 500 });
+  // file.type do client khai. PDF đang được thay phải có cả tên, MIME và magic bytes đúng.
+  let mimeType = file.type || "application/octet-stream";
+  if (existing.mimeType === "application/pdf" || /\.pdf$/i.test(existing.originalName)) {
+    const pdfError = checkPdfReplacement(buffer, file.name, mimeType);
+    if (pdfError) return NextResponse.json({ error: pdfError }, { status: 400 });
+    mimeType = "application/pdf";
+  } else {
+    const svgCheck = checkSvgUpload(buffer, file.name, mimeType);
+    if (!svgCheck.ok) return NextResponse.json({ error: svgCheck.error }, { status: 400 });
+    mimeType = svgCheck.mimeType;
   }
+
+  const storage = getStorage();
+  const updated = await replaceStoredFile({
+    storage,
+    workspaceId: id,
+    oldStorageKey: existing.storageKey,
+    buffer,
+    originalName: file.name,
+    mimeType,
+    persist: async (stored) => {
+      const [record] = await db
+        .update(schema.files)
+        .set({
+          originalName: file.name,
+          mimeType,
+          sizeBytes: buffer.length,
+          storageKey: stored.storageKey,
+        })
+        .where(eq(schema.files.id, fileId))
+        .returning();
+      if (!record) throw new Error("failed to update file record");
+      return record;
+    },
+  });
 
   return NextResponse.json({
     file: {

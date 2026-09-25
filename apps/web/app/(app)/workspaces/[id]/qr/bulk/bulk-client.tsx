@@ -37,7 +37,7 @@ type BulkResult = {
 
 // name,url mỗi dòng (name tuỳ chọn). Thiếu scheme → prepend https://.
 // ponytail: split ở dấu phẩy ĐẦU tiên — URL chứa dấu phẩy hiếm; nếu cần, chuyển sang parser CSV thật.
-function parseRows(text: string): ParsedRow[] {
+export function parseRows(text: string): ParsedRow[] {
   return text
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -50,7 +50,7 @@ function parseRows(text: string): ParsedRow[] {
         name = line.slice(0, comma).trim();
         url = line.slice(comma + 1).trim();
       }
-      if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+      if (url && !/^[a-z][a-z\d+.-]*:/i.test(url)) url = `https://${url}`;
       let valid = false;
       try {
         const u = new URL(url);

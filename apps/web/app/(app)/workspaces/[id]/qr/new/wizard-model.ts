@@ -416,6 +416,73 @@ export function createInitialWizardState(): WizardState {
   };
 }
 
+function storedAsset(value: unknown, name: string, mimeType = "image/*"): UploadedAsset | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  return { id: value, name, mimeType, sizeBytes: 0, url: `/api/files/${value}` };
+}
+
+function storedText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+export function hydrateMenuContents(content: Record<string, unknown>): WizardContents {
+  const contents = createInitialWizardState().contents;
+  const sections = Array.isArray(content.sections) ? content.sections : [];
+  const openingHours = Array.isArray(content.openingHours) ? content.openingHours : [];
+  const socials = Array.isArray(content.socials) ? content.socials : [];
+  const contacts = content.contacts && typeof content.contacts === "object"
+    ? content.contacts as Record<string, unknown>
+    : {};
+
+  return {
+    ...contents,
+    menu: {
+      logo: storedAsset(content.logoFileId, "Logo hiện tại"),
+      restaurantName: storedText(content.restaurantName),
+      description: storedText(content.description),
+      sections: sections.map((sectionValue, sectionIndex) => {
+        const section = sectionValue && typeof sectionValue === "object" ? sectionValue as Record<string, unknown> : {};
+        const items = Array.isArray(section.items) ? section.items : [];
+        return {
+          id: `stored-section-${sectionIndex}`,
+          name: storedText(section.name),
+          description: storedText(section.description),
+          items: items.map((itemValue, itemIndex) => {
+            const item = itemValue && typeof itemValue === "object" ? itemValue as Record<string, unknown> : {};
+            return {
+              id: `stored-item-${sectionIndex}-${itemIndex}`,
+              name: storedText(item.name),
+              translatedName: storedText(item.translatedName),
+              description: storedText(item.description),
+              price: storedText(item.price),
+              image: storedAsset(item.imageFileId, "Ảnh món hiện tại"),
+              allergens: Array.isArray(item.allergens)
+                ? item.allergens.filter((value): value is string => typeof value === "string").join(", ")
+                : "",
+            };
+          }),
+        };
+      }),
+      openingHours: openingHours.map((hoursValue, index) => {
+        const hours = hoursValue && typeof hoursValue === "object" ? hoursValue as Record<string, unknown> : {};
+        return {
+          day: storedText(hours.day) || contents.menu.openingHours[index]?.day || `day-${index + 1}`,
+          from: storedText(hours.from) || "09:00",
+          to: storedText(hours.to) || "18:00",
+          closed: hours.closed === true,
+        };
+      }),
+      phone: storedText(contacts.phone),
+      email: storedText(contacts.email),
+      website: storedText(contacts.website),
+      socials: socials.map((socialValue, index) => {
+        const social = socialValue && typeof socialValue === "object" ? socialValue as Record<string, unknown> : {};
+        return { id: `stored-social-${index}`, platform: storedText(social.platform), url: storedText(social.url) };
+      }),
+    },
+  };
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);

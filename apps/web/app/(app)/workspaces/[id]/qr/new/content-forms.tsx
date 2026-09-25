@@ -361,6 +361,28 @@ export async function uploadWorkspaceAsset(
   };
 }
 
+export async function replaceWorkspaceAsset(
+  workspaceId: string,
+  fileId: string,
+  file: File,
+): Promise<UploadedAsset> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await fetch(`/api/workspaces/${workspaceId}/files/${fileId}`, {
+    method: "PATCH",
+    body: formData,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.file?.id) throw new Error(String(result.error || "replace_failed"));
+  return {
+    id: result.file.id,
+    name: result.file.originalName || file.name,
+    mimeType: result.file.mimeType || file.type,
+    sizeBytes: result.file.sizeBytes ?? file.size,
+    url: result.file.downloadUrl || `/api/files/${result.file.id}`,
+  };
+}
+
 function AssetPreview({
   asset,
   onRemove,

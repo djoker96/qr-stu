@@ -20,6 +20,7 @@ import {
   Play,
   MapPin,
   Plus,
+  UploadCloud,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,9 @@ import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 import type { ReportPeriod } from "@/lib/report-export";
 import QrDetailAnalytics from "./qr-detail-analytics";
+import { ContentForm, replaceWorkspaceAsset } from "../new/content-forms";
+import { createPdfThumbnail } from "../new/pdf-thumbnail";
+import { buildContentPayload, hydrateMenuContents, validateWizardContent, type WizardContents } from "../new/wizard-model";
 
 /* ─── helpers ─── */
 function fmt(n: number) {
@@ -478,6 +482,103 @@ function DestinationEdit({
   );
 }
 
+function ReplacePdfPanel({ workspaceId, content, canWrite }: { workspaceId: string; content: Record<string, unknown>; canWrite: boolean }) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const fileId = typeof content.fileId === "string" ? content.fileId : "";
+  const thumbnailFileId = typeof content.thumbnailFileId === "string" ? content.thumbnailFileId : "";
+
+  async function replace() {
+    if (!file || !fileId) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await replaceWorkspaceAsset(workspaceId, fileId, file);
+      if (thumbnailFileId) {
+        try {
+          await replaceWorkspaceAsset(workspaceId, thumbnailFileId, await createPdfThumbnail(file));
+        } catch {
+          setMessage(tx("PDF đã được thay. Thumbnail chưa thể cập nhật; tài liệu công khai vẫn dùng file mới."));
+        }
+      }
+      setMessage((value) => value || tx("Đã thay PDF và giữ nguyên mã QR."));
+      setFile(null);
+      router.refresh();
+    } catch {
+      setError(tx("Không thể thay PDF. Hãy kiểm tra file PDF không quá 10MB và thử lại."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold"><UploadCloud className="size-4 text-muted-foreground" aria-hidden="true" />{tx("Thay PDF")}</div>
+      <p className="mb-3 text-xs leading-5 text-muted-foreground">{tx("File mới thay trên cùng file ID; short link và hình QR không đổi.")}</p>
+      <input type="file" accept="application/pdf,.pdf" disabled={!canWrite || busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full text-xs file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2 file:font-medium" />
+      {canWrite && <Button type="button" size="sm" className="mt-3" disabled={!file || !fileId || busy} onClick={replace}>{busy ? tx("Đang thay…") : tx("Thay PDF")}</Button>}
+      {message && <p role="status" className="mt-2 text-xs text-success">{message}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+function MenuContentEditor({
+  workspaceId,
+  qrId,
+  content,
+  onClose,
+}: {
+  workspaceId: string;
+  qrId: string;
+  content: Record<string, unknown>;
+  onClose: () => void;
+}) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const router = useRouter();
+  const [contents, setContents] = useState<WizardContents>(() => hydrateMenuContents(content));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    const errors = validateWizardContent("menu", contents);
+    if (errors.length > 0) { setError(errors[0] ?? tx("Nội dung Menu chưa hợp lệ.")); return; }
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content: buildContentPayload("menu", contents) }),
+      });
+      if (!response.ok) throw new Error("menu_update_failed");
+      onClose();
+      router.refresh();
+    } catch {
+      setError(tx("Không thể cập nhật Menu. Vui lòng kiểm tra dữ liệu và thử lại."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-labelledby="edit-menu-title">
+      <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-xl border bg-card shadow-2xl">
+        <div className="flex items-center justify-between border-b p-5"><div><h2 id="edit-menu-title" className="text-lg font-semibold">{tx("Sửa nội dung Menu")}</h2><p className="text-xs text-muted-foreground">{tx("Slug và hình QR được giữ nguyên khi lưu.")}</p></div><Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={tx("Đóng")}><X className="size-4" /></Button></div>
+        <div className="overflow-y-auto p-5"><ContentForm type="menu" contents={contents} workspaceId={workspaceId} onChange={setContents} /></div>
+        <div className="border-t p-4">{error && <p role="alert" className="mb-3 text-xs text-destructive">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button><Button type="button" disabled={saving} onClick={save}>{saving ? tx("Đang lưu…") : tx("Lưu nội dung")}</Button></div></div>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Scan table ─── */
 function ScanTable({
   scans,
@@ -820,6 +921,7 @@ export default function QrDetailView({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
+  const [showMenuEdit, setShowMenuEdit] = useState(false);
 
   async function duplicate() {
     setActionError(null);
@@ -931,6 +1033,7 @@ export default function QrDetailView({
       )}
 
       {showEdit && <EditQrForm qr={qr} workspaceId={workspaceId} onClose={() => setShowEdit(false)} />}
+      {showMenuEdit && <MenuContentEditor workspaceId={workspaceId} qrId={qr.id} content={qr.content as Record<string, unknown>} onClose={() => setShowMenuEdit(false)} />}
 
       {/* Summary above, full-width detail tabs below. */}
       <div className="grid grid-cols-[300px_1fr] items-start gap-5 max-[850px]:grid-cols-1">
@@ -1026,6 +1129,12 @@ export default function QrDetailView({
                 />
               </CardContent>
             </Card>
+          )}
+          {isIntegratedHosted && qr.contentType === "pdf" && (
+            <Card><CardContent className="p-[18px]"><ReplacePdfPanel workspaceId={workspaceId} content={qr.content as Record<string, unknown>} canWrite={canWrite} /></CardContent></Card>
+          )}
+          {isIntegratedHosted && qr.contentType === "menu" && (
+            <Card><CardContent className="p-[18px]"><div className="flex items-center justify-between gap-4"><div><p className="text-[13px] font-semibold">{tx("Nội dung Menu")}</p><p className="mt-1 text-xs text-muted-foreground">{tx("Sửa nhóm món, giá và thông tin quán trên cùng mã QR.")}</p></div>{canWrite && <Button type="button" size="sm" onClick={() => setShowMenuEdit(true)}><Pencil className="size-3.5" />{tx("Sửa nội dung")}</Button>}</div></CardContent></Card>
           )}
         </div>
 

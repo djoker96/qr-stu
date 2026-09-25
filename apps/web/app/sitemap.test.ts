@@ -11,7 +11,7 @@ describe("marketing sitemap", () => {
     );
 
     expect(entries.map((entry) => entry.url).sort()).toEqual(expectedUrls.sort());
-    expect(entries).toHaveLength(14);
+    expect(entries).toHaveLength(38);
 
     for (const route of published) {
       const urls = route.locales.map((locale) =>
@@ -31,7 +31,9 @@ describe("marketing sitemap", () => {
 
   test("contains only the production marketing origin and public pages", () => {
     const serialized = JSON.stringify(sitemap());
-    expect(serialized).not.toMatch(/localhost|dashboard|manager|scan|\/login|\/register|\/admin|\/workspaces/);
+    expect(serialized).not.toMatch(/localhost|dashboard|manager|\/scan(?:\/|\")|\/login|\/register|\/admin|\/workspaces/);
+    expect(serialized).not.toContain("/guides/print-qr-code");
+    expect(serialized).not.toContain("/guides/qr-code-not-scanning");
     for (const entry of sitemap()) expect(new URL(entry.url).origin).toBe("https://qr-stu.com");
   });
 });

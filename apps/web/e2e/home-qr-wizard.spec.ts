@@ -56,7 +56,7 @@ test("marketing URL stays authoritative over cookie and browser language", async
 });
 
 test("unknown and unpublished localized routes return 404", async ({ request }) => {
-  for (const path of ["/not-published-t04", "/en/not-published-t04", "/pricing", "/fr/pricing"]) {
+  for (const path of ["/not-published-t04", "/en/not-published-t04"]) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });

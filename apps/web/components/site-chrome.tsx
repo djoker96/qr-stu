@@ -9,6 +9,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { localizedPath, localizedPublicPath, type Locale } from "@/i18n/config.ts";
 import GoogleAnalyticsConsent from "@/components/google-analytics-consent";
+import { MarketingNavigation } from "@/components/marketing-navigation";
 
 // Chrome dùng chung cho trang giới thiệu và các trang pháp lý.
 
@@ -17,25 +18,12 @@ export async function SiteHeader() {
   const t = await getTranslations("Common");
   return (
     <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-8 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-7 sm:px-6">
         <Link href={localizedPath(locale, "/")} className="flex shrink-0 items-center gap-2.5">
-          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-5 w-auto dark:hidden" priority />
-          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-5 w-auto hidden dark:block" priority />
+          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-4 w-auto sm:h-5 dark:hidden" priority />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-4 w-auto sm:h-5 hidden dark:block" priority />
         </Link>
-        <nav aria-label={t("mainNavigation")} className="flex items-center gap-6 text-sm max-lg:hidden">
-          <Link href={`${localizedPath(locale, "/")}#tinh-nang`} className="text-muted-foreground transition-colors hover:text-foreground">
-            {t("features")}
-          </Link>
-          <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="text-muted-foreground transition-colors hover:text-foreground">
-            {t("pricing")}
-          </Link>
-          <Link href={`${localizedPath(locale, "/")}#cau-hoi`} className="text-muted-foreground transition-colors hover:text-foreground">
-            {t("faq")}
-          </Link>
-          <Link href={localizedPublicPath(locale, "/about")} className="text-muted-foreground transition-colors hover:text-foreground">
-            {t("about")}
-          </Link>
-        </nav>
+        <MarketingNavigation locale={locale === "en" ? "en" : "vi"} label={t("mainNavigation")} />
         <div className="ml-auto flex items-center gap-2">
           <LanguageSwitcher compact />
           <ThemeToggle />
@@ -60,18 +48,20 @@ export async function SiteFooter() {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <footer className="border-t bg-muted/40">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-4 px-6 py-10 text-[13px]">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-8 gap-y-5 px-6 py-10 text-[13px]">
         <div className="flex items-center gap-2.5">
           <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto dark:hidden" />
           <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto hidden dark:block" />
         </div>
         <nav aria-label={t("footerNavigation")} className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">
-          <Link href={`${localizedPath(locale, "/")}#tinh-nang`} className="transition-colors hover:text-foreground">
-            {t("features")}
-          </Link>
-          <Link href={`${localizedPath(locale, "/")}#bang-gia`} className="transition-colors hover:text-foreground">
+          <Link href={localizedPublicPath(locale, "/pricing")} className="transition-colors hover:text-foreground">
             {t("pricing")}
           </Link>
+          <Link href={localizedPublicPath(locale, "/dynamic-qr-code")} className="transition-colors hover:text-foreground">{locale === "en" ? "Dynamic QR" : "QR động"}</Link>
+          <Link href={localizedPublicPath(locale, "/pdf-qr-code")} className="transition-colors hover:text-foreground">QR PDF</Link>
+          <Link href={localizedPublicPath(locale, "/qr-code-menu")} className="transition-colors hover:text-foreground">QR Menu</Link>
+          <Link href={localizedPublicPath(locale, "/qr-code-analytics")} className="transition-colors hover:text-foreground">QR Analytics</Link>
+          <Link href={localizedPublicPath(locale, "/guides")} className="transition-colors hover:text-foreground">{locale === "en" ? "Guides" : "Hướng dẫn"}</Link>
           <Link href={localizedPublicPath(locale, "/about")} className="transition-colors hover:text-foreground">
             {t("about")}
           </Link>

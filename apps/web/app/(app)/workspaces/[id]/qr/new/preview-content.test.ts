@@ -3,6 +3,7 @@ import {
   buildContentPayload,
   createInitialWizardState,
   DEFAULT_URL,
+  hydrateMenuContents,
   validateWizardContent,
 } from "./wizard-model.ts";
 import { buildPreviewContent } from "./preview-content.ts";
@@ -303,5 +304,27 @@ describe("buildPreviewContent", () => {
       expect(preview.hasSamples).toBe(type !== "url");
       expect(Object.keys(preview.content).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("hydrateMenuContents", () => {
+  test("round-trips stored menu content through the shared editor payload", () => {
+    const stored = {
+      logoFileId: "logo-id",
+      restaurantName: "Bếp Demo",
+      description: "Dữ liệu thử",
+      sections: [{
+        name: "Món chính",
+        description: "Phục vụ trưa",
+        items: [{ name: "Cơm rau", translatedName: "Vegetable rice", description: "", price: "75.000đ", imageFileId: "dish-id", allergens: ["đậu nành"] }],
+      }],
+      openingHours: [{ day: "monday", from: "09:00", to: "18:00", closed: false }],
+      contacts: { phone: "0900000000", email: "demo@example.com", website: "https://example.com" },
+      socials: [{ platform: "Instagram", url: "https://instagram.com/example" }],
+    };
+
+    const contents = hydrateMenuContents(stored);
+    expect(validateWizardContent("menu", contents)).toEqual([]);
+    expect(buildContentPayload("menu", contents)).toEqual(stored);
   });
 });

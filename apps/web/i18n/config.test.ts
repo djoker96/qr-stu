@@ -46,7 +46,8 @@ describe("locale configuration", () => {
       pathname: "/pricing",
       surface: "marketing",
       locales: ["vi", "en"],
-      published: false,
+      published: true,
+      fallbackLocale: "en",
     });
     expect(getPublicRoute("/fr/login")).toMatchObject({
       pathname: "/login",
@@ -55,6 +56,12 @@ describe("locale configuration", () => {
       published: true,
     });
     expect(getPublicRoute("/en/not-published")).toBeNull();
+  });
+
+  test("keeps print-dependent guides unpublished", () => {
+    for (const pathname of ["/guides/print-qr-code", "/guides/qr-code-not-scanning"]) {
+      expect(getPublicRoute(pathname)).toMatchObject({ pathname, published: false });
+    }
   });
 
   test("publishes legal pages only in Vietnamese and English", () => {
