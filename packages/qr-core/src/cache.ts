@@ -1,5 +1,6 @@
-import type { schema } from "@qr/db";
-import type { RuleCondition } from "@qr/db";
+import { and, eq, count } from "drizzle-orm";
+import { schema, type Db, type RuleCondition } from "@qr/db";
+import { listRules, rulesToCached } from "./redirect-rule.ts";
 
 type QrRow = typeof schema.qrCodes.$inferSelect;
 
@@ -51,6 +52,23 @@ export function buildCachePayload(
   }
   if (rules && rules.length > 0) payload.rules = rules;
   return payload;
+}
+
+// Every editor cache refresh shares the QR lock with moderation until publication finishes.
+export async function refreshQrCache(db: Db, cache: CacheSync, workspaceId: string, qrId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [qr] = await tx.select().from(schema.qrCodes)
+      .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)))
+      .for("update");
+    if (!qr?.slug) return;
+    const [destination] = await tx.select({ url: schema.qrDestinations.url }).from(schema.qrDestinations)
+      .where(and(eq(schema.qrDestinations.qrId, qrId), eq(schema.qrDestinations.isCurrent, true)))
+      .limit(1);
+    const [scans] = await tx.select({ count: count() }).from(schema.qrScanEvents)
+      .where(and(eq(schema.qrScanEvents.qrId, qrId), eq(schema.qrScanEvents.isBot, false)));
+    const rules = rulesToCached(await listRules(tx as unknown as Db, workspaceId, qrId));
+    await cache.put(qr.slug, buildCachePayload({ ...qr, scanCount: scans?.count ?? 0 }, destination?.url ?? "", rules));
+  });
 }
 
 // No-op cache (dev/test fallback). Prod: impl gọi CF KV REST (8F deploy concern).

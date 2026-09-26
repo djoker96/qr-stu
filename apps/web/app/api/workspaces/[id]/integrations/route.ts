@@ -3,7 +3,7 @@ import { getDb } from "@qr/db";
 import { createConnection, listConnections, type IntegrationProvider } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
-import { integrationErrorStatus } from "@/lib/integration/deps.ts";
+import { integrationErrorStatus, toPublicConnection } from "@/lib/integration/deps.ts";
 import { featureGate } from "@/lib/plan-guard.ts";
 
 export const runtime = "nodejs";
@@ -24,12 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const db = getDb();
     const connections = await listConnections(db, id);
-    // Mask tokens in config
-    const masked = connections.map((c) => ({
-      ...c,
-      config: { ...c.config, accessToken: c.config.accessToken ? "[REDACTED]" : undefined, refreshToken: c.config.refreshToken ? "[REDACTED]" : undefined },
-    }));
-    return NextResponse.json({ connections: masked });
+    return NextResponse.json({ connections: connections.map(toPublicConnection) });
   } catch (e) {
     const m = integrationErrorStatus(e);
     if (m) return NextResponse.json({ error: m.error }, { status: m.status });
@@ -64,7 +59,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     const db = getDb();
     const conn = await createConnection(db, id, body.provider, body.label.trim(), config);
-    return NextResponse.json({ connection: conn }, { status: 201 });
+    return NextResponse.json({ connection: toPublicConnection(conn) }, { status: 201 });
   } catch (e) {
     const m = integrationErrorStatus(e);
     if (m) return NextResponse.json({ error: m.error }, { status: m.status });

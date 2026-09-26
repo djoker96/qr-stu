@@ -224,6 +224,7 @@ const EN: Record<string, string> = {
   "Lịch sử đăng nhập": "Login history",
   "Đăng xuất": "Sign out",
   "Tắt 2FA": "Disable 2FA",
+  "Nhập mã xác thực hoặc mã dự phòng để tắt 2FA:": "Enter your authenticator code or a backup code to disable 2FA:",
   "Bật 2FA": "Enable 2FA",
   "Xóa tài khoản": "Delete account",
   "Đã bật 2FA.": "2FA enabled.",

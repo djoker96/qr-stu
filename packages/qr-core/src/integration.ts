@@ -183,12 +183,16 @@ export async function testConnection(
 export async function dispatchIntegrationEvent(
   db: Db,
   event: string,
-  data: Record<string, unknown>,
+  data: Record<string, unknown> & { workspaceId: string },
 ): Promise<void> {
+  if (typeof data.workspaceId !== "string" || !data.workspaceId.trim()) throw new Error("workspaceId required");
   const integrations = await db
     .select()
     .from(schema.integrationConnections)
-    .where(eq(schema.integrationConnections.status, "active"));
+    .where(and(
+      eq(schema.integrationConnections.workspaceId, data.workspaceId),
+      eq(schema.integrationConnections.status, "active"),
+    ));
 
   await Promise.allSettled(
     integrations.map((conn) => sendIntegrationEvent(db, conn, event, data)),

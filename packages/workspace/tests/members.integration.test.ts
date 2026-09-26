@@ -2,7 +2,7 @@ import { test, expect, describe, beforeEach, afterAll } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { and, eq } from "drizzle-orm";
 import postgres from "postgres";
-import { schema } from "@qr/db";
+import { schema, type Db } from "@qr/db";
 import { createWorkspace, getMembership } from "../src/workspace.ts";
 import {
   inviteMember,
@@ -197,6 +197,62 @@ d("role / remove / transfer (Task 6)", () => {
     await removeMember(db, wsId, owner, bob);
     expect(await getMembership(db, wsId, bob)).toBeNull();
   });
+
+  test("admin cannot remove owners or admins; owner and lower-role removal still work", async () => {
+    await addBobAs("admin");
+    for (const role of ["owner", "admin", "editor", "analyst"] as const) {
+      const [target] = await db.insert(schema.users).values({ email: `${role}@remove.test` }).returning();
+      await db.insert(schema.workspaceMembers).values({ workspaceId: wsId, userId: target!.id, role });
+      if (role === "owner" || role === "admin") {
+        await expect(removeMember(db, wsId, bob, target!.id)).rejects.toThrow(PrivilegeError);
+        expect(await getMembership(db, wsId, target!.id)).toBe(role);
+        await removeMember(db, wsId, owner, target!.id);
+      } else {
+        await removeMember(db, wsId, bob, target!.id);
+      }
+      expect(await getMembership(db, wsId, target!.id)).toBeNull();
+    }
+  });
+
+  for (const action of ["remove", "demote"] as const) {
+    test(`admin cannot ${action} a member promoted by concurrent invite acceptance`, async () => {
+      await addBobAs("admin");
+      const [target] = await db.insert(schema.users).values({ email: "promoted@race.test", emailVerifiedAt: new Date() }).returning();
+      await db.insert(schema.workspaceMembers).values({ workspaceId: wsId, userId: target!.id, role: "editor" });
+      const email = new SpyInviteEmail();
+      await inviteMember(db, wsId, owner, target!.email, "admin", { email });
+      const raceSql = postgres(url, { max: 3, connection: { application_name: "membership-race-test" } });
+      const raceDb = drizzle(raceSql, { schema });
+      const promoted = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const promotion = raceDb.transaction(async (tx) => {
+        await acceptInvite(tx as unknown as Db, email.sent[0]!.raw, target!.id, target!.email);
+        promoted.resolve();
+        await release.promise;
+      });
+      await promoted.promise;
+      const change = action === "remove"
+        ? removeMember(raceDb, wsId, bob, target!.id)
+        : changeRole(raceDb, wsId, bob, target!.id, "analyst");
+      const result = Promise.allSettled([change]);
+      try {
+        let locked = false;
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const [state] = await raceSql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = 'membership-race-test' AND wait_event_type = 'Lock') AS locked`;
+          if (state!.locked) { locked = true; break; }
+          await Bun.sleep(10);
+        }
+        expect(locked).toBe(true);
+      } finally {
+        release.resolve();
+        await promotion;
+        const [outcome] = await result;
+        await raceSql.end();
+        expect(outcome).toMatchObject({ status: "rejected", reason: expect.any(PrivilegeError) });
+      }
+      expect(await getMembership(db, wsId, target!.id)).toBe("admin");
+    });
+  }
 
   test("transferOwner: owner cũ→admin, mới→owner", async () => {
     await addBobAs("admin");

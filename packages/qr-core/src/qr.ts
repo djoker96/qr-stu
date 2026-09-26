@@ -15,7 +15,7 @@ import {
 import { encodeContent, isHostedContentType, type ContentFields } from "./content.ts";
 import { ensureUniqueSlug } from "./slug.ts";
 import { hashQrPassword } from "./password.ts";
-import { buildCachePayload, type CacheSync } from "./cache.ts";
+import { buildCachePayload, refreshQrCache, type CacheSync } from "./cache.ts";
 import { escapeLike } from "./search.ts";
 
 type QrRow = typeof schema.qrCodes.$inferSelect;
@@ -326,26 +326,7 @@ export async function updateQr(
     .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)));
 
   if (qr.type === "dynamic" && qr.slug) {
-    const updated = await getQr(db, workspaceId, qrId);
-    const [destination] = await db
-      .select({ url: schema.qrDestinations.url })
-      .from(schema.qrDestinations)
-      .where(and(
-        eq(schema.qrDestinations.qrId, qrId),
-        eq(schema.qrDestinations.isCurrent, true),
-      ))
-      .limit(1);
-    const [scans] = await db
-      .select({ count: count() })
-      .from(schema.qrScanEvents)
-      .where(and(
-        eq(schema.qrScanEvents.qrId, qrId),
-        eq(schema.qrScanEvents.isBot, false),
-      ));
-    await cache.put(qr.slug, buildCachePayload(
-      { ...updated, scanCount: scans?.count ?? 0 },
-      destination?.url ?? "",
-    ));
+    await refreshQrCache(db, cache, workspaceId, qrId);
   }
 }
 

@@ -113,21 +113,33 @@ export interface TotpSetup {
   backupCodes: string[]; // raw — hiển thị 1 lần
 }
 
+export class TwoFactorAlreadyEnabledError extends Error {
+  constructor() {
+    super("two_factor_already_enabled");
+    this.name = "TwoFactorAlreadyEnabledError";
+  }
+}
+
 // Tạo secret + backup codes (chưa enable — chờ confirm bằng mã đầu tiên).
 export async function setupTotp(db: Db, userId: string, account: string): Promise<TotpSetup> {
-  const [user] = await db.select({ emailVerifiedAt: schema.users.emailVerifiedAt })
-    .from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!user?.emailVerifiedAt) throw new SessionPolicyError("verification_required", userId);
-  const secret = generateSecret();
-  const { raw, hashed } = generateBackupCodes();
-  await db
-    .insert(schema.twoFactorSecrets)
-    .values({ userId, secret, backupCodes: hashed, confirmedAt: null })
-    .onConflictDoUpdate({
-      target: schema.twoFactorSecrets.userId,
-      set: { secret, backupCodes: hashed, confirmedAt: null },
-    });
-  return { secret, otpauthUrl: otpauthUrl(secret, account), backupCodes: raw };
+  return db.transaction(async (tx) => {
+    // All enrollment changes lock the user, including when no secret exists yet.
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user?.emailVerifiedAt) throw new SessionPolicyError("verification_required", userId);
+    const [existing] = await tx.select().from(schema.twoFactorSecrets)
+      .where(eq(schema.twoFactorSecrets.userId, userId));
+    if (user.twoFactorEnabled || existing?.confirmedAt) throw new TwoFactorAlreadyEnabledError();
+    const secret = generateSecret();
+    const { raw, hashed } = generateBackupCodes();
+    await tx
+      .insert(schema.twoFactorSecrets)
+      .values({ userId, secret, backupCodes: hashed, confirmedAt: null })
+      .onConflictDoUpdate({
+        target: schema.twoFactorSecrets.userId,
+        set: { secret, backupCodes: hashed, confirmedAt: null },
+      });
+    return { secret, otpauthUrl: otpauthUrl(secret, account), backupCodes: raw };
+  });
 }
 
 // Xác nhận setup bằng mã TOTP đầu → enable 2FA.
@@ -137,25 +149,18 @@ export async function confirmTotp(
   code: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const [user] = await db.select({ emailVerifiedAt: schema.users.emailVerifiedAt })
-    .from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!user?.emailVerifiedAt) return false;
-  const [row] = await db
-    .select()
-    .from(schema.twoFactorSecrets)
-    .where(eq(schema.twoFactorSecrets.userId, userId))
-    .limit(1);
-  if (!row) return false;
-  if (!verifyTOTP(row.secret, code, now)) return false;
-  await db
-    .update(schema.twoFactorSecrets)
-    .set({ confirmedAt: now })
-    .where(eq(schema.twoFactorSecrets.userId, userId));
-  await db
-    .update(schema.users)
-    .set({ twoFactorEnabled: true })
-    .where(eq(schema.users.id, userId));
-  return true;
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user?.emailVerifiedAt || user.twoFactorEnabled) return false;
+    const [row] = await tx.select().from(schema.twoFactorSecrets)
+      .where(eq(schema.twoFactorSecrets.userId, userId));
+    if (!row || row.confirmedAt || !verifyTOTP(row.secret, code, now)) return false;
+    await tx.update(schema.twoFactorSecrets).set({ confirmedAt: now })
+      .where(eq(schema.twoFactorSecrets.userId, userId));
+    await tx.update(schema.users).set({ twoFactorEnabled: true })
+      .where(eq(schema.users.id, userId));
+    return true;
+  });
 }
 
 // Verify khi login: TOTP hoặc backup code (consume one-time). Chỉ tính khi đã confirmed.
@@ -189,10 +194,14 @@ export async function verifyUserTotp(
   });
 }
 
-export async function disableTotp(db: Db, userId: string): Promise<void> {
-  await db.delete(schema.twoFactorSecrets).where(eq(schema.twoFactorSecrets.userId, userId));
-  await db
-    .update(schema.users)
-    .set({ twoFactorEnabled: false })
-    .where(eq(schema.users.id, userId));
+export async function disableTotp(db: Db, userId: string, code: string, now: Date = new Date()): Promise<boolean> {
+  if (typeof code !== "string" || !code || code.length > 32) return false;
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user || !await verifyUserTotp(tx as unknown as Db, userId, code, now)) return false;
+    await tx.delete(schema.twoFactorSecrets).where(eq(schema.twoFactorSecrets.userId, userId));
+    await tx.update(schema.users).set({ twoFactorEnabled: false })
+      .where(eq(schema.users.id, userId));
+    return true;
+  });
 }

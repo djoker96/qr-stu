@@ -230,16 +230,17 @@ export async function deleteWebhookEndpoint(
 export async function dispatchWebhookEvent(
   db: Db,
   event: WebhookEventType,
-  data: Record<string, unknown>,
+  data: Record<string, unknown> & { workspaceId: string },
 ): Promise<void> {
-  // Find all active endpoints subscribed to this event
+  if (typeof data.workspaceId !== "string" || !data.workspaceId.trim()) throw new Error("workspaceId required");
+  // Scope delivery before loading endpoints or recording their payloads.
   const endpoints = await db
     .select()
     .from(schema.webhookEndpoints)
     .where(
       and(
+        eq(schema.webhookEndpoints.workspaceId, data.workspaceId),
         eq(schema.webhookEndpoints.status, "active"),
-        // Use SQL to check if event is in the array
       ),
     );
 

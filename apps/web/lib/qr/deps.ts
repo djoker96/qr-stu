@@ -19,6 +19,7 @@ export function qrErrorStatus(e: unknown): { status: number; error: string } | n
     case "SlugCollisionError":
       return { status: 400, error: e.name };
     case "MembershipError":
+    case "QrTakenDownError":
     case "NotMemberError":
     case "ForbiddenError":
       return { status: 403, error: e.name };

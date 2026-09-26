@@ -1,4 +1,4 @@
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, inArray } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import {
@@ -175,8 +175,8 @@ export class PrivilegeError extends Error {
   }
 }
 
-// Lock các hàng owner trong transaction (FOR UPDATE) → serialize thao tác đụng owner-count.
-async function lockOwners(tx: Db, workspaceId: string): Promise<number> {
+// Lock owners for the last-owner check, then affected members against concurrent invite acceptance.
+async function lockOwners(tx: Db, workspaceId: string, userIds: string[]): Promise<number> {
   const rows = await tx
     .select({ id: schema.workspaceMembers.id })
     .from(schema.workspaceMembers)
@@ -186,6 +186,10 @@ async function lockOwners(tx: Db, workspaceId: string): Promise<number> {
         eq(schema.workspaceMembers.role, "owner"),
       ),
     )
+    .for("update");
+  await tx.select({ id: schema.workspaceMembers.id }).from(schema.workspaceMembers)
+    .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), inArray(schema.workspaceMembers.userId, userIds)))
+    .orderBy(schema.workspaceMembers.id)
     .for("update");
   return rows.length;
 }
@@ -198,18 +202,14 @@ export async function changeRole(
   targetUserId: string,
   newRole: MemberRole,
 ) {
-  const actorRole = await assertMember(db, workspaceId, actorId);
-  requirePermission(actorRole, "member:role");
-  const targetRole = await assertMember(db, workspaceId, targetUserId);
-
-  // privilege escalation guard: chỉ owner mới gán/gỡ role elevated
-  if ((ELEVATED.includes(newRole) || ELEVATED.includes(targetRole)) && actorRole !== "owner") {
-    throw new PrivilegeError();
-  }
-
   await db.transaction(async (tx) => {
-    // lock các hàng owner → last-owner check atomic
-    const owners = await lockOwners(tx as unknown as Db, workspaceId);
+    const owners = await lockOwners(tx as unknown as Db, workspaceId, [actorId, targetUserId]);
+    const actorRole = await assertMember(tx as unknown as Db, workspaceId, actorId);
+    requirePermission(actorRole, "member:role");
+    const targetRole = await assertMember(tx as unknown as Db, workspaceId, targetUserId);
+    if ((ELEVATED.includes(newRole) || ELEVATED.includes(targetRole)) && actorRole !== "owner") {
+      throw new PrivilegeError();
+    }
     if (targetRole === "owner" && newRole !== "owner" && owners <= 1) {
       throw new LastOwnerError(workspaceId);
     }
@@ -239,12 +239,13 @@ export async function removeMember(
   actorId: string,
   targetUserId: string,
 ) {
-  const actorRole = await assertMember(db, workspaceId, actorId);
-  requirePermission(actorRole, "member:remove");
-  const targetRole = await assertMember(db, workspaceId, targetUserId);
-
   await db.transaction(async (tx) => {
-    const owners = await lockOwners(tx as unknown as Db, workspaceId);
+    const owners = await lockOwners(tx as unknown as Db, workspaceId, [actorId, targetUserId]);
+    // Re-read roles after taking the same lock used by role changes.
+    const actorRole = await assertMember(tx as unknown as Db, workspaceId, actorId);
+    requirePermission(actorRole, "member:remove");
+    const targetRole = await assertMember(tx as unknown as Db, workspaceId, targetUserId);
+    if (ELEVATED.includes(targetRole) && actorRole !== "owner") throw new PrivilegeError();
     if (targetRole === "owner" && owners <= 1) throw new LastOwnerError(workspaceId);
     await tx
       .delete(schema.workspaceMembers)

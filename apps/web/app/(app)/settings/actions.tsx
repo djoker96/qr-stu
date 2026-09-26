@@ -83,8 +83,14 @@ export default function SettingsActions({
     } catch { setMsg(tx("Không thể xác nhận 2FA. Hãy thử lại.")); }
   }
   async function disable2fa() {
+    const code = prompt(tx("Nhập mã xác thực hoặc mã dự phòng để tắt 2FA:"))?.trim();
+    if (!code) return;
     try {
-      const res = await fetch("/api/auth/account/2fa", { method: "DELETE" });
+      const res = await fetch("/api/auth/account/2fa", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
       setMsg(res.ok ? tx("Đã tắt 2FA.") : tx("Không thể tắt 2FA. Hãy thử lại."));
       if (res.ok) router.refresh();
     } catch { setMsg(tx("Không thể tắt 2FA. Hãy thử lại.")); }

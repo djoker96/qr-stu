@@ -15,7 +15,8 @@ import {
   QrNotFoundError,
 } from "../src/qr.ts";
 import { updateDestination, setStatus } from "../src/destination.ts";
-import type { CacheSync, CachedQrPayload } from "../src/cache.ts";
+import { bulkPause, bulkArchive } from "../src/bulk.ts";
+import { refreshQrCache, type CacheSync, type CachedQrPayload } from "../src/cache.ts";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
 const sql = postgres(url, { max: 1 });
@@ -257,6 +258,61 @@ d("destination + setStatus (Task 7)", () => {
     expect((await getQr(db, wsA, qr.id)).status).toBe("taken_down");
     expect(cache.puts.at(-1)).toMatchObject({ slug: qr.slug, qr: { status: "taken_down" } });
   });
+
+  test("taken-down QR cannot resume through a direct or intermediate bulk status", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Moderated", destination: "https://x.vn" });
+    await setStatus(db, cache, wsA, qr.id, "taken_down");
+    const writes = cache.puts.length;
+    for (const status of ["active", "draft", "paused", "expired", "archived"] as const) {
+      await expect(setStatus(db, cache, wsA, qr.id, status)).rejects.toThrow("QrTakenDownError");
+    }
+    await expect(bulkPause(db, cache, wsA, [qr.id])).rejects.toThrow("QrTakenDownError");
+    await expect(bulkArchive(db, cache, wsA, [qr.id])).rejects.toThrow("QrTakenDownError");
+    expect((await getQr(db, wsA, qr.id)).status).toBe("taken_down");
+    expect(cache.puts).toHaveLength(writes);
+  });
+
+  for (const writer of ["destination", "profile", "rules"] as const) {
+    test(`moderation serializes with an in-flight ${writer} cache publication`, async () => {
+      const raceSql = postgres(url, { max: 3, connection: { application_name: `moderation-${writer}-test` } });
+      const raceDb = drizzle(raceSql, { schema });
+      const cache = new SpyCache();
+      const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Race", destination: "https://x.vn" });
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const blockedCache: CacheSync = {
+        invalidate: (slug) => cache.invalidate(slug),
+        put: async (slug, payload) => {
+          if (payload.status === "active") { entered.resolve(); await release.promise; }
+          await cache.put(slug, payload);
+        },
+      };
+      const edit = writer === "destination"
+        ? updateDestination(raceDb, blockedCache, wsA, qr.id, "https://new.vn")
+        : writer === "profile"
+          ? updateQr(raceDb, blockedCache, wsA, qr.id, { name: "Updated" })
+          : refreshQrCache(raceDb, blockedCache, wsA, qr.id);
+      await entered.promise;
+      let moderated = false;
+      const moderation = setStatus(raceDb, blockedCache, wsA, qr.id, "taken_down").then(() => { moderated = true; });
+      try {
+        let locked = false;
+        for (let attempt = 0; attempt < 100 && !moderated; attempt++) {
+          const [state] = await raceSql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = ${`moderation-${writer}-test`} AND wait_event_type = 'Lock') AS locked`;
+          if (state!.locked) { locked = true; break; }
+          await Bun.sleep(10);
+        }
+        expect(locked).toBe(true);
+      } finally {
+        release.resolve();
+        await Promise.all([edit, moderation]);
+        await raceSql.end();
+      }
+      expect((await getQr(db, wsA, qr.id)).status).toBe("taken_down");
+      expect(cache.puts.at(-1)!.qr.status).toBe("taken_down");
+    });
+  }
 
   test("archive giải phóng quota (free lại tạo được)", async () => {
     const cache = new SpyCache();

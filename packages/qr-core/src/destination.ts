@@ -1,11 +1,18 @@
-import { eq, and, count } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { getQr, QrNotFoundError } from "./qr.ts";
-import { buildCachePayload, type CacheSync } from "./cache.ts";
+import { refreshQrCache, type CacheSync } from "./cache.ts";
 import { ContentValidationError, encodeContent, isHostedContentType } from "./content.ts";
 
 type QrStatus = (typeof schema.qrCodes.$inferSelect)["status"];
+
+export class QrTakenDownError extends Error {
+  constructor() {
+    super("QrTakenDownError");
+    this.name = "QrTakenDownError";
+  }
+}
 
 export async function currentDestination(db: Db, qrId: string): Promise<string> {
   const [d] = await db
@@ -50,10 +57,7 @@ export async function updateDestination(
       .where(eq(schema.qrCodes.id, qrId));
   });
 
-  await cache.put(qr.slug, buildCachePayload(
-    { ...qr, content: { url: destination }, scanCount: await currentScanCount(db, qrId) },
-    destination,
-  ));
+  await refreshQrCache(db, cache, workspaceId, qrId);
 }
 
 // Đổi status (pause/resume/expire/archive) + đẩy KV (redirect 410/fallback theo status).
@@ -64,29 +68,18 @@ export async function setStatus(
   qrId: string,
   status: QrStatus,
 ): Promise<void> {
-  const qr = await getQr(db, workspaceId, qrId);
-  const archivedAt = status === "archived" ? new Date() : qr.archivedAt;
-  await db
-    .update(schema.qrCodes)
-    .set({ status, archivedAt, updatedAt: new Date() })
-    .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)));
+  await db.transaction(async (tx) => {
+    // Keep the status check, mutation and cache publication serialized with moderation.
+    const [qr] = await tx.select().from(schema.qrCodes)
+      .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)))
+      .for("update");
+    if (!qr) throw new QrNotFoundError(qrId);
+    if (qr.status === "taken_down" && status !== "taken_down") throw new QrTakenDownError();
+    const archivedAt = status === "archived" ? new Date() : qr.archivedAt;
+    await tx.update(schema.qrCodes)
+      .set({ status, archivedAt, updatedAt: new Date() })
+      .where(eq(schema.qrCodes.id, qrId));
 
-  if (qr.slug) {
-    const dest = await currentDestination(db, qrId);
-    await cache.put(qr.slug, buildCachePayload(
-      { ...qr, status, archivedAt, scanCount: await currentScanCount(db, qrId) },
-      dest,
-    ));
-  }
-}
-
-async function currentScanCount(db: Db, qrId: string): Promise<number> {
-  const [row] = await db
-    .select({ count: count() })
-    .from(schema.qrScanEvents)
-    .where(and(
-      eq(schema.qrScanEvents.qrId, qrId),
-      eq(schema.qrScanEvents.isBot, false),
-    ));
-  return row?.count ?? 0;
+    await refreshQrCache(tx as unknown as Db, cache, workspaceId, qrId);
+  });
 }

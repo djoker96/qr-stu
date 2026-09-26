@@ -3,7 +3,7 @@ import { getDb } from "@qr/db";
 import { updateConnection, deleteConnection, testConnection } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
-import { integrationErrorStatus } from "@/lib/integration/deps.ts";
+import { integrationErrorStatus, toPublicConnection } from "@/lib/integration/deps.ts";
 
 export const runtime = "nodejs";
 
@@ -24,7 +24,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (body.status) patch.status = body.status;
 
     const conn = await updateConnection(db, id, connId, patch);
-    return NextResponse.json({ connection: conn });
+    return NextResponse.json({ connection: toPublicConnection(conn) });
   } catch (e) {
     const m = integrationErrorStatus(e);
     if (m) return NextResponse.json({ error: m.error }, { status: m.status });

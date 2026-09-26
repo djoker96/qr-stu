@@ -73,9 +73,27 @@ d("2FA TOTP (DB)", () => {
     const now = new Date(1_700_000_000_000);
     const s = await setupTotp(db, userId, "a@x.vn");
     await confirmTotp(db, userId, generateTOTP(s.secret, now), now);
-    await disableTotp(db, userId);
+    expect(await disableTotp(db, userId, generateTOTP(s.secret, now), now)).toBe(true);
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, userId));
     expect(u!.twoFactorEnabled).toBe(false);
     expect(await verifyUserTotp(db, userId, generateTOTP(s.secret, now), now)).toBe(false);
+  });
+
+  test("a session cannot replace confirmed 2FA or disable it without the existing factor", async () => {
+    const now = new Date(1_700_000_000_000);
+    const setup = await setupTotp(db, userId, "a@x.vn");
+    await confirmTotp(db, userId, generateTOTP(setup.secret, now), now);
+    const [before] = await db.select().from(schema.twoFactorSecrets).where(eq(schema.twoFactorSecrets.userId, userId));
+    await expect(setupTotp(db, userId, "a@x.vn")).rejects.toThrow("two_factor_already_enabled");
+    expect(await disableTotp(db, userId, "", now)).toBe(false);
+    expect(await disableTotp(db, userId, "invalid", now)).toBe(false);
+    const [after] = await db.select().from(schema.twoFactorSecrets).where(eq(schema.twoFactorSecrets.userId, userId));
+    expect(after).toEqual(before);
+    expect(await verifyUserTotp(db, userId, generateTOTP(setup.secret, now), now)).toBe(true);
+    expect(await disableTotp(db, userId, setup.backupCodes[0]!, now)).toBe(true);
+    // A user can enroll a replacement only after proving possession and disabling.
+    const replacement = await setupTotp(db, userId, "a@x.vn");
+    expect(await confirmTotp(db, userId, generateTOTP(replacement.secret, now), now)).toBe(true);
+    expect(await disableTotp(db, userId, setup.backupCodes[0]!, now)).toBe(false);
   });
 });

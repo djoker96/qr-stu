@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { createSession } from "@qr/auth";
+import { createSession, generateTOTP } from "@qr/auth";
 import { schema } from "@qr/db";
 import { createWorkspace } from "@qr/workspace";
 
@@ -206,6 +206,26 @@ test("thu hồi session phụ, giữ session hiện tại", async ({ page }) => 
   await revoke.click();
   await expect(page.getByText("Đã thu hồi phiên đăng nhập.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thu hồi", exact: true })).toHaveCount(0);
+});
+
+test("2FA requires the current factor before disabling from settings", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Bật 2FA", exact: true }).click();
+  const secret = await page.locator("#totp-secret").innerText();
+  await page.getByPlaceholder("Mã 6 số").fill(generateTOTP(secret));
+  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  await expect(page.getByText("Đã bật 2FA.", { exact: true })).toBeVisible();
+  expect((await page.request.post("/api/auth/account/2fa")).status()).toBe(409);
+  expect((await page.request.delete("/api/auth/account/2fa")).status()).toBe(400);
+
+  page.once("dialog", (dialog) => dialog.accept("wrong"));
+  await page.getByRole("button", { name: "Tắt 2FA", exact: true }).click();
+  await expect(page.getByText("Không thể tắt 2FA. Hãy thử lại.", { exact: true })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept(generateTOTP(secret)));
+  await page.getByRole("button", { name: "Tắt 2FA", exact: true }).click();
+  await expect(page.getByText("Đã tắt 2FA.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bật 2FA", exact: true })).toBeVisible();
 });
 
 test("editor không thấy thao tác phân quyền và không sửa được workspace", async ({ page }) => {

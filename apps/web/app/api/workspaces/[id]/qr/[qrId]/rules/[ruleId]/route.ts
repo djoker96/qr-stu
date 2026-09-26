@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, eq, count } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import {
   updateRule,
+  refreshQrCache,
   deleteRule,
-  listRules,
-  rulesToCached,
-  buildCachePayload,
-  currentDestination,
 } from "@qr/qr-core";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
@@ -82,31 +78,7 @@ async function refreshRulesInCache(
   qrId: string,
 ): Promise<void> {
   try {
-    const [qr] = await db
-      .select()
-      .from(schema.qrCodes)
-      .where(eq(schema.qrCodes.id, qrId))
-      .limit(1);
-    if (!qr || !qr.slug) return;
-
-    const dest = await currentDestination(db, qrId);
-    if (!dest) return;
-
-    const rules = await listRules(db, workspaceId, qrId);
-    const cachedRules = rulesToCached(rules);
-    const [scans] = await db
-      .select({ count: count() })
-      .from(schema.qrScanEvents)
-      .where(and(
-        eq(schema.qrScanEvents.qrId, qrId),
-        eq(schema.qrScanEvents.isBot, false),
-      ));
-
-    const cache = getQrCache();
-    await cache.put(
-      qr.slug,
-      buildCachePayload({ ...qr, scanCount: scans?.count ?? 0 }, dest, cachedRules),
-    );
+    await refreshQrCache(db, getQrCache(), workspaceId, qrId);
   } catch {
     // Cache refresh is best-effort
   }
