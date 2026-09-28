@@ -1,9 +1,11 @@
 import { requestUrl } from "@/lib/urls";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { checkRateLimit, rateLimitKey } from "@qr/auth";
 import {
   createQrAccessToken,
+  hashQrPassword,
+  isLegacyQrPasswordHash,
   qrAccessCookieName,
   renderHostedQrPage,
   renderLandingPage,
@@ -120,6 +122,7 @@ export async function POST(
   if (!UUID.test(qrId)) return new Response("Không tìm thấy", { status: 404 });
   const [qr] = await getDb()
     .select({
+      id: schema.qrCodes.id,
       status: schema.qrCodes.status,
       expiresAt: schema.qrCodes.expiresAt,
       passwordHash: schema.qrCodes.passwordHash,
@@ -143,14 +146,41 @@ export async function POST(
   const body = await req.text();
   if (body.length > 4096) return passwordPage("Mật khẩu không hợp lệ");
   const password = new URLSearchParams(body).get("password") ?? "";
-  if (!verifyQrPassword(password, qr.passwordHash, qr.passwordSalt)) {
+  if (!await verifyQrPassword(password, qr.passwordHash, qr.passwordSalt)) {
     return passwordPage("Mật khẩu không đúng");
+  }
+
+  let passwordHash = qr.passwordHash;
+  if (isLegacyQrPasswordHash(passwordHash)) {
+    const upgraded = await hashQrPassword(password);
+    const [saved] = await getDb()
+      .update(schema.qrCodes)
+      .set({ passwordHash: upgraded.hash, passwordSalt: upgraded.salt })
+      .where(and(
+        eq(schema.qrCodes.id, qr.id),
+        eq(schema.qrCodes.passwordHash, qr.passwordHash),
+        eq(schema.qrCodes.passwordSalt, qr.passwordSalt),
+      ))
+      .returning({ passwordHash: schema.qrCodes.passwordHash });
+    if (saved?.passwordHash) {
+      passwordHash = saved.passwordHash;
+    } else {
+      const [current] = await getDb()
+        .select({ passwordHash: schema.qrCodes.passwordHash, passwordSalt: schema.qrCodes.passwordSalt })
+        .from(schema.qrCodes)
+        .where(eq(schema.qrCodes.id, qr.id))
+        .limit(1);
+      if (!current?.passwordHash || !current.passwordSalt || !await verifyQrPassword(password, current.passwordHash, current.passwordSalt)) {
+        return passwordPage("Mật khẩu đã được thay đổi", 401);
+      }
+      passwordHash = current.passwordHash;
+    }
   }
 
   const response = Response.redirect(requestUrl(req).href, 303);
   response.headers.append(
     "set-cookie",
-    `${qrAccessCookieName(qrId)}=${createQrAccessToken(qrId, qr.passwordHash)}; Max-Age=300; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
+    `${qrAccessCookieName(qrId)}=${createQrAccessToken(qrId, passwordHash)}; Max-Age=300; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
   );
   response.headers.set("cache-control", "private, no-store");
   return response;

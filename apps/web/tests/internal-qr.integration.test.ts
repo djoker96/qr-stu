@@ -21,7 +21,7 @@ const HAS_DB = await reachable();
 const d = HAS_DB ? describe : describe.skip;
 
 // import sau khi set env (getDb lazy)
-const { GET } = await import("../app/api/internal/qr/[slug]/route.ts");
+const { GET, POST } = await import("../app/api/internal/qr/[slug]/route.ts");
 
 let slug: string;
 
@@ -42,7 +42,7 @@ beforeAll(async () => {
       fallbackUrl: "https://fb.vn",
       expiresAt: new Date("2030-12-31T00:00:00.000Z"),
       scanLimit: 5,
-      passwordHash: "hash",
+      passwordHash: "bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35",
       passwordSalt: "salt",
     })
     .returning();
@@ -73,7 +73,7 @@ d("origin warm API /api/internal/qr/[slug]", () => {
     expect(body.expiresAt).toBe("2030-12-31T00:00:00.000Z");
     expect(body.scanLimit).toBe(5);
     expect(body.scanCount).toBe(2);
-    expect(body.passwordHash).toBe("hash");
+    expect(body.passwordHash).toBe("bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35");
     expect(body.passwordSalt).toBe("salt");
   });
 
@@ -85,5 +85,23 @@ d("origin warm API /api/internal/qr/[slug]", () => {
   test("slug không tồn tại -> 404", async () => {
     const res = await GET(reqWith("testsecret"), { params: Promise.resolve({ slug: "nope" }) });
     expect(res.status).toBe(404);
+  });
+
+  test("legacy password chỉ được nâng cấp qua internal secret sau khi xác minh đúng", async () => {
+    const params = { params: Promise.resolve({ slug }) };
+    const wrong = await POST(new Request("http://x/api/internal/qr/" + slug, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-internal-secret": "testsecret" },
+      body: JSON.stringify({ password: "wrong" }),
+    }), params);
+    expect(wrong.status).toBe(401);
+
+    const upgraded = await POST(new Request("http://x/api/internal/qr/" + slug, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-internal-secret": "testsecret" },
+      body: JSON.stringify({ password: "secret" }),
+    }), params);
+    expect(upgraded.status).toBe(200);
+    expect((await upgraded.json()).passwordHash).toStartWith("pbkdf2-sha256-v1$");
   });
 });

@@ -18,14 +18,14 @@ describe("slug (Task 3)", () => {
 });
 
 describe("password QR (Task 4)", () => {
-  test("hash + verify round-trip", () => {
-    const { hash, salt } = hashQrPassword("mypass");
-    expect(verifyQrPassword("mypass", hash, salt)).toBe(true);
-    expect(verifyQrPassword("wrong", hash, salt)).toBe(false);
+  test("hash + verify round-trip", async () => {
+    const { hash, salt } = await hashQrPassword("mypass");
+    expect(await verifyQrPassword("mypass", hash, salt)).toBe(true);
+    expect(await verifyQrPassword("wrong", hash, salt)).toBe(false);
   });
-  test("salt per-QR khác nhau, không lưu plaintext", () => {
-    const a = hashQrPassword("same");
-    const b = hashQrPassword("same");
+  test("salt per-QR khác nhau, không lưu plaintext", async () => {
+    const a = await hashQrPassword("same");
+    const b = await hashQrPassword("same");
     expect(a.salt).not.toBe(b.salt);
     expect(a.hash).not.toBe(b.hash);
     expect(a.hash).not.toContain("same");

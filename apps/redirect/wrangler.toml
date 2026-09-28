@@ -2,6 +2,14 @@ name = "qr-redirect"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
+[[durable_objects.bindings]]
+name = "PASSWORD_LIMITER"
+class_name = "PasswordAttemptLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PasswordAttemptLimiter"]
+
 [[routes]]
 pattern = "scan.qr-stu.com/*"
 zone_name = "qr-stu.com"

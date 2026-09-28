@@ -1,24 +1,7 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-// Password protection cho QR (KHÔNG phải credential đăng nhập). sha256(salt+raw) + salt per-QR.
-// Edge redirect so khớp nhanh, stateless (docs spec 8D #2).
-export interface QrPasswordHash {
-  hash: string;
-  salt: string;
-}
-
-export function hashQrPassword(raw: string): QrPasswordHash {
-  const salt = randomBytes(16).toString("hex");
-  const hash = createHash("sha256").update(salt + raw).digest("hex");
-  return { hash, salt };
-}
-
-export function verifyQrPassword(raw: string, hash: string, salt: string): boolean {
-  const computed = createHash("sha256").update(salt + raw).digest("hex");
-  const actual = Buffer.from(computed);
-  const expected = Buffer.from(hash);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
+export { hashQrPassword, isLegacyQrPasswordHash, verifyQrPassword } from "./password-hash.ts";
+export type { QrPasswordHash } from "./password-hash.ts";
 
 const QR_ACCESS_TTL_MS = 5 * 60 * 1000;
 const QR_ACCESS_DEV_SECRET = "qr-access-dev-secret-change-in-production";

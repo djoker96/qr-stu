@@ -12,7 +12,7 @@ import { hashQrPassword, verifyQrPassword } from "./password.ts";
 
 export { hashQrPassword };
 
-export function verifyFilePassword(raw: string, hash: string, salt: string): boolean {
+export async function verifyFilePassword(raw: string, hash: string, salt: string): Promise<boolean> {
   return verifyQrPassword(raw, hash, salt);
 }
 

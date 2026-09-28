@@ -151,7 +151,7 @@ export async function createDynamic(
     // Đếm lại trong transaction để tránh race khi tạo song song.
     assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId));
     const slug = await ensureUniqueSlug(tx as unknown as Db);
-    const pw = input.password ? hashQrPassword(input.password) : null;
+    const pw = input.password ? await hashQrPassword(input.password) : null;
 
     const [qr] = await tx
       .insert(schema.qrCodes)
@@ -315,7 +315,7 @@ export async function updateQr(
       set.passwordHash = null;
       set.passwordSalt = null;
     } else {
-      const pw = hashQrPassword(patch.password);
+      const pw = await hashQrPassword(patch.password);
       set.passwordHash = pw.hash;
       set.passwordSalt = pw.salt;
     }

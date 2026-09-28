@@ -1,4 +1,4 @@
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import type { MemberRole } from "./permissions.ts";
@@ -118,6 +118,7 @@ export async function deleteWorkspace(db: Db, workspaceId: string) {
 // The user row serializes onboarding across verification and all login methods.
 export async function ensurePersonalWorkspace(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace-quota:${userId}`}, 0))`);
     const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
     if (!user || user.status !== "active") return;
     if ((await listForUser(tx, userId)).length === 0) {

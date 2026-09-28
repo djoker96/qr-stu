@@ -506,7 +506,7 @@ export const qrCodes = pgTable(
     design: jsonb("design").$type<Record<string, unknown>>().notNull().default({}),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     scanLimit: integer("scan_limit"),
-    passwordHash: text("password_hash"), // sha256(salt+raw) — QR password protection
+    passwordHash: text("password_hash"), // PBKDF2-SHA-256 v1; legacy hashes upgrade after successful verification
     passwordSalt: text("password_salt"),
     fallbackUrl: text("fallback_url"),
     campaignId: uuid("campaign_id").references(() => campaigns.id),

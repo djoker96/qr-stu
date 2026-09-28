@@ -23,6 +23,10 @@ const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
   subscriptionId: "subscription-1",
   });
 });
+const mockCheckRateLimit = mock(() => Promise.resolve({
+  allowed: true, count: 1, remaining: 9, retryAfterMs: 0,
+}));
+const mockRateStore = {};
 
 class MockBillingError extends Error {}
 
@@ -44,6 +48,8 @@ interface MockSubscription {
 interface MockPaymentSession {
   id: string;
   gateway: "paddle";
+  planTier: "pro" | "premium";
+  billingCycle: "monthly" | "yearly";
   amount: number;
   discountAmount: number;
   payContent: string;
@@ -69,7 +75,10 @@ const mockDb: MockDb = {
       operations.push("subscription");
       return Promise.resolve(mockSubscription);
     } },
-    paymentSessions: { findFirst: () => Promise.resolve(mockPendingSession) },
+    paymentSessions: { findFirst: () => {
+      operations.push("pending");
+      return Promise.resolve(mockPendingSession);
+    } },
   },
   execute: () => {
     operations.push("lock");
@@ -92,9 +101,15 @@ mock.module("@qr/db", () => ({
       gateway: "gateway",
       planTier: "plan_tier",
       billingCycle: "billing_cycle",
+      billingCountry: "billing_country",
+      currency: "currency",
       status: "status",
     },
   },
+}));
+mock.module("@qr/auth", () => ({
+  checkRateLimit: mockCheckRateLimit,
+  rateLimitKey: (scope: string, id: string) => `rl:${scope}:${id}`,
 }));
 mock.module("@qr/billing-core", () => ({
   lockCheckoutWorkspace: (db: MockDb) => db.execute(),
@@ -123,6 +138,7 @@ mock.module("@/lib/auth-guard.ts", () => ({
   getCurrentUser: mockGetCurrentUser,
 }));
 mock.module("@/lib/workspace-guard.ts", () => ({ requireMembership: mock(() => Promise.resolve("billing")) }));
+mock.module("@/lib/auth/deps.ts", () => ({ getRateStore: () => mockRateStore }));
 
 const { POST } = await import("./route.ts");
 
@@ -144,6 +160,8 @@ describe("POST /api/checkout plan tier validation", () => {
     process.env.PUBLIC_APP_URL = "https://app.example";
     process.env.PADDLE_ENABLED = "true";
     mockPrepareCheckout.mockClear();
+    mockCheckRateLimit.mockReset();
+    mockCheckRateLimit.mockResolvedValue({ allowed: true, count: 1, remaining: 9, retryAfterMs: 0 });
     mockPreviewSubscriptionChange.mockClear();
     mockExecute.mockClear();
     operations.length = 0;
@@ -197,7 +215,52 @@ describe("POST /api/checkout plan tier validation", () => {
       gateway: "paddle",
       billingCountry: "US",
     });
-    expect(operations).toEqual(["subscription", "prepare"]);
+    expect(operations).toEqual(["subscription", "lock", "pending", "prepare"]);
+  });
+
+  test("rate-limits Paddle checkout before creating a provider session", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "US" });
+    mockCheckRateLimit.mockResolvedValue({ allowed: false, count: 11, remaining: 0, retryAfterMs: 42_000 });
+
+    const response = await POST(request("pro"));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("42");
+    expect(mockCheckRateLimit.mock.calls[0]?.[1]).toBe("rl:paddle-checkout:user-1:workspace-1");
+    expect(mockPrepareCheckout).not.toHaveBeenCalled();
+  });
+
+  test("reuses an active Paddle checkout for the same workspace and quote", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "US" });
+    mockPendingSession = {
+      id: "pending-new-checkout",
+      gateway: "paddle",
+      planTier: "pro",
+      billingCycle: "monthly",
+      amount: 7_200,
+      discountAmount: 0,
+      payContent: "PENDING",
+      gatewayOrderId: "txn_pending",
+      currency: "USD",
+      expiresAt: new Date(Date.now() + 60_000),
+      subscriptionId: "subscription-free",
+    };
+    mockSubscription = {
+      id: "subscription-free",
+      planTier: "free",
+      billingCycle: "monthly",
+      status: "active",
+      currency: "USD",
+      paymentProvider: null,
+      providerSubscriptionId: null,
+      currentPeriodEnd: null,
+    };
+
+    const response = await POST(request("pro"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ sessionId: "pending-new-checkout", checkoutType: "provider" });
+    expect(mockPrepareCheckout).not.toHaveBeenCalled();
   });
 
   test("rejects checkout before creating a session when billing country is missing", async () => {
@@ -261,6 +324,8 @@ describe("POST /api/checkout plan tier validation", () => {
     mockPendingSession = {
       id: "pending-change",
       gateway: "paddle",
+      planTier: "premium",
+      billingCycle: "yearly",
       amount: 7_050,
       discountAmount: 0,
       payContent: "PENDING",

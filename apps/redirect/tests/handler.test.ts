@@ -1,6 +1,7 @@
 import { test, expect, describe } from "bun:test";
-import handler, { type Env, type ScanEvent } from "../src/index.ts";
+import handler, { PasswordAttemptLimiter, type Env, type ScanEvent } from "../src/index.ts";
 import type { CachedQr } from "../src/cache.ts";
+import { hashQrPassword } from "@qr/qr-core/password-hash";
 
 const REAL_UA = "Mozilla/5.0 (iPhone) Safari/604.1";
 
@@ -27,6 +28,10 @@ function setup(seed: Record<string, CachedQr>, origin: Record<string, { status: 
     SCAN_QUEUE: { send: async (m: ScanEvent) => void sent.push(m) },
     ORIGIN_BASE_URL: "http://origin",
     INTERNAL_SECRET: "s",
+    PASSWORD_LIMITER: {
+      idFromName: (name: string) => name,
+      get: () => ({ fetch: async () => new Response(null, { status: 204 }) }),
+    },
     fetcher,
   } as unknown as Env;
 
@@ -241,6 +246,10 @@ describe("redirect hot path (Task 5)", () => {
         passwordHash: "bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35",
       },
     });
+    const upgraded = await hashQrPassword("secret");
+    env.fetcher = (async (input: string | URL | Request) => String(input).includes("/api/internal/qr/")
+      ? Response.json({ passwordHash: upgraded.hash, passwordSalt: upgraded.salt })
+      : new Response(null, { status: 404 })) as typeof fetch;
 
     expect((await handler.fetch(req("protected", {
       method: "POST",
@@ -252,6 +261,113 @@ describe("redirect hot path (Task 5)", () => {
     }), env, ctx);
     expect(accepted.status).toBe(302);
     expect(accepted.headers.get("location")).toBe("https://main.vn");
+  });
+
+  test("Worker accepts the versioned PBKDF2 hash format", async () => {
+    const password = await hashQrPassword("secret");
+    const { env, ctx } = setup({
+      protected: {
+        qrId: "q-protected",
+        destination: "https://main.vn",
+        status: "active",
+        passwordSalt: password.salt,
+        passwordHash: password.hash,
+      },
+    });
+
+    const response = await handler.fetch(req("protected", { method: "POST", password: "secret" }), env, ctx);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://main.vn");
+  });
+
+  test("protected QR password POST returns 429 when the slug limiter blocks it", async () => {
+    const { env, ctx } = setup({
+      protected: {
+        qrId: "q-protected",
+        destination: "https://main.vn",
+        status: "active",
+        passwordSalt: "salt",
+        passwordHash: "bede90386d450cea8b77b822f8887065e4e5abf132c2f9dccfcc7fbd4cba5e35",
+      },
+    });
+    let attempts = 0;
+    (env as unknown as { PASSWORD_LIMITER: { idFromName(name: string): string; get(id: string): { fetch(req: Request): Promise<Response> } } }).PASSWORD_LIMITER = {
+      idFromName: (name) => name,
+      get: () => ({ fetch: async () => {
+        attempts++;
+        return new Response(null, { status: 429, headers: { "retry-after": "900" } });
+      } }),
+    };
+
+    const response = await handler.fetch(req("protected", { method: "POST", password: "secret" }), env, ctx);
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("900");
+    expect(attempts).toBe(1);
+  });
+
+  test("password attempt limiter caps both one IP and a slug-wide distributed attack", async () => {
+    const data = new Map<string, unknown>();
+    let alarmAt: number | undefined;
+    let transactionTail = Promise.resolve();
+    const storage = {
+      transaction: async <T>(callback: (tx: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }) => Promise<T>) => {
+        const previous = transactionTail;
+        let release!: () => void;
+        transactionTail = new Promise<void>((resolve) => { release = resolve; });
+        await previous;
+        try {
+          return await callback({
+            get: async <T>(key: string) => data.get(key) as T | undefined,
+            put: async <T>(key: string, value: T) => { data.set(key, value); },
+          });
+        } finally {
+          release();
+        }
+      },
+      get: async <T>(key: string) => data.get(key) as T | undefined,
+      setAlarm: async (time: number) => { alarmAt = time; },
+      delete: async (key: string) => data.delete(key),
+    };
+    const limiter = new PasswordAttemptLimiter({ storage } as unknown as DurableObjectState);
+    const post = (ip: string) => limiter.fetch(new Request("https://limiter/attempt", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ip }),
+    }));
+
+    for (let i = 0; i < 10; i++) expect((await post("1.2.3.4")).status).toBe(204);
+    expect((await post("1.2.3.4")).status).toBe(429);
+    for (let i = 0; i < 90; i++) expect((await post(`10.0.0.${i}`)).status).toBe(204);
+    expect((await post("10.0.0.100")).status).toBe(429);
+    expect(alarmAt).toBeGreaterThan(Date.now());
+
+    const concurrentData = new Map<string, unknown>();
+    let concurrentTail = Promise.resolve();
+    const concurrentState = {
+      storage: {
+        transaction: async <T>(callback: (tx: { get<T>(key: string): Promise<T | undefined>; put<T>(key: string, value: T): Promise<void> }) => Promise<T>) => {
+          const previous = concurrentTail;
+          let release!: () => void;
+          concurrentTail = new Promise<void>((resolve) => { release = resolve; });
+          await previous;
+          try {
+            return await callback({
+              get: async <T>(key: string) => concurrentData.get(key) as T | undefined,
+              put: async <T>(key: string, value: T) => { concurrentData.set(key, value); },
+            });
+          } finally {
+            release();
+          }
+        },
+        setAlarm: async () => {},
+      },
+    };
+    const concurrentLimiter = new PasswordAttemptLimiter(concurrentState as unknown as DurableObjectState);
+    const concurrentStatuses = await Promise.all(Array.from({ length: 20 }, () => concurrentLimiter.fetch(new Request("https://limiter/attempt", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ip: "192.0.2.1" }),
+    }))));
+    expect(concurrentStatuses.filter((res) => res.status === 204)).toHaveLength(10);
+    expect(concurrentStatuses.filter((res) => res.status === 429)).toHaveLength(10);
   });
 
   test("bot (HEAD) -> vẫn 302 nhưng scan is_bot=true", async () => {

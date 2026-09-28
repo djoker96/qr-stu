@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./password-hash": "./src/password-hash.ts",
     "./scan-event": "./src/scan-event.ts",
     "./public-routes": "./src/public-routes.ts",
     "./hosted-page": "./src/hosted-page.ts",

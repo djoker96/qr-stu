@@ -189,7 +189,7 @@ d("Public QR assets", () => {
   });
 
   test("QR có mật khẩu yêu cầu cookie hợp lệ và không cache công khai", async () => {
-    const password = hashQrPassword("secret");
+    const password = await hashQrPassword("secret");
     await db.update(schema.qrCodes).set({ passwordHash: password.hash, passwordSalt: password.salt }).where(eq(schema.qrCodes.id, qrId));
     const url = `http://localhost/api/public/qr/${qrId}/files/${referencedFileId}`;
 
@@ -204,7 +204,7 @@ d("Public QR assets", () => {
   });
 
   test("file có mật khẩu riêng yêu cầu token riêng và không cache công khai", async () => {
-    const password = hashQrPassword("file-secret");
+    const password = await hashQrPassword("file-secret");
     await db.update(schema.files).set({
       passwordHash: password.hash,
       passwordSalt: password.salt,

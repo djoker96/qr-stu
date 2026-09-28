@@ -128,7 +128,7 @@ d("Public hosted QR page", () => {
   });
 
   test("QR có mật khẩu chặn URL trực tiếp và cấp cookie ngắn hạn", async () => {
-    const password = hashQrPassword("secret");
+    const password = await hashQrPassword("secret");
     await db.update(schema.qrCodes).set({ passwordHash: password.hash, passwordSalt: password.salt }).where(eq(schema.qrCodes.id, qrId));
     const url = `http://localhost/p/${qrId}`;
 

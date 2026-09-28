@@ -6,6 +6,7 @@ import { expiredPage, type BrandParams } from "./status-page.ts";
 import { parseUa } from "./ua.ts";
 import { lookupDomain } from "./domain.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
+import { isLegacyQrPasswordHash, verifyQrPassword } from "@qr/qr-core/password-hash";
 import {
   parsePreferredLanguage,
   utmFromDestination,
@@ -20,7 +21,65 @@ export interface Env {
   SCAN_QUEUE: Queue<ScanEvent>;
   ORIGIN_BASE_URL: string;
   INTERNAL_SECRET: string;
+  PASSWORD_LIMITER: DurableObjectNamespace;
   fetcher?: typeof fetch;
+}
+
+const PASSWORD_ATTEMPT_WINDOW_MS = 15 * 60_000;
+const PASSWORD_ATTEMPTS_PER_IP = 10;
+const PASSWORD_ATTEMPTS_PER_SLUG = 100;
+
+interface PasswordAttemptRecord {
+  expiresAt: number;
+  total: number;
+  byIp: Record<string, number>;
+}
+
+export class PasswordAttemptLimiter {
+  constructor(private readonly state: DurableObjectState) {}
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const body = await request.json().catch(() => null) as { ip?: unknown } | null;
+    if (typeof body?.ip !== "string" || !body.ip || body.ip.length > 128) {
+      return new Response(null, { status: 400 });
+    }
+
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.ip));
+    const ipKey = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const result = await this.state.storage.transaction(async (tx) => {
+      const now = Date.now();
+      let record = await tx.get<PasswordAttemptRecord>("attempts");
+      if (!record || record.expiresAt <= now) {
+        record = { expiresAt: now + PASSWORD_ATTEMPT_WINDOW_MS, total: 0, byIp: {} };
+      }
+      const ipCount = record.byIp[ipKey] ?? 0;
+      if (record.total >= PASSWORD_ATTEMPTS_PER_SLUG || ipCount >= PASSWORD_ATTEMPTS_PER_IP) {
+        return { allowed: false, expiresAt: record.expiresAt };
+      }
+      record.total++;
+      record.byIp[ipKey] = ipCount + 1;
+      await tx.put("attempts", record);
+      return { allowed: true, expiresAt: record.expiresAt };
+    });
+    await this.state.storage.setAlarm(result.expiresAt);
+    const retryAfter = String(Math.max(1, Math.ceil((result.expiresAt - Date.now()) / 1000)));
+    return new Response(null, {
+      status: result.allowed ? 204 : 429,
+      headers: { "retry-after": retryAfter },
+    });
+  }
+
+  async alarm(): Promise<void> {
+    let nextAlarm: number | undefined;
+    await this.state.storage.transaction(async (tx) => {
+      const record = await tx.get<PasswordAttemptRecord>("attempts");
+      if (!record) return;
+      if (record.expiresAt <= Date.now()) await tx.delete("attempts");
+      else nextAlarm = record.expiresAt;
+    });
+    if (nextAlarm !== undefined) await this.state.storage.setAlarm(nextAlarm);
+  }
 }
 
 export default {
@@ -74,11 +133,45 @@ export default {
 
     if (qr.passwordHash && qr.passwordSalt && !isHostedDestination(qr.destination, qr.qrId)) {
       if (req.method !== "POST") return passwordPage();
+      let attempt: Response;
+      try {
+        const limiter = env.PASSWORD_LIMITER.get(env.PASSWORD_LIMITER.idFromName(slug));
+        attempt = await limiter.fetch("https://password-limiter/attempt", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ip: req.headers.get("cf-connecting-ip") ?? "unknown" }),
+        });
+      } catch {
+        return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
+      }
+      if (attempt.status === 429) {
+        return passwordPage("Thử lại sau ít phút", 429, attempt.headers.get("retry-after") ?? "900");
+      }
+      if (!attempt.ok) return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
       const encoded = await req.text();
       if (encoded.length > 4096) return passwordPage("Mật khẩu không hợp lệ");
       const password = new URLSearchParams(encoded).get("password") ?? "";
-      if (!await verifyPassword(password, qr.passwordHash, qr.passwordSalt)) {
+      if (!await verifyQrPassword(password, qr.passwordHash, qr.passwordSalt)) {
         return passwordPage("Mật khẩu không đúng");
+      }
+      if (isLegacyQrPasswordHash(qr.passwordHash)) {
+        try {
+          const upgraded = await (env.fetcher ?? fetch)(`${env.ORIGIN_BASE_URL}/api/internal/qr/${encodeURIComponent(slug)}`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-internal-secret": env.INTERNAL_SECRET,
+            },
+            body: JSON.stringify({ password }),
+          });
+          if (!upgraded.ok) return passwordPage("Tạm thời không thể xác minh mật khẩu", upgraded.status === 401 ? 401 : 503);
+          const value = await upgraded.json() as { passwordHash?: string; passwordSalt?: string };
+          if (!value.passwordHash || !value.passwordSalt) return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
+          qr.passwordHash = value.passwordHash;
+          qr.passwordSalt = value.passwordSalt;
+        } catch {
+          return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
+        }
       }
     }
 
@@ -190,30 +283,20 @@ function matchesCondition(
   return true;
 }
 
-function passwordPage(message = "Nhập mật khẩu để tiếp tục"): Response {
+function passwordPage(message = "Nhập mật khẩu để tiếp tục", status = 401, retryAfter?: string): Response {
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QR được bảo vệ</title></head><body><main><h1>QR được bảo vệ</h1>
 <p>${message}</p><form method="post"><input name="password" type="password" required autocomplete="current-password">
 <button type="submit">Tiếp tục</button></form></main></body></html>`;
   return new Response(html, {
-    status: 401,
+    status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
+      ...(retryAfter ? { "retry-after": retryAfter } : {}),
     },
   });
-}
-
-async function verifyPassword(raw: string, expectedHash: string, salt: string): Promise<boolean> {
-  if (!raw || expectedHash.length !== 64) return false;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + raw));
-  const actual = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  let difference = actual.length ^ expectedHash.length;
-  for (let i = 0; i < actual.length; i++) {
-    difference |= actual.charCodeAt(i) ^ (expectedHash.charCodeAt(i) || 0);
-  }
-  return difference === 0;
 }

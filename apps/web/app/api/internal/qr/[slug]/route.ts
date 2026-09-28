@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb, schema } from "@qr/db";
 import { and, count, eq } from "drizzle-orm";
-import { buildCachePayload } from "@qr/qr-core";
+import { buildCachePayload, hashQrPassword, isLegacyQrPasswordHash, refreshQrCache, verifyQrPassword } from "@qr/qr-core";
+import { getQrCache } from "@/lib/qr/deps.ts";
 
 export const runtime = "nodejs";
 
@@ -36,4 +37,64 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     ...buildCachePayload(qr, dest?.url ?? ""),
     scanCount: scans?.count ?? 0,
   });
+}
+
+export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const secret = req.headers.get("x-internal-secret");
+  if (!secret || secret !== process.env.INTERNAL_SECRET) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { slug } = await ctx.params;
+  const body = await req.json().catch(() => null) as { password?: unknown } | null;
+  if (typeof body?.password !== "string" || !body.password || body.password.length > 2_000) {
+    return NextResponse.json({ error: "invalid_password" }, { status: 400 });
+  }
+
+  const db = getDb();
+  const [qr] = await db
+    .select({
+      id: schema.qrCodes.id,
+      workspaceId: schema.qrCodes.workspaceId,
+      passwordHash: schema.qrCodes.passwordHash,
+      passwordSalt: schema.qrCodes.passwordSalt,
+    })
+    .from(schema.qrCodes)
+    .where(eq(schema.qrCodes.slug, slug))
+    .limit(1);
+  if (!qr?.passwordHash || !qr.passwordSalt) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!await verifyQrPassword(body.password, qr.passwordHash, qr.passwordSalt)) {
+    return NextResponse.json({ error: "incorrect_password" }, { status: 401 });
+  }
+  if (!isLegacyQrPasswordHash(qr.passwordHash)) {
+    await refreshQrCache(db, getQrCache(), qr.workspaceId, qr.id);
+    return NextResponse.json({ passwordHash: qr.passwordHash, passwordSalt: qr.passwordSalt });
+  }
+
+  const upgraded = await hashQrPassword(body.password);
+  const [saved] = await db
+    .update(schema.qrCodes)
+    .set({ passwordHash: upgraded.hash, passwordSalt: upgraded.salt })
+    .where(and(
+      eq(schema.qrCodes.id, qr.id),
+      eq(schema.qrCodes.passwordHash, qr.passwordHash),
+      eq(schema.qrCodes.passwordSalt, qr.passwordSalt),
+    ))
+    .returning({ passwordHash: schema.qrCodes.passwordHash, passwordSalt: schema.qrCodes.passwordSalt });
+  if (saved?.passwordHash && saved.passwordSalt) {
+    await refreshQrCache(db, getQrCache(), qr.workspaceId, qr.id);
+    return NextResponse.json({ passwordHash: saved.passwordHash, passwordSalt: saved.passwordSalt });
+  }
+
+  // Another verification or password change won the update race; return only the current verified hash.
+  const [current] = await db
+    .select({ passwordHash: schema.qrCodes.passwordHash, passwordSalt: schema.qrCodes.passwordSalt })
+    .from(schema.qrCodes)
+    .where(eq(schema.qrCodes.id, qr.id))
+    .limit(1);
+  if (current?.passwordHash && current.passwordSalt && await verifyQrPassword(body.password, current.passwordHash, current.passwordSalt)) {
+    await refreshQrCache(db, getQrCache(), qr.workspaceId, qr.id);
+    return NextResponse.json({ passwordHash: current.passwordHash, passwordSalt: current.passwordSalt });
+  }
+  return NextResponse.json({ error: "password_changed" }, { status: 409 });
 }

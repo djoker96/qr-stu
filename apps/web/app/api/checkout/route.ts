@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { checkRateLimit, rateLimitKey } from "@qr/auth";
 import { getDb, schema, type Db } from "@qr/db";
 import {
   lockCheckoutWorkspace,
@@ -20,6 +21,7 @@ import {
   isBillingCountryCode,
   normalizeBillingCountry,
 } from "@/lib/billing-country.ts";
+import { getRateStore } from "@/lib/auth/deps.ts";
 
 export const runtime = "nodejs";
 
@@ -61,6 +63,19 @@ export async function POST(req: Request): Promise<Response> {
 
   if (gateway === "paddle" && process.env.PADDLE_ENABLED !== "true") {
     return NextResponse.json({ error: "gateway_not_configured" }, { status: 503 });
+  }
+  if (gateway === "paddle") {
+    const rate = await checkRateLimit(
+      getRateStore(),
+      rateLimitKey("paddle-checkout", `${user.id}:${workspaceId}`),
+      { max: 10, windowMs: 15 * 60_000 },
+    );
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "too_many_requests" },
+        { status: 429, headers: { "retry-after": String(Math.ceil(rate.retryAfterMs / 1000)) } },
+      );
+    }
   }
 
   try {
@@ -133,27 +148,30 @@ export async function POST(req: Request): Promise<Response> {
           returnUrl: `${configuredAppUrl}/workspaces/${encodeURIComponent(workspaceId)}/billing`,
           enforceRouting: true,
         } as const;
-      const checkout = updatesExistingPaddle
+      const checkout = gateway === "paddle"
         ? await checkoutDb.transaction(async (tx) => {
-            await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`paddle-change:${currentSubscription.id}`}, 0))`);
+            await lockCheckoutWorkspace(tx, workspaceId);
             const pending = await tx.query.paymentSessions.findFirst({
               where: and(
                 eq(schema.paymentSessions.workspaceId, workspaceId),
-                eq(schema.paymentSessions.subscriptionId, currentSubscription.id),
                 eq(schema.paymentSessions.gateway, "paddle"),
                 eq(schema.paymentSessions.planTier, planTier),
                 eq(schema.paymentSessions.billingCycle, billingCycle),
+                eq(schema.paymentSessions.billingCountry, country),
+                eq(schema.paymentSessions.currency, "USD"),
                 eq(schema.paymentSessions.status, "pending"),
+                currentSubscription
+                  ? eq(schema.paymentSessions.subscriptionId, currentSubscription.id)
+                  : isNull(schema.paymentSessions.subscriptionId),
               ),
             });
-            if (pending && pending.expiresAt > new Date()) {
+            if (pending && pending.expiresAt > new Date() && pending.amount === amountDue) {
               return { pending, result: undefined, error: undefined };
             }
             try {
               return { pending: undefined, result: await prepareCheckout(tx, checkoutInput, new Date()), error: undefined };
             } catch (error) {
-              // Commit the pending session so an uncertain Paddle response can be
-              // reconciled by transaction custom_data before any retry.
+              // Keep the transaction's state for reconciliation after an uncertain provider response.
               return { pending: undefined, result: undefined, error };
             }
           })

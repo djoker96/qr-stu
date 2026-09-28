@@ -151,13 +151,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   mimeType = svgCheck.mimeType;
 
+  const passwordHash = password ? await hashQrPassword(password) : null;
   const storage = getStorage();
   const stored = await storage.upload(id, buffer, originalName, mimeType);
 
   const db = getDb();
-
-  // Hash password if provided
-  const passwordHash = password ? hashQrPassword(password) : null;
 
   // Save to files table (import schema inline to avoid ESM issues)
   const { schema } = await import("@qr/db");
