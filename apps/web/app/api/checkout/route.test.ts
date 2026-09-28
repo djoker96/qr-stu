@@ -23,9 +23,10 @@ const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
   subscriptionId: "subscription-1",
   });
 });
-const mockCheckRateLimit = mock(() => Promise.resolve({
-  allowed: true, count: 1, remaining: 9, retryAfterMs: 0,
-}));
+const mockCheckRateLimit = mock((...args: [unknown, string, unknown]) => {
+  void args; // Keep Bun's mock call tuple typed for the assertion below.
+  return Promise.resolve({ allowed: true, count: 1, remaining: 9, retryAfterMs: 0 });
+});
 const mockRateStore = {};
 
 class MockBillingError extends Error {}
