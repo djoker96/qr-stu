@@ -1,3 +1,4 @@
+import styles from "./home.module.css";
 import { appHref } from "@/lib/urls";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -80,20 +81,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 function SectionHeading({
+  number,
   eyebrow,
   title,
   body,
 }: {
+  number: string;
   eyebrow?: string;
   title: string;
   body?: string;
 }) {
   return (
-    <div className="max-w-2xl">
+    <div className={styles.sectionHeading}>
       {eyebrow && (
-      <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-contrast">{eyebrow}</p>
+        <p className={styles.sectionLabel}>
+          <span className="mono">[ <span className="text-primary-contrast">{number}</span> / 12 ]</span>
+          <span>{eyebrow}</span>
+        </p>
       )}
-      <h2 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em] max-md:text-[28px]">
+      <h2 className="mt-6 text-2xl font-semibold leading-tight sm:text-3xl">
         {title}
       </h2>
       {body && <p className="measure mt-4 text-muted-foreground">{body}</p>}
@@ -117,7 +123,7 @@ function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; local
           <div
             key={tier}
             className={cn(
-              "flex flex-col rounded-xl bg-card p-6 ring-1 ring-foreground/10",
+              "flex flex-col rounded-xl border border-border bg-background p-6",
               featured && "bg-primary/8 ring-2 ring-primary",
               p.comingSoon && "opacity-95",
             )}
@@ -288,7 +294,7 @@ export default async function Home() {
     ],
   };
   return (
-    <>
+    <div className={styles.page}>
       <script
         id="home-structured-data"
         type="application/ld+json"
@@ -300,38 +306,41 @@ export default async function Home() {
       />
       <SiteHeader />
 
-      <main id="content" className="overflow-x-clip">
-        <section className="mx-auto max-w-4xl px-6 pb-12 pt-12 text-center max-md:pb-8 max-md:pt-10">
-          <span className="inline-flex items-center gap-2 rounded-md bg-secondary px-2.5 py-1 text-[12.5px] font-medium text-secondary-foreground">
+      <main id="content" className={styles.main}>
+        <section className={styles.hero}>
+          <div className={styles.heroMark} aria-hidden="true"><QrCode /></div>
+          <a href="#tao-qr" className={styles.heroBadge}>
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             {t("badge")}
-          </span>
-          <h1 className="mx-auto mt-5 max-w-3xl text-[58px] font-semibold leading-[1.02] tracking-[-0.035em] max-md:text-[40px]">
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </a>
+          <h1 className={styles.heroTitle}>
             {t("title")}
+            <span className="mt-2 block text-primary-contrast">QR-Stu</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-3xl text-[17px] leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground">
             {t("description")}
           </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-            <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-[15px]") }>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-xl px-5 text-sm") }>
               {t("createQr")}
               <ArrowRight className="size-4" />
             </a>
             <a
               href="#bang-gia"
-              className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 rounded-xl px-5")}
             >
               {t("viewPricing")}
             </a>
           </div>
-          <ul className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
+          <ul className="mx-auto mt-10 grid max-w-xl gap-x-5 gap-y-3 text-xs text-muted-foreground sm:grid-cols-2">
             {[
               t("noInstall"),
               t("livePreview"),
               t("staticDynamic"),
               t("formats"),
             ].map((item) => (
-              <li key={item} className="flex items-center gap-1.5">
+              <li key={item} className="flex items-center justify-center gap-1.5">
                 <Check className="size-3.5 text-primary-contrast" aria-hidden="true" />
                 {item}
               </li>
@@ -339,14 +348,15 @@ export default async function Home() {
           </ul>
         </section>
 
-        <div className="mx-auto max-w-6xl px-6 pb-16 max-md:pb-10">
+        <div className={styles.creator}>
           <HomeQrCreator />
         </div>
 
-        <section id="gioi-thieu" className="border-y bg-muted/40">
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[1.05fr_0.95fr] max-md:py-16">
+        <section id="gioi-thieu" className={styles.section}>
+          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] max-md:py-12">
             <div>
               <SectionHeading
+                number="01"
                 eyebrow={t("introEyebrow")}
                 title={t("introTitle")}
                 body={t("introBody")}
@@ -355,14 +365,14 @@ export default async function Home() {
                 {catalog.introLong}
               </p>
             </div>
-            <div className="grid gap-3 self-end sm:grid-cols-2">
+            <div className="grid gap-px overflow-hidden border-y border-border bg-border self-end sm:grid-cols-2">
               {[
                 [t("introContentCount"), t("introContentBody")],
                 [t("introStepsCount"), t("introStepsBody")],
                 [t("introPreviewCount"), t("introPreviewBody")],
                 [t("introLanguageCount"), t("introLanguageBody")],
               ].map(([title, body]) => (
-                <div key={title} className="rounded-xl border bg-card p-5">
+                <div key={title} className="bg-background p-6">
                   <p className="text-[15px] font-semibold tracking-tight">{title}</p>
                   <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
                 </div>
@@ -371,17 +381,18 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="loai-ma-qr" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="loai-ma-qr" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <SectionHeading
+            number="02"
             eyebrow={t("typesEyebrow")}
             title={t("typesTitle")}
             body={t("typesBody")}
           />
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
             {catalog.qrTypes.map((type, index) => {
               const Icon = QR_TYPE_ICONS[index] ?? QrCode;
               return (
-                <article key={type.key} className="flex flex-col rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+                <article key={type.key} className={cn("flex flex-col bg-background p-6", index === catalog.qrTypes.length - 1 && "lg:col-span-2")}>
                   <div className="flex items-start justify-between gap-3">
                     <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
                       <Icon className="size-[18px]" aria-hidden="true" />
@@ -404,7 +415,7 @@ export default async function Home() {
                   <p className="mt-2 flex-1 text-[14px] leading-relaxed text-muted-foreground">{type.description}</p>
                   <a
                     href="#tao-qr"
-                    className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary-contrast underline-offset-4 hover:underline"
+                    className="mt-4 inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-primary-contrast underline-offset-4 hover:underline"
                   >
                     {t("openTool")} {type.label}
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -415,18 +426,19 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="cach-tao-qr" className="border-y bg-muted/40">
-          <div className="mx-auto max-w-6xl px-6 py-24 max-md:py-16">
+        <section id="cach-tao-qr" className={styles.section}>
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
             <SectionHeading
+              number="03"
               eyebrow={t("processEyebrow")}
               title={t("processTitle")}
               body={t("processBody")}
             />
-            <ol className="mt-12 grid gap-4 md:grid-cols-4">
+            <ol className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
               {catalog.steps.map((step, index) => {
                 const Icon = STEP_ICONS[index] ?? FileText;
                 return (
-                  <li key={step.title} className="rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+                  <li key={step.title} className="bg-background p-6">
                     <div className="flex items-center justify-between">
                       <span className="mono text-[12px] font-semibold text-primary-contrast">0{index + 1}</span>
                       <Icon className="size-5 text-primary-contrast" aria-hidden="true" />
@@ -440,40 +452,41 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="qr-tinh-dong" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="qr-tinh-dong" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <SectionHeading
+            number="04"
             eyebrow={t("compareEyebrow")}
             title={t("compareTitle")}
             body={t("compareBody")}
           />
           <div className="mt-10 overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[680px] border-collapse text-left text-[14px]">
+            <table className="w-full table-fixed border-collapse text-left text-xs sm:text-sm">
               <thead className="bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-5 py-4 font-semibold">{t("tableFeature")}</th>
-                  <th scope="col" className="px-5 py-4 font-semibold">{t("tableStatic")}</th>
-                  <th scope="col" className="px-5 py-4 font-semibold">{t("tableDynamic")}</th>
+                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableFeature")}</th>
+                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableStatic")}</th>
+                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableDynamic")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {catalog.comparison.rows.map(({ label, staticValue, dynamicValue }) => (
                   <tr key={label}>
-                    <th scope="row" className="px-5 py-4 font-medium">{label}</th>
-                    <td className="px-5 py-4 text-muted-foreground">{staticValue}</td>
-                    <td className="px-5 py-4 text-muted-foreground">{dynamicValue}</td>
+                    <th scope="row" className="px-3 py-4 sm:px-5 font-medium">{label}</th>
+                    <td className="px-3 py-4 sm:px-5 text-muted-foreground">{staticValue}</td>
+                    <td className="px-3 py-4 sm:px-5 text-muted-foreground">{dynamicValue}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
-            <article className="rounded-xl border bg-card p-5">
+            <article className="bg-background p-6">
               <h3 className="text-[17px] font-medium tracking-tight">{catalog.comparison.staticTitle}</h3>
               <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
                 {catalog.comparison.staticBody}
               </p>
             </article>
-            <article className="rounded-xl border bg-card p-5">
+            <article className="bg-background p-6">
               <h3 className="text-[17px] font-medium tracking-tight">{catalog.comparison.dynamicTitle}</h3>
               <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
                 {catalog.comparison.dynamicBody}
@@ -482,18 +495,19 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="thiet-ke-qr" className="border-y bg-muted/40">
-          <div className="mx-auto max-w-6xl px-6 py-24 max-md:py-16">
+        <section id="thiet-ke-qr" className={styles.section}>
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
             <SectionHeading
+              number="05"
               eyebrow={t("designEyebrow")}
               title={t("designTitle")}
               body={t("designBody")}
             />
-            <div className="mt-12 grid gap-4 sm:grid-cols-2">
+            <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2">
               {catalog.customization.map((item, index) => {
                 const Icon = CUSTOMIZATION_ICONS[index] ?? Palette;
                 return (
-                  <article key={item.title} className="rounded-xl bg-card p-6 ring-1 ring-foreground/10">
+                  <article key={item.title} className="bg-background p-6">
                     <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
                       <Icon className="size-[18px]" aria-hidden="true" />
                     </span>
@@ -506,20 +520,21 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="tinh-nang" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="tinh-nang" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <SectionHeading
+            number="06"
             eyebrow={t("featuresEyebrow")}
             title={t("featuresTitle")}
             body={t("featuresBody")}
           />
-          <div className="mt-12 grid grid-cols-3 gap-4 max-md:grid-cols-1">
+          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border md:grid-cols-3">
             {catalog.features.map((feature, index) => {
               const Icon = FEATURE_ICONS[index] ?? Activity;
               return (
                 <article
                   key={feature.title}
                   className={cn(
-                    "rounded-xl bg-card p-6 ring-1 ring-foreground/10 transition-shadow hover:shadow-md",
+                    "bg-background p-6",
                     feature.span && "col-span-2 max-md:col-span-1",
                   )}
                 >
@@ -534,9 +549,10 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="bang-gia" className="scroll-mt-20 border-y bg-muted/40">
-          <div className="mx-auto max-w-6xl px-6 py-24 max-md:py-16">
+        <section id="bang-gia" className={styles.section}>
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
             <SectionHeading
+              number="07"
               eyebrow={t("pricingEyebrow")}
               title={t("pricingTitle")}
               body={t("pricingBody", { discount: MAX_YEARLY_DISCOUNT })}
@@ -584,17 +600,18 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="ung-dung" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="ung-dung" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <SectionHeading
+            number="08"
             eyebrow={t("industriesEyebrow")}
             title={t("industriesTitle")}
             body={t("industriesBody")}
           />
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
             {catalog.industries.map((industry, index) => {
               const Icon = INDUSTRY_ICONS[index] ?? Activity;
               return (
-                <article key={industry.title} className="rounded-xl border bg-card p-5">
+                <article key={industry.title} className="bg-background p-6">
                   <span className="grid size-9 place-items-center rounded-lg bg-secondary text-foreground">
                     <Icon className="size-[18px]" aria-hidden="true" />
                   </span>
@@ -606,9 +623,10 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="loi-ich" className="border-y bg-muted/40">
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[0.8fr_1.2fr] max-md:py-16">
+        <section id="loi-ich" className={styles.section}>
+          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:px-10 lg:grid-cols-[0.8fr_1.2fr] max-md:py-12">
             <SectionHeading
+              number="09"
               eyebrow={t("benefitsEyebrow")}
               title={t("benefitsTitle")}
               body={t("benefitsBody")}
@@ -624,15 +642,16 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="meo-tao-qr" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="meo-tao-qr" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <SectionHeading
+            number="10"
             eyebrow={t("tipsEyebrow")}
             title={t("tipsTitle")}
             body={t("tipsBody")}
           />
-          <ol className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
             {catalog.tips.map((tip, index) => (
-              <li key={tip} className="rounded-xl border bg-card p-5">
+              <li key={tip} className="bg-background p-6">
                 <span className="mono text-[12px] font-semibold text-primary-contrast">{String(index + 1).padStart(2, "0")}</span>
                 <p className="mt-5 text-[14px] leading-relaxed">{tip}</p>
               </li>
@@ -640,14 +659,15 @@ export default async function Home() {
           </ol>
         </section>
 
-        <section id="an-toan" className="border-y bg-muted/40">
-          <div className="mx-auto max-w-6xl px-6 py-24 max-md:py-16">
+        <section id="an-toan" className={styles.section}>
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
             <SectionHeading
+              number="11"
               eyebrow={t("trustEyebrow")}
               title={t("trustTitle")}
               body={t("trustBody")}
             />
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
               {catalog.trustSignals.map((signal, index) => {
                 const Icon = TRUST_ICONS[index] ?? ShieldCheck;
                 const content = (
@@ -665,11 +685,11 @@ export default async function Home() {
                   </>
                 );
                 return signal.href ? (
-                  <Link key={signal.title} href={localizedPublicPath(locale as Locale, `/${signal.href}`)} className="group rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+                  <Link key={signal.title} href={localizedPublicPath(locale as Locale, `/${signal.href}`)} className="group bg-background p-6">
                     {content}
                   </Link>
                 ) : (
-                  <article key={signal.title} className="rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+                  <article key={signal.title} className="bg-background p-6">
                     {content}
                   </article>
                 );
@@ -678,10 +698,11 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="cau-hoi" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 max-md:py-16">
+        <section id="cau-hoi" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
           <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
             <div>
               <SectionHeading
+                number="12"
                 eyebrow={t("faqEyebrow")}
                 title={t("faqTitle")}
                 body={t("faqBody")}
@@ -708,24 +729,34 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="bat-dau" className="border-t">
-          <div className="grain relative mx-auto max-w-6xl overflow-hidden px-6 py-24 text-center max-md:py-16">
-            <div className="absolute left-1/2 top-0 -z-10 h-64 w-[560px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
-            <h2 className="mx-auto max-w-2xl text-[38px] font-semibold leading-tight tracking-[-0.03em] max-md:text-[28px]">
+        <section id="bat-dau" className={cn(styles.section, styles.start)}>
+          <div className={styles.startInner}>
+            <p className="inline-flex items-center gap-2 border-b border-border pb-3 text-sm">
+              <span className="text-muted-foreground" aria-hidden="true">{"//"}</span>
+              <Sparkle className="size-4 text-primary-contrast" aria-hidden="true" />
+              {t("createQr")}
+              <span className="text-muted-foreground" aria-hidden="true">\\</span>
+            </p>
+            <h2 className="mt-6 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
               {t("ctaTitle")}
             </h2>
-            <p className="measure mx-auto mt-4 text-muted-foreground">
+            <p className="mx-auto mt-5 text-base leading-relaxed text-muted-foreground">
               {t("ctaBody")}
             </p>
-            <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "mt-8 h-11 px-5 text-[15px]") }>
-              {t("ctaButton")}
-              <ArrowRight className="size-4" />
-            </a>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-xl px-4")}>
+                {t("ctaButton")}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+              <a href="#bang-gia" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-11 rounded-xl px-4")}>
+                {t("viewPricing")}
+              </a>
+            </div>
           </div>
         </section>
       </main>
 
       <SiteFooter />
-    </>
+    </div>
   );
 }

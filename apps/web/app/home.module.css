@@ -1,0 +1,211 @@
+.page {
+  background: color-mix(in srgb, var(--background) 65%, var(--muted));
+  overflow-x: clip;
+}
+
+.page :is(a, button):global(.bg-primary) {
+  --tw-shadow: inset 0 -2px 0 var(--tw-shadow-color, #0000001f), inset 0 1px 0 var(--tw-shadow-color, #fff3), 0 1px 2px #15c65461;
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+.main,
+.page > header > div,
+.page > footer > div {
+  max-width: 1112px;
+  margin-inline: auto;
+  border-inline: 1px solid var(--border);
+}
+
+.page > header {
+  background: color-mix(in srgb, var(--background) 95%, transparent);
+}
+
+.page > header > div {
+  padding-inline: 24px;
+}
+
+.page > footer nav a,
+.creator > section > div > header a {
+  min-height: 32px;
+}
+
+.page > footer nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.page > footer {
+  background: transparent;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 112px 40px 80px;
+  text-align: center;
+}
+
+.hero,
+.start {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 100px 96px;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, var(--background) 15%, transparent 85%);
+}
+
+.heroBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  font-size: 12px;
+  transition: background 150ms;
+}
+
+.heroBadge:hover {
+  background: var(--secondary);
+}
+
+.heroTitle {
+  max-width: 940px;
+  margin: 32px auto 0;
+  font-size: clamp(36px, 4.5vw, 64px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.heroMark {
+  position: absolute;
+  top: 100px;
+  left: 32px;
+  color: var(--primary-contrast);
+  opacity: 0.25;
+  rotate: -8deg;
+}
+
+.heroMark svg {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1;
+}
+
+.creator {
+  padding: 0;
+  scroll-margin-top: 80px;
+}
+
+.creator > section {
+  border-radius: 16px;
+  border: none;
+  box-shadow: none;
+}
+
+.section {
+  position: relative;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 80px;
+}
+
+.section::before,
+.section::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 12px 1px no-repeat,
+    linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 1px 12px no-repeat;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.section::before { left: -1px; }
+.section::after { right: -1px; transform: translate(50%, -50%); }
+
+.sectionLabel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.sectionLabel > span:last-child {
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.sectionHeading {
+  max-width: 680px;
+}
+
+.startInner {
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 96px 48px;
+  border-inline: 1px solid var(--border);
+  background: color-mix(in srgb, var(--background) 65%, var(--muted));
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .main,
+  .page > header > div,
+  .page > footer > div {
+    border-inline: 0;
+  }
+
+  .page > header > div {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .hero {
+    padding: 64px 24px 48px;
+  }
+
+  .hero,
+  .start {
+    background-size: 64px 64px;
+  }
+
+  .startInner {
+    padding: 56px 24px;
+    border-inline: 0;
+  }
+
+  .heroTitle {
+    margin-top: 24px;
+  }
+
+  .heroMark {
+    top: 24px;
+    left: 24px;
+  }
+
+  .heroMark svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .section::before,
+  .section::after {
+    display: none;
+  }
+}

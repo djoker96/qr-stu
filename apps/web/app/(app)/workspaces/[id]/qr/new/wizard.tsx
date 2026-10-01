@@ -588,10 +588,11 @@ function TypeSelector({
           <strong>{qrTypeCopy(t, peeked.id, "Label")}</strong> — {qrTypeCopy(t, peeked.id, "Description")}. {t("wizardLocked")}
         </UpgradeCallout>
       )}
-      <QrModeExplainer
-        staticAvailable={allowedTypes === "all" || allowedTypes.includes("wifi")}
-        publicMode={publicMode}
-      />
+      {!publicMode && (
+        <QrModeExplainer
+          staticAvailable={allowedTypes === "all" || allowedTypes.includes("wifi")}
+        />
+      )}
     </div>
   );
 }
@@ -2067,12 +2068,14 @@ export default function QrWizard({
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link
-            href={publicMode ? "/" : `/workspaces/${workspaceId}/qr`}
-            className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" /> {publicMode ? t("wizardHome") : t("wizardQrBack")}
-          </Link>
+          {!publicMode && (
+            <Link
+              href={`/workspaces/${workspaceId}/qr`}
+              className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" /> {t("wizardQrBack")}
+            </Link>
+          )}
           <Heading
             id={publicMode ? "home-qr-heading" : undefined}
             className="text-2xl font-semibold tracking-tight sm:text-3xl"
@@ -2122,7 +2125,7 @@ export default function QrWizard({
       </Button>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_362px]">
-        <Content className="min-w-0 rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
+        <Content className={cn("min-w-0 rounded-2xl bg-background p-4 sm:p-6", !publicMode && "border shadow-sm")}>
           {step === 1 && (
             <TypeSelector
               value={state.type}
