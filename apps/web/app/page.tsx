@@ -53,27 +53,32 @@ const PUBLIC_PLAN_TIERS = ["free", "pro", "premium"] as const;
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
-  const pageTitle = t("title");
-  const pageDescription = t("description");
+  const pageTitle = locale === "vi"
+    ? "QR Studio | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
+    : t("title");
+  const pageDescription = locale === "vi"
+    ? "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!"
+    : t("description");
+  const socialTitle = locale === "vi" ? pageTitle : `${pageTitle} | QR-Stu`;
   const canonical = localizedPath(locale, "/");
   const languages = publicRouteAlternates("/");
 
   return {
-    title: pageTitle,
+    title: locale === "vi" ? { absolute: pageTitle } : pageTitle,
     description: pageDescription,
     alternates: { canonical, languages },
     openGraph: {
       type: "website",
       locale: OG_LOCALES[locale],
       siteName: "QR-Stu",
-      title: `${pageTitle} | QR-Stu`,
+      title: socialTitle,
       description: pageDescription,
       url: canonical,
       images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${pageTitle} | QR-Stu`,
+      title: socialTitle,
       description: pageDescription,
       images: [marketingUrl("/opengraph-image")],
     },
