@@ -1189,14 +1189,17 @@ export function ContentForm({
   contents,
   workspaceId,
   publicMode = false,
+  urlError,
   onChange,
 }: {
   type: QrContentType;
   contents: WizardContents;
   workspaceId: string;
   publicMode?: boolean;
+  urlError?: string;
   onChange: (contents: WizardContents) => void;
 }) {
+  const id = useId();
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const patch = <K extends keyof WizardContents>(
@@ -1213,14 +1216,18 @@ export function ContentForm({
         >
           <Field label="URL" required>
             <Input
+              id={`${id}-url`}
               type="url"
               autoFocus
               aria-label="URL"
+              aria-invalid={Boolean(urlError)}
+              aria-describedby={urlError ? `${id}-url-error` : undefined}
               placeholder={DEFAULT_URL}
               value={contents.url.url}
               onChange={(event) => patch("url", { url: event.target.value })}
             />
           </Field>
+          {urlError && <p id={`${id}-url-error`} className="mt-1 text-xs text-destructive">{urlError}</p>}
           {!publicMode && (
             <UtmBuilder
               value={contents.url.url}

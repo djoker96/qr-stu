@@ -74,8 +74,8 @@ export default function AppSidebar(props: SidebarProps) {
         aria-current={active ? "page" : undefined}
         title={item.disabled ? t("workspaceMissing") : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-          active && "bg-accent font-semibold text-accent-foreground",
+          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors",
+          active ? "bg-foreground/8 font-semibold text-accent-foreground" : "hover:bg-foreground/4 hover:text-accent-foreground",
           item.disabled && "opacity-45",
         )}
       >

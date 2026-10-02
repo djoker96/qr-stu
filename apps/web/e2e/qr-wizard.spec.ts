@@ -87,26 +87,77 @@ async function openWizard(page: Page) {
   await expect(modeAccordion).toHaveAttribute("open", "");
   await modeAccordion.locator("summary").click();
   await expect(modeAccordion).not.toHaveAttribute("open", "");
-  await expect(page.getByTestId("wizard-inline-navigation")).toBeVisible();
-  await expect(page.getByTestId("wizard-sticky-navigation")).toBeVisible();
+  await expect(page.getByTestId("wizard-navigation")).toHaveCount(1);
+  await expect(page.getByTestId("wizard-navigation")).toBeVisible();
   await expect(
-    page
-      .getByTestId("wizard-inline-navigation")
-      .getByRole("button", { name: "Tiếp tục", exact: true }),
-  ).toHaveClass(/h-9/);
-  await expect(
-    page
-      .getByTestId("wizard-sticky-navigation")
-      .getByRole("button", { name: "Tiếp tục", exact: true }),
-  ).toHaveClass(/h-9/);
+    page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục", exact: true }),
+  ).toHaveClass(/h-10/);
 }
 
 async function next(page: Page) {
   await page
-    .getByTestId("wizard-inline-navigation")
+    .getByTestId("wizard-navigation")
     .getByRole("button", { name: "Tiếp tục", exact: true })
     .click();
 }
+
+test("wizard đồng bộ mobile: bước, lỗi, nhãn, Escape và điều hướng trên dashboard/trang chủ", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const consoleErrors: string[] = [];
+  page.on("pageerror", (error) => consoleErrors.push(error.message));
+  for (const route of [`/workspaces/${workspaceId}/qr/new`, "/"]) {
+    await page.goto(route);
+    const navigation = page.getByTestId("wizard-navigation");
+    await expect(navigation).toHaveCount(1);
+    await expect(page.locator("main main")).toHaveCount(0);
+    if (route !== "/") {
+      await page.getByRole("button", { name: "Mở menu điều hướng", exact: true }).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+    }
+    await next(page);
+    const url = page.getByRole("textbox", { name: "URL", exact: true });
+    await url.fill("");
+    await next(page);
+    await expect(url).toHaveAttribute("aria-invalid", "true");
+    await expect(url).toBeFocused();
+    await expect(url).toBeInViewport();
+    await url.fill("https://example.com");
+    await next(page);
+    await page.locator("label").filter({ hasText: /^Nền trong suốt$/ }).click();
+    await expect(page.getByRole("switch", { name: "Nền trong suốt", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.locator("label").filter({ hasText: /^Nền trong suốt$/ }).click();
+    const transparentSwitch = page.getByRole("switch", { name: "Nền trong suốt", exact: true });
+    await transparentSwitch.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    const switchBox = await transparentSwitch.boundingBox();
+    await page.mouse.click(switchBox!.x + switchBox!.width / 2, switchBox!.y - 4);
+    await expect(transparentSwitch).toHaveAttribute("aria-checked", "true");
+    await transparentSwitch.click();
+    await expect(page.getByRole("slider", { name: /Lề an toàn/ })).toHaveCSS("height", "44px");
+    const color = page.getByRole("button", { name: "Màu QR", exact: true });
+    await color.click();
+    await page.getByRole("textbox", { name: "Mã hex", exact: true }).focus();
+    await page.keyboard.press("Escape");
+    await expect(color).toHaveAttribute("aria-expanded", "false");
+    await expect(color).toBeFocused();
+    await next(page);
+    const currentStep = page.locator('[aria-current="step"]');
+    await expect(currentStep).toContainText("Xác nhận");
+    const stepBox = await currentStep.boundingBox();
+    expect(stepBox!.x + stepBox!.width).toBeLessThanOrEqual(375);
+    const name = page.getByRole("textbox", { name: "Tên mã QR", exact: false });
+    await page.locator("label").filter({ hasText: "Tên mã QR" }).click();
+    await expect(name).toBeFocused();
+    await name.fill("");
+    await navigation.getByRole("button", { name: route === "/" ? "Lưu và đăng nhập" : "Tạo mã QR", exact: true }).click();
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await expect(name).toBeFocused();
+    await expect(name).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(consoleErrors).toEqual([]);
+});
 
 test("Bước 1 căn giữa loại QR và co giãn theo chiều rộng workspace", async ({ page }) => {
   await openWizard(page);
@@ -159,7 +210,7 @@ test("UTM ở Bước 2 đồng bộ URL và lưu cùng QR", async ({ page }) =>
   await builder.locator("summary").click();
   await expect(urlInput).toHaveValue(finalUrl);
   await next(page);
-  await page.getByTestId("wizard-inline-navigation").getByRole("button", { name: "Quay lại", exact: true }).click();
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Quay lại", exact: true }).click();
   await expect(builder).toHaveAttribute("open", "");
   await expect(source).toHaveValue("facebook");
   await next(page);
@@ -169,7 +220,7 @@ test("UTM ở Bước 2 đồng bộ URL và lưu cùng QR", async ({ page }) =>
   const responsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
   );
-  await page.getByTestId("wizard-inline-navigation").getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true }).click();
   const response = await responsePromise;
   expect(response.ok()).toBeTruthy();
   expect(response.request().postDataJSON().content.url).toBe(finalUrl);
@@ -217,7 +268,7 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
       response.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
   );
   await page
-    .getByTestId("wizard-inline-navigation")
+    .getByTestId("wizard-navigation")
     .getByRole("button", { name: "Tạo mã QR", exact: true })
     .click();
   const createResponse = await createResponsePromise;
@@ -366,7 +417,7 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
       response.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
   );
   await page
-    .getByTestId("wizard-inline-navigation")
+    .getByTestId("wizard-navigation")
     .getByRole("button", { name: "Tạo mã QR", exact: true })
     .click();
   const createResponse = await responsePromise;
@@ -563,7 +614,7 @@ test("tạo Danh sách liên kết, sắp xếp và mở trang đích mobile", a
       response.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
   );
   await page
-    .getByTestId("wizard-inline-navigation")
+    .getByTestId("wizard-navigation")
     .getByRole("button", { name: "Tạo mã QR", exact: true })
     .click();
   const createResponse = await responsePromise;
