@@ -54,7 +54,8 @@ describe.skipIf(!Bun.which("inkscape"))("native PDF/EPS exports", () => {
     const styled = svg.replace("<path", '<defs><linearGradient id="a"><stop offset="0" stop-color="#17202a"/><stop offset="1" stop-color="#2255aa"/></linearGradient></defs><path aria-label="Quét url(https://example.com) \\ QR"').replace('fill="#17202a"', 'fill="url(#a)"');
     const pdf = await createQrVectorExport({ format: "pdf", size: 512, svg: styled });
     const text = pdf.bytes.toString("latin1");
-    expect(text.startsWith("%PDF-")).toBe(true);
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text).not.toContain("/Type /ObjStm");
     expect(text).toMatch(/\/MediaBox\s*\[\s*0\s+0\s+512\s+512\s*\]/);
     expect(text).not.toContain("/Subtype /Image");
     expect(text).toContain("/ShadingType");

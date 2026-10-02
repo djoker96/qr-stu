@@ -144,7 +144,7 @@ export async function createQrVectorExport({ svg, format, size, background = "#f
       source = source.replace(/(<svg\b[^>]*>)/, `$1<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${color}"/>`);
     }
     await writeFile(input, source, { mode: 0o600 });
-    await runFile("inkscape", [input, "--export-area-page", "--export-text-to-path", `--export-type=${format}`, `--export-filename=${output}`, ...(format === "eps" ? ["--export-ps-level=3"] : [])], {
+    await runFile("inkscape", [input, "--export-area-page", "--export-text-to-path", `--export-type=${format}`, `--export-filename=${output}`, ...(format === "eps" ? ["--export-ps-level=3"] : ["--export-pdf-version=1.4"])], {
       signal: controller.signal, maxBuffer: 1024 * 1024,
     });
     if ((await stat(output)).size > MAX_QR_EXPORT_BYTES) throw new QrExportError("qr_export_too_large", 413);
