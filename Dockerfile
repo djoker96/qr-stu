@@ -25,7 +25,9 @@ RUN bun install --frozen-lockfile && bun run --filter '@qr/web' build
 
 FROM base AS runtime
 ENV NODE_ENV=production PORT=4000 HOSTNAME=0.0.0.0
+RUN apt-get update && apt-get install -y --no-install-recommends inkscape libxml2-utils && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /app /app
+RUN mkdir -p /usr/local/share/fonts/qrstu && cp /app/apps/web/public/fonts/*.ttf /usr/local/share/fonts/qrstu/ && fc-cache -f
 USER node
 EXPOSE 4000
 CMD ["bun", "run", "--filter", "@qr/web", "start", "--", "-p", "4000", "-H", "0.0.0.0"]

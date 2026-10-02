@@ -62,6 +62,8 @@ import {
   downloadFormatOptions,
   downloadSizeOptions,
   downloadStyledQr,
+  EPS_TRANSPARENCY_NOTICE,
+  qrExportErrorMessage,
   TRANSPARENT_BACKGROUND,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
@@ -738,7 +740,7 @@ export function DesignStep({
             });
           }}
           label={tx("Nền trong suốt")}
-          description={tx("PNG, SVG và EPS giữ nền trong suốt. JPEG, PDF và bản in dùng nền trắng.")}
+          description={tx("PNG, SVG và PDF giữ nền trong suốt. JPEG và bản in dùng nền trắng. EPS làm phẳng độ trong suốt trên màu nền đã chọn hoặc nền trắng.")}
         />
         <Switch
           checked={Boolean(design.gradient)}
@@ -1438,6 +1440,7 @@ function CreatedQrModal({
   workspaceId,
   tier,
   errors,
+  exportNotice,
   onExportSize,
   onDownload,
   onClose,
@@ -1448,6 +1451,7 @@ function CreatedQrModal({
   workspaceId: string;
   tier: Tier;
   errors: string[];
+  exportNotice?: string;
   onExportSize: (size: number) => void;
   onDownload: (format: QrDownloadFormat) => void;
   onClose: () => void;
@@ -1521,6 +1525,7 @@ function CreatedQrModal({
               ))}
             </div>
           )}
+          {exportNotice && <p role="status" data-testid="qr-export-notice" className="mb-4 text-sm text-muted-foreground">{exportNotice}</p>}
           <ExportSection
             created={created}
             exportSize={exportSize}
@@ -1783,6 +1788,7 @@ export default function QrWizard({
   const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const [exportNotice, setExportNotice] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<CreatedQr | null>(null);
   const [createdModalOpen, setCreatedModalOpen] = useState(false);
@@ -2006,9 +2012,10 @@ export default function QrWizard({
   async function download(format: QrDownloadFormat) {
     if (!created) return;
     setErrors([]);
+    setExportNotice(undefined);
     setDownloadLoading(format);
     try {
-      await downloadStyledQr({
+      const warning = await downloadStyledQr({
         data: created.qrData,
         design: state.design,
         logoUrl: designLogo?.url,
@@ -2016,9 +2023,12 @@ export default function QrWizard({
         format,
         size: exportSize,
         tier,
+        workspaceId,
+        qrId: created.id,
       });
-    } catch {
-      setErrors([tx("Không thể xuất file QR. Vui lòng thử lại.")]);
+      if (warning) setExportNotice(tx(EPS_TRANSPARENCY_NOTICE));
+    } catch (error) {
+      setErrors([tx(qrExportErrorMessage(error))]);
     } finally {
       setDownloadLoading(null);
     }
@@ -2203,6 +2213,8 @@ export default function QrWizard({
             </div>
           )}
 
+          {exportNotice && !createdModalOpen && <p role="status" data-testid="qr-export-notice" className="mt-5 text-sm text-muted-foreground">{exportNotice}</p>}
+
           <footer
             data-testid="wizard-inline-navigation"
             className="mt-6 flex items-center justify-between gap-3 border-t pt-4"
@@ -2253,6 +2265,7 @@ export default function QrWizard({
           workspaceId={workspaceId}
           tier={tier}
           errors={errors}
+          exportNotice={exportNotice}
           onExportSize={setExportSize}
           onDownload={(format) => void download(format)}
           onClose={() => setCreatedModalOpen(false)}

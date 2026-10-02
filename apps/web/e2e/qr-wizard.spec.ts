@@ -259,7 +259,7 @@ test("hiển thị khung, pattern và shape mắt trong trong preview SVG", asyn
     await expect(option).toHaveAttribute("aria-pressed", "true");
     await expect(renderer).toHaveAttribute("data-status", "ready");
     await expect(renderer.locator("svg")).toHaveAttribute("data-qr-frame", frame);
-    await expect(renderer.locator("svg text")).toHaveText("QUÉT MÃ QR");
+    await expect(renderer.locator('svg [data-qr-caption="true"]')).toHaveAttribute("aria-label", "QUÉT MÃ QR");
   }
 
   await page.getByRole("switch", { name: "Nền trong suốt" }).click();
@@ -342,6 +342,7 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
 
   await page.getByRole("button", { name: "Chấm", exact: true }).click();
   await page.getByRole("switch", { name: "Dùng gradient" }).click();
+  await page.getByRole("switch", { name: "Nền trong suốt", exact: true }).click();
   await page.getByRole("button", { name: /Chú thích/ }).click();
   await page
     .getByText("Nội dung CTA", { exact: true })
@@ -426,8 +427,29 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   const epsPath = await epsDownload.path();
   expect(epsPath).toBeTruthy();
   const eps = await readFile(epsPath!, "utf8");
-  expect(eps).toContain("rectfill");
+  expect(eps).toContain("EPSF-3.0");
+  expect(eps).toContain("%%LanguageLevel: 3");
+  expect(eps).toContain("%%BoundingBox: 0 0 1024 1024");
+  expect(eps).not.toContain("/ImageType 1");
   expect(eps).not.toContain("DCTDecode");
+  await expect(modal.getByTestId("qr-export-notice")).toContainText("EPS không hỗ trợ độ trong suốt");
+
+  const exportUrl = `**/api/workspaces/${workspaceId}/qr/${created.id}/export`;
+  await page.route(exportUrl, route => route.fulfill({ status: 503, json: { error: "qr_export_converter_unavailable" } }));
+  await modalExport.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(modal.getByTestId("qr-export-errors")).toContainText("Máy chủ chưa sẵn sàng để xuất PDF/EPS");
+  await expect(modalExport.getByRole("button", { name: "PDF", exact: true })).toBeEnabled();
+  await page.unroute(exportUrl);
+
+  const pdfDownloadPromise = page.waitForEvent("download");
+  await modalExport.getByRole("button", { name: "PDF", exact: true }).click();
+  const pdfDownload = await pdfDownloadPromise;
+  expect(pdfDownload.suggestedFilename()).toBe("QR-STU_Website_E2E.pdf");
+  const pdf = (await readFile((await pdfDownload.path())!)).toString("latin1");
+  expect(pdf).toContain("%PDF-");
+  expect(pdf).toContain("/MediaBox [ 0 0 1024 1024 ]");
+  expect(pdf).not.toContain("/Subtype /Image");
+  await expect(modal.getByTestId("qr-export-errors")).toHaveCount(0);
 
   const internal = await page.request.get(`/api/internal/qr/${created.slug}`, {
     headers: { "x-internal-secret": internalSecret },
@@ -497,6 +519,19 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   const detailPng = await readFile(detailDownloadPath!);
   expect(detailPng.readUInt32BE(16)).toBe(512);
   expect(detailPng.readUInt32BE(20)).toBe(512);
+
+  await page.route(exportUrl, route => route.fulfill({ status: 504, json: { error: "qr_export_timeout" } }));
+  await downloadPanel.getByRole("button", { name: "EPS", exact: true }).click();
+  await expect(downloadPanel.getByTestId("qr-export-errors")).toContainText("mất quá nhiều thời gian");
+  await expect(downloadPanel.getByRole("button", { name: "EPS", exact: true })).toBeEnabled();
+  await page.unroute(exportUrl);
+  const detailEpsPromise = page.waitForEvent("download");
+  await downloadPanel.getByRole("button", { name: "EPS", exact: true }).click();
+  const detailEps = await detailEpsPromise;
+  expect(detailEps.suggestedFilename()).toBe("QR-STU_Website_E2E.eps");
+  expect(await readFile((await detailEps.path())!, "utf8")).toContain("%%BoundingBox: 0 0 512 512");
+  await expect(downloadPanel.getByTestId("qr-export-errors")).toHaveCount(0);
+  await expect(downloadPanel.getByTestId("qr-export-notice")).toContainText("EPS không hỗ trợ độ trong suốt");
 });
 
 test("tạo Danh sách liên kết, sắp xếp và mở trang đích mobile", async ({
