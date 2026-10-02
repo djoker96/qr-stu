@@ -46,6 +46,16 @@ It uses only `qr_saas_test`, synthetic accounts, an isolated Redis database, a
 temporary certificate and the provider mock. The CI `domain-e2e` job supplies
 these settings. Ordinary development and the existing E2E suite keep one origin.
 
+## QR vector exports
+
+PDF/EPS QR exports require `inkscape` and `xmllint` on the web server. The Docker runtime installs Inkscape and `libxml2-utils` and registers the bundled Noto Sans fonts. For local development on Debian/Ubuntu, install `inkscape libxml2-utils`; PNG/JPEG/SVG/print still run in the browser. A missing engine returns a retryable export error without substituting a raster PDF or a different EPS design.
+
+`POST /api/workspaces/:id/qr/:qrId/export` checks login, `qr:read`, workspace ownership of the QR and the workspace owner's export plan. It accepts only PDF/EPS at 512, 1024, 2048 or 4096, with a 15 MiB streamed JSON limit, a 15-second conversion deadline, two concurrent converters per web process and ten requests per minute per user. XML is checked with `xmllint --nonet`; active content, stylesheets and external resources are rejected. PDF is explicitly exported as version 1.4, preserving alpha and keeping page dictionaries readable across Cairo versions; EPS Level 3 flattens alpha onto the chosen background (white for a transparent background) and returns `X-QR-Export-Warning: eps_transparency_flattened`. QR, frames and SVG logos stay vector except for local EPS transparency flattening; raster logos stay embedded images. Whole-page EPS raster fallback is rejected. Frame captions are already Noto Sans Bold outlines in the common SVG. Two-stop gradients repeat the first stop without changing colors so Cairo produces stitched functions that Illustrator can import as editable linear gradients. EPS retains the requested square BoundingBox; Illustrator may open generic EPS on its last used artboard size, so use Place or fit the artboard when editing an EPS.
+
+Manual checks with Illustrator 2026 and the Docker converter (Inkscape 1.2.2, Cairo 1.16.0) confirmed linear-gradient PDF/EPS artwork and SVG logos import as paths. Radial-gradient PDFs still produce an unknown-shading warning, and PNG logos with alpha produce an unknown-imaging warning, although the tested artwork renders correctly. Full Adobe editing/print acceptance remains pending for these cases and for InDesign, which was unavailable on the test machine.
+
+Run `bun test --isolate apps/web/lib/qr-export.test.ts 'apps/web/app/api/workspaces/[id]/qr/[qrId]/export/route.test.ts'` with the native tools installed, and `cd apps/web && bun run test:e2e e2e/qr-export.spec.ts e2e/qr-wizard.spec.ts` against the dedicated test database/server. Final print acceptance also requires opening the generated PDF/EPS in Illustrator and placing them in InDesign; browser and converter checks do not certify Adobe import behavior or physical printing.
+
 ## 1. Accounts and DNS
 
 1. Create a private GitHub repository named `qr-stu`. Before the first push, inspect the complete staged set and run a secret scan over the Git history.

@@ -42,6 +42,8 @@ import {
   downloadFormatOptions,
   downloadSizeOptions,
   downloadStyledQr,
+  EPS_TRANSPARENCY_NOTICE,
+  qrExportErrorMessage,
   type QrDownloadFormat,
 } from "@/lib/qr-renderer";
 import { PLANS, type Tier } from "@/lib/plan-copy";
@@ -115,6 +117,7 @@ export function DownloadRow({
   name,
   tier,
   workspaceId,
+  qrId,
 }: {
   data: string;
   design: Record<string, unknown>;
@@ -122,6 +125,7 @@ export function DownloadRow({
   name: string;
   tier: Tier;
   workspaceId?: string;
+  qrId?: string;
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
@@ -130,12 +134,19 @@ export function DownloadRow({
   const sizes = downloadSizeOptions(tier);
   const [loading, setLoading] = useState<QrDownloadFormat | null>(null);
   const [size, setSize] = useState<number>(() => defaultDownloadSize(tier));
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
   const hasLocked = sizes.some((s) => s.locked) || formats.some((f) => f.locked);
 
   async function download(format: QrDownloadFormat) {
     setLoading(format);
+    setError(undefined);
+    setNotice(undefined);
     try {
-      await downloadStyledQr({ data, design, logoUrl, name, format, size, tier });
+      const warning = await downloadStyledQr({ data, design, logoUrl, name, format, size, tier, workspaceId, qrId });
+      if (warning) setNotice(tx(EPS_TRANSPARENCY_NOTICE));
+    } catch (error) {
+      setError(tx(qrExportErrorMessage(error)));
     } finally {
       setLoading(null);
     }
@@ -200,6 +211,8 @@ export function DownloadRow({
           </button>
         ))}
       </div>
+      {error && <p role="alert" data-testid="qr-export-errors" className="mt-3 text-xs text-destructive">{error}</p>}
+      {notice && <p role="status" data-testid="qr-export-notice" className="mt-3 text-xs text-muted-foreground">{notice}</p>}
       {hasLocked && workspaceId && (
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
           {tx("Gói hiện tại xuất tối đa {size}px.", { size: PLANS[tier].exportMaxSize })}{" "}
@@ -1051,7 +1064,7 @@ export default function QrDetailView({
                 size={300}
                 className="mb-4 max-w-[220px]"
               />
-              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} tier={tier} workspaceId={workspaceId} />
+              <DownloadRow data={qrData} design={qr.design} logoUrl={logoUrl} name={qr.name} tier={tier} workspaceId={workspaceId} qrId={qr.id} />
               {isDynamic && <ShortLink url={qrData} />}
               <DangerZone
                 qrId={qr.id}

@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   createQrDownloadFileName,
-  createJpegPdf,
-  createVectorQrEps,
   dotPatternPath,
   getQrFrameBounds,
   namespaceSvgIds,
@@ -10,8 +8,6 @@ import {
   qrPaperColor,
   sizeSvgLogo,
 } from "./qr-renderer.ts";
-
-const JPEG_FIXTURE = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
 describe("dotPatternPath", () => {
   test("tạo path vector riêng cho mọi pattern mở rộng", () => {
@@ -71,56 +67,6 @@ describe("QR print exports", () => {
     expect(svg).toContain('height="1024"');
     expect(svg).toContain('viewBox="-102.4 0 1228.8 1228.8"');
     expect(svg).toContain("<text>CTA</text>");
-  });
-
-  test("tạo PDF vuông đúng kích thước từ ảnh JPEG", async () => {
-    const pdf = createJpegPdf(JPEG_FIXTURE, 1024);
-    const bytes = new Uint8Array(await pdf.arrayBuffer());
-    const text = new TextDecoder("latin1").decode(bytes);
-
-    expect(pdf.type).toBe("application/pdf");
-    expect(text.startsWith("%PDF-1.4")).toBe(true);
-    expect(text).toContain("/MediaBox [0 0 1024 1024]");
-    expect(text).toContain("/Width 1024 /Height 1024");
-    expect(text).toContain("%%EOF");
-  });
-
-  test("tạo EPS vector chỉnh sửa được thay vì nhúng ảnh raster", async () => {
-    const eps = await createVectorQrEps({
-      data: "https://example.com",
-      design: { foreground: "#17202a", background: "#ffffff" },
-      size: 2048,
-    });
-    const text = await eps.text();
-
-    expect(eps.type).toBe("application/postscript");
-    expect(text.startsWith("%!PS-Adobe-3.0 EPSF-3.0")).toBe(true);
-    expect(text).toContain("%%BoundingBox: 0 0 2048 2048");
-    expect(text).toContain("rectfill");
-    expect(text).not.toContain("DCTDecode");
-    expect(text).not.toContain("/ImageType");
-  });
-
-  test("EPS nền trong suốt không tô nền toàn khổ", async () => {
-    const opaque = await (
-      await createVectorQrEps({
-        data: "https://example.com",
-        design: { foreground: "#17202a", background: "#ffffff" },
-        size: 512,
-      })
-    ).text();
-    const transparent = await (
-      await createVectorQrEps({
-        data: "https://example.com",
-        design: { foreground: "#17202a", background: "transparent" },
-        size: 512,
-      })
-    ).text();
-
-    expect(opaque).toContain("\n0 0 512 512 rectfill\n");
-    // Nếu không bỏ hẳn, postscriptColor() sẽ fallback về đen → nền EPS đen.
-    expect(transparent).not.toContain("\n0 0 512 512 rectfill\n");
-    expect(transparent).toContain("rectfill"); // các module vẫn được vẽ
   });
 });
 

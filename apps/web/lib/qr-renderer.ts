@@ -1,6 +1,8 @@
 import type { QrCornerDotStyle, QrCornerSquareStyle, QrDesign, QrDotStyle, QrFrameStyle } from "@qr/qr-core";
 import { allowsValue, PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
+import type { Font } from "fontkit";
+import { rejectUnsafeSvg } from "./svg-upload.ts";
 
 export type QrDownloadFormat =
   | "png"
@@ -25,6 +27,27 @@ export const QR_DOWNLOAD_FORMATS = [
 
 export const QR_DOWNLOAD_SIZES = [512, 1024, 2048, 4096] as const;
 
+export const EPS_TRANSPARENCY_NOTICE = "EPS không hỗ trợ độ trong suốt. Phần trong suốt đã được làm phẳng trên màu nền đã chọn, hoặc nền trắng nếu không có nền.";
+
+export function qrExportErrorMessage(error: unknown): string {
+  const messages: Record<string, string> = {
+    qr_logo_unavailable: "Không tải được logo. Vui lòng tải lại logo hoặc thử lại.",
+    qr_logo_invalid: "Logo SVG chứa nội dung không được hỗ trợ. Vui lòng chọn logo khác.",
+    qr_caption_font_unavailable: "Không tải được chữ trên khung QR. Vui lòng thử lại.",
+    qr_export_converter_unavailable: "Máy chủ chưa sẵn sàng để xuất PDF/EPS. Vui lòng thử lại sau.",
+    qr_export_busy: "Máy chủ đang xử lý nhiều file. Vui lòng thử lại sau ít giây.",
+    qr_export_timeout: "Xuất file mất quá nhiều thời gian. Vui lòng thử lại với kích thước nhỏ hơn.",
+    qr_export_rate_limited: "Bạn đã xuất quá nhiều file. Vui lòng thử lại sau một phút.",
+    qr_export_invalid: "Thiết kế QR chứa nội dung không được hỗ trợ khi xuất file.",
+    qr_export_too_large: "File QR vượt giới hạn 15 MB. Vui lòng dùng logo nhỏ hơn.",
+    qr_export_plan_required: "Gói hiện tại không hỗ trợ định dạng hoặc kích thước này.",
+    unauthorized: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    MembershipError: "Bạn không có quyền xuất mã QR trong workspace này.",
+    QrNotFoundError: "Mã QR không còn tồn tại trong workspace này.",
+  };
+  return (error instanceof Error && messages[error.message]) || "Không thể xuất file QR. Vui lòng thử lại.";
+}
+
 export interface DownloadOption<T> {
   value: T;
   label: string;
@@ -34,7 +57,7 @@ export interface DownloadOption<T> {
 /**
  * Định dạng / kích thước xuất file theo gói. UI hiện ĐỦ mọi option — cái ngoài gói
  * trả `locked: true` để khoá kèm nhãn PRO, thay vì ẩn đi (user không biết còn gì phía trên).
- * Tải chạy hoàn toàn client-side nên đây là điểm chặn duy nhất — không có endpoint server để gate.
+ * PDF/EPS được kiểm tra lại theo gói của chủ workspace tại endpoint export.
  */
 export function downloadFormatOptions(tier: Tier): Array<DownloadOption<QrDownloadFormat>> {
   const allow = PLANS[tier].exportFormats;
@@ -132,23 +155,6 @@ export function getQrFrameBounds(frame: QrFrameStyle, size: number) {
   return { width: size * width, height: size * height };
 }
 
-const textEncoder = new TextEncoder();
-
-function concatBytes(parts: Uint8Array[]): Uint8Array {
-  const length = parts.reduce((total, part) => total + part.byteLength, 0);
-  const result = new Uint8Array(length);
-  let offset = 0;
-  for (const part of parts) {
-    result.set(part, offset);
-    offset += part.byteLength;
-  }
-  return result;
-}
-
-function ascii(value: string): Uint8Array {
-  return textEncoder.encode(value);
-}
-
 function setSvgAttribute(tag: string, name: string, value: string): string {
   const attribute = new RegExp(`\\s${name}=(['"])[^'"]*\\1`);
   return attribute.test(tag)
@@ -186,132 +192,6 @@ export function normalizeQrSvgSize(svg: string, size: number): string {
   normalizedRoot = setSvgAttribute(normalizedRoot, "height", String(size));
   normalizedRoot = setSvgAttribute(normalizedRoot, "viewBox", squareViewBox);
   return svg.replace(root, normalizedRoot);
-}
-
-export function createJpegPdf(jpeg: Uint8Array, size: number): Blob {
-  const header = ascii("%PDF-1.4\n%âãÏÓ\n");
-  const parts: Uint8Array[] = [header];
-  const offsets = [0];
-  let length = header.byteLength;
-
-  function addObject(index: number, body: Uint8Array | string) {
-    offsets[index] = length;
-    const object = concatBytes([
-      ascii(`${index} 0 obj\n`),
-      typeof body === "string" ? ascii(body) : body,
-      ascii("\nendobj\n"),
-    ]);
-    parts.push(object);
-    length += object.byteLength;
-  }
-
-  addObject(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  addObject(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  addObject(
-    3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size} ${size}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
-  );
-  addObject(
-    4,
-    concatBytes([
-      ascii(
-        `<< /Type /XObject /Subtype /Image /Width ${size} /Height ${size} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`,
-      ),
-      jpeg,
-      ascii("\nendstream"),
-    ]),
-  );
-  const drawing = `q\n${size} 0 0 ${size} 0 0 cm\n/Im0 Do\nQ`;
-  addObject(
-    5,
-    `<< /Length ${ascii(drawing).byteLength} >>\nstream\n${drawing}\nendstream`,
-  );
-
-  const xrefOffset = length;
-  const xref = ["xref", "0 6", "0000000000 65535 f "];
-  for (let index = 1; index <= 5; index += 1)
-    xref.push(`${String(offsets[index]!).padStart(10, "0")} 00000 n `);
-  xref.push(
-    "trailer",
-    "<< /Size 6 /Root 1 0 R >>",
-    "startxref",
-    String(xrefOffset),
-    "%%EOF",
-  );
-  parts.push(ascii(`${xref.join("\n")}\n`));
-
-  const pdf = concatBytes(parts);
-  return new Blob([pdf.buffer as ArrayBuffer], { type: "application/pdf" });
-}
-
-function postscriptColor(hex: string): string {
-  const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "000000";
-  return [0, 2, 4]
-    .map((offset) => svgNumber(Number.parseInt(value.slice(offset, offset + 2), 16) / 255))
-    .join(" ");
-}
-
-export async function createVectorQrEps({
-  data,
-  design: designValue,
-  size,
-}: {
-  data: string;
-  design?: Record<string, unknown> | QrDesign | null;
-  size: number;
-}): Promise<Blob> {
-  const design = normalizeQrDesign(designValue);
-  const { create } = await import("qrcode");
-  const qr = create(data.trim() || "https://example.com", {
-    errorCorrectionLevel: "H",
-  });
-  const count = qr.modules.size;
-  const margin = ((design.margin ?? 8) / 300) * size;
-  const moduleSize = (size - margin * 2) / count;
-  const vectorShapes: string[] = [];
-  const roundDots = design.dots === "dots";
-
-  for (let row = 0; row < count; row += 1) {
-    for (let column = 0; column < count; column += 1) {
-      if (!qr.modules.get(row, column)) continue;
-      const x = margin + column * moduleSize;
-      const y = size - margin - (row + 1) * moduleSize;
-      if (roundDots) {
-        const radius = moduleSize / 2;
-        vectorShapes.push(
-          `newpath ${svgNumber(x + radius)} ${svgNumber(y + radius)} ${svgNumber(radius)} 0 360 arc closepath fill`,
-        );
-      } else {
-        vectorShapes.push(
-          `${svgNumber(x)} ${svgNumber(y)} ${svgNumber(moduleSize)} ${svgNumber(moduleSize)} rectfill`,
-        );
-      }
-    }
-  }
-
-  // Nền trong suốt = không paint gì: EPS chưa tô vẫn trong suốt khi đặt vào
-  // InDesign/Illustrator. postscriptColor() sẽ trả về đen cho "transparent".
-  const backgroundFill =
-    design.background === TRANSPARENT_BACKGROUND
-      ? ""
-      : `${postscriptColor(design.background)} setrgbcolor\n0 0 ${size} ${size} rectfill\n`;
-
-  const eps = `%!PS-Adobe-3.0 EPSF-3.0
-%%Creator: QR-stu.com
-%%DocumentData: Clean7Bit
-%%BoundingBox: 0 0 ${size} ${size}
-%%HiResBoundingBox: 0 0 ${size} ${size}
-%%LanguageLevel: 2
-%%Pages: 1
-%%EndComments
-gsave
-${backgroundFill}${postscriptColor(design.foreground)} setrgbcolor
-${vectorShapes.join("\n")}
-grestore
-showpage
-%%EOF
-`;
-  return new Blob([eps], { type: "application/postscript" });
 }
 
 interface QrRendererInstance {
@@ -396,14 +276,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * id và class trong SVG là document-global — `<svg>` lồng KHÔNG tạo scope mới. Logo
- * dùng `id="a"` hoặc `.cls-1` (convention Illustrator) sẽ đè gradient/clipPath của
- * mã QR. Prefix trên text trước khi parse nên bao được cả selector trong `<style>`.
- *
- * Giới hạn đã biết: `<style>` của logo dùng selector theo tên phần tử (`path{…}`)
- * vẫn rò sang QR. Lối thoát là export lại logo không kèm `<style>`, hoặc dùng PNG.
- */
+/** CSS logo đã resolve thành thuộc tính; prefix các ID và tham chiếu nội bộ. */
 export function namespaceSvgIds(source: string, prefix: string): string {
   const ids = new Set(
     [...source.matchAll(/\sid\s*=\s*["']([^"']+)["']/g)].map((match) => match[1]!),
@@ -472,16 +345,24 @@ function resolveLogoImage(logoUrl: string): Promise<ResolvedLogo> {
 }
 
 async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
-  const response = await fetch(logoUrl);
+  const response = await fetch(logoUrl).catch(() => { throw new Error("qr_logo_unavailable"); });
   if (!response.ok) throw new Error("qr_logo_unavailable");
   const blob = await response.blob();
   const head = await blob.slice(0, 256).text();
-  // Ảnh raster: giữ nguyên đường cũ (saveAsBlob nhúng thành data URL để file SVG
-  // xuất ra tự chứa, không trỏ về /api/files/...).
-  if (!/^\s*(?:<\?xml|<!doctype\s+svg|<svg)/i.test(head))
-    return { image: logoUrl, saveAsBlob: true };
+  if (blob.type !== "image/svg+xml" && !/^\s*(?:<\?xml|<!doctype\s+svg|<svg)/i.test(head)) {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("qr_logo_invalid"));
+      reader.onerror = () => reject(new Error("qr_logo_unavailable"));
+      reader.readAsDataURL(blob);
+    });
+    const image = new Image();
+    image.src = dataUrl;
+    await image.decode().catch(() => { throw new Error("qr_logo_invalid"); });
+    return { image: dataUrl, saveAsBlob: false };
+  }
 
-  const sized = sizeSvgLogo(await blob.text(), LOGO_MEASURE_PX);
+  const sized = sizeSvgLogo(await resolveSvgLogoStyles(await blob.text()), LOGO_MEASURE_PX);
   return {
     // encodeURIComponent thay vì btoa: btoa vỡ với UTF-8 (logo có chữ tiếng Việt).
     image: `data:image/svg+xml,${encodeURIComponent(sized)}`,
@@ -492,14 +373,75 @@ async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
   };
 }
 
+async function resolveSvgLogoStyles(source: string): Promise<string> {
+  if (rejectUnsafeSvg(source)) throw new Error("qr_logo_invalid");
+  const parsed = new DOMParser().parseFromString(source, "image/svg+xml");
+  const logo = parsed.documentElement;
+  if (parsed.querySelector("parsererror") || logo.localName !== "svg" || logo.namespaceURI !== "http://www.w3.org/2000/svg")
+    throw new Error("qr_logo_invalid");
+  logo.querySelectorAll("metadata").forEach(node => node.remove());
+  for (const node of [logo, ...logo.querySelectorAll("*")]) {
+    if (["script", "foreignObject", "animate", "set", "animateTransform", "animateMotion"].includes(node.localName))
+      throw new Error("qr_logo_invalid");
+    for (const attr of [...node.attributes]) {
+      if (/^on/i.test(attr.localName) || attr.name === "xml:base" ||
+          (["href", "src"].includes(attr.localName) && !/^(?:#|data:image\/(?:png|jpe?g|webp|gif);base64,)/i.test(attr.value)))
+        throw new Error("qr_logo_invalid");
+      if (attr.namespaceURI && !["http://www.w3.org/2000/xmlns/", "http://www.w3.org/1999/xlink", "http://www.w3.org/XML/1998/namespace"].includes(attr.namespaceURI))
+        node.removeAttributeNode(attr);
+    }
+    if (node.namespaceURI !== "http://www.w3.org/2000/svg") node.remove();
+  }
+  if (!logo.querySelector("style, [style]") && !/currentColor/i.test(source))
+    return new XMLSerializer().serializeToString(logo);
+
+  // An isolated, scriptless document lets the browser resolve #id/class selectors
+  // without either the logo CSS or application CSS changing the QR's colors.
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.setAttribute("sandbox", "allow-same-origin");
+  const loaded = new Promise<void>((resolve, reject) => {
+    frame.onload = () => resolve();
+    frame.onerror = () => reject(new Error("qr_logo_invalid"));
+  });
+  frame.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><body></body>';
+  document.body.appendChild(frame);
+  try {
+    await loaded;
+    const isolated = frame.contentDocument!;
+    const svg = isolated.importNode(logo, true);
+    isolated.body.appendChild(svg);
+    const properties = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "opacity", "stop-color", "stop-opacity", "color", "clip-path", "clip-rule", "mask", "filter", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing", "paint-order", "vector-effect", "transform"];
+    const resolved = [svg, ...svg.querySelectorAll("*")].filter(node => node.localName !== "style").map(node => {
+      const computed = frame.contentWindow!.getComputedStyle(node);
+      return { node, values: properties.map(property => [property, computed.getPropertyValue(property)] as const) };
+    });
+    for (const { node, values } of resolved) {
+      node.removeAttribute("style");
+      for (const [property, value] of values) {
+        if (!value || (property === "transform" && value === "none")) continue;
+        const local = value.replace(/url\((["']?)(.*?)\1\)/g, (_, _quote, target: string) => {
+          const [documentUrl, id] = target.split("#");
+          if (!id || (documentUrl && documentUrl !== isolated.URL.split("#")[0])) throw new Error("qr_logo_invalid");
+          return `url(#${id})`;
+        });
+        node.setAttribute(property, local);
+      }
+    }
+    svg.querySelectorAll("style").forEach(node => node.remove());
+    return new XMLSerializer().serializeToString(svg);
+  } finally {
+    frame.remove();
+  }
+}
+
 /** Đếm riêng từng lần render để hai mã QR trên cùng trang không đụng id nhau. */
 let logoSequence = 0;
 
 /**
  * Thay `<image>` mà qr-code-styling sinh ra bằng `<svg>` lồng thật, giữ đúng
  * x/y/width/height nó đã tính (kèm hideBackgroundDots). Nhờ vậy file SVG xuất ra là
- * vector mở được trong Illustrator/Inkscape, còn PNG/JPEG/PDF/in vẫn rasterize được
- * vì `<svg>` lồng không phải external resource.
+ * vector mở được trong Illustrator/Inkscape và dùng chung cho mọi định dạng.
  */
 function inlineSvgLogoExtension(
   svgSource: string,
@@ -527,6 +469,23 @@ function inlineSvgLogoExtension(
     logo.setAttribute("width", svgNumber(attribute("width")));
     logo.setAttribute("height", svgNumber(attribute("height")));
     logo.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    // Keep transparency compositing inside the logo viewport. Cairo otherwise
+    // expands an SVG logo's opacity group into an EPS fallback for the whole page.
+    const [x, y, width, height] = (logo.getAttribute("viewBox") ?? `0 0 ${LOGO_MEASURE_PX} ${LOGO_MEASURE_PX}`).split(/[\s,]+/).map(Number);
+    let clipId = `${prefix}viewport`;
+    while (parsed.getElementById(clipId)) clipId += "-";
+    const defs = svgElement(svg.ownerDocument, "defs", {});
+    const clip = svgElement(svg.ownerDocument, "clipPath", { id: clipId });
+    clip.appendChild(svgElement(svg.ownerDocument, "rect", { x: String(x), y: String(y), width: String(width), height: String(height) }));
+    defs.appendChild(clip);
+    const content = svgElement(svg.ownerDocument, "g", {
+      "clip-path": `url(#${clipId})`,
+      ...(logo.hasAttribute("opacity") ? { opacity: logo.getAttribute("opacity")! } : {}),
+    });
+    logo.removeAttribute("opacity");
+    [...logo.childNodes].forEach(node => content.appendChild(node));
+    logo.appendChild(defs);
+    logo.appendChild(content);
     placeholder.replaceWith(logo);
   };
 }
@@ -603,10 +562,14 @@ function svgElement(
 
 function cornerSquareExtension(style: QrCornerSquareStyle): ExtensionFunction {
   return (svg) => {
-    const roundedRect = (x: number, y: number, size: number, radius: number) =>
-      `M${x + radius} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size - radius}A${radius} ${radius} 0 0 1 ${x + size - radius} ${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}V${y + radius}A${radius} ${radius} 0 0 1 ${x + radius} ${y}Z`;
-    const leaf = (x: number, y: number, size: number, radius: number) =>
-      `M${x} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}Z`;
+    const roundedRect = (x: number, y: number, size: number, radius: number, reverse = false) =>
+      reverse
+        ? `M${x + radius} ${y}A${radius} ${radius} 0 0 0 ${x} ${y + radius}V${y + size - radius}A${radius} ${radius} 0 0 0 ${x + radius} ${y + size}H${x + size - radius}A${radius} ${radius} 0 0 0 ${x + size} ${y + size - radius}V${y + radius}A${radius} ${radius} 0 0 0 ${x + size - radius} ${y}Z`
+        : `M${x + radius} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size - radius}A${radius} ${radius} 0 0 1 ${x + size - radius} ${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}V${y + radius}A${radius} ${radius} 0 0 1 ${x + radius} ${y}Z`;
+    const leaf = (x: number, y: number, size: number, radius: number, reverse = false) =>
+      reverse
+        ? `M${x} ${y}V${y + size - radius}A${radius} ${radius} 0 0 0 ${x + radius} ${y + size}H${x + size}V${y + radius}A${radius} ${radius} 0 0 0 ${x + size - radius} ${y}Z`
+        : `M${x} ${y}H${x + size - radius}A${radius} ${radius} 0 0 1 ${x + size} ${y + radius}V${y + size}H${x + radius}A${radius} ${radius} 0 0 1 ${x} ${y + size - radius}Z`;
 
     for (const path of svg.querySelectorAll<SVGPathElement>(
       'clipPath[id*="clip-path-corners-square"] path',
@@ -624,7 +587,8 @@ function cornerSquareExtension(style: QrCornerSquareStyle): ExtensionFunction {
       const innerRadius = style === "classy" ? innerSize / 2 : innerSize / 5;
       path.setAttribute(
         "d",
-        `${shape(x, y, size, radius)}${shape(innerX, innerY, innerSize, innerRadius)}`,
+        // Opposite contour winding preserves holes in converters that ignore clip-rule.
+        `${shape(x, y, size, radius)}${shape(innerX, innerY, innerSize, innerRadius, true)}`,
       );
     }
     svg.setAttribute("data-corner-square-style", style);
@@ -802,7 +766,7 @@ function illustratedFrameExtension(
         textY = 121;
         break;
       case "ribbon":
-        add("path", { d: "M0 73L13 52H105L118 73L105 94H13Z", fill: accent, opacity: "0.72" });
+        add("path", { d: "M0 73L13 52H105L118 73L105 94H13Z", fill: accent, "fill-opacity": "0.72" });
         add("rect", { x: "16", y: "0", width: "86", height: "102", rx: "4", fill: accent });
         add("rect", { x: "20", y: "4", width: "78", height: "73", rx: "2", fill: paper });
         qr = qrTransform(25, 8, 68);
@@ -855,6 +819,7 @@ function illustratedFrameExtension(
     qrGroup.setAttribute("transform", qr);
     svg.appendChild(qrGroup);
     const text = svgElement(document, "text", {
+      "data-qr-caption": "true",
       x: String(textX),
       y: String(textY),
       fill: textFill,
@@ -863,6 +828,7 @@ function illustratedFrameExtension(
       "font-family": "Avenir Next, Trebuchet MS, sans-serif",
       "font-size": "4.7",
       "font-weight": "800",
+      "data-qr-caption-width": String(frame === "beer-mug" ? 66 : frame === "ribbon" ? 76 : 86),
     });
     text.textContent = label;
     svg.appendChild(text);
@@ -966,6 +932,7 @@ function frameExtension(design: QrDesign, size: number): ExtensionFunction {
           ? size * 1.03
           : size * 1.095;
     const text = svgElement(document, "text", {
+      "data-qr-caption": "true",
       x: String(size / 2),
       y: String(textY),
       fill: textColor,
@@ -975,6 +942,7 @@ function frameExtension(design: QrDesign, size: number): ExtensionFunction {
       "font-size": String(size * 0.047),
       "font-weight": "800",
       "letter-spacing": String(size * 0.004),
+      "data-qr-caption-width": String(size * (frame === "badge" ? 0.6 : 0.86)),
     });
     text.textContent = label;
     svg.appendChild(text);
@@ -984,6 +952,50 @@ function frameExtension(design: QrDesign, size: number): ExtensionFunction {
     svg.setAttribute("height", String(height));
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.setAttribute("data-qr-frame", frame);
+  };
+}
+
+let captionFont: Promise<Font> | undefined;
+
+function loadCaptionFont(): Promise<Font> {
+  if (captionFont) return captionFont;
+  const pending = Promise.all([import("fontkit"), fetch("/fonts/NotoSans-Bold.ttf")]).then(async ([{ create }, response]) => {
+    if (!response.ok) throw new Error("qr_caption_font_unavailable");
+    return create(new Uint8Array(await response.arrayBuffer()) as Buffer) as Font;
+  }).catch(() => { throw new Error("qr_caption_font_unavailable"); });
+  captionFont = pending;
+  pending.catch(() => { if (captionFont === pending) captionFont = undefined; });
+  return pending;
+}
+
+function outlineCaptionExtension(font: Font): ExtensionFunction {
+  return (svg) => {
+    const text = svg.querySelector("text[data-qr-caption]");
+    if (!text) return;
+    const label = text.textContent ?? "";
+    const run = font.layout(label);
+    const naturalScale = Number(text.getAttribute("font-size")) / font.unitsPerEm;
+    const spacing = Number(text.getAttribute("letter-spacing") ?? 0) / naturalScale;
+    const width = run.positions.reduce((total, position) => total + position.xAdvance, 0) + Math.max(0, run.glyphs.length - 1) * spacing;
+    const scale = Math.min(naturalScale, Number(text.getAttribute("data-qr-caption-width")) / width);
+    const x = Number(text.getAttribute("x")) - width * scale / 2;
+    const y = Number(text.getAttribute("y")) + font.capHeight * scale / 2;
+    const group = svgElement(svg.ownerDocument, "g", {
+      "aria-label": label,
+      "data-qr-caption": "true",
+      fill: text.getAttribute("fill") ?? "#ffffff",
+      transform: `translate(${svgNumber(x)} ${svgNumber(y)}) scale(${svgNumber(scale)} ${svgNumber(-scale)})`,
+    });
+    let advance = 0;
+    run.glyphs.forEach((glyph, index) => {
+      const position = run.positions[index]!;
+      group.appendChild(svgElement(svg.ownerDocument, "path", {
+        d: glyph.path.toSVG(),
+        transform: `translate(${svgNumber(advance + position.xOffset)} ${svgNumber(position.yOffset)})`,
+      }));
+      advance += position.xAdvance + spacing;
+    });
+    text.replaceWith(group);
   };
 }
 
@@ -1018,12 +1030,24 @@ export async function createStyledQrRenderer({
     extensions.push(
       inlineSvgLogoExtension(logo.svgSource, `qrl${logoSequence++}-`),
     );
-  if (design.frame && design.frame !== "none")
+  if (design.frame && design.frame !== "none") {
     extensions.push(frameExtension(design, size));
-  if (extensions.length)
-    renderer.applyExtension((element, options) => {
-      for (const extension of extensions) extension(element, options);
-    });
+    extensions.push(outlineCaptionExtension(await loadCaptionFont()));
+  }
+  renderer.applyExtension((element, options) => {
+    for (const extension of extensions) extension(element, options);
+    // Repeat the first stop without changing colors so Cairo emits stitched PDF
+    // functions; Illustrator can then import linear gradients as editable art.
+    for (const gradient of element.querySelectorAll("linearGradient, radialGradient")) {
+      const stops = [...gradient.children].filter(node => node.localName === "stop");
+      if (stops.length === 2) gradient.insertBefore(stops[0]!.cloneNode(true), stops[0]!);
+    }
+    // SVG 1.1 converters do not consistently support the CSS transparent color.
+    for (const node of element.querySelectorAll('[fill="transparent" i], [stroke="transparent" i]'))
+      for (const name of ["fill", "stroke"])
+        if (node.getAttribute(name)?.toLowerCase() === TRANSPARENT_BACKGROUND)
+          node.setAttribute(name, "none");
+  });
   return renderer;
 }
 
@@ -1124,6 +1148,8 @@ export async function downloadStyledQr({
   format,
   size = 1024,
   tier,
+  workspaceId,
+  qrId,
 }: {
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
@@ -1132,14 +1158,11 @@ export async function downloadStyledQr({
   format: QrDownloadFormat;
   size?: number;
   tier: Tier;
-}) {
+  workspaceId?: string;
+  qrId?: string;
+}): Promise<"eps_transparency_flattened" | undefined> {
   assertDownloadAllowed(tier, format, size);
   const printWindow = format === "print" ? window.open("", "_blank") : null;
-  if (format === "eps") {
-    const eps = await createVectorQrEps({ data, design, size });
-    downloadBlob(eps, createQrDownloadFileName(name, "eps"));
-    return;
-  }
   const renderer = await createStyledQrRenderer({
     data,
     design,
@@ -1160,16 +1183,22 @@ export async function downloadStyledQr({
     await printSvg(svg, fileName, printWindow);
     return;
   }
+  if (format === "pdf" || format === "eps") {
+    if (!workspaceId || !qrId) throw new Error("qr_export_context_missing");
+    const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/qr/${encodeURIComponent(qrId)}/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format, size, svg: await svg.text() }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(typeof body?.error === "string" ? body.error : "qr_export_failed");
+    }
+    downloadBlob(await response.blob(), createQrDownloadFileName(name, format));
+    return response.headers.get("X-QR-Export-Warning") === "eps_transparency_flattened" ? "eps_transparency_flattened" : undefined;
+  }
   const rasterFormat = format === "png" ? "png" : "jpeg";
   const raster = await rasterizeSvg(svg, size, rasterFormat);
-  if (format === "pdf") {
-    const bytes = new Uint8Array(await raster.arrayBuffer());
-    downloadBlob(
-      createJpegPdf(bytes, size),
-      createQrDownloadFileName(name, "pdf"),
-    );
-    return;
-  }
   const extension = format === "jpg" ? "jpg" : format;
   downloadBlob(raster, createQrDownloadFileName(name, extension));
 }
