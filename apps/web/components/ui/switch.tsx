@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 
@@ -12,6 +13,8 @@ interface SwitchProps {
 }
 
 export function Switch({ checked, onChange, label, description, id }: SwitchProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const translatedLabel = label ? tx(label) : undefined;
@@ -23,10 +26,11 @@ export function Switch({ checked, onChange, label, description, id }: SwitchProp
         role="switch"
         aria-checked={checked}
         aria-label={translatedLabel}
-        id={id}
+        id={controlId}
         onClick={() => onChange(!checked)}
         className={[
-          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          // Keep the small track; extend its hit area without moving the label.
+          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent before:absolute before:inset-x-0 before:-inset-y-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           checked ? "bg-primary" : "bg-input",
         ].join(" ")}
       >
@@ -40,7 +44,7 @@ export function Switch({ checked, onChange, label, description, id }: SwitchProp
       {(translatedLabel || translatedDescription) && (
         <div className="flex flex-col gap-0.5">
           {translatedLabel && (
-            <label htmlFor={id} className="text-sm font-medium cursor-pointer">
+            <label htmlFor={controlId} className="text-sm font-medium cursor-pointer">
               {translatedLabel}
             </label>
           )}

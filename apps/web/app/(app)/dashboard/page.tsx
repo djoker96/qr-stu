@@ -24,7 +24,7 @@ import DashboardHeader from "@/components/DashboardHeader.tsx";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -52,7 +52,7 @@ function Trend({ value, suffix = "%" }: { value: number; suffix?: string }) {
     <span
       className={cn(
         "inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-xs font-semibold",
-        up ? "bg-success/15 text-success" : "bg-destructive/12 text-destructive",
+        up ? "bg-success/15 text-primary-contrast" : "bg-destructive/12 text-[color-mix(in_oklch,var(--destructive)_85%,var(--foreground))]",
       )}
     >
       {up ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
@@ -158,13 +158,13 @@ export default async function DashboardPage({
 
   const statusBadge = (s: string) =>
     s === "active"
-      ? "border-success/40 bg-success/10 text-success"
+      ? "border-success/40 bg-success/10 text-primary-contrast"
       : s === "paused" || s === "expired"
-        ? "border-destructive/40 bg-destructive/8 text-destructive"
+        ? "border-destructive/40 bg-destructive/8 text-[color-mix(in_oklch,var(--destructive)_85%,var(--foreground))]"
         : "bg-secondary text-secondary-foreground border-transparent";
 
   return (
-    <div className="flex w-full max-w-[1400px] flex-col gap-5 p-6">
+    <div className="flex w-full max-w-[1400px] flex-col gap-5 p-4 sm:p-6">
       <DashboardHeader
         greeting={greeting}
         userName={userName}
@@ -213,24 +213,28 @@ export default async function DashboardPage({
             <div>
               <div className="mb-1.5 flex justify-between text-[12.5px]">
                 <span>{t("navQr")}</span>
-                <span className="mono text-muted-foreground">{fmt(d.quota.qrUsed, locale)} / {d.quota.qrLimit < 0 ? "∞" : fmt(d.quota.qrLimit, locale)}</span>
+                <span className="mono text-muted-foreground">{fmt(d.quota.qrUsed, locale)} / {d.quota.qrLimit < 0 ? t("unlimited") : fmt(d.quota.qrLimit, locale)}</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${qrPct}%` }} />
-              </div>
+              {d.quota.qrLimit >= 0 && (
+                <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${qrPct}%` }} />
+                </div>
+              )}
             </div>
             <div>
               <div className="mb-1.5 flex justify-between text-[12.5px]">
                 <span>{t("scans")}</span>
-                <span className="mono text-muted-foreground">{fmt(d.quota.scansThisMonth, locale)} / {d.quota.scanQuota < 0 ? "∞" : fmt(d.quota.scanQuota, locale)}</span>
+                <span className="mono text-muted-foreground">{fmt(d.quota.scansThisMonth, locale)} / {d.quota.scanQuota < 0 ? t("unlimited") : fmt(d.quota.scanQuota, locale)}</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${scanPct}%` }} />
-              </div>
+              {d.quota.scanQuota >= 0 && (
+                <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${scanPct}%` }} />
+                </div>
+              )}
             </div>
             <Link href={`/workspaces/${active.id}/billing`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               <Sparkles />
-              <span>{t("upgradePlan")}</span>
+              <span>{t(tier === "premium" || tier === "enterprise" ? "managePlan" : "upgradePlan")}</span>
             </Link>
           </CardContent>
         </Card>
@@ -239,75 +243,88 @@ export default async function DashboardPage({
       {/* top qr + attention */}
       <div className="grid grid-cols-[1.8fr_1fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
-          <CardHeader className="flex-row items-center">
+          <CardHeader>
             <CardTitle className="text-sm">{t("topQr")} · {rangeLabel}</CardTitle>
-            <Link href={`/workspaces/${active.id}/qr`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-primary">
-              <span>{t("viewAll")}</span> <ArrowRight className="size-3.5" />
-            </Link>
+            <CardAction>
+              <Link href={`/workspaces/${active.id}/qr`} className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold text-primary-contrast hover:underline">
+                <span>{t("viewAll")}</span> <ArrowRight className="size-3.5" />
+              </Link>
+            </CardAction>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-[18px]">QR</TableHead>
-                  <TableHead>{t("type")}</TableHead>
-                  <TableHead>{t("status")}</TableHead>
-                  <TableHead className="pr-[18px] text-right">{t("scans")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {d.topQr.map((q) => (
-                  <TableRow key={q.id}>
-                    <TableCell className="pl-[18px]">
-                      <div className="flex items-center gap-2.5">
-                        <span className="grid size-[34px] shrink-0 place-items-center rounded-md border bg-card">
-                          <QrCode className="size-4" />
-                        </span>
-                        <div>
-                          <div className="font-medium leading-tight">{q.name}</div>
-                          <div className="mono text-[11px] leading-tight text-muted-foreground">{q.id.slice(0, 8)}</div>
+            <div className="hidden sm:block">
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-[18px]">QR</TableHead>
+                    <TableHead className="hidden w-24 lg:table-cell">{t("type")}</TableHead>
+                    <TableHead className="w-28">{t("status")}</TableHead>
+                    <TableHead className="w-24 pr-[18px] text-right">{t("scanCount")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {d.topQr.map((q) => (
+                    <TableRow key={q.id}>
+                      <TableCell className="whitespace-normal pl-[18px]">
+                        <div className="flex items-center gap-2.5">
+                          <span className="grid size-[34px] shrink-0 place-items-center rounded-md border bg-card">
+                            <QrCode className="size-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <Link href={`/workspaces/${active.id}/qr/${q.id}`} title={q.name} className="line-clamp-2 min-h-8 break-words font-medium leading-tight [overflow-wrap:anywhere] hover:underline">{q.name}</Link>
+                            <div className="mono text-[11px] leading-tight text-muted-foreground">{q.id.slice(0, 8)}</div>
+                          </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{q.type}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("font-medium", statusBadge(q.status))}>
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground lg:table-cell">{q.type}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("font-medium", statusBadge(q.status))}>
+                          {q.status === "active" ? t("active") : q.status === "paused" ? t("paused") : t("statusUnknown")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="mono pr-[18px] text-right">{fmt(q.scans, locale)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="divide-y sm:hidden">
+              {d.topQr.map((q) => (
+                <li key={q.id}>
+                  <Link href={`/workspaces/${active.id}/qr/${q.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-muted/50">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-card"><QrCode className="size-4" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p title={q.name} className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]">{q.name}</p>
+                      <p className="mono text-[11px] text-muted-foreground">{q.id.slice(0, 8)} · {q.type}</p>
+                      <Badge variant="outline" className={cn("mt-1 font-medium", statusBadge(q.status))}>
                         {q.status === "active" ? t("active") : q.status === "paused" ? t("paused") : t("statusUnknown")}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="mono pr-[18px] text-right">{fmt(q.scans, locale)}</TableCell>
-                  </TableRow>
-                ))}
-                {d.topQr.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={4} className="py-10">
-                      <div className="flex flex-col items-center gap-2 text-center">
-                        <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
-                          <QrCode className="size-5" />
-                        </span>
-                        <p className="mt-0.5 text-[15px] font-medium">{t("noQr")}</p>
-                        <p className="measure text-[13px] leading-relaxed text-muted-foreground">
-                          {t("noQrBody")}
-                        </p>
-                        <Link
-                          href={`/workspaces/${active.id}/qr/new`}
-                          className={cn(buttonVariants({ size: "sm" }), "mt-2")}
-                        >
-                          {t("firstQr")}
-                        </Link>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="mono font-semibold">{fmt(q.scans, locale)}</p>
+                      <p className="text-xs text-muted-foreground">{t("scanCount")}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {d.topQr.length === 0 && (
+              <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary-contrast"><QrCode className="size-5" /></span>
+                <p className="mt-0.5 text-[15px] font-medium">{t("noQr")}</p>
+                <p className="measure text-[13px] leading-relaxed text-muted-foreground">{t("noQrBody")}</p>
+                <Link href={`/workspaces/${active.id}/qr/new`} className={cn(buttonVariants({ size: "sm" }), "mt-2")}>
+                  {t("firstQr")}
+                </Link>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-center">
+          <CardHeader>
             <CardTitle className="text-sm">{t("attention")}</CardTitle>
-            <Badge variant="secondary" className="ml-auto">{alerts.length}</Badge>
+            <CardAction><Badge variant="secondary">{alerts.length}</Badge></CardAction>
           </CardHeader>
           <CardContent className="flex flex-col px-0 pb-0">
             {alerts.map((a, i) => (

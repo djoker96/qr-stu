@@ -190,11 +190,12 @@ export function ColorPicker({
   // Close on outside click.
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onClick = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    // Closing on pointerdown can move another trigger before its click finishes.
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, [open]);
 
   const commit = (next: Hsv) => {
@@ -219,14 +220,24 @@ export function ColorPicker({
     onSaveBrandColors?.(brandColors.filter((x) => x.toLowerCase() !== c.toLowerCase()));
 
   return (
-    <div ref={rootRef} className={cn("relative", className)}>
+    <div
+      ref={rootRef}
+      className={cn("relative", className)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          setOpen(false);
+          rootRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+        }
+      }}
+    >
       {/* Trigger */}
       <button
         type="button"
         aria-label={label ? tx(label) : undefined}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 w-full items-center gap-2.5 rounded-lg border bg-background px-3 text-left text-sm shadow-sm transition-colors hover:bg-accent/40"
+        className="flex h-10 w-full items-center gap-2.5 rounded-lg border bg-background px-3 text-left text-sm shadow-sm transition-colors hover:bg-foreground/8"
       >
         <span
           className="size-5 shrink-0 rounded-md border border-black/10"

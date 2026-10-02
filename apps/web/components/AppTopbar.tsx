@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuGroup,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { isNavItemActive, navGroups } from "@/lib/nav";
@@ -60,7 +61,7 @@ export default function AppTopbar({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" sideOffset={8}>
           {groups.map((g, gi) => (
-            <div key={g.title}>
+            <DropdownMenuGroup key={g.title}>
               {gi > 0 && <DropdownMenuSeparator />}
               <DropdownMenuLabel>{t(g.titleKey)}</DropdownMenuLabel>
               {g.items.map((it) => (
@@ -74,7 +75,7 @@ export default function AppTopbar({
                   {t(it.labelKey)}
                 </DropdownMenuItem>
               ))}
-            </div>
+            </DropdownMenuGroup>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -117,7 +118,7 @@ export default function AppTopbar({
         <DropdownMenu>
           <DropdownMenuTrigger className="cursor-pointer outline-none">
             <Avatar className="size-9 border">
-              <AvatarFallback className="bg-secondary text-[13px] font-semibold">{userInitial}</AvatarFallback>
+              <AvatarFallback className="bg-secondary text-[13px] font-semibold text-foreground">{userInitial}</AvatarFallback>
             </Avatar>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={8}>

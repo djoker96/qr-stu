@@ -6,6 +6,7 @@ import {
   startTransition,
   useDeferredValue,
   useEffect,
+  useId,
   useRef,
   useState,
   type ComponentType,
@@ -421,8 +422,8 @@ function Stepper({
     4: { label: t("wizardStepConfirm"), description: t("wizardStepConfirmDescription") },
   };
   return (
-    <nav aria-label={t("wizardStepsAria")} className="min-w-0 w-full max-w-full overflow-x-auto pb-1">
-      <ol className="grid min-w-[620px] grid-cols-4 gap-2">
+    <nav aria-label={t("wizardStepsAria")} className="min-w-0 w-full">
+      <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {STEPS.map((item) => {
           const active = item.step === step;
           const complete = item.step < step;
@@ -431,6 +432,7 @@ function Stepper({
               <button
                 type="button"
                 disabled={item.step > maxStep}
+                aria-current={active ? "step" : undefined}
                 onClick={() => onSelect(item.step)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition",
@@ -456,7 +458,7 @@ function Stepper({
                   <span className="block text-sm font-semibold text-foreground">
                     {stepCopy[item.step].label}
                   </span>
-                  <span className="block truncate text-[11px]">
+                  <span className="block text-pretty text-[11px]">
                     {stepCopy[item.step].description}
                   </span>
                 </span>
@@ -647,6 +649,7 @@ export function DesignStep({
   onLogo: (asset?: UploadedAsset) => void;
 }) {
   const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
+  const id = useId();
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const transparentBackground = design.background === TRANSPARENT_BACKGROUND;
@@ -696,7 +699,7 @@ export function DesignStep({
           <Palette className="size-4 text-primary" />
           <h3 className="text-sm font-semibold">{tx("Màu sắc")}</h3>
         </div>
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-5">
           <ColorField
             label="Màu QR"
             value={design.foreground}
@@ -785,10 +788,11 @@ export function DesignStep({
               </select>
               {design.gradient.type === "linear" && (
                 <>
-                  <Label className="tabular-nums">
+                  <Label htmlFor={`${id}-rotation`} className="tabular-nums">
                     {tx("Góc: {value}°", { value: design.gradient.rotation })}
                   </Label>
                   <input
+                    id={`${id}-rotation`}
                     type="range"
                     min="0"
                     max="360"
@@ -817,7 +821,7 @@ export function DesignStep({
             {tx("Mười bốn pattern, sáu kiểu mắt ngoài và chín kiểu mắt trong.")}
           </p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,110px),1fr))] gap-2">
           {DOT_STYLES.map((style) => (
             <button
               key={style.value}
@@ -825,10 +829,10 @@ export function DesignStep({
               aria-pressed={design.dots === style.value}
               onClick={() => onDesign({ dots: style.value })}
               className={cn(
-                "flex h-16 items-center gap-3 rounded-xl border px-3 text-left text-xs font-medium transition duration-200 active:scale-[0.98]",
+                "flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-xs font-medium transition duration-200 active:scale-[0.98]",
                 design.dots === style.value
                   ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                  : "hover:border-primary/40 hover:bg-secondary/40",
+                  : "hover:border-primary/40 hover:bg-foreground/8",
               )}
             >
               <DotsSwatch
@@ -844,7 +848,7 @@ export function DesignStep({
         <div className="grid gap-4">
           <div className="grid gap-2">
             <Label>{tx("Mắt ngoài")}</Label>
-            <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(40px,1fr))] gap-2">
               {(["square", "rounded", "classy", "classy-rounded", "dot", "extra-rounded"] as const).map((value) => (
                 <button
                   key={value}
@@ -856,7 +860,7 @@ export function DesignStep({
                     "grid h-14 place-items-center rounded-xl border transition duration-200 active:scale-[0.98]",
                     design.cornerSquare === value
                       ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                      : "hover:border-primary/40 hover:bg-secondary/40",
+                      : "hover:border-primary/40 hover:bg-foreground/8",
                   )}
                 >
                   <EyeSwatch
@@ -872,7 +876,7 @@ export function DesignStep({
           </div>
           <div className="grid gap-2">
             <Label>{tx("Mắt trong")}</Label>
-            <div className="grid grid-cols-5 gap-2 lg:grid-cols-9">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(40px,1fr))] gap-2">
               {(["square", "dot", "star", "diamond", "cross", "flower", "plus", "club", "heart"] as const).map((value) => (
                 <button
                   key={value}
@@ -884,7 +888,7 @@ export function DesignStep({
                     "grid h-14 place-items-center rounded-xl border transition duration-200 active:scale-[0.98]",
                     design.cornerDot === value
                       ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                      : "hover:border-primary/40 hover:bg-secondary/40",
+                      : "hover:border-primary/40 hover:bg-foreground/8",
                   )}
                 >
                   <EyeSwatch
@@ -948,7 +952,7 @@ export function DesignStep({
                         "grid min-h-20 place-items-center gap-1 rounded-lg border p-2 text-center text-[10px] font-medium transition active:scale-[0.98]",
                         designLogo?.name === filename
                           ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                          : "hover:border-primary/40 hover:bg-secondary/40",
+                          : "hover:border-primary/40 hover:bg-foreground/8",
                       )}
                     >
                       {loading ? (
@@ -978,10 +982,11 @@ export function DesignStep({
         )}
         {designLogo && (
           <div className="grid gap-2">
-            <Label className="tabular-nums">
+            <Label htmlFor={`${id}-logo-size`} className="tabular-nums">
               {tx("Kích thước logo: {percent}%", { percent: Math.round((design.logoSize ?? 0.22) * 100) })}
             </Label>
             <input
+              id={`${id}-logo-size`}
               type="range"
               min="10"
               max="40"
@@ -1001,7 +1006,7 @@ export function DesignStep({
             {tx("Các mẫu khung được ghép trực tiếp vào SVG xuất file.")}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,88px),1fr))] gap-2">
           {FRAME_STYLES.map((frame) => (
             <button
               key={frame.value}
@@ -1013,7 +1018,7 @@ export function DesignStep({
                 "grid min-h-24 place-items-center gap-1.5 rounded-xl border p-2 text-[11px] font-medium transition duration-200 active:scale-[0.98]",
                 design.frame === frame.value
                   ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                  : "hover:border-primary/40 hover:bg-secondary/40",
+                  : "hover:border-primary/40 hover:bg-foreground/8",
               )}
             >
               <FrameSwatch
@@ -1037,8 +1042,9 @@ export function DesignStep({
           </div>
         )}
         <div className="grid gap-2">
-          <Label className="tabular-nums">{tx("Lề an toàn: {value}", { value: design.margin ?? 8 })}</Label>
+          <Label htmlFor={`${id}-margin`} className="tabular-nums">{tx("Lề an toàn: {value}", { value: design.margin ?? 8 })}</Label>
           <input
+            id={`${id}-margin`}
             type="range"
             min="0"
             max="20"
@@ -1071,6 +1077,7 @@ function ConfirmStep({
   onExportSize,
   onDownload,
   onOpenCreatedModal,
+  errors,
 }: {
   state: WizardState;
   folders: Array<{ id: string; name: string }>;
@@ -1089,11 +1096,15 @@ function ConfirmStep({
   onExportSize: (size: number) => void;
   onDownload: (format: QrDownloadFormat) => void;
   onOpenCreatedModal?: () => void;
+  errors: string[];
 }) {
+  const id = useId();
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const dynamic = state.type !== "wifi";
+  const nameError = !state.name.trim() && errors.includes(tx("Nhập tên mã QR."))
+    ? tx("Nhập tên mã QR.") : undefined;
   return (
     <div className="grid gap-4" data-testid="confirm-step">
       <div className="mb-1 max-w-2xl">
@@ -1142,18 +1153,24 @@ function ConfirmStep({
         <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label>
+              <Label htmlFor={`${id}-name`}>
                 {tx("Tên mã QR")} <span className="text-destructive">*</span>
               </Label>
               <Input
+                id={`${id}-name`}
+                aria-required="true"
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? `${id}-name-error` : undefined}
                 value={state.name}
                 placeholder={qrTypeCopy(t, state.type, "Label")}
                 onChange={(event) => onState({ name: event.target.value })}
               />
+              {nameError && <p id={`${id}-name-error`} className="text-xs text-destructive">{nameError}</p>}
             </div>
             {!publicMode && <div className="grid gap-2">
-                <Label>{tx("Thư mục")}</Label>
+                <Label htmlFor={`${id}-folder`}>{tx("Thư mục")}</Label>
                 <select
+                  id={`${id}-folder`}
                   className="h-8 rounded-lg border bg-background px-2.5 text-sm"
                   value={state.advanced.folderId}
                   onChange={(event) =>
@@ -1170,9 +1187,10 @@ function ConfirmStep({
               </div>}
           </div>
           {!publicMode && <div className="grid gap-2">
-              <Label>{tx("Tạo thư mục mới")}</Label>
+              <Label htmlFor={`${id}-new-folder`}>{tx("Tạo thư mục mới")}</Label>
               <div className="flex gap-2">
                 <Input
+                  id={`${id}-new-folder`}
                   placeholder={tx("Tên thư mục")}
                   value={newFolderName}
                   onChange={(event) => onNewFolderName(event.target.value)}
@@ -1193,8 +1211,9 @@ function ConfirmStep({
               </div>
             </div>}
           <div className="grid gap-2">
-            <Label>{tx("Tags")}</Label>
+            <Label htmlFor={`${id}-tags`}>{tx("Tags")}</Label>
             <Input
+              id={`${id}-tags`}
               placeholder={tx("campaign, summer (phân cách bằng dấu phẩy)")}
               value={state.advanced.tags}
               onChange={(event) => onAdvanced({ tags: event.target.value })}
@@ -1216,6 +1235,7 @@ function ConfirmStep({
             {state.advanced.passwordEnabled && (
               <Input
                 type="password"
+                aria-label={tx("Mật khẩu truy cập")}
                 placeholder={tx("Mật khẩu truy cập")}
                 value={state.advanced.password}
                 onChange={(event) =>
@@ -1232,6 +1252,7 @@ function ConfirmStep({
             {state.advanced.expiryEnabled && (
               <Input
                 type="date"
+                aria-label={tx("Ngày hết hạn")}
                 value={state.advanced.expiresAt}
                 onChange={(event) =>
                   onAdvanced({ expiresAt: event.target.value })
@@ -1247,6 +1268,7 @@ function ConfirmStep({
             {state.advanced.scanLimitEnabled && (
               <Input
                 type="number"
+                aria-label={tx("Giới hạn lượt quét")}
                 min="1"
                 value={state.advanced.scanLimit}
                 onChange={(event) =>
@@ -1255,8 +1277,9 @@ function ConfirmStep({
               />
             )}
             <div className="grid gap-2">
-              <Label>{tx("URL dự phòng")}</Label>
+              <Label htmlFor={`${id}-fallback`}>{tx("URL dự phòng")}</Label>
               <Input
+                id={`${id}-fallback`}
                 type="url"
                 placeholder="https://..."
                 value={state.advanced.fallbackUrl}
@@ -1788,6 +1811,8 @@ export default function QrWizard({
   const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const wizardRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [exportNotice, setExportNotice] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<CreatedQr | null>(null);
@@ -1798,6 +1823,13 @@ export default function QrWizard({
   const [pendingDraft, setPendingDraft] = useState<WizardState | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const tx = (value: string) => dashboardText(locale, value);
+
+  useEffect(() => {
+    if (!errors.length) return;
+    const target = wizardRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? errorRef.current;
+    target?.scrollIntoView({ block: "center", behavior: "instant" });
+    target?.focus({ preventScroll: true });
+  }, [errors]);
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
@@ -1838,8 +1870,10 @@ export default function QrWizard({
       design: { ...current.design, ...patch },
     }));
   };
-  const updateContents = (contents: WizardContents) =>
+  const updateContents = (contents: WizardContents) => {
+    setErrors([]);
     setState((current) => ({ ...current, contents }));
+  };
 
   // Loại ngoài gói chỉ đổi khung xem trước, không ghi vào state.type nên
   // validate và submit vẫn chạy trên loại thật đang chọn.
@@ -1851,7 +1885,6 @@ export default function QrWizard({
   const deferredContents = useDeferredValue(state.contents);
   const scanPreview = buildPreviewContent(previewType, deferredContents);
   const Heading = publicMode ? "h2" : "h1";
-  const Content = publicMode ? "div" : "main";
 
   function selectType(type: QrContentType) {
     updateState({ type });
@@ -2039,6 +2072,7 @@ export default function QrWizard({
       <Button
         type="button"
         variant="ghost"
+        className="h-10"
         disabled={step === 1 || Boolean(created)}
         onClick={() => goTo((step - 1) as Step)}
       >
@@ -2047,7 +2081,8 @@ export default function QrWizard({
       {step < 4 ? (
         <Button
           type="button"
-          size={publicMode ? "default" : "lg"}
+          size="lg"
+          className="h-10"
           onClick={nextStep}
         >
           {t("wizardContinue")} <ArrowRight />
@@ -2055,6 +2090,7 @@ export default function QrWizard({
       ) : !created ? (
         <Button
           type="button"
+          className="h-10"
           onClick={() => void submit()}
           disabled={submitting || authRequired}
         >
@@ -2071,17 +2107,15 @@ export default function QrWizard({
 
   return (
     <div
-      className={cn(
-        "mx-auto flex w-full max-w-[1280px] flex-col gap-5 p-4 sm:p-6",
-        !publicMode && "pb-32 sm:pb-28",
-      )}
+      ref={wizardRef}
+      className="mx-auto flex w-full max-w-[1280px] flex-col gap-5 p-4 sm:p-6"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           {!publicMode && (
             <Link
               href={`/workspaces/${workspaceId}/qr`}
-              className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="mb-2 inline-flex min-h-8 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" /> {t("wizardQrBack")}
             </Link>
@@ -2135,7 +2169,18 @@ export default function QrWizard({
       </Button>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_362px]">
-        <Content className={cn("min-w-0 rounded-2xl bg-background p-4 sm:p-6", !publicMode && "border shadow-sm")}>
+        <div className={cn("min-w-0 rounded-2xl bg-background p-4 sm:p-6", !publicMode && "border shadow-sm")}>
+          {errors.length > 0 && (
+            <div
+              ref={errorRef}
+              tabIndex={-1}
+              role="alert"
+              data-testid="wizard-errors"
+              className="mb-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-sm text-destructive"
+            >
+              {errors.map((error) => <p key={error}>{error}</p>)}
+            </div>
+          )}
           {step === 1 && (
             <TypeSelector
               value={state.type}
@@ -2165,6 +2210,7 @@ export default function QrWizard({
                 contents={state.contents}
                 workspaceId={workspaceId}
                 publicMode={publicMode}
+                urlError={state.type === "url" ? errors[0] : undefined}
                 onChange={updateContents}
               />
             </div>
@@ -2198,30 +2244,13 @@ export default function QrWizard({
               onExportSize={setExportSize}
               onDownload={(format) => void download(format)}
               onOpenCreatedModal={() => setCreatedModalOpen(true)}
+              errors={errors}
             />
-          )}
-
-          {errors.length > 0 && (
-            <div
-              role="alert"
-              data-testid="wizard-errors"
-              className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-sm text-destructive"
-            >
-              {errors.map((error) => (
-                <p key={error}>{error}</p>
-              ))}
-            </div>
           )}
 
           {exportNotice && !createdModalOpen && <p role="status" data-testid="qr-export-notice" className="mt-5 text-sm text-muted-foreground">{exportNotice}</p>}
 
-          <footer
-            data-testid="wizard-inline-navigation"
-            className="mt-6 flex items-center justify-between gap-3 border-t pt-4"
-          >
-            {wizardNavigation}
-          </footer>
-        </Content>
+        </div>
 
         <aside
           className={cn(
@@ -2246,16 +2275,12 @@ export default function QrWizard({
         </aside>
       </div>
 
-      {!publicMode && (
-        <footer
-          data-testid="wizard-sticky-navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 shadow-lg backdrop-blur md:left-64"
-        >
-          <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-3 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
-            {wizardNavigation}
-          </div>
-        </footer>
-      )}
+      <footer
+        data-testid="wizard-navigation"
+        className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t bg-background/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"
+      >
+        {wizardNavigation}
+      </footer>
 
       {!publicMode && created && createdModalOpen && (
         <CreatedQrModal
