@@ -2,6 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
+import enMessages from "../messages/en.json" with { type: "json" };
+
+const HOME_SEO_TITLE = "QR Studio | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
+const HOME_SEO_DESCRIPTION = "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -36,6 +40,12 @@ test("homepage SSR exposes all supported locale metadata", async ({ request }) =
     const canonical = route === "/" ? "https://qr-stu.com" : new URL(route, "https://qr-stu.com").toString();
     expect(html).toContain(`rel="canonical" href="${canonical}"`);
     expect(html).toContain(languageLabel);
+    if (locale === "en") {
+      expect(html).toContain(`<title>${enMessages.Home.title}</title>`);
+      expect(html).toContain(`name="description" content="${enMessages.Home.description}"`);
+      expect(html).toContain(`property="og:title" content="${enMessages.Home.title} | QR-Stu"`);
+      expect(html).toContain(`name="twitter:title" content="${enMessages.Home.title} | QR-Stu"`);
+    }
   }
 });
 
@@ -185,15 +195,16 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect((html.match(/aria-pressed=/g) ?? []).length).toBe(11);
   expect((html.match(/<h1\b/g) ?? []).length).toBe(1);
   expect((html.match(/<main\b/g) ?? []).length).toBe(1);
-  expect(html).toContain("<title>Tạo mã QR miễn phí trực tuyến</title>");
-  expect(html).toContain(
-    'name="description" content="Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí; hoặc chọn Wi‑Fi, danh thiếp, menu, ứng dụng và nhiều nội dung khác ở gói phù hợp. Tùy chỉnh màu sắc, logo, khung và xem trước trực tuyến, sau đó đăng ký để lưu và tải file."',
-  );
-  expect(html).toContain('property="og:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
+  const escapedTitle = HOME_SEO_TITLE.replaceAll("&", "&amp;");
+  expect(html).toContain(`<title>${escapedTitle}</title>`);
+  expect(html).toContain(`name="description" content="${HOME_SEO_DESCRIPTION}"`);
+  expect(html).toContain(`property="og:title" content="${escapedTitle}"`);
+  expect(html).toContain(`property="og:description" content="${HOME_SEO_DESCRIPTION}"`);
   expect(html).toContain('property="og:type" content="website"');
   expect(html).toContain('property="og:locale" content="vi_VN"');
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
-  expect(html).toContain('name="twitter:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
+  expect(html).toContain(`name="twitter:title" content="${escapedTitle}"`);
+  expect(html).toContain(`name="twitter:description" content="${HOME_SEO_DESCRIPTION}"`);
   expect(html).toContain('rel="canonical"');
   expect(html).toContain('id="home-structured-data"');
   expect(html).toContain('"@type":"FAQPage"');
@@ -226,6 +237,9 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect(html).not.toContain("Đang tải Wizard");
 
   await page.goto("/");
+  await expect(page).toHaveTitle(HOME_SEO_TITLE);
+  await expect(page.locator("h1")).toContainText("Tạo mã QR miễn phí trực tuyến");
+  await expect(page.locator("main > section").first()).toContainText("Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí;");
   await expect(page.locator("#tao-qr")).toBeVisible();
   await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
