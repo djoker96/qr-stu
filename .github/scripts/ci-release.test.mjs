@@ -62,7 +62,7 @@ test("authenticates from stdin and releases the validated image with temporary c
 
 test("rejects commands and untrusted image references before authentication", () => {
   for (const command of ["", `sh ${image}`, "release ghcr.io/djoker96/qr-stu:latest", `release ${image};id`, `release ${image} extra`]) {
-    assert.deepEqual(run(command), { status: 1, loginAttempted: false, released: false });
+    assert.deepEqual(run(command, { input: "" }), { status: 1, loginAttempted: false, released: false });
   }
 });
 
