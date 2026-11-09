@@ -2,6 +2,8 @@
 
 The production layout is one isolated Compose project on the shared VPS, a Cloudflare Tunnel for the web app, and a Cloudflare Worker for QR redirects. The GitHub repository and GHCR image remain private.
 
+Use Bun **1.4.4** for installs, CI and the Docker build/runtime. The lockfile uses version 3 for the scoped `@typescript-eslint/typescript-estree>minimatch` security override; older Bun versions cannot reproduce it. Run `bun install --frozen-lockfile` with the pinned version. Keep the unaffected minimatch 3 consumers on their existing API.
+
 ## Domain cutover
 
 - `qr-stu.com`: marketing, pricing and legal pages; existing signed payment webhooks and internal Worker endpoints remain here.

@@ -20,8 +20,8 @@ export async function SiteHeader() {
     <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-7 sm:px-6">
         <Link href={localizedPath(locale, "/")} className="flex shrink-0 items-center gap-2.5">
-          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-4 w-auto sm:h-5 dark:hidden" priority />
-          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={120} height={25} className="h-4 w-auto sm:h-5 hidden dark:block" priority />
+          <Image src="/QR-STU-LOGO.svg" alt="QR STUDIO" width={120} height={25} className="h-4 w-auto sm:h-5 dark:hidden" priority />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR STUDIO" width={120} height={25} className="h-4 w-auto sm:h-5 hidden dark:block" priority />
         </Link>
         <MarketingNavigation locale={locale === "en" ? "en" : "vi"} label={t("mainNavigation")} />
         <div className="ml-auto flex items-center gap-2">
@@ -33,7 +33,7 @@ export async function SiteHeader() {
           >
             {t("signIn")}
           </Link>
-          <Link href={appHref(localizedPath(locale, "/register"))} className={cn(buttonVariants({ size: "lg" }), "max-sm:px-2 max-sm:text-xs")}>
+          <Link href={appHref(localizedPath(locale, "/register"))} className={cn(buttonVariants({ size: "lg" }), "max-sm:max-w-24 max-sm:whitespace-normal max-sm:px-2 max-sm:text-center max-sm:text-xs")}>
             {t("createAccount")}
           </Link>
         </div>
@@ -50,8 +50,8 @@ export async function SiteFooter() {
     <footer className="border-t bg-muted/40">
       <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-8 gap-y-5 px-6 py-10 text-[13px]">
         <div className="flex items-center gap-2.5">
-          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto dark:hidden" />
-          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={110} height={23} className="h-4.5 w-auto hidden dark:block" />
+          <Image src="/QR-STU-LOGO.svg" alt="QR STUDIO" width={110} height={23} className="h-4.5 w-auto dark:hidden" />
+          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR STUDIO" width={110} height={23} className="h-4.5 w-auto hidden dark:block" />
         </div>
         <nav aria-label={t("footerNavigation")} className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">
           <Link href={localizedPublicPath(locale, "/pricing")} className="transition-colors hover:text-foreground">
@@ -76,7 +76,7 @@ export async function SiteFooter() {
           </Link>
         </nav>
         <p className="ml-auto text-muted-foreground max-md:ml-0">
-          © {new Date().getFullYear()} QR-Stu
+          © {new Date().getFullYear()} QR STUDIO
         </p>
       </div>
       <GoogleAnalyticsConsent nonce={nonce} privacyHref={localizedPublicPath(locale, "/privacy")} />

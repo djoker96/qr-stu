@@ -63,7 +63,7 @@ function PageHero({
           </div>
           {page.kind === "guide" && (
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              <span>{locale === "vi" ? "Biên tập: QR-Stu" : "Edited by QR-Stu"}</span>
+              <span>{locale === "vi" ? "Biên tập: QR STUDIO" : "Edited by QR STUDIO"}</span>
               <span className="inline-flex items-center gap-1.5"><Clock3 className="size-4" aria-hidden="true" />{page.readingTime}</span>
               <time dateTime={page.updatedAt}>{locale === "vi" ? "Cập nhật" : "Updated"} {page.updatedAt}</time>
             </div>
@@ -108,7 +108,7 @@ function ContentSection({ section, index }: { section: MarketingSection; index: 
         </ol>
       )}
       {section.table && (
-        <div className="mt-6 overflow-x-auto rounded-xl border">
+        <div role="region" aria-label={section.title} tabIndex={0} className="mt-6 overflow-x-auto rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <table className="w-full min-w-[560px] border-collapse text-left text-sm">
             <thead className="bg-muted/70">
               <tr>{section.table.headers.map((header) => <th key={header} className="border-b px-4 py-3 font-semibold">{header}</th>)}</tr>

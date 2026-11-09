@@ -79,7 +79,7 @@ describe("redirect hot path (Task 5)", () => {
     });
     const res = await handler.fetch(req("abc"), env, ctx);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("https://dest.vn");
+    expect(res.headers.get("location")).toBe(new URL("https://dest.vn").href);
     expect(originCalls()).toBe(0); // cache hit -> KHÔNG chạm origin/DB
     await flush();
     expect(sent).toHaveLength(1);
@@ -126,7 +126,7 @@ describe("redirect hot path (Task 5)", () => {
     const { env, ctx, originCalls } = setup({}, { abc: { status: 200, body: { qrId: "q1", destination: "https://d2.vn", status: "active" } } });
     const res = await handler.fetch(req("abc"), env, ctx);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("https://d2.vn");
+    expect(res.headers.get("location")).toBe(new URL("https://d2.vn").href);
     expect(originCalls()).toBe(1);
   });
 
@@ -139,7 +139,7 @@ describe("redirect hot path (Task 5)", () => {
     const { env, ctx } = setup({ p: { qrId: "q", destination: "https://main.vn", status: "paused", fallback: "https://fb.vn" } });
     const res = await handler.fetch(req("p"), env, ctx);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("https://fb.vn");
+    expect(res.headers.get("location")).toBe(new URL("https://fb.vn").href);
   });
 
   test("taken_down không redirect fallback do owner cấu hình", async () => {
@@ -260,7 +260,7 @@ describe("redirect hot path (Task 5)", () => {
       password: "secret",
     }), env, ctx);
     expect(accepted.status).toBe(302);
-    expect(accepted.headers.get("location")).toBe("https://main.vn");
+    expect(accepted.headers.get("location")).toBe(new URL("https://main.vn").href);
   });
 
   test("Worker accepts the versioned PBKDF2 hash format", async () => {
@@ -278,7 +278,7 @@ describe("redirect hot path (Task 5)", () => {
     const response = await handler.fetch(req("protected", { method: "POST", password: "secret" }), env, ctx);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("https://main.vn");
+    expect(response.headers.get("location")).toBe(new URL("https://main.vn").href);
   });
 
   test("protected QR password POST returns 429 when the slug limiter blocks it", async () => {

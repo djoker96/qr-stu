@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { QR_STUDIO_GUIDES } from "../lib/qr-studio-guides";
 
 const paths = [
   "/pricing",
@@ -14,9 +15,11 @@ const paths = [
   "/guides/qr-code-expiration",
   "/guides/qr-code-scan-tracking",
   "/guides/bulk-qr-code-csv",
+  ...Object.keys(QR_STUDIO_GUIDES),
 ] as const;
 
-test("24 marketing URLs expose SSR content and reciprocal locale metadata", async ({ request }) => {
+test("48 marketing URLs expose SSR content and reciprocal locale metadata", async ({ request }) => {
+  test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
       const response = await request.get(route);
@@ -28,6 +31,8 @@ test("24 marketing URLs expose SSR content and reciprocal locale metadata", asyn
       expect(html).toContain('hrefLang="vi"');
       expect(html).toContain('hrefLang="en"');
       expect(html).toContain('hrefLang="x-default"');
+      const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
+      expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
   }
 });
@@ -43,15 +48,37 @@ test("blocked guides stay unpublished and unsupported locale falls back to Engli
   expect(new URL(location!, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000").pathname).toBe("/en/pricing");
 });
 
-test("guides hub publishes exactly six articles and internal marketing links resolve", async ({ page, request }) => {
-  await page.goto("/guides");
-  const articleLinks = page.locator('main a[href^="/guides/"]');
-  await expect(articleLinks).toHaveCount(6);
+test("both guides hubs publish eighteen articles and their internal links resolve", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  for (const prefix of ["", "/en"]) {
+    await page.goto(`${prefix}/guides`);
+    const articleLinks = page.locator(`main a[href^="${prefix}/guides/"]`);
+    await expect(articleLinks).toHaveCount(18);
 
-  const hrefs = await page.locator('header a[href^="/"], footer a[href^="/"], main a[href^="/"]').evaluateAll((links) =>
-    [...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href")).filter(Boolean))] as string[],
-  );
-  for (const href of hrefs) expect((await request.get(href)).status(), href).toBeLessThan(400);
+    const hrefs = await page.locator('header a[href^="/"], footer a[href^="/"], main a[href^="/"]').evaluateAll((links) =>
+      [...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href")).filter(Boolean))] as string[],
+    );
+    for (const href of hrefs) expect((await request.get(href)).status(), href).toBeLessThan(400);
+  }
+});
+
+test("new bilingual articles expose matching schema, working images and localized links", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  for (const [pathname, localized] of Object.entries(QR_STUDIO_GUIDES)) {
+    for (const locale of ["vi", "en"] as const) {
+      const content = localized[locale];
+      const prefix = locale === "en" ? "/en" : "";
+      await page.goto(`${prefix}${pathname}`);
+      await expect(page.locator("main h1")).toHaveText(content.title);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", content.description);
+      const graph = await page.locator('#marketing-structured-data').textContent();
+      const article = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "Article");
+      expect(article).toMatchObject({ headline: content.title, inLanguage: locale, datePublished: content.publishedAt, author: { name: "QR STUDIO" }, publisher: { name: "QR STUDIO" } });
+      expect((await request.get(content.image!)).status()).toBe(200);
+      const internalLinks = await page.locator('main a[href^="/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+      if (locale === "en") expect(internalLinks.every((href) => href.startsWith("/en")), pathname).toBe(true);
+    }
+  }
 });
 
 test("pricing reads the published plans and supports keyboard billing selection", async ({ page }) => {
@@ -82,6 +109,36 @@ test("structured data parses and matches the visible page types", async ({ page 
     const parsed = schemas.flatMap((schema) => (JSON.parse(schema) as { "@graph": { "@type": string }[] })["@graph"]);
     expect(parsed.map((schema) => schema["@type"]), route).toEqual(expect.arrayContaining([...types]));
   }
+});
+
+test("homepage declares the primary brand and its domain-linked short name", async ({ page }) => {
+  for (const route of ["/", "/en"]) {
+    await page.goto(route);
+    const schema = JSON.parse((await page.locator("#home-structured-data").textContent())!);
+    expect(schema["@graph"].find((entry: { "@type": string }) => entry["@type"] === "WebSite")).toMatchObject({ name: "QR STUDIO", alternateName: "QR-Stu", url: "https://qr-stu.com" });
+    expect((await page.title()).match(/QR STUDIO/g)).toHaveLength(1);
+  }
+});
+
+test("new guides fit mobile and their image and table layouts remain accessible", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const pathname of Object.keys(QR_STUDIO_GUIDES)) {
+    for (const prefix of ["", "/en"]) {
+      await page.goto(`${prefix}${pathname}`);
+      expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth), `${prefix}${pathname}`).toBe(true);
+    }
+  }
+  await page.goto("/en/guides/qr-code-campaign-utm");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const table = page.getByRole("region", { name: "Two placements in one campaign" });
+  await table.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => table.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await page.goto("/guides/qr-code-with-logo");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("marketing layout is accessible, theme-safe and fits supported viewports", async ({ page }) => {

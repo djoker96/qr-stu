@@ -4,7 +4,7 @@ import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
 import enMessages from "../messages/en.json" with { type: "json" };
 
-const HOME_SEO_TITLE = "QR Studio | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
+const HOME_SEO_TITLE = "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
 const HOME_SEO_DESCRIPTION = "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!";
 
 test.beforeEach(async ({ page }) => {
@@ -41,10 +41,10 @@ test("homepage SSR exposes all supported locale metadata", async ({ request }) =
     expect(html).toContain(`rel="canonical" href="${canonical}"`);
     expect(html).toContain(languageLabel);
     if (locale === "en") {
-      expect(html).toContain(`<title>${enMessages.Home.title}</title>`);
+      expect(html).toContain(`<title>QR STUDIO | Create, manage and track QR codes</title>`);
       expect(html).toContain(`name="description" content="${enMessages.Home.description}"`);
-      expect(html).toContain(`property="og:title" content="${enMessages.Home.title} | QR-Stu"`);
-      expect(html).toContain(`name="twitter:title" content="${enMessages.Home.title} | QR-Stu"`);
+      expect(html).toContain(`property="og:title" content="QR STUDIO | Create, manage and track QR codes"`);
+      expect(html).toContain(`name="twitter:title" content="QR STUDIO | Create, manage and track QR codes"`);
     }
   }
 });
@@ -122,8 +122,8 @@ test("legal fallbacks, links and switcher follow the two published locales", asy
 
 test("About publishes factual Vietnamese and English content with policy links", async ({ page, request }) => {
   for (const [route, lang, title, privacy, terms, creator] of [
-    ["/about", "vi", "Giới thiệu QR-Stu", "/privacy", "/terms", "/#tao-qr"],
-    ["/en/about", "en", "About QR-Stu", "/en/privacy", "/en/terms", "/en#tao-qr"],
+    ["/about", "vi", "Giới thiệu QR STUDIO", "/privacy", "/terms", "/#tao-qr"],
+    ["/en/about", "en", "About QR STUDIO", "/en/privacy", "/en/terms", "/en#tao-qr"],
   ] as const) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
@@ -139,8 +139,9 @@ test("About publishes factual Vietnamese and English content with policy links",
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     const main = page.locator("main");
     await expect(main).toContainText("contact@qr-stu.com");
-    await expect(main).toContainText(lang === "vi" ? "một loại QR tĩnh" : "one static Wi‑Fi QR type");
-    await expect(main).toContainText(lang === "vi" ? "10 loại QR động" : "10 dynamic types");
+    await expect(main).toContainText(lang === "vi" ? "QR tĩnh cho Wi‑Fi" : "static Wi‑Fi QR");
+    await expect(main).toContainText(lang === "vi" ? "QR động cho website" : "dynamic codes for websites");
+    await expect(main).toContainText("QR-Stu");
     await expect(main.locator(`a[href="${privacy}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${terms}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${creator}"]`)).toBeVisible();
@@ -380,7 +381,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(38);
+  expect(rows).toHaveLength(62);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");

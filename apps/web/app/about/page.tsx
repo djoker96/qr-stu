@@ -10,14 +10,14 @@ import { cn } from "@/lib/utils";
 
 const COPY = {
   vi: {
-    title: "Giới thiệu QR-Stu",
-    description: "QR-Stu là công cụ web để tạo, tùy chỉnh, quản lý và theo dõi mã QR tĩnh hoặc động.",
-    eyebrow: "Về QR-Stu",
-    intro: "QR-Stu giúp cá nhân và đội ngũ đưa nội dung số vào mã QR, kiểm tra trước khi phát hành và quản lý mã đã tạo trong một workspace.",
-    productTitle: "QR-Stu làm gì?",
-    productBody: "Công cụ hiện có 11 lựa chọn nội dung: một loại QR tĩnh cho Wi‑Fi và 10 loại QR động cho website, tài liệu, trang nội dung và các nhu cầu tương tự. Gói Free hỗ trợ Trang web, PDF và Danh sách liên kết; Pro và Premium mở thêm loại nội dung, định dạng xuất và hạn mức theo bảng giá hiện tại.",
+    title: "Giới thiệu QR STUDIO",
+    description: "QR STUDIO là công cụ web để tạo, tùy chỉnh, quản lý và theo dõi mã QR tĩnh hoặc động.",
+    eyebrow: "Về QR STUDIO",
+    intro: "QR STUDIO, còn được gọi ngắn là QR-Stu theo tên miền qr-stu.com, giúp cá nhân và đội ngũ đưa nội dung số vào mã QR, kiểm tra trước khi phát hành và quản lý mã trong workspace.",
+    productTitle: "QR STUDIO làm gì?",
+    productBody: "Công cụ hỗ trợ QR tĩnh cho Wi‑Fi và QR động cho website, tài liệu, trang nội dung cùng các nhu cầu tương tự. Gói Free hỗ trợ Trang web, PDF và Danh sách liên kết; Pro và Premium mở thêm loại nội dung, định dạng xuất và hạn mức theo bảng giá hiện tại.",
     operationTitle: "Vận hành và hỗ trợ",
-    operationBody: "QR-Stu là tên sản phẩm được sử dụng công khai trên website, ứng dụng và email dịch vụ. Đầu mối vận hành và hỗ trợ được công bố là contact@qr-stu.com.",
+    operationBody: "QR STUDIO là tên thương hiệu chính; QR-Stu là tên viết gọn gắn với tên miền. Đầu mối vận hành và hỗ trợ được công bố là contact@qr-stu.com.",
     accuracyTitle: "Thông tin rõ ràng",
     accuracyItems: [
       "Giá và hạn mức hiển thị từ cùng dữ liệu đang dùng trong sản phẩm.",
@@ -33,14 +33,14 @@ const COPY = {
     cta: "Bắt đầu tạo QR",
   },
   en: {
-    title: "About QR-Stu",
-    description: "QR-Stu is a web tool for creating, customizing, managing and tracking static or dynamic QR codes.",
-    eyebrow: "About QR-Stu",
-    intro: "QR-Stu helps individuals and teams turn digital content into QR codes, check them before publishing and manage saved codes in a workspace.",
-    productTitle: "What does QR-Stu do?",
-    productBody: "The current tool has 11 content choices: one static Wi‑Fi QR type and 10 dynamic types for websites, documents, hosted pages and similar needs. Free supports Website, PDF and Link list; Pro and Premium add content types, export formats and limits shown in the current pricing table.",
+    title: "About QR STUDIO",
+    description: "QR STUDIO is a web tool for creating, customizing, managing and tracking static or dynamic QR codes.",
+    eyebrow: "About QR STUDIO",
+    intro: "QR STUDIO, also shortened to QR-Stu after the qr-stu.com domain, helps individuals and teams turn digital content into QR codes, check them before publishing and manage codes in a workspace.",
+    productTitle: "What does QR STUDIO do?",
+    productBody: "The tool supports static Wi‑Fi QR codes and dynamic codes for websites, documents, hosted pages and similar needs. Free supports Website, PDF and Link list; Pro and Premium add content types, export formats and limits shown in the current pricing table.",
     operationTitle: "Operations and support",
-    operationBody: "QR-Stu is the product name used publicly across the website, application and service email. The published operations and support contact is contact@qr-stu.com.",
+    operationBody: "QR STUDIO is the primary brand name; QR-Stu is its domain-linked short name. The published operations and support contact is contact@qr-stu.com.",
     accuracyTitle: "Clear information",
     accuracyItems: [
       "Prices and limits come from the same data used by the product.",
@@ -62,16 +62,16 @@ export async function generateMetadata(): Promise<Metadata> {
   const copy = locale === "vi" ? COPY.vi : COPY.en;
   const canonical = localizedPath(locale, "/about");
   return {
-    title: copy.title,
+    title: { absolute: copy.title },
     description: copy.description,
     alternates: { canonical, languages: publicRouteAlternates("/about") },
     openGraph: {
       type: "website",
-      siteName: "QR-Stu",
+      siteName: "QR STUDIO",
       title: copy.title,
       description: copy.description,
       url: canonical,
-      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
+      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
     },
     twitter: {
       card: "summary_large_image",
