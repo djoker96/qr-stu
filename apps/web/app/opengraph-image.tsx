@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "QR-Stu";
+export const alt = "QR STUDIO";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -36,7 +36,7 @@ export default function OpengraphImage() {
           >
             Q
           </div>
-          <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>QR-Stu</div>
+          <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>QR STUDIO</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>

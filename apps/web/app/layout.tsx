@@ -10,20 +10,20 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 const siteUrl = marketingOrigin();
-const title = "QR Studio - Create. Manage. Track.";
+const title = "QR STUDIO - Create. Manage. Track.";
 const description = "Tạo, quản lý và theo dõi mã QR động.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: title, template: "%s · QR-Stu" },
+  title: { default: title, template: "%s · QR STUDIO" },
   description,
-  applicationName: "QR-Stu",
+  applicationName: "QR STUDIO",
   icons: { icon: "/QR-STU-FAVICON.svg" },
   openGraph: {
     type: "website",
     locale: OG_LOCALES.vi,
     url: siteUrl,
-    siteName: "QR-Stu",
+    siteName: "QR STUDIO",
     title,
     description,
   },

@@ -54,27 +54,27 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
   const pageTitle = locale === "vi"
-    ? "QR Studio | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
-    : t("title");
+    ? "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
+    : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
   const pageDescription = locale === "vi"
     ? "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!"
     : t("description");
-  const socialTitle = locale === "vi" ? pageTitle : `${pageTitle} | QR-Stu`;
+  const socialTitle = /QR STUDIO/i.test(pageTitle) ? pageTitle : `${pageTitle} | QR STUDIO`;
   const canonical = localizedPath(locale, "/");
   const languages = publicRouteAlternates("/");
 
   return {
-    title: locale === "vi" ? { absolute: pageTitle } : pageTitle,
+    title: { absolute: socialTitle },
     description: pageDescription,
     alternates: { canonical, languages },
     openGraph: {
       type: "website",
       locale: OG_LOCALES[locale],
-      siteName: "QR-Stu",
+      siteName: "QR STUDIO",
       title: socialTitle,
       description: pageDescription,
       url: canonical,
-      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
+      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
     },
     twitter: {
       card: "summary_large_image",
@@ -265,7 +265,8 @@ export default async function Home() {
       {
         "@type": "Organization",
         "@id": organizationId,
-        name: "QR-Stu",
+        name: "QR STUDIO",
+        alternateName: "QR-Stu",
         url: siteUrl,
         logo: marketingUrl("/QR-STU-FAVICON.svg"),
         email: "contact@qr-stu.com",
@@ -273,7 +274,8 @@ export default async function Home() {
       {
         "@type": "WebSite",
         "@id": `${siteUrl}/#website`,
-        name: "QR-Stu",
+        name: "QR STUDIO",
+        alternateName: "QR-Stu",
         url: siteUrl,
         inLanguage: LOCALES,
         publisher: { "@id": organizationId },
@@ -281,7 +283,7 @@ export default async function Home() {
       {
         "@type": "SoftwareApplication",
         "@id": `${siteUrl}/#software`,
-        name: "QR-Stu",
+        name: "QR STUDIO",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
         url: marketingUrl(localizedPath(locale, "/")),
@@ -321,7 +323,7 @@ export default async function Home() {
           </a>
           <h1 className={styles.heroTitle}>
             {t("title")}
-            <span className="mt-2 block text-primary-contrast">QR-Stu</span>
+            <span className="mt-2 block text-primary-contrast">QR STUDIO</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground">
             {t("description")}

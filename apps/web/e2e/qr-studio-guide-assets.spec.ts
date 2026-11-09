@@ -1,0 +1,184 @@
+import { mkdir, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { createSession } from "@qr/auth";
+import { schema } from "@qr/db";
+import { getStorage } from "@qr/qr-core";
+import { dashboardText } from "../lib/dashboard-copy";
+import vi from "../messages/vi.json" with { type: "json" };
+import en from "../messages/en.json" with { type: "json" };
+
+const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
+const database = databaseUrl ? new URL(databaseUrl) : null;
+const safeDatabase = database?.pathname === "/qr_saas_test" && ["localhost", "127.0.0.1"].includes(database.hostname);
+test.skip(process.env.CAPTURE_MARKETING_ASSETS !== "1" || !safeDatabase, "Opt-in asset capture requires the local qr_saas_test database");
+test.describe.configure({ mode: "serial" });
+
+const assetDir = fileURLToPath(new URL("../public/marketing/guides/", import.meta.url));
+const cases = [
+  ["qr-studio-getting-started", "url", "qrTypeUrlLabel"],
+  ["qr-code-with-logo", "url", "qrTypeUrlLabel"],
+  ["qr-code-campaign-utm", "url", "qrTypeUrlLabel"],
+  ["qr-code-link-page", "links", "qrTypeLinksLabel"],
+  ["qr-code-business-card", "bio", "qrTypeBioLabel"],
+  ["qr-code-menu-setup", "menu", "qrTypeMenuLabel"],
+  ["qr-code-image-gallery", "gallery", "qrTypeGalleryLabel"],
+  ["qr-code-coupon", "coupon", "qrTypeCouponLabel"],
+  ["qr-code-app-download", "app", "qrTypeAppLabel"],
+  ["qr-code-product-packaging", "url", "qrTypeUrlLabel"],
+  ["qr-code-event-registration", "url", "qrTypeUrlLabel"],
+  ["wifi-qr-code", "wifi", "qrTypeWifiLabel"],
+] as const;
+let workspaceId = "";
+let userId = "";
+
+async function pngFromSvg(page: Page, svg: string): Promise<Buffer> {
+  const base64 = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(source)}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext("2d")!.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  }, svg);
+  return Buffer.from(base64, "base64");
+}
+
+test.beforeAll(async () => {
+  await mkdir(assetDir, { recursive: true });
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    const [user] = await db.insert(schema.users).values({ email: `qr-studio-guides-${Date.now()}@e2e.test`, name: "Demo Editor", emailVerifiedAt: new Date() }).returning();
+    userId = user!.id;
+    const [workspace] = await db.insert(schema.workspaces).values({ name: "QR STUDIO Demo", ownerId: userId }).returning();
+    workspaceId = workspace!.id;
+    await db.insert(schema.workspaceMembers).values({ workspaceId, userId, role: "owner" });
+    await db.insert(schema.subscriptions).values({ workspaceId, planTier: "pro" });
+  } finally { await sql.end(); }
+});
+
+test.afterAll(async () => {
+  if (!userId) return;
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  try {
+    if (workspaceId) {
+      const files = await db.query.files.findMany({ where: eq(schema.files.workspaceId, workspaceId) });
+      for (const file of files) await getStorage().delete(file.storageKey);
+      await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
+    }
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, userId));
+    await db.delete(schema.users).where(eq(schema.users.id, userId));
+  } finally { await sql.end(); }
+});
+
+for (const [slug, type, typeKey] of cases) {
+  for (const locale of ["vi", "en"] as const) {
+    test(`capture ${slug} ${locale} and save its real QR content`, async ({ page, context }) => {
+      test.setTimeout(120_000);
+      page.setDefaultTimeout(15_000);
+      const copy = (locale === "vi" ? vi : en).App;
+      const tx = (label: string, variables?: Record<string, string | number>) => dashboardText(locale, label, variables);
+      const sql = postgres(databaseUrl, { max: 1 });
+      try {
+        const session = await createSession(drizzle(sql, { schema }), userId);
+        await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }, { name: "NEXT_LOCALE", value: locale, url: baseURL }]);
+      } finally { await sql.end(); }
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await page.goto(`/workspaces/${workspaceId}/qr/new`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+      const types = page.locator('[role="group"][aria-labelledby="qr-type-heading"]');
+      await types.getByRole("button", { name: new RegExp(`^${copy[typeKey]}`) }).click();
+      const next = () => page.getByTestId("wizard-navigation").getByRole("button", { name: copy.wizardContinue, exact: true }).click();
+      await next();
+      const form = page.getByTestId(`content-form-${type}`);
+      const fill = async (label: string, value: string) => {
+        const name = tx(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        await form.getByRole("textbox", { name: new RegExp(`^${name}\\s*\\*?$`) }).fill(value);
+      };
+      if (type === "url") {
+        const path = slug === "qr-code-product-packaging" ? "huong-dan-san-pham" : slug === "qr-code-event-registration" ? "dang-ky-workshop" : "chien-dich";
+        await form.getByRole("textbox", { name: "URL", exact: true }).fill(`https://example.com/${path}`);
+        if (slug === "qr-code-campaign-utm" || slug === "qr-code-event-registration") {
+          const builder = page.getByTestId("utm-builder");
+          await builder.locator("summary").click();
+          for (const [key, value] of [["utm_source", "entrance_poster"], ["utm_medium", "qr"], ["utm_campaign", "shop_launch"], ["utm_content", "design_a"]])
+            await builder.locator(`input[id$="-${key}"]`).fill(value!);
+          expect(new URL(await form.getByRole("textbox", { name: "URL", exact: true }).inputValue()).searchParams.get("utm_source")).toBe("entrance_poster");
+        }
+      } else if (type === "links") {
+        await fill("Tiêu đề trang", "Demo Shop");
+        await fill("Mô tả trang", locale === "vi" ? "Bộ sưu tập và thông tin cửa hàng" : "Collections and shop information");
+        await form.getByRole("textbox", { name: tx("Tên liên kết {index}", { index: 1 }), exact: true }).fill(locale === "vi" ? "Xem bộ sưu tập mới" : "Browse the new collection");
+        await form.getByRole("textbox", { name: tx("URL liên kết {index}", { index: 1 }), exact: true }).fill("https://example.com/bo-suu-tap");
+        await form.getByRole("button", { name: tx("Thêm liên kết"), exact: true }).click();
+        await form.getByRole("textbox", { name: tx("Tên liên kết {index}", { index: 2 }), exact: true }).fill(locale === "vi" ? "Liên hệ cửa hàng" : "Contact the shop");
+        await form.getByRole("textbox", { name: tx("URL liên kết {index}", { index: 2 }), exact: true }).fill("https://example.com/lien-he");
+      } else if (type === "bio") {
+        await fill("Tên", "An Demo");
+        await fill("Nghề nghiệp", locale === "vi" ? "Tư vấn khách hàng - Demo Shop" : "Customer advisor - Demo Shop");
+        await fill("Mô tả", locale === "vi" ? "Hồ sơ liên hệ minh họa" : "Demo contact profile");
+        await form.locator('input[type="email"]').fill("an@example.com");
+      } else if (type === "menu") {
+        await fill("Tên nhà hàng", "Demo Café");
+        await fill("Giới thiệu", locale === "vi" ? "Thực đơn demo" : "Demo menu");
+        await form.getByRole("textbox", { name: tx("Tên nhóm món {index}", { index: 1 }), exact: true }).fill(locale === "vi" ? "Cà phê" : "Coffee");
+        await fill("Tên món", locale === "vi" ? "Cà phê sữa" : "Milk coffee");
+        await fill("Giá", "35.000đ");
+      } else if (type === "gallery") {
+        await fill("Tiêu đề", locale === "vi" ? "Bộ sưu tập Demo" : "Demo collection");
+        await fill("Mô tả", locale === "vi" ? "Ảnh hình học mẫu dùng để thử gallery" : "Sample geometric images for the gallery walkthrough");
+        const upload = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/files`) && response.request().method() === "POST");
+        const buffer = await pngFromSvg(page, '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#edf5ef"/><rect x="220" y="100" width="200" height="290" rx="28" fill="#176d43"/><circle cx="320" cy="245" r="55" fill="#d5e8aa"/></svg>');
+        await form.locator('input[type="file"]').setInputFiles({ name: "demo-product.png", mimeType: "image/png", buffer });
+        expect((await upload).ok()).toBe(true);
+      } else if (type === "coupon") {
+        await fill("Công ty", "Demo Shop");
+        await fill("Tiêu đề", locale === "vi" ? "Ưu đãi bộ sưu tập khai trương" : "Launch collection offer");
+        await fill("Huy hiệu", "20%");
+        await fill("Mã giảm giá", "DEMO20");
+        await fill("Điều kiện", locale === "vi" ? "Dữ liệu demo, không có giá trị sử dụng." : "Demo data, not redeemable.");
+      } else if (type === "app") {
+        await fill("Tên ứng dụng", "Demo Shop App");
+        await fill("Nhà phát triển", "Demo Team");
+        await fill("Apple App Store", "https://apps.apple.com/app/id0000000000");
+        await fill("Google Play", "https://play.google.com/store/apps/details?id=com.example.demo");
+      } else if (type === "wifi") {
+        await fill("Tên mạng (SSID)", "Demo Guest");
+        await form.locator('input[type="password"]').fill("DemoNetworkOnly-2026");
+      }
+
+      if (slug === "qr-code-with-logo") {
+        await next();
+        const upload = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/files`) && response.request().method() === "POST");
+        const buffer = await pngFromSvg(page, await readFile(new URL("../public/QR-STU-FAVICON.svg", import.meta.url), "utf8"));
+        await page.getByTestId("design-step").locator('input[type="file"]').setInputFiles({ name: "demo-logo.png", mimeType: "image/png", buffer });
+        expect((await upload).ok()).toBe(true);
+        await page.getByTestId("design-step").getByRole("heading", { name: "Logo", exact: true }).scrollIntoViewIfNeeded();
+      } else {
+        await form.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
+      await expect(page.locator('[data-qr-renderer][data-status="ready"]').first()).toBeVisible();
+      if (type === "gallery" || slug === "qr-code-with-logo") {
+        await expect.poll(() => page.locator('main img[src*="/api/files/"]').evaluateAll((images) => images.length > 0 && images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+      }
+      await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+      if (slug !== "qr-code-with-logo") await next();
+      await next();
+      await page.getByTestId("confirm-step").locator("input").first().fill(`Demo ${slug} ${locale}`);
+      const responsePromise = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/qr`) && response.request().method() === "POST");
+      await page.getByTestId("wizard-navigation").getByRole("button", { name: copy.wizardCreate, exact: true }).click();
+      const response = await responsePromise;
+      expect(response.ok(), await response.text()).toBe(true);
+      expect(response.request().postDataJSON().contentType).toBe(type);
+      await expect(page.getByTestId("created-qr-success")).toBeVisible();
+    });
+  }
+}
