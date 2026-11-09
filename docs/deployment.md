@@ -76,11 +76,11 @@ Create a `production` environment for release secrets. Add these secrets:
 - `VPS_HOST`, `VPS_USER`, `VPS_SSH_PRIVATE_KEY`, `VPS_SSH_KNOWN_HOSTS`
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_KV_NAMESPACE_ID`, `INTERNAL_SECRET`
 
-GitHub Free does not provide branch protection for this private repository. The release workflow compensates by accepting only a full SHA reachable from `main` with a successful completed `CI` push run for that exact SHA. Restrict repository write access to the owner and do not push directly to `main` without review. The VPS deployment user uses a dedicated forced-command SSH key. Log that user into GHCR once using a read-only classic PAT:
+GitHub Free does not provide branch protection for this private repository. The release workflow compensates by accepting only a full SHA reachable from `main` with a successful completed `CI` push run for that exact SHA. Restrict repository write access to the owner and do not push directly to `main` without review. The VPS deployment user uses a dedicated forced-command SSH key.
 
-```sh
-printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u GITHUB_OWNER --password-stdin
-```
+The `deploy-vps` job grants its `GITHUB_TOKEN` only `packages: read` and sends it through SSH stdin. `ci-release.sh` logs into GHCR with that job token in an isolated temporary `DOCKER_CONFIG`, runs the release, and removes the credentials on success, failure or a catchable termination signal. No long-lived registry token is needed for CI releases. The token expires when the job finishes. See [GitHub token permissions](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token) and [Docker registry login](https://docs.docker.com/reference/cli/docker/login/).
+
+Install the current `deploy/ci-release.sh` on the VPS before releasing with this workflow; the SSH command remains restricted to `release` plus one validated immutable image tag. Run the workflow from updated `main` rather than rerunning a workflow version that predates stdin authentication. Manual release/rollback commands outside CI need their own registry authentication.
 
 ## 3. Repeat releases (quick path)
 
