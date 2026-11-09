@@ -61,6 +61,8 @@ Kết quả local ngày 09/11/2026:
 
 Lệnh kiểm tra: `bun test --isolate apps/web/lib/marketing-content.test.ts apps/web/app/sitemap.test.ts apps/web/i18n/config.test.ts` ở root; `bun run typecheck`, `bun run lint`, `bun run build`, `bun run test:e2e marketing-content.spec.ts home-qr-wizard.spec.ts` trong `apps/web`. Build/chạy local dùng database test; không thực hiện migration, deploy hoặc gửi sitemap tới tài khoản tìm kiếm.
 
+Trong lần chuẩn bị phát hành, CI qua unit/build và cả hai nhóm E2E nhưng bị chặn bởi 15 cảnh báo dependency đã công bố sau bản phát hành trước. Đã vá Next.js/eslint-config-next 16.4.1, sharp 0.35.5, source-map-js 1.2.2, undici 7.30.1, zod 4.6.6 và minimatch 11.0.1 chỉ trong typescript-estree. Bun 1.4.4 được đồng bộ ở packageManager, CI và Docker để áp dụng override có phạm vi, giữ nguyên minimatch 3 của các consumer cũ. Audit local sau cập nhật: không còn cảnh báo trong 701 package. Không bỏ qua gate bảo mật; release vẫn cần CI xanh cho SHA trên main.
+
 ## Baseline và theo dõi sau phát hành
 
 Baseline tài khoản mới chưa được truy cập trong đợt này. Số liệu ngày 24/09/2026 trong tài liệu T02 là lịch sử, không dùng làm số liệu hiện tại. Ghi `chưa có dữ liệu` khi chưa lấy được, không điền 0 hoặc tự suy ra tăng trưởng.
