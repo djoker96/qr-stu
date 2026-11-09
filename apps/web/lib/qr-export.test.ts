@@ -105,7 +105,8 @@ describe("converter failures and cleanup", () => {
       expect(await readdir(directory)).toEqual(["xmllint"]);
     } finally {
       process.env.PATH = originalPath;
-      process.env.TMPDIR = originalTmpdir;
+      if (originalTmpdir === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = originalTmpdir;
       await rm(directory, { recursive: true, force: true });
     }
   });
@@ -135,7 +136,8 @@ describe("converter failures and cleanup", () => {
       expect((await readdir(directory)).sort()).toEqual(["inkscape", "xmllint"]);
     } finally {
       process.env.PATH = originalPath;
-      process.env.TMPDIR = originalTmpdir;
+      if (originalTmpdir === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = originalTmpdir;
       await rm(directory, { recursive: true, force: true });
     }
   }, 20_000);
