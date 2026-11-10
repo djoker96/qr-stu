@@ -57,8 +57,10 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
     : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
   const pageDescription = locale === "vi"
-    ? "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!"
-    : t("description");
+    ? "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace."
+    : locale === "en"
+      ? "Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."
+      : t("description");
   const socialTitle = /QR STUDIO/i.test(pageTitle) ? pageTitle : `${pageTitle} | QR STUDIO`;
   const canonical = localizedPath(locale, "/");
   const languages = publicRouteAlternates("/");
@@ -371,6 +373,16 @@ export default async function Home() {
               <p className="measure mt-6 text-[15px] leading-relaxed text-muted-foreground">
                 {catalog.introLong}
               </p>
+              {(locale === "vi" || locale === "en") && (
+                <nav aria-label={locale === "vi" ? "Hướng dẫn bắt đầu" : "Getting started guides"} className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+                  <Link href={localizedPublicPath(locale, "/guides/google-drive-qr-code")} className="underline underline-offset-4">
+                    {locale === "vi" ? "Tạo QR cho Google Drive" : "Create a Google Drive QR"}
+                  </Link>
+                  <Link href={localizedPublicPath(locale, "/guides/google-forms-qr-code")} className="underline underline-offset-4">
+                    {locale === "vi" ? "Tạo QR cho Google Form" : "Create a Google Forms QR"}
+                  </Link>
+                </nav>
+              )}
             </div>
             <div className="grid gap-px overflow-hidden border-y border-border bg-border self-end sm:grid-cols-2">
               {[

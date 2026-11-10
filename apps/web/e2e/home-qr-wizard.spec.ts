@@ -2,10 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
-import enMessages from "../messages/en.json" with { type: "json" };
 
 const HOME_SEO_TITLE = "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
-const HOME_SEO_DESCRIPTION = "Tạo mã QR miễn phí online, quản lý mã QR thông minh và theo dõi lượt quét. Xem thống kê tương tác để đo lường, tối ưu hiệu quả chiến dịch. Bắt đầu ngay!";
+const HOME_SEO_DESCRIPTION = "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace.";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -42,7 +41,7 @@ test("homepage SSR exposes all supported locale metadata", async ({ request }) =
     expect(html).toContain(languageLabel);
     if (locale === "en") {
       expect(html).toContain(`<title>QR STUDIO | Create, manage and track QR codes</title>`);
-      expect(html).toContain(`name="description" content="${enMessages.Home.description}"`);
+      expect(html).toContain('name="description" content="Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."');
       expect(html).toContain(`property="og:title" content="QR STUDIO | Create, manage and track QR codes"`);
       expect(html).toContain(`name="twitter:title" content="QR STUDIO | Create, manage and track QR codes"`);
     }
@@ -381,7 +380,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(62);
+  expect(rows).toHaveLength(71);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");
