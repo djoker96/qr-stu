@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 const COPY = {
   vi: {
     title: "Giới thiệu QR STUDIO",
-    description: "QR STUDIO là công cụ web để tạo, tùy chỉnh, quản lý và theo dõi mã QR tĩnh hoặc động.",
+    description: "QR STUDIO là công cụ tạo mã QR online cho marketer và doanh nghiệp nhỏ, hỗ trợ chia sẻ website, tài liệu, biểu mẫu và theo dõi lượt quét.",
     eyebrow: "Về QR STUDIO",
     intro: "QR STUDIO, còn được gọi ngắn là QR-Stu theo tên miền qr-stu.com, giúp cá nhân và đội ngũ đưa nội dung số vào mã QR, kiểm tra trước khi phát hành và quản lý mã trong workspace.",
     productTitle: "QR STUDIO làm gì?",
@@ -30,11 +30,16 @@ const COPY = {
     privacy: "Chính sách bảo mật",
     terms: "Điều khoản dịch vụ",
     pricing: "Xem bảng giá",
+    guides: [
+      { label: "Tạo mã QR đầu tiên", href: "/guides/qr-studio-getting-started" },
+      { label: "Chia sẻ tài liệu Google Drive", href: "/guides/google-drive-qr-code" },
+      { label: "Khảo sát với Google Forms", href: "/guides/google-forms-qr-code" },
+    ],
     cta: "Bắt đầu tạo QR",
   },
   en: {
     title: "About QR STUDIO",
-    description: "QR STUDIO is a web tool for creating, customizing, managing and tracking static or dynamic QR codes.",
+    description: "QR STUDIO is an online QR code tool for marketers and small businesses to share websites, documents and surveys and track scans.",
     eyebrow: "About QR STUDIO",
     intro: "QR STUDIO, also shortened to QR-Stu after the qr-stu.com domain, helps individuals and teams turn digital content into QR codes, check them before publishing and manage codes in a workspace.",
     productTitle: "What does QR STUDIO do?",
@@ -53,6 +58,11 @@ const COPY = {
     privacy: "Privacy policy",
     terms: "Terms of service",
     pricing: "View pricing",
+    guides: [
+      { label: "Create your first QR code", href: "/guides/qr-studio-getting-started" },
+      { label: "Share Google Drive documents", href: "/guides/google-drive-qr-code" },
+      { label: "Run a Google Forms survey", href: "/guides/google-forms-qr-code" },
+    ],
     cta: "Start creating QR codes",
   },
 } as const;
@@ -102,7 +112,14 @@ export default async function AboutPage() {
             <section className="rounded-2xl border bg-card p-7">
               <h2 className="text-[22px] font-semibold tracking-tight">{copy.productTitle}</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">{copy.productBody}</p>
-              <Link href={`${home}#bang-gia`} className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">{copy.pricing}</Link>
+              <Link href={localizedPublicPath(locale, "/pricing")} className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">{copy.pricing}</Link>
+              <ul className="mt-5 space-y-3 text-sm">
+                {copy.guides.map((guide) => (
+                  <li key={guide.href}>
+                    <Link href={localizedPublicPath(locale, guide.href)} className="underline underline-offset-4">{guide.label}</Link>
+                  </li>
+                ))}
+              </ul>
             </section>
 
             <section className="rounded-2xl border bg-card p-7">

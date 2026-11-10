@@ -10,6 +10,7 @@ import { getStorage } from "@qr/qr-core";
 import { dashboardText } from "../lib/dashboard-copy";
 import vi from "../messages/vi.json" with { type: "json" };
 import en from "../messages/en.json" with { type: "json" };
+import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
@@ -32,6 +33,12 @@ const cases = [
   ["qr-code-product-packaging", "url", "qrTypeUrlLabel"],
   ["qr-code-event-registration", "url", "qrTypeUrlLabel"],
   ["wifi-qr-code", "wifi", "qrTypeWifiLabel"],
+  ["google-drive-qr-code", "url", "qrTypeUrlLabel"],
+  ["google-forms-qr-code", "url", "qrTypeUrlLabel"],
+  ["google-review-qr-code", "url", "qrTypeUrlLabel"],
+  ["zalo-oa-qr-code", "url", "qrTypeUrlLabel"],
+  ["google-maps-location-qr-code", "url", "qrTypeUrlLabel"],
+  ["password-protected-qr-code", "url", "qrTypeUrlLabel"],
 ] as const;
 let workspaceId = "";
 let userId = "";
@@ -81,6 +88,8 @@ test.afterAll(async () => {
 
 for (const [slug, type, typeKey] of cases) {
   for (const locale of ["vi", "en"] as const) {
+    const businessGuide = BUSINESS_QR_GUIDES[`/guides/${slug}`];
+    if (businessGuide && !businessGuide[locale]) continue;
     test(`capture ${slug} ${locale} and save its real QR content`, async ({ page, context }) => {
       test.setTimeout(120_000);
       page.setDefaultTimeout(15_000);
@@ -105,7 +114,15 @@ for (const [slug, type, typeKey] of cases) {
       };
       if (type === "url") {
         const path = slug === "qr-code-product-packaging" ? "huong-dan-san-pham" : slug === "qr-code-event-registration" ? "dang-ky-workshop" : "chien-dich";
-        await form.getByRole("textbox", { name: "URL", exact: true }).fill(`https://example.com/${path}`);
+        const businessUrls: Record<string, string> = {
+          "google-drive-qr-code": "https://drive.google.com/drive/folders/DEMO_FOLDER",
+          "google-forms-qr-code": "https://docs.google.com/forms/d/e/DEMO_FORM/viewform",
+          "google-review-qr-code": "https://search.google.com/local/writereview?placeid=DEMO_PLACE_ID",
+          "zalo-oa-qr-code": "https://zalo.me/DEMO_OA_ID",
+          "google-maps-location-qr-code": "https://www.google.com/maps/search/?api=1&query=Hanoi%20Opera%20House",
+          "password-protected-qr-code": "https://qr-stu.com/downloads/qr-stu-sample-document.pdf",
+        };
+        await form.getByRole("textbox", { name: "URL", exact: true }).fill(businessUrls[slug] ?? `https://example.com/${path}`);
         if (slug === "qr-code-campaign-utm" || slug === "qr-code-event-registration") {
           const builder = page.getByTestId("utm-builder");
           await builder.locator("summary").click();
@@ -169,10 +186,16 @@ for (const [slug, type, typeKey] of cases) {
       if (type === "gallery" || slug === "qr-code-with-logo") {
         await expect.poll(() => page.locator('main img[src*="/api/files/"]').evaluateAll((images) => images.length > 0 && images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
       }
-      await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+      if (slug !== "password-protected-qr-code") await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
       if (slug !== "qr-code-with-logo") await next();
       await next();
       await page.getByTestId("confirm-step").locator("input").first().fill(`Demo ${slug} ${locale}`);
+      if (slug === "password-protected-qr-code") {
+        await page.getByRole("switch", { name: tx("Bảo vệ bằng mật khẩu"), exact: true }).click();
+        await page.getByLabel(tx("Mật khẩu truy cập"), { exact: true }).fill("DemoDocumentOnly-2026");
+        await page.getByRole("heading", { name: tx("Tuỳ chọn QR động"), exact: true }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+      }
       const responsePromise = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/qr`) && response.request().method() === "POST");
       await page.getByTestId("wizard-navigation").getByRole("button", { name: copy.wizardCreate, exact: true }).click();
       const response = await responsePromise;

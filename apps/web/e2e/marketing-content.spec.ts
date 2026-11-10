@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { QR_STUDIO_GUIDES } from "../lib/qr-studio-guides";
+import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
+import { getPublicRoute } from "../i18n/config";
+
+const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES };
 
 const paths = [
   "/pricing",
@@ -16,12 +20,15 @@ const paths = [
   "/guides/qr-code-scan-tracking",
   "/guides/bulk-qr-code-csv",
   ...Object.keys(QR_STUDIO_GUIDES),
+  ...Object.keys(BUSINESS_QR_GUIDES),
 ] as const;
 
-test("48 marketing URLs expose SSR content and reciprocal locale metadata", async ({ request }) => {
+test("57 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
   test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
+      const locales = getPublicRoute(pathname)!.locales;
+      if (!locales.includes(lang)) continue;
       const response = await request.get(route);
       expect(response.status(), route).toBe(200);
       const html = await response.text();
@@ -29,7 +36,7 @@ test("48 marketing URLs expose SSR content and reciprocal locale metadata", asyn
       expect(html.match(/<h1(?:\s|>)/g), route).toHaveLength(1);
       expect(html).toContain(`rel="canonical" href="${new URL(route, "https://qr-stu.com").toString()}"`);
       expect(html).toContain('hrefLang="vi"');
-      expect(html).toContain('hrefLang="en"');
+      expect(html.includes('hrefLang="en"'), route).toBe(locales.includes("en"));
       expect(html).toContain('hrefLang="x-default"');
       const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
@@ -40,6 +47,8 @@ test("48 marketing URLs expose SSR content and reciprocal locale metadata", asyn
 test("blocked guides stay unpublished and unsupported locale falls back to English", async ({ request }) => {
   for (const path of ["/guides/print-qr-code", "/en/guides/print-qr-code", "/guides/qr-code-not-scanning", "/en/guides/qr-code-not-scanning"])
     expect((await request.get(path)).status(), path).toBe(404);
+  for (const slug of ["google-review-qr-code", "zalo-oa-qr-code", "google-maps-location-qr-code"])
+    expect((await request.get(`/en/guides/${slug}`, { maxRedirects: 0 })).status(), slug).toBe(404);
 
   const fallback = await request.get("/fr/pricing?from=t17", { maxRedirects: 0 });
   expect(fallback.status()).toBe(308);
@@ -48,12 +57,12 @@ test("blocked guides stay unpublished and unsupported locale falls back to Engli
   expect(new URL(location!, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000").pathname).toBe("/en/pricing");
 });
 
-test("both guides hubs publish eighteen articles and their internal links resolve", async ({ page, request }) => {
+test("guides hubs publish 24 VI and 21 EN articles with working internal links", async ({ page, request }) => {
   test.setTimeout(120_000);
   for (const prefix of ["", "/en"]) {
     await page.goto(`${prefix}/guides`);
     const articleLinks = page.locator(`main a[href^="${prefix}/guides/"]`);
-    await expect(articleLinks).toHaveCount(18);
+    await expect(articleLinks).toHaveCount(prefix ? 21 : 24);
 
     const hrefs = await page.locator('header a[href^="/"], footer a[href^="/"], main a[href^="/"]').evaluateAll((links) =>
       [...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href")).filter(Boolean))] as string[],
@@ -62,11 +71,12 @@ test("both guides hubs publish eighteen articles and their internal links resolv
   }
 });
 
-test("new bilingual articles expose matching schema, working images and localized links", async ({ page, request }) => {
+test("illustrated guides expose matching schema, working images and localized links", async ({ page, request }) => {
   test.setTimeout(180_000);
-  for (const [pathname, localized] of Object.entries(QR_STUDIO_GUIDES)) {
+  for (const [pathname, localized] of Object.entries(illustratedGuides)) {
     for (const locale of ["vi", "en"] as const) {
       const content = localized[locale];
+      if (!content) continue;
       const prefix = locale === "en" ? "/en" : "";
       await page.goto(`${prefix}${pathname}`);
       await expect(page.locator("main h1")).toHaveText(content.title);
@@ -79,6 +89,13 @@ test("new bilingual articles expose matching schema, working images and localize
       if (locale === "en") expect(internalLinks.every((href) => href.startsWith("/en")), pathname).toBe(true);
     }
   }
+});
+
+test("Vietnamese-only articles offer only their published language", async ({ page }) => {
+  await page.goto("/guides/zalo-oa-qr-code");
+  await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /English/ })).toHaveCount(0);
 });
 
 test("pricing reads the published plans and supports keyboard billing selection", async ({ page }) => {
@@ -123,8 +140,9 @@ test("homepage declares the primary brand and its domain-linked short name", asy
 test("new guides fit mobile and their image and table layouts remain accessible", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 900 });
-  for (const pathname of Object.keys(QR_STUDIO_GUIDES)) {
-    for (const prefix of ["", "/en"]) {
+  for (const pathname of Object.keys(illustratedGuides)) {
+    for (const locale of getPublicRoute(pathname)!.locales) {
+      const prefix = locale === "en" ? "/en" : "";
       await page.goto(`${prefix}${pathname}`);
       expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth), `${prefix}${pathname}`).toBe(true);
     }
