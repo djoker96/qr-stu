@@ -8,7 +8,7 @@ const UTM_GUIDE = "https://support.google.com/analytics/answer/10917952";
 export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLocale, GuidePageContent>>>> = {
   "/guides/qr-studio-getting-started": {
     vi: {
-      kind: "guide", task: "QS01", publishedAt: DATE, updatedAt: DATE, readingTime: "5 phút đọc",
+      kind: "guide", task: "QS01", publishedAt: DATE, updatedAt: "2026-11-11", readingTime: "5 phút đọc",
       title: "Hướng dẫn sử dụng QR STUDIO: tạo mã QR đầu tiên",
       seoTitle: "Hướng dẫn sử dụng QR STUDIO cho người mới",
       description: "Tạo QR website đầu tiên với QR STUDIO: nhập URL, xem trước, lưu vào workspace, tải ảnh theo gói và kiểm tra liên kết trước khi chia sẻ.",
@@ -25,11 +25,11 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Kiểm tra từ góc nhìn của người nhận", bullets: ["Mở ảnh tải xuống bằng một thiết bị khác và quét bằng camera điện thoại.", "Xác nhận trang cuối cùng đúng tên miền, đúng nội dung và sử dụng được khi chưa đăng nhập.", "Thử nút hoặc biểu mẫu chính của trang đích; mở được trang chưa đồng nghĩa hoàn thành được hành động.", "Nếu dự định in, kiểm tra một bản in thật ở vị trí sử dụng trước khi đặt in số lượng lớn."] },
         { title: "Nếu kết quả chưa đúng", paragraphs: ["Sai nội dung đích và camera không nhận hình là hai vấn đề khác nhau. Khi đã mở được trang nhưng URL sai, kiểm tra trường URL và cấu hình mã. Khi camera không nhận hình, thử thiết kế đơn giản, nền tương phản và ảnh đủ rõ trước.", "QR Trang web của QR STUDIO dùng luồng động. Sau khi đã phát hành, muốn đổi liên kết hãy dùng hướng dẫn đổi đích của mã hiện có; tạo một mã mới sẽ tạo một đường dẫn QR khác."] },
       ],
-      related: [{ label: "Tất cả hướng dẫn", href: "/guides" }, { label: "QR tĩnh và QR động", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Đổi liên kết sau khi phát hành", href: "/guides/change-qr-code-destination" }, { label: "Giải pháp QR động", href: "/dynamic-qr-code" }],
+      related: [{ label: "Chọn PNG hoặc SVG", href: "/guides/qr-code-png-vs-svg" }, { label: "Tất cả hướng dẫn", href: "/guides" }, { label: "QR tĩnh và QR động", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Đổi liên kết sau khi phát hành", href: "/guides/change-qr-code-destination" }, { label: "Giải pháp QR động", href: "/dynamic-qr-code" }],
       sources: [{ label: "DENSO WAVE: dữ liệu trong mã QR", href: QR_BASICS }, { label: "Gói và giới hạn QR STUDIO", href: "https://qr-stu.com/pricing" }],
     },
     en: {
-      kind: "guide", task: "QS01", publishedAt: DATE, updatedAt: DATE, readingTime: "5 min read",
+      kind: "guide", task: "QS01", publishedAt: DATE, updatedAt: "2026-11-11", readingTime: "5 min read",
       title: "Getting started with QR STUDIO: create your first QR code",
       seoTitle: "Getting started with QR STUDIO",
       description: "Create your first website QR code with QR STUDIO. Preview the design, save it to a workspace, download an included format and check the destination.",
@@ -46,7 +46,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Check the recipient's experience", bullets: ["Display the downloaded file on a second device and scan it with a phone camera.", "Confirm that the final page has the correct domain and content and works without your account.", "Try the destination's main button or form. Opening a page does not prove that its intended action works.", "If you plan to print it, test a physical proof in its intended setting before ordering a large run."] },
         { title: "When the result is wrong", paragraphs: ["A wrong destination and an unreadable image need different checks. If the page opens but the URL is wrong, review the URL field and code settings. If the camera cannot read the pattern, first try a simpler design, a contrasting background and a clear image.", "QR STUDIO Website codes use the dynamic flow. To change a published link, follow the existing destination-update guide. Creating another code gives you a different QR link."] },
       ],
-      related: [{ label: "All guides", href: "/guides" }, { label: "Static vs dynamic QR", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Change a published destination", href: "/guides/change-qr-code-destination" }, { label: "Dynamic QR solution", href: "/dynamic-qr-code" }],
+      related: [{ label: "Choose PNG or SVG", href: "/guides/qr-code-png-vs-svg" }, { label: "All guides", href: "/guides" }, { label: "Static vs dynamic QR", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Change a published destination", href: "/guides/change-qr-code-destination" }, { label: "Dynamic QR solution", href: "/dynamic-qr-code" }],
       sources: [{ label: "DENSO WAVE: QR code data", href: QR_BASICS }, { label: "QR STUDIO plans and limits", href: "https://qr-stu.com/en/pricing" }],
     },
   },
@@ -134,7 +134,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
   },
   "/guides/qr-code-link-page": {
     vi: {
-      kind: "guide", task: "QS04", publishedAt: DATE, updatedAt: DATE, readingTime: "4 phút đọc",
+      kind: "guide", task: "QS04", publishedAt: DATE, updatedAt: "2026-11-11", readingTime: "4 phút đọc",
       title: "Cách tạo một mã QR cho nhiều liên kết", seoTitle: "Một mã QR cho nhiều liên kết | QR STUDIO",
       description: "Tạo trang danh sách liên kết trên QR STUDIO để khách chọn website, cửa hàng hoặc mạng xã hội từ một mã QR. Có ví dụ bố trí và bước kiểm tra.",
       eyebrow: "Trang liên kết cho doanh nghiệp",
@@ -149,7 +149,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Kiểm tra cả trang trung gian lẫn từng nút", bullets: ["Mở QR bằng phiên chưa đăng nhập và xác nhận tên thương hiệu.", "Chạm từng nút trên màn hình nhỏ; kiểm tra URL cuối và hành động chính ở trang đó.", "Kiểm tra nội dung dài có dễ đọc và nhãn nút có phân biệt được với nhau.", "Khi một website đích đổi địa chỉ, kiểm tra lại danh sách đang công khai trước khi tiếp tục phát QR."] },
         { title: "Những nhầm lẫn cần tránh", paragraphs: ["Một lượt mở trang liên kết không chứng minh khách đã bấm từng nút hoặc mua hàng. Không coi báo cáo lượt quét là báo cáo nhấp từng liên kết nếu sản phẩm chưa cung cấp chỉ số đó.", "Đừng thêm mật khẩu, tài liệu nội bộ hoặc link chỉ dành cho nhân viên vào trang công khai. Việc tải được QR không làm những URL đó phù hợp để chia sẻ."] },
       ],
-      related: [{ label: "Tất cả hướng dẫn", href: "/guides" }, { label: "Tạo QR đầu tiên", href: "/guides/qr-studio-getting-started" }, { label: "QR danh thiếp", href: "/guides/qr-code-business-card" }, { label: "Tính năng QR động", href: "/dynamic-qr-code" }],
+      related: [{ label: "QR Fanpage Facebook", href: "/guides/facebook-page-qr-code" }, { label: "Tất cả hướng dẫn", href: "/guides" }, { label: "Tạo QR đầu tiên", href: "/guides/qr-studio-getting-started" }, { label: "QR danh thiếp", href: "/guides/qr-code-business-card" }, { label: "Tính năng QR động", href: "/dynamic-qr-code" }],
       sources: [{ label: "Gói có Danh sách liên kết", href: "https://qr-stu.com/pricing" }, { label: "DENSO WAVE: dữ liệu QR", href: QR_BASICS }],
     },
     en: {
@@ -376,7 +376,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
   },
   "/guides/qr-code-product-packaging": {
     vi: {
-      kind: "guide", task: "QS10", publishedAt: DATE, updatedAt: DATE, readingTime: "5 phút đọc",
+      kind: "guide", task: "QS10", publishedAt: DATE, updatedAt: "2026-11-11", readingTime: "5 phút đọc",
       title: "Cách dùng mã QR trên bao bì sản phẩm", seoTitle: "Dùng mã QR trên bao bì sản phẩm | QR STUDIO",
       description: "Chọn trang đích, tạo QR động và chuẩn bị kiểm tra bản in trên bao bì. Quản lý link tài liệu, lời mời quét và người chịu trách nhiệm sau phát hành.",
       eyebrow: "QR cho bao bì",
@@ -391,11 +391,11 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Duy trì nội dung sau khi sản phẩm ra thị trường", bullets: ["Giao người quản lý URL, tài liệu và tài khoản QR; giữ quyền truy cập khi nhân sự đổi.", "Khi thay URL, sửa đích của mã động hiện có và kiểm tra lại cùng mã trên mẫu bao bì.", "Khi thay PDF, dùng quy trình giữ mã hiện có và kiểm tra phiên chưa đăng nhập.", "Theo dõi trạng thái mã, hạn mức và website đích trong suốt thời gian sản phẩm còn được sử dụng."] },
         { title: "Không nhầm QR thông tin với xác thực sản phẩm", paragraphs: ["Một QR chung dẫn tới website không tự cung cấp chống hàng giả, truy xuất từng sản phẩm hoặc chuẩn GS1 Digital Link. Không dùng những tuyên bố đó nếu bạn chưa có giải pháp và dữ liệu tương ứng.", "Nếu muốn so sánh vị trí hay mẫu bao bì bằng UTM, đặt quy ước trước phát hành. Lượt quét giúp quan sát truy cập; không đồng nghĩa số sản phẩm bán ra hoặc số người mua duy nhất."] },
       ],
-      related: [{ label: "Tất cả hướng dẫn", href: "/guides" }, { label: "QR động", href: "/dynamic-qr-code" }, { label: "Đổi đích mã đã phát hành", href: "/guides/change-qr-code-destination" }, { label: "Thay PDF, giữ QR", href: "/guides/update-pdf-qr-code" }, { label: "Bảng giá", href: "/pricing" }],
+      related: [{ label: "QR video hướng dẫn YouTube", href: "/guides/youtube-video-qr-code" }, { label: "Tất cả hướng dẫn", href: "/guides" }, { label: "QR động", href: "/dynamic-qr-code" }, { label: "Đổi đích mã đã phát hành", href: "/guides/change-qr-code-destination" }, { label: "Thay PDF, giữ QR", href: "/guides/update-pdf-qr-code" }, { label: "Bảng giá", href: "/pricing" }],
       sources: [{ label: "DENSO WAVE: tạo mã QR và vùng trống", href: QR_DESIGN }, { label: "QR STUDIO: phạm vi QR động", href: "https://qr-stu.com/dynamic-qr-code" }],
     },
     en: {
-      kind: "guide", task: "QS10", publishedAt: DATE, updatedAt: DATE, readingTime: "5 min read",
+      kind: "guide", task: "QS10", publishedAt: DATE, updatedAt: "2026-11-11", readingTime: "5 min read",
       title: "How to use QR codes on product packaging", seoTitle: "QR codes on product packaging | QR STUDIO",
       description: "Choose a packaging destination, create a dynamic QR and prepare a real print proof. Manage instruction links, scan prompts and ownership after release.",
       eyebrow: "Packaging QR codes",
@@ -410,7 +410,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Maintain the destination after release", bullets: ["Assign an owner for the URL, document and QR account, including staff handover.", "For a URL change, update the existing dynamic code's destination and test the same code on the packaging proof.", "For a new PDF, follow the keep-the-code replacement process and inspect the document while signed out.", "Monitor code status, limits and the destination website while the product remains in use."] },
         { title: "An information QR is not product authentication", paragraphs: ["A shared QR leading to a website does not by itself provide anti-counterfeit protection, individual item traceability or GS1 Digital Link. Do not advertise those capabilities without the relevant system and data.", "If you compare placements or packaging variants using UTM labels, agree on the convention before release. Scans describe access; they are not units sold or a count of unique buyers."] },
       ],
-      related: [{ label: "All guides", href: "/guides" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }, { label: "Update a published destination", href: "/guides/change-qr-code-destination" }, { label: "Replace a PDF, keep the QR", href: "/guides/update-pdf-qr-code" }, { label: "Pricing", href: "/pricing" }],
+      related: [{ label: "YouTube video instructions", href: "/guides/youtube-video-qr-code" }, { label: "All guides", href: "/guides" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }, { label: "Update a published destination", href: "/guides/change-qr-code-destination" }, { label: "Replace a PDF, keep the QR", href: "/guides/update-pdf-qr-code" }, { label: "Pricing", href: "/pricing" }],
       sources: [{ label: "DENSO WAVE: QR generation and clear margins", href: QR_DESIGN }, { label: "QR STUDIO: dynamic QR scope", href: "https://qr-stu.com/en/dynamic-qr-code" }],
     },
   },

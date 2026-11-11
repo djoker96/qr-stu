@@ -4,11 +4,12 @@ import { getPublicRoute } from "@/i18n/config";
 import { MARKETING_CONTENT, PUBLISHED_MARKETING_PATHS } from "./marketing-content";
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
+import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
 
 describe("marketing content registry", () => {
   test("publishes only the languages with complete content for each route", () => {
-    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(30);
-    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(30);
+    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(34);
+    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(34);
     for (const pathname of PUBLISHED_MARKETING_PATHS) {
       const route = getPublicRoute(pathname);
       expect(route?.published).toBe(true);
@@ -47,14 +48,14 @@ describe("marketing content registry", () => {
     }
   });
 
-  test("links 24 Vietnamese and 21 English guides once from their hubs", () => {
+  test("links 28 Vietnamese and 23 English guides once from their hubs", () => {
     for (const locale of ["vi", "en"] as const) {
       const hub = MARKETING_CONTENT["/guides"]?.[locale];
       expect(hub?.kind).toBe("guides");
       if (hub?.kind !== "guides") throw new Error("missing guides hub");
       const links = hub.groups.flatMap((group) => group.links).map((link) => link.href);
       const guides = PUBLISHED_MARKETING_PATHS.filter((path) => MARKETING_CONTENT[path]?.[locale]?.kind === "guide");
-      expect(guides).toHaveLength(locale === "vi" ? 24 : 21);
+      expect(guides).toHaveLength(locale === "vi" ? 28 : 23);
       expect(links.sort()).toEqual(guides.sort());
     }
   });
@@ -82,10 +83,13 @@ describe("marketing content registry", () => {
     }
   });
 
-  test("ships six Vietnamese guides and three English editions with distinct metadata and evidence", () => {
-    expect(Object.keys(BUSINESS_QR_GUIDES)).toHaveLength(6);
-    const editions = Object.values(BUSINESS_QR_GUIDES).flatMap((content) => Object.entries(content));
-    expect(editions).toHaveLength(9);
+  test.each([
+    ["business", BUSINESS_QR_GUIDES, 6, 9],
+    ["channels and documents", CHANNEL_DOCUMENT_GUIDES, 4, 6],
+  ] as const)("ships complete %s guides with distinct metadata and evidence", (_name, guides, topics, count) => {
+    expect(Object.keys(guides)).toHaveLength(topics);
+    const editions = Object.values(guides).flatMap((content) => Object.entries(content));
+    expect(editions).toHaveLength(count);
     const titles = new Set<string>();
     const descriptions = new Set<string>();
     for (const [locale, page] of editions) {
