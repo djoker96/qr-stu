@@ -168,6 +168,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     "/guides/google-drive-qr-code",
     "/guides/google-forms-qr-code",
     "/guides/password-protected-qr-code",
+    "/guides/youtube-video-qr-code",
+    "/guides/qr-code-png-vs-svg",
   ].map((pathname) => ({
     pathname,
     surface: "marketing" as const,
@@ -179,6 +181,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     "/guides/google-review-qr-code",
     "/guides/zalo-oa-qr-code",
     "/guides/google-maps-location-qr-code",
+    "/guides/facebook-page-qr-code",
+    "/guides/office-document-qr-code",
   ].map((pathname) => ({
     pathname,
     surface: "marketing" as const,

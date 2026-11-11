@@ -1,5 +1,6 @@
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
+import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
 
 export type ContentLocale = "vi" | "en";
 
@@ -341,6 +342,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Chiến dịch và điểm chạm", description: "Gắn nguồn marketing, triển khai ưu đãi, bao bì và đăng ký sự kiện.", links: ["qr-code-campaign-utm", "qr-code-coupon", "qr-code-product-packaging", "qr-code-event-registration"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.vi.title, href: `/guides/${slug}` })) },
         { title: "Nội dung cho khách hàng", description: "Hướng dẫn thực hành menu, gallery, ứng dụng và Wi-Fi cho khách.", links: ["qr-code-menu-setup", "qr-code-image-gallery", "qr-code-app-download", "wifi-qr-code"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.vi.title, href: `/guides/${slug}` })) },
         { title: "Tài liệu và kết nối cửa hàng", description: "Chia sẻ Drive, khảo sát Forms, mời đánh giá, mở Zalo OA và chỉ đường đến đúng địa điểm.", links: Object.entries(BUSINESS_QR_GUIDES).map(([href, content]) => ({ label: content.vi.title, href })) },
+        { title: "Video, mạng xã hội và file QR", description: "Chia sẻ YouTube, Fanpage, tài liệu Office và chọn định dạng PNG hoặc SVG.", links: Object.entries(CHANNEL_DOCUMENT_GUIDES).map(([href, content]) => ({ label: content.vi.title, href })) },
       ],
     },
     en: {
@@ -356,6 +358,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Campaigns and touchpoints", description: "Label marketing sources and build offers, packaging links and event registration flows.", links: ["qr-code-campaign-utm", "qr-code-coupon", "qr-code-product-packaging", "qr-code-event-registration"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.en.title, href: `/guides/${slug}` })) },
         { title: "Customer content", description: "Practical menu, gallery, app and guest Wi-Fi walkthroughs.", links: ["qr-code-menu-setup", "qr-code-image-gallery", "qr-code-app-download", "wifi-qr-code"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.en.title, href: `/guides/${slug}` })) },
         { title: "Documents, surveys and access", description: "Share Drive folders, collect survey responses and control access through a dynamic QR link.", links: Object.entries(BUSINESS_QR_GUIDES).flatMap(([href, content]) => content.en ? [{ label: content.en.title, href }] : []) },
+        { title: "Video and QR files", description: "Share a YouTube video or playlist and choose PNG or SVG for your design.", links: Object.entries(CHANNEL_DOCUMENT_GUIDES).flatMap(([href, content]) => content.en ? [{ label: content.en.title, href }] : []) },
       ],
     },
   },
@@ -545,6 +548,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   },
   ...QR_STUDIO_GUIDES,
   ...BUSINESS_QR_GUIDES,
+  ...CHANNEL_DOCUMENT_GUIDES,
 };
 
 export const PUBLISHED_MARKETING_PATHS = Object.keys(MARKETING_CONTENT);

@@ -2,9 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { QR_STUDIO_GUIDES } from "../lib/qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
+import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
 import { getPublicRoute } from "../i18n/config";
 
-const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES };
+const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES };
 
 const paths = [
   "/pricing",
@@ -21,9 +22,10 @@ const paths = [
   "/guides/bulk-qr-code-csv",
   ...Object.keys(QR_STUDIO_GUIDES),
   ...Object.keys(BUSINESS_QR_GUIDES),
+  ...Object.keys(CHANNEL_DOCUMENT_GUIDES),
 ] as const;
 
-test("57 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
+test("63 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
   test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
@@ -47,7 +49,7 @@ test("57 marketing URLs expose SSR content and only published locale metadata", 
 test("blocked guides stay unpublished and unsupported locale falls back to English", async ({ request }) => {
   for (const path of ["/guides/print-qr-code", "/en/guides/print-qr-code", "/guides/qr-code-not-scanning", "/en/guides/qr-code-not-scanning"])
     expect((await request.get(path)).status(), path).toBe(404);
-  for (const slug of ["google-review-qr-code", "zalo-oa-qr-code", "google-maps-location-qr-code"])
+  for (const slug of ["google-review-qr-code", "zalo-oa-qr-code", "google-maps-location-qr-code", "facebook-page-qr-code", "office-document-qr-code"])
     expect((await request.get(`/en/guides/${slug}`, { maxRedirects: 0 })).status(), slug).toBe(404);
 
   const fallback = await request.get("/fr/pricing?from=t17", { maxRedirects: 0 });
@@ -57,12 +59,12 @@ test("blocked guides stay unpublished and unsupported locale falls back to Engli
   expect(new URL(location!, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000").pathname).toBe("/en/pricing");
 });
 
-test("guides hubs publish 24 VI and 21 EN articles with working internal links", async ({ page, request }) => {
+test("guides hubs publish 28 VI and 23 EN articles with working internal links", async ({ page, request }) => {
   test.setTimeout(120_000);
   for (const prefix of ["", "/en"]) {
     await page.goto(`${prefix}/guides`);
     const articleLinks = page.locator(`main a[href^="${prefix}/guides/"]`);
-    await expect(articleLinks).toHaveCount(prefix ? 21 : 24);
+    await expect(articleLinks).toHaveCount(prefix ? 23 : 28);
 
     const hrefs = await page.locator('header a[href^="/"], footer a[href^="/"], main a[href^="/"]').evaluateAll((links) =>
       [...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href")).filter(Boolean))] as string[],
@@ -92,10 +94,12 @@ test("illustrated guides expose matching schema, working images and localized li
 });
 
 test("Vietnamese-only articles offer only their published language", async ({ page }) => {
-  await page.goto("/guides/zalo-oa-qr-code");
-  await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: /English/ })).toHaveCount(0);
+  for (const slug of ["zalo-oa-qr-code", "facebook-page-qr-code", "office-document-qr-code"]) {
+    await page.goto(`/guides/${slug}`);
+    await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /English/ })).toHaveCount(0);
+  }
 });
 
 test("pricing reads the published plans and supports keyboard billing selection", async ({ page }) => {
@@ -147,9 +151,9 @@ test("new guides fit mobile and their image and table layouts remain accessible"
       expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth), `${prefix}${pathname}`).toBe(true);
     }
   }
-  await page.goto("/en/guides/qr-code-campaign-utm");
+  await page.goto("/en/guides/qr-code-png-vs-svg");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  const table = page.getByRole("region", { name: "Two placements in one campaign" });
+  const table = page.getByRole("region", { name: "What is the difference between PNG and SVG?" });
   await table.focus();
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => table.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);

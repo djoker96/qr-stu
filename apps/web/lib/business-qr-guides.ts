@@ -13,7 +13,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       kind: "guide",
       task: "VN01",
       publishedAt: DATE,
-      updatedAt: DATE,
+      updatedAt: "2026-11-11",
       readingTime: "6 phút đọc",
       title: "Cách tạo mã QR cho file hoặc thư mục Google Drive",
       seoTitle: "Tạo mã QR cho Google Drive | QR STUDIO",
@@ -88,6 +88,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
         },
       ],
       related: [
+        { label: "QR cho Word, Excel và PowerPoint", href: "/guides/office-document-qr-code" },
         { label: "Tất cả hướng dẫn", href: "/guides" },
         { label: "Tạo QR đầu tiên", href: "/guides/qr-studio-getting-started" },
         { label: "Cập nhật PDF giữ QR", href: "/guides/update-pdf-qr-code" },

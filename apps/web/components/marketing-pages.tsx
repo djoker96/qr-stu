@@ -82,7 +82,7 @@ function PageHero({
 
 function ContentSection({ section, index }: { section: MarketingSection; index: number }) {
   return (
-    <section id={`section-${index + 1}`} className="scroll-mt-24 border-t py-10 first:border-t-0 first:pt-0">
+    <section id={`section-${index + 1}`} className="scroll-mt-24 border-t py-10 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
       <h2 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">{section.title}</h2>
       {section.paragraphs?.map((paragraph) => (
         <p key={paragraph} className="mt-4 max-w-[72ch] leading-7 text-muted-foreground">{paragraph}</p>

@@ -11,6 +11,7 @@ import { dashboardText } from "../lib/dashboard-copy";
 import vi from "../messages/vi.json" with { type: "json" };
 import en from "../messages/en.json" with { type: "json" };
 import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
+import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
@@ -39,6 +40,10 @@ const cases = [
   ["zalo-oa-qr-code", "url", "qrTypeUrlLabel"],
   ["google-maps-location-qr-code", "url", "qrTypeUrlLabel"],
   ["password-protected-qr-code", "url", "qrTypeUrlLabel"],
+  ["youtube-video-qr-code", "url", "qrTypeUrlLabel"],
+  ["facebook-page-qr-code", "url", "qrTypeUrlLabel"],
+  ["office-document-qr-code", "url", "qrTypeUrlLabel"],
+  ["qr-code-png-vs-svg", "url", "qrTypeUrlLabel"],
 ] as const;
 let workspaceId = "";
 let userId = "";
@@ -88,8 +93,8 @@ test.afterAll(async () => {
 
 for (const [slug, type, typeKey] of cases) {
   for (const locale of ["vi", "en"] as const) {
-    const businessGuide = BUSINESS_QR_GUIDES[`/guides/${slug}`];
-    if (businessGuide && !businessGuide[locale]) continue;
+    const guide = { ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES }[`/guides/${slug}`];
+    if (guide && !guide[locale]) continue;
     test(`capture ${slug} ${locale} and save its real QR content`, async ({ page, context }) => {
       test.setTimeout(120_000);
       page.setDefaultTimeout(15_000);
@@ -114,15 +119,19 @@ for (const [slug, type, typeKey] of cases) {
       };
       if (type === "url") {
         const path = slug === "qr-code-product-packaging" ? "huong-dan-san-pham" : slug === "qr-code-event-registration" ? "dang-ky-workshop" : "chien-dich";
-        const businessUrls: Record<string, string> = {
+        const demoUrls: Record<string, string> = {
           "google-drive-qr-code": "https://drive.google.com/drive/folders/DEMO_FOLDER",
           "google-forms-qr-code": "https://docs.google.com/forms/d/e/DEMO_FORM/viewform",
           "google-review-qr-code": "https://search.google.com/local/writereview?placeid=DEMO_PLACE_ID",
           "zalo-oa-qr-code": "https://zalo.me/DEMO_OA_ID",
           "google-maps-location-qr-code": "https://www.google.com/maps/search/?api=1&query=Hanoi%20Opera%20House",
           "password-protected-qr-code": "https://qr-stu.com/downloads/qr-stu-sample-document.pdf",
+          "youtube-video-qr-code": "https://www.youtube.com/watch?v=DEMO_VIDEO&t=90",
+          "facebook-page-qr-code": "https://www.facebook.com/DEMO_SHOP_PAGE",
+          "office-document-qr-code": "https://onedrive.live.com/?id=DEMO_DOCUMENT",
+          "qr-code-png-vs-svg": "https://example.com/demo-qr-export",
         };
-        await form.getByRole("textbox", { name: "URL", exact: true }).fill(businessUrls[slug] ?? `https://example.com/${path}`);
+        await form.getByRole("textbox", { name: "URL", exact: true }).fill(demoUrls[slug] ?? `https://example.com/${path}`);
         if (slug === "qr-code-campaign-utm" || slug === "qr-code-event-registration") {
           const builder = page.getByTestId("utm-builder");
           await builder.locator("summary").click();
@@ -186,7 +195,7 @@ for (const [slug, type, typeKey] of cases) {
       if (type === "gallery" || slug === "qr-code-with-logo") {
         await expect.poll(() => page.locator('main img[src*="/api/files/"]').evaluateAll((images) => images.length > 0 && images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
       }
-      if (slug !== "password-protected-qr-code") await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+      if (slug !== "password-protected-qr-code" && slug !== "qr-code-png-vs-svg") await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
       if (slug !== "qr-code-with-logo") await next();
       await next();
       await page.getByTestId("confirm-step").locator("input").first().fill(`Demo ${slug} ${locale}`);
@@ -202,6 +211,35 @@ for (const [slug, type, typeKey] of cases) {
       expect(response.ok(), await response.text()).toBe(true);
       expect(response.request().postDataJSON().contentType).toBe(type);
       await expect(page.getByTestId("created-qr-success")).toBeVisible();
+      if (slug === "youtube-video-qr-code") {
+        const savedUrl = new URL(response.request().postDataJSON().content.url);
+        expect(savedUrl.searchParams.get("v")).toBe("DEMO_VIDEO");
+        expect(savedUrl.searchParams.get("t")).toBe("90");
+      }
+      if (slug === "qr-code-png-vs-svg") {
+        const exports = page.getByTestId("qr-created-modal").getByTestId("qr-export-section");
+        await exports.getByRole("button", { name: "512×512", exact: true }).click();
+        await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+        for (const format of ["PNG", "SVG"]) {
+          const download = page.waitForEvent("download");
+          await exports.getByRole("button", { name: format, exact: true }).click();
+          const file = await download;
+          const stream = await file.createReadStream();
+          if (!stream) throw new Error("QR export has no readable data");
+          const chunks: Buffer[] = [];
+          for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+          const bytes = Buffer.concat(chunks);
+          expect(file.suggestedFilename().endsWith(`.${format.toLowerCase()}`)).toBe(true);
+          if (format === "PNG") {
+            expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+            expect(bytes.readUInt32BE(16)).toBe(512);
+            expect(bytes.readUInt32BE(20)).toBe(512);
+          } else {
+            expect(bytes.toString()).toContain("<svg");
+            expect(bytes.toString()).toMatch(/<(path|rect)\b/);
+          }
+        }
+      }
     });
   }
 }
