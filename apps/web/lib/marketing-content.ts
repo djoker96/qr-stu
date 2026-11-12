@@ -1,14 +1,18 @@
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
+import { BLOG_TOPIC_GROUPS, QR_BLOG_CONTENT } from "./qr-blog-content";
+import { QR_PRINT_GUIDES } from "./qr-print-guides";
 
 export type ContentLocale = "vi" | "en";
 
 export type MarketingLink = Readonly<{ label: string; href: string }>;
 export type MarketingFaq = Readonly<{ question: string; answer: string }>;
+export type MarketingParagraph = string | readonly (string | MarketingLink)[];
 export type MarketingSection = Readonly<{
+  id?: string;
   title: string;
-  paragraphs?: readonly string[];
+  paragraphs?: readonly MarketingParagraph[];
   bullets?: readonly string[];
   steps?: readonly string[];
   table?: Readonly<{
@@ -84,6 +88,18 @@ type LocalizedPage = Readonly<{ vi: MarketingPageContent; en?: MarketingPageCont
 
 const DENSO_GENERATE = "https://www.qrcode.com/en/howto/generate.html/1000";
 const DENSO_CODE = "https://www.qrcode.com/en/howto/code.html";
+
+function blogGroups(locale: ContentLocale): GuidesIndexContent["groups"] {
+  const articles = { ...QR_BLOG_CONTENT, ...QR_PRINT_GUIDES, ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES };
+  const olderTitles: Record<string, Record<ContentLocale, string>> = {
+    "/guides/static-vs-dynamic-qr-code": { vi: "QR tĩnh và QR động khác nhau thế nào?", en: "Static vs dynamic QR codes" },
+    "/guides/qr-code-expiration": { vi: "Mã QR hết hạn khi nào?", en: "When does a QR code expire?" },
+  };
+  return BLOG_TOPIC_GROUPS.map((group) => ({
+    ...group[locale],
+    links: group.paths.map((href) => ({ label: articles[href]?.[locale]?.title ?? olderTitles[href]![locale], href })),
+  }));
+}
 
 export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   "/pricing": {
@@ -328,12 +344,28 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       related: [{ label: "Google Forms surveys", href: "/guides/google-forms-qr-code" }, { label: "Read a scan report", href: "/guides/qr-code-scan-tracking" }, { label: "Pricing", href: "/pricing" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }],
     },
   },
+  "/blog": {
+    vi: {
+      kind: "guides", task: "BLOG", eyebrow: "Blog QR STUDIO", title: "Kiến thức và cách dùng mã QR cho công việc",
+      description: "Blog QR STUDIO: hiểu mã QR, tạo QR online, chia sẻ tài liệu và triển khai QR cho cửa hàng, marketing và in ấn.",
+      lead: "Tìm câu trả lời theo việc bạn cần làm. Năm nhóm bài dưới đây kết nối kiến thức, hướng dẫn sản phẩm và công cụ tạo QR để bạn chọn đích, thiết kế và kiểm tra trước khi chia sẻ.",
+      primaryCta: { label: "Tạo mã QR", href: "/#tao-qr" }, secondaryCta: { label: "Xem toàn bộ Guides", href: "/guides" },
+      groups: blogGroups("vi"),
+    },
+    en: {
+      kind: "guides", task: "BLOG", eyebrow: "QR STUDIO Blog", title: "QR code knowledge and practical uses for your work",
+      description: "The QR STUDIO blog: understand QR codes, create them online, share documents and plan QR use for stores, marketing and print.",
+      lead: "Start with the task you need to complete. These five collections connect QR basics, product walkthroughs and existing tools so you can choose a destination, prepare a design and check it before sharing.",
+      primaryCta: { label: "Create a QR code", href: "/#tao-qr" }, secondaryCta: { label: "Browse all Guides", href: "/guides" },
+      groups: blogGroups("en"),
+    },
+  },
   "/guides": {
     vi: {
       kind: "guides", task: "T20", eyebrow: "Hướng dẫn QR STUDIO", title: "Tạo, cập nhật và đo lường mã QR",
       description: "Hướng dẫn QR STUDIO cho marketer và doanh nghiệp nhỏ: tạo QR, thêm logo, gắn UTM, chia sẻ nội dung và quản lý mã đã phát hành.",
       lead: "Bắt đầu từ mục tiêu của bạn. Mỗi hướng dẫn phân biệt kiến thức QR nói chung với hành vi đã được kiểm tra trong QR STUDIO.",
-      primaryCta: { label: "Tạo mã QR", href: "/#tao-qr" }, secondaryCta: { label: "Xem Pricing", href: "/pricing" },
+      primaryCta: { label: "Tạo mã QR", href: "/#tao-qr" }, secondaryCta: { label: "Đọc Blog QR STUDIO", href: "/blog" },
       groups: [
         { title: "Chọn cách tạo", description: "Hiểu điểm khác nhau trước khi phát hành.", links: [{ label: "QR tĩnh và QR động khác nhau thế nào?", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Tạo nhiều QR từ CSV", href: "/guides/bulk-qr-code-csv" }] },
         { title: "Thay nội dung", description: "Giữ mã đã phát hành trong khi cập nhật đích.", links: [{ label: "Đổi URL đích sau khi in", href: "/guides/change-qr-code-destination" }, { label: "Cập nhật PDF nhưng giữ QR", href: "/guides/update-pdf-qr-code" }, { label: "QR hết hạn khi nào?", href: "/guides/qr-code-expiration" }] },
@@ -343,13 +375,14 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Nội dung cho khách hàng", description: "Hướng dẫn thực hành menu, gallery, ứng dụng và Wi-Fi cho khách.", links: ["qr-code-menu-setup", "qr-code-image-gallery", "qr-code-app-download", "wifi-qr-code"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.vi.title, href: `/guides/${slug}` })) },
         { title: "Tài liệu và kết nối cửa hàng", description: "Chia sẻ Drive, khảo sát Forms, mời đánh giá, mở Zalo OA và chỉ đường đến đúng địa điểm.", links: Object.entries(BUSINESS_QR_GUIDES).map(([href, content]) => ({ label: content.vi.title, href })) },
         { title: "Video, mạng xã hội và file QR", description: "Chia sẻ YouTube, Fanpage, tài liệu Office và chọn định dạng PNG hoặc SVG.", links: Object.entries(CHANNEL_DOCUMENT_GUIDES).map(([href, content]) => ({ label: content.vi.title, href })) },
+        { title: "In ấn và xử lý sự cố", description: "Chuẩn bị file in và phân biệt lỗi đọc hình với lỗi mở trang đích.", links: Object.entries(QR_PRINT_GUIDES).map(([href, content]) => ({ label: content.vi.title, href })) },
       ],
     },
     en: {
       kind: "guides", task: "T20", eyebrow: "QR STUDIO Guides", title: "Create, update and measure QR codes",
       description: "QR STUDIO guides for marketers and small businesses: create codes, add logos and UTMs, share customer content and manage published QR links.",
       lead: "Start with your goal. Each guide separates general QR knowledge from behavior verified in QR STUDIO.",
-      primaryCta: { label: "Create a QR code", href: "/#tao-qr" }, secondaryCta: { label: "View pricing", href: "/pricing" },
+      primaryCta: { label: "Create a QR code", href: "/#tao-qr" }, secondaryCta: { label: "Read the QR STUDIO Blog", href: "/blog" },
       groups: [
         { title: "Choose how to create", description: "Understand the tradeoffs before publishing.", links: [{ label: "Static vs dynamic QR codes", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Create QR codes from CSV", href: "/guides/bulk-qr-code-csv" }] },
         { title: "Change content", description: "Keep a published code while updating its destination.", links: [{ label: "Change a destination after printing", href: "/guides/change-qr-code-destination" }, { label: "Replace a PDF and keep the QR", href: "/guides/update-pdf-qr-code" }, { label: "Do QR codes expire?", href: "/guides/qr-code-expiration" }] },
@@ -359,6 +392,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Customer content", description: "Practical menu, gallery, app and guest Wi-Fi walkthroughs.", links: ["qr-code-menu-setup", "qr-code-image-gallery", "qr-code-app-download", "wifi-qr-code"].map((slug) => ({ label: QR_STUDIO_GUIDES[`/guides/${slug}`]!.en.title, href: `/guides/${slug}` })) },
         { title: "Documents, surveys and access", description: "Share Drive folders, collect survey responses and control access through a dynamic QR link.", links: Object.entries(BUSINESS_QR_GUIDES).flatMap(([href, content]) => content.en ? [{ label: content.en.title, href }] : []) },
         { title: "Video and QR files", description: "Share a YouTube video or playlist and choose PNG or SVG for your design.", links: Object.entries(CHANNEL_DOCUMENT_GUIDES).flatMap(([href, content]) => content.en ? [{ label: content.en.title, href }] : []) },
+        { title: "Print and troubleshoot", description: "Prepare print files and separate image-reading issues from destination failures.", links: Object.entries(QR_PRINT_GUIDES).map(([href, content]) => ({ label: content.en.title, href })) },
       ],
     },
   },
@@ -367,11 +401,11 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "guide", task: "T23", eyebrow: "Chọn loại QR", title: "QR tĩnh và QR động khác nhau thế nào?",
       description: "So sánh QR tĩnh và QR động về khả năng sửa nội dung, phụ thuộc dịch vụ, theo dõi lượt quét và tình huống sử dụng.",
       lead: "QR tĩnh chứa dữ liệu trực tiếp trong hình mã nên không đổi được sau khi in. QR động chứa một đường dẫn trung gian, cho phép dịch vụ cập nhật đích và ghi nhận lượt quét.",
-      primaryCta: { label: "Xem QR động", href: "/dynamic-qr-code" }, secondaryCta: { label: "Tạo QR", href: "/#tao-qr" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "5 phút đọc",
+      primaryCta: { label: "Xem QR động", href: "/dynamic-qr-code" }, secondaryCta: { label: "Tạo QR", href: "/#tao-qr" }, publishedAt: "2026-09-25", updatedAt: "2026-11-12", readingTime: "5 phút đọc",
       sections: [
         { title: "So sánh nhanh", table: { headers: ["Tiêu chí", "QR tĩnh", "QR động"], rows: [["Dữ liệu trong hình", "Nội dung cuối", "Đường dẫn trung gian"], ["Sửa sau khi in", "Không", "Có, tùy quyền và trạng thái"], ["Theo dõi qua QR STUDIO", "Không", "Có"], ["Phụ thuộc dịch vụ", "Không để đọc dữ liệu", "Có để chuyển hướng"]] } },
         { title: "Nên chọn loại nào?", bullets: ["Chọn QR tĩnh cho Wi-Fi cố định hoặc dữ liệu không cần đổi.", "Chọn QR động cho URL, PDF, menu hoặc chiến dịch có thể cần cập nhật và đo lượt quét.", "Kiểm tra quota và kỳ analytics của gói trước khi phát hành số lượng lớn."] },
-        { title: "Ví dụ với liên kết tài liệu", paragraphs: ["Một QR động có thể đổi từ link Drive cũ sang tài liệu mới mà giữ hình mã. Tuy nhiên, cả link mới lẫn link cũ vẫn do nơi lưu trữ quản lý quyền. Nếu bật mật khẩu cho đường dẫn QR, hãy thử riêng việc mở trực tiếp tài liệu nguồn; hai lớp quyền này cần được cấu hình theo mục đích chia sẻ."] },
+        { title: "Ví dụ với liên kết tài liệu", paragraphs: [["Nếu cần hiểu dữ liệu được mã hóa trước khi chọn loại, đọc ", {"label": "mã QR là gì", "href": "/blog/what-is-a-qr-code"}, ". Bài ", {"label": "QR có cần Internet không", "href": "/blog/do-qr-codes-need-internet"}, " giúp tách việc đọc hình mã khỏi việc mở nội dung trực tuyến."], "Một QR động có thể đổi từ link Drive cũ sang tài liệu mới mà giữ hình mã. Tuy nhiên, cả link mới lẫn link cũ vẫn do nơi lưu trữ quản lý quyền. Nếu bật mật khẩu cho đường dẫn QR, hãy thử riêng việc mở trực tiếp tài liệu nguồn; hai lớp quyền này cần được cấu hình theo mục đích chia sẻ."] },
         { title: "Phạm vi trong QR STUDIO", paragraphs: ["QR STUDIO cung cấp Wi-Fi dưới dạng QR tĩnh. Website, PDF, trang liên kết và các trang nội dung khác dùng luồng QR động. Điều kiện gói cụ thể thuộc sản phẩm, không phải thuộc tính chung của mọi QR tĩnh hoặc động."] },
       ],
       related: [{ label: "Mật khẩu cho QR tài liệu", href: "/guides/password-protected-qr-code" }, { label: "Wi-Fi QR cho khách", href: "/guides/wifi-qr-code" }, { label: "Đổi đích QR", href: "/guides/change-qr-code-destination" }, { label: "QR hết hạn", href: "/guides/qr-code-expiration" }],
@@ -381,11 +415,11 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "guide", task: "T23", eyebrow: "Choose a QR type", title: "What is the difference between static and dynamic QR codes?",
       description: "Compare static and dynamic QR codes by editability, service dependency, scan tracking and suitable use cases.",
       lead: "A static QR stores the final data in its image and cannot be edited after printing. A dynamic QR stores an intermediate link, allowing a service to update the destination and record scans.",
-      primaryCta: { label: "Explore dynamic QR", href: "/dynamic-qr-code" }, secondaryCta: { label: "Create a QR", href: "/#tao-qr" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "5 min read",
+      primaryCta: { label: "Explore dynamic QR", href: "/dynamic-qr-code" }, secondaryCta: { label: "Create a QR", href: "/#tao-qr" }, publishedAt: "2026-09-25", updatedAt: "2026-11-12", readingTime: "5 min read",
       sections: [
         { title: "Quick comparison", table: { headers: ["Criterion", "Static QR", "Dynamic QR"], rows: [["Data in the image", "Final content", "Intermediate link"], ["Edit after printing", "No", "Yes, subject to access and status"], ["Tracking in QR STUDIO", "No", "Yes"], ["Service dependency", "None to read data", "Required for redirects"]] } },
         { title: "Which should you choose?", bullets: ["Use static QR for stable Wi-Fi details or data that will never change.", "Use dynamic QR for URLs, PDFs, menus or campaigns that may need updates and scan reporting.", "Check plan quotas and analytics periods before a large rollout."] },
-        { title: "An example with document links", paragraphs: ["A dynamic code can switch from an old Drive link to a new document without changing the image. The storage service still controls access to both resources. If you add a password to the QR link, also test a direct visit to the source document: those access settings are separate."] },
+        { title: "An example with document links", paragraphs: [["For the underlying data model, read ", {"label": "what a QR code is", "href": "/blog/what-is-a-qr-code"}, ". The guide to ", {"label": "whether QR codes need internet", "href": "/blog/do-qr-codes-need-internet"}, " separates reading the symbol from loading online content."], "A dynamic code can switch from an old Drive link to a new document without changing the image. The storage service still controls access to both resources. If you add a password to the QR link, also test a direct visit to the source document: those access settings are separate."] },
         { title: "How QR STUDIO applies this", paragraphs: ["QR STUDIO provides Wi-Fi as a static QR type. Website, PDF, link pages and other hosted content use the dynamic flow. Specific plan rules belong to the product and are not universal properties of all static or dynamic QR codes."] },
       ],
       related: [{ label: "Password-protected document QR", href: "/guides/password-protected-qr-code" }, { label: "Guest Wi-Fi QR", href: "/guides/wifi-qr-code" }, { label: "Change a QR destination", href: "/guides/change-qr-code-destination" }, { label: "QR code expiration", href: "/guides/qr-code-expiration" }],
@@ -457,10 +491,10 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "guide", task: "T26", eyebrow: "Trạng thái QR", title: "Mã QR hết hạn khi nào?",
       description: "Phân biệt hình QR, URL đích, ngày hết hạn, giới hạn lượt quét, trạng thái mã và giới hạn gói trong QR STUDIO.",
       lead: "Hình QR không có đồng hồ tự hết hạn. Khả năng mở nội dung phụ thuộc vào dữ liệu trong mã và, với QR động, trạng thái chuyển hướng, đích đến và các giới hạn được cấu hình.",
-      primaryCta: { label: "Kiểm tra gói và giới hạn", href: "/pricing" }, secondaryCta: { label: "Xem QR động", href: "/dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "5 phút đọc",
+      primaryCta: { label: "Kiểm tra gói và giới hạn", href: "/pricing" }, secondaryCta: { label: "Xem QR động", href: "/dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-12", readingTime: "5 phút đọc",
       sections: [
         { title: "Bốn tình huống khác nhau", table: { headers: ["Hiện tượng", "Điều cần kiểm tra"], rows: [["Camera không nhận hình", "Chất lượng, tương phản, quiet zone, kích thước"], ["Mở URL lỗi", "Website đích hoặc mạng"], ["QR STUDIO không chuyển hướng", "Trạng thái, ngày hết hạn, scan limit"], ["Không tạo thêm được mã", "Quota của gói; mã cũ không tự biến mất"]] } },
-        { title: "Ngày hết hạn và giới hạn quét", paragraphs: ["QR động có thể được cấu hình ngày hết hạn hoặc số lượt quét tối đa. Khi điều kiện đó đạt, cơ chế chuyển hướng có thể dùng fallback nếu đã thiết lập. Đây là cấu hình của từng mã, không phải ngày hết hạn vật lý của hình QR."] },
+        { title: "Ngày hết hạn và giới hạn quét", paragraphs: [["Theo ", {"label": "nguyên lý hoạt động của mã QR", "href": "/blog/what-is-a-qr-code"}, ", hình mã chỉ chứa dữ liệu, không có đồng hồ tự hết hạn. Nếu chưa lưu hoặc tải được mã, kiểm tra ", {"label": "lỗi trong quy trình tạo QR", "href": "/blog/qr-code-creation-mistakes"}, " trước khi kết luận mã đã hết hạn."], "QR động có thể được cấu hình ngày hết hạn hoặc số lượt quét tối đa. Khi điều kiện đó đạt, cơ chế chuyển hướng có thể dùng fallback nếu đã thiết lập. Đây là cấu hình của từng mã, không phải ngày hết hạn vật lý của hình QR."] },
         { title: "Tài liệu bị khóa quyền khác với QR hết hạn", paragraphs: ["Nếu đường dẫn QR vẫn chuyển tới Drive nhưng Drive yêu cầu quyền, hãy kiểm tra quyền của tài liệu. Nếu Form dừng nhận câu trả lời, kiểm tra cài đặt nhận phản hồi trong Forms. Nếu gặp màn hình mật khẩu QR, thử thông tin truy cập do người quản lý cấp. Các trường hợp này cần xử lý ở đúng lớp thay vì tạo QR mới ngay."] },
         { title: "Khi gói thay đổi", paragraphs: ["Quota giới hạn việc tạo và sử dụng tính năng theo cấu hình hiện tại. Không suy diễn rằng mọi mã cũ bị xóa khi một quota thay đổi; hãy kiểm tra trạng thái mã, trang Billing và chính sách hiện hành của tài khoản."] },
       ],
@@ -471,10 +505,10 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "guide", task: "T26", eyebrow: "QR status", title: "When does a QR code expire?",
       description: "Separate the QR image, destination URL, expiry date, scan limit, code status and plan limits in QR STUDIO.",
       lead: "A QR image has no built-in expiry clock. Whether content opens depends on the data in the code and, for a dynamic QR, its redirect status, destination and configured limits.",
-      primaryCta: { label: "Check plans and limits", href: "/pricing" }, secondaryCta: { label: "Explore dynamic QR", href: "/dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "5 min read",
+      primaryCta: { label: "Check plans and limits", href: "/pricing" }, secondaryCta: { label: "Explore dynamic QR", href: "/dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-12", readingTime: "5 min read",
       sections: [
         { title: "Four different situations", table: { headers: ["Symptom", "What to check"], rows: [["Camera cannot read the image", "Quality, contrast, quiet zone and size"], ["Destination fails to load", "The website or network"], ["QR STUDIO does not redirect", "Status, expiry date and scan limit"], ["You cannot create another code", "Plan quota; existing codes do not simply vanish"]] } },
-        { title: "Expiry dates and scan limits", paragraphs: ["A dynamic QR can have an expiry date or maximum scan count. When a condition is reached, redirect logic may use a fallback if one is configured. This is a setting on the record, not a physical expiry date in the QR image."] },
+        { title: "Expiry dates and scan limits", paragraphs: [["As explained in ", {"label": "how QR codes work", "href": "/blog/what-is-a-qr-code"}, ", the image encodes data rather than an expiry clock. If saving or downloading has not succeeded, check ", {"label": "creation workflow errors", "href": "/blog/qr-code-creation-mistakes"}, " before treating the code as expired."], "A dynamic QR can have an expiry date or maximum scan count. When a condition is reached, redirect logic may use a fallback if one is configured. This is a setting on the record, not a physical expiry date in the QR image."] },
         { title: "Access restrictions are different from expiry", paragraphs: ["If the QR reaches Drive but Drive asks for permission, check the document settings. If a form no longer accepts responses, check Forms. If a QR password screen appears, use the credentials provided by the code manager. Diagnose the relevant layer before replacing the QR."] },
         { title: "When a plan changes", paragraphs: ["Quotas control creation and feature access according to the current configuration. Do not assume every old code is deleted when a quota changes; check the code status, Billing page and current account policy."] },
       ],
@@ -549,6 +583,8 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   ...QR_STUDIO_GUIDES,
   ...BUSINESS_QR_GUIDES,
   ...CHANNEL_DOCUMENT_GUIDES,
+  ...QR_PRINT_GUIDES,
+  ...QR_BLOG_CONTENT,
 };
 
 export const PUBLISHED_MARKETING_PATHS = Object.keys(MARKETING_CONTENT);

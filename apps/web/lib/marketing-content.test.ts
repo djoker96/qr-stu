@@ -5,11 +5,13 @@ import { MARKETING_CONTENT, PUBLISHED_MARKETING_PATHS } from "./marketing-conten
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
+import { BLOG_TOPIC_GROUPS, QR_BLOG_CONTENT } from "./qr-blog-content";
+import { QR_PRINT_GUIDES } from "./qr-print-guides";
 
 describe("marketing content registry", () => {
   test("publishes only the languages with complete content for each route", () => {
-    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(34);
-    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(34);
+    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(48);
+    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(48);
     for (const pathname of PUBLISHED_MARKETING_PATHS) {
       const route = getPublicRoute(pathname);
       expect(route?.published).toBe(true);
@@ -37,25 +39,33 @@ describe("marketing content registry", () => {
           page.primaryCta,
           ...(page.secondaryCta ? [page.secondaryCta] : []),
           ...(page.kind === "landing" || page.kind === "guide" ? page.related : []),
+          ...(page.kind === "landing" || page.kind === "guide" ? page.sections.flatMap((section) => section.paragraphs?.flatMap((paragraph) => typeof paragraph === "string" ? [] : paragraph.filter((part) => typeof part !== "string")) ?? []) : []),
           ...(page.kind === "guides" ? page.groups.flatMap((group) => group.links) : []),
         ];
         for (const link of links) {
           const pathname = link.href.split("#", 1)[0] || "/";
+          expect(link.label.trim()).toBeTruthy();
+          expect(link.href).not.toMatch(/utm_|^\/en\//);
           expect(allowedProductPaths.has(pathname) || getPublicRoute(pathname)?.published, link.href).toBe(true);
           if (!allowedProductPaths.has(pathname)) expect(getPublicRoute(pathname)?.locales).toContain(locale);
+          const hash = link.href.split("#")[1];
+          if (hash && pathname !== "/") {
+            const destination = MARKETING_CONTENT[pathname]?.[locale];
+            expect(destination && "sections" in destination && destination.sections.some((section, index) => (section.id ?? `section-${index + 1}`) === hash), link.href).toBe(true);
+          }
         }
       }
     }
   });
 
-  test("links 28 Vietnamese and 23 English guides once from their hubs", () => {
+  test("links 30 Vietnamese and 29 English guides once from their hubs", () => {
     for (const locale of ["vi", "en"] as const) {
       const hub = MARKETING_CONTENT["/guides"]?.[locale];
       expect(hub?.kind).toBe("guides");
       if (hub?.kind !== "guides") throw new Error("missing guides hub");
       const links = hub.groups.flatMap((group) => group.links).map((link) => link.href);
-      const guides = PUBLISHED_MARKETING_PATHS.filter((path) => MARKETING_CONTENT[path]?.[locale]?.kind === "guide");
-      expect(guides).toHaveLength(locale === "vi" ? 28 : 23);
+      const guides = PUBLISHED_MARKETING_PATHS.filter((path) => path.startsWith("/guides/") && MARKETING_CONTENT[path]?.[locale]?.kind === "guide");
+      expect(guides).toHaveLength(locale === "vi" ? 30 : 29);
       expect(links.sort()).toEqual(guides.sort());
     }
   });
@@ -84,8 +94,8 @@ describe("marketing content registry", () => {
   });
 
   test.each([
-    ["business", BUSINESS_QR_GUIDES, 6, 9],
-    ["channels and documents", CHANNEL_DOCUMENT_GUIDES, 4, 6],
+    ["business", BUSINESS_QR_GUIDES, 6, 11],
+    ["channels and documents", CHANNEL_DOCUMENT_GUIDES, 4, 8],
   ] as const)("ships complete %s guides with distinct metadata and evidence", (_name, guides, topics, count) => {
     expect(Object.keys(guides)).toHaveLength(topics);
     const editions = Object.values(guides).flatMap((content) => Object.entries(content));
@@ -107,6 +117,54 @@ describe("marketing content registry", () => {
       expect(page.imageCaption).toMatch(/demo|local/i);
       expect(page.image).toEndWith(`-${locale}.png`);
       expect(existsSync(new URL(`../public${page.image}`, import.meta.url)), page.image).toBe(true);
+    }
+  });
+
+  test("publishes eleven bilingual blog topics and two source-based print guides", () => {
+    expect(Object.keys(QR_BLOG_CONTENT)).toHaveLength(11);
+    expect(Object.keys(QR_PRINT_GUIDES)).toHaveLength(2);
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+    for (const [pathname, editions] of Object.entries({ ...QR_BLOG_CONTENT, ...QR_PRINT_GUIDES })) {
+      for (const [locale, page] of Object.entries(editions)) {
+        expect(page.seoTitle?.match(/QR STUDIO/g), pathname).toHaveLength(1);
+        expect(titles.has(page.seoTitle!)).toBe(false);
+        expect(descriptions.has(page.description)).toBe(false);
+        titles.add(page.seoTitle!);
+        descriptions.add(page.description);
+        expect(page.lead).toBeTruthy();
+        expect(page.sections.length).toBeGreaterThanOrEqual(5);
+        expect(page.sources.length).toBeGreaterThan(0);
+        expect(page.related.some((link) => link.href === "/blog")).toBe(true);
+        expect(page.imageAlt).toBeTruthy();
+        expect(page.imageCaption).toBeTruthy();
+        expect(page.image).toEndWith(`-${locale}.png`);
+        expect(existsSync(new URL(`../public${page.image}`, import.meta.url)), page.image).toBe(true);
+      }
+    }
+  });
+
+  test("curates 29 bilingual topics into five blog groups with no orphaned new articles", () => {
+    const selected: string[] = BLOG_TOPIC_GROUPS.flatMap((group) => [...group.paths]);
+    expect(selected).toHaveLength(29);
+    expect(new Set(selected).size).toBe(29);
+    for (const locale of ["vi", "en"] as const) {
+      const hub = MARKETING_CONTENT["/blog"]?.[locale];
+      if (hub?.kind !== "guides") throw new Error("missing blog hub");
+      expect(hub.groups).toHaveLength(5);
+      expect(hub.groups.flatMap((group) => group.links.map((link) => link.href))).toEqual(selected);
+      for (const pathname of selected) expect(MARKETING_CONTENT[pathname]?.[locale]?.kind).toBe("guide");
+      for (const pathname of Object.keys(QR_BLOG_CONTENT)) expect(selected).toContain(pathname);
+      const overview = QR_BLOG_CONTENT["/blog/how-to-create-a-qr-code"]![locale];
+      expect(overview.sections.map((section) => section.id)).toEqual(expect.arrayContaining(["on-mobile", "on-desktop"]));
+    }
+  });
+
+  test("keeps four complete bilingual drafts outside public content", () => {
+    for (const slug of ["bank-transfer-qr-code", "qr-code-without-sign-up", "attendance-qr-code", "event-check-in-qr-code"]) {
+      expect(MARKETING_CONTENT[`/blog/${slug}`]).toBeUndefined();
+      expect(getPublicRoute(`/blog/${slug}`)?.published).toBe(false);
+      for (const locale of ["vi", "en"]) expect(existsSync(new URL(`../../../docs/content-drafts/${slug}.${locale}.md`, import.meta.url))).toBe(true);
     }
   });
 });

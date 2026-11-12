@@ -369,6 +369,8 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 
 ### T28 — In QR
 
+**12/11/2026 scope update:** the owner approved publishing P12 as a source-based software/design guide in the [bilingual Blog batch](qr-studio-blog-content-2026-11-12.md), without physical experiment results. The original T27 results requirement below remains outstanding for the experimental extension; it is not a gate on this approved source-based edition. T27 stays BLOCKED.
+
 **URL:** `/guides/print-qr-code`, `/en/guides/print-qr-code`.
 
 - [ ] Đạt C; dùng số liệu thật từ T27 kèm phương pháp, giới hạn và ngày thử.
@@ -398,6 +400,8 @@ Các task T17–T26, T28–T31 đều phải đạt **C** và được chủ web
 **Kiểm chứng:** V; import mẫu hợp lệ và mẫu lỗi ở sandbox, kiểm tra số QR tạo ra và phản hồi hệ thống.
 
 ### T31 — QR không quét được
+
+**12/11/2026 scope update:** S04 is included in the approved bilingual Blog batch as a source-based diagnostic guide. It separates image decoding from destination/access failures and makes no claim that physical print/camera experiments have been completed.
 
 **URL:** `/guides/qr-code-not-scanning`, `/en/guides/qr-code-not-scanning`.
 

@@ -12,6 +12,7 @@ import vi from "../messages/vi.json" with { type: "json" };
 import en from "../messages/en.json" with { type: "json" };
 import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
+import { QR_BLOG_CONTENT } from "../lib/qr-blog-content";
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000";
@@ -21,6 +22,9 @@ test.skip(process.env.CAPTURE_MARKETING_ASSETS !== "1" || !safeDatabase, "Opt-in
 test.describe.configure({ mode: "serial" });
 
 const assetDir = fileURLToPath(new URL("../public/marketing/guides/", import.meta.url));
+const blogAssetDir = fileURLToPath(new URL("../public/marketing/blog/", import.meta.url));
+const selectedSlugs = process.env.MARKETING_ASSET_SLUGS?.split(",");
+const selectedLocales = process.env.MARKETING_ASSET_LOCALES?.split(",");
 const cases = [
   ["qr-studio-getting-started", "url", "qrTypeUrlLabel"],
   ["qr-code-with-logo", "url", "qrTypeUrlLabel"],
@@ -44,6 +48,12 @@ const cases = [
   ["facebook-page-qr-code", "url", "qrTypeUrlLabel"],
   ["office-document-qr-code", "url", "qrTypeUrlLabel"],
   ["qr-code-png-vs-svg", "url", "qrTypeUrlLabel"],
+  ["how-to-create-a-qr-code", "url", "qrTypeUrlLabel"],
+  ["qr-code-creation-mistakes", "url", "qrTypeUrlLabel"],
+  ["create-pdf-qr-code", "pdf", "qrTypePdfLabel"],
+  ["wedding-invitation-qr-code", "url", "qrTypeUrlLabel"],
+  ["qr-code-color-contrast", "url", "qrTypeUrlLabel"],
+  ["print-qr-code", "url", "qrTypeUrlLabel"],
 ] as const;
 let workspaceId = "";
 let userId = "";
@@ -62,8 +72,74 @@ async function pngFromSvg(page: Page, svg: string): Promise<Buffer> {
   return Buffer.from(base64, "base64");
 }
 
+test("verify Free Website and PDF saving and PNG downloads", async ({ page, context }) => {
+  test.skip(process.env.VERIFY_BLOG_FREE !== "1", "Opt-in product verification for the blog release");
+  test.setTimeout(120_000);
+  const sql = postgres(databaseUrl, { max: 1 });
+  const db = drizzle(sql, { schema });
+  let freeUserId = "";
+  let freeWorkspaceId = "";
+  try {
+    const [user] = await db.insert(schema.users).values({ email: `qr-blog-free-${Date.now()}@e2e.test`, name: "Demo Free Editor", emailVerifiedAt: new Date() }).returning();
+    freeUserId = user!.id;
+    const [workspace] = await db.insert(schema.workspaces).values({ name: "QR STUDIO Free Demo", ownerId: freeUserId }).returning();
+    freeWorkspaceId = workspace!.id;
+    await db.insert(schema.workspaceMembers).values({ workspaceId: freeWorkspaceId, userId: freeUserId, role: "owner" });
+    await db.insert(schema.subscriptions).values({ workspaceId: freeWorkspaceId, planTier: "free" });
+    const session = await createSession(db, freeUserId);
+    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }, { name: "NEXT_LOCALE", value: "en", url: baseURL }]);
+    for (const type of ["url", "pdf"] as const) {
+      await page.goto(`/workspaces/${freeWorkspaceId}/qr/new`);
+      const types = page.locator('[role="group"][aria-labelledby="qr-type-heading"]');
+      await types.getByRole("button", { name: type === "url" ? /^Website/ : /^PDF/ }).click();
+      const next = () => page.getByTestId("wizard-navigation").getByRole("button", { name: en.App.wizardContinue, exact: true }).click();
+      await next();
+      const form = page.getByTestId(`content-form-${type}`);
+      if (type === "url") await form.locator("input").first().fill("https://example.com/free-demo");
+      else {
+        await form.getByLabel("PDF title", { exact: false }).fill("Free demo document");
+        const upload = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${freeWorkspaceId}/files`) && response.request().method() === "POST");
+        await form.locator('input[type="file"][accept*="pdf"]').setInputFiles(fileURLToPath(new URL("../public/downloads/qr-stu-sample-document.pdf", import.meta.url)));
+        expect((await upload).ok()).toBe(true);
+      }
+      await next();
+      await next();
+      await page.getByTestId("confirm-step").locator("input").first().fill(`Free demo ${type}`);
+      const saved = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${freeWorkspaceId}/qr`) && response.request().method() === "POST");
+      await page.getByTestId("wizard-navigation").getByRole("button", { name: en.App.wizardCreate, exact: true }).click();
+      expect((await saved).ok()).toBe(true);
+      await expect(page.getByTestId("created-qr-success")).toBeVisible();
+      const exports = page.getByTestId("qr-created-modal").getByTestId("qr-export-section");
+      await exports.getByRole("button", { name: "512×512", exact: true }).click();
+      const download = page.waitForEvent("download");
+      await exports.getByRole("button", { name: "PNG", exact: true }).click();
+      const stream = await (await download).createReadStream();
+      if (!stream) throw new Error("Free PNG download has no readable data");
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+      const bytes = Buffer.concat(chunks);
+      expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(bytes.readUInt32BE(16)).toBe(512);
+      expect(bytes.readUInt32BE(20)).toBe(512);
+      await expect(exports.getByRole("button", { name: /^SVG/ })).toHaveAttribute("aria-disabled", "true");
+    }
+  } finally {
+    if (freeWorkspaceId) {
+      const files = await db.query.files.findMany({ where: eq(schema.files.workspaceId, freeWorkspaceId) });
+      for (const file of files) await getStorage().delete(file.storageKey);
+      await db.delete(schema.workspaces).where(eq(schema.workspaces.id, freeWorkspaceId));
+    }
+    if (freeUserId) {
+      await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, freeUserId));
+      await db.delete(schema.users).where(eq(schema.users.id, freeUserId));
+    }
+    await sql.end();
+  }
+});
+
 test.beforeAll(async () => {
   await mkdir(assetDir, { recursive: true });
+  await mkdir(blogAssetDir, { recursive: true });
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
@@ -92,7 +168,11 @@ test.afterAll(async () => {
 });
 
 for (const [slug, type, typeKey] of cases) {
+  if (selectedSlugs && !selectedSlugs.includes(slug)) continue;
   for (const locale of ["vi", "en"] as const) {
+    if (selectedLocales && !selectedLocales.includes(locale)) continue;
+    const outputDir = QR_BLOG_CONTENT[`/blog/${slug}`] ? blogAssetDir : assetDir;
+    const exportCapture = slug === "qr-code-png-vs-svg" || slug === "print-qr-code";
     const guide = { ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES }[`/guides/${slug}`];
     if (guide && !guide[locale]) continue;
     test(`capture ${slug} ${locale} and save its real QR content`, async ({ page, context }) => {
@@ -139,6 +219,12 @@ for (const [slug, type, typeKey] of cases) {
             await builder.locator(`input[id$="-${key}"]`).fill(value!);
           expect(new URL(await form.getByRole("textbox", { name: "URL", exact: true }).inputValue()).searchParams.get("utm_source")).toBe("entrance_poster");
         }
+      } else if (type === "pdf") {
+        await fill("Tiêu đề PDF", locale === "vi" ? "Catalogue Demo Shop" : "Demo Shop catalogue");
+        await fill("Mô tả ngắn", locale === "vi" ? "Tài liệu minh họa, không phải bảng giá thật" : "Demo document, not an actual price list");
+        const upload = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/files`) && response.request().method() === "POST");
+        await form.locator('input[type="file"][accept*="pdf"]').setInputFiles(fileURLToPath(new URL("../public/downloads/qr-stu-sample-document.pdf", import.meta.url)));
+        expect((await upload).ok()).toBe(true);
       } else if (type === "links") {
         await fill("Tiêu đề trang", "Demo Shop");
         await fill("Mô tả trang", locale === "vi" ? "Bộ sưu tập và thông tin cửa hàng" : "Collections and shop information");
@@ -188,6 +274,15 @@ for (const [slug, type, typeKey] of cases) {
         await page.getByTestId("design-step").locator('input[type="file"]').setInputFiles({ name: "demo-logo.png", mimeType: "image/png", buffer });
         expect((await upload).ok()).toBe(true);
         await page.getByTestId("design-step").getByRole("heading", { name: "Logo", exact: true }).scrollIntoViewIfNeeded();
+      } else if (slug === "qr-code-color-contrast") {
+        await next();
+        const design = page.getByTestId("design-step");
+        await design.getByRole("slider", { name: tx("Lề an toàn: {value}", { value: 8 }), exact: true }).fill("20");
+        await design.getByRole("button", { name: tx("Màu QR"), exact: true }).click();
+        await page.getByLabel(locale === "vi" ? "Mã hex" : "Hex code").fill("166534");
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("Escape");
+        await design.getByRole("heading", { name: tx("Màu sắc"), exact: true }).scrollIntoViewIfNeeded();
       } else {
         await form.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
       }
@@ -195,8 +290,8 @@ for (const [slug, type, typeKey] of cases) {
       if (type === "gallery" || slug === "qr-code-with-logo") {
         await expect.poll(() => page.locator('main img[src*="/api/files/"]').evaluateAll((images) => images.length > 0 && images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
       }
-      if (slug !== "password-protected-qr-code" && slug !== "qr-code-png-vs-svg") await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
-      if (slug !== "qr-code-with-logo") await next();
+      if (slug !== "password-protected-qr-code" && !exportCapture) await page.screenshot({ path: `${outputDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });
+      if (slug !== "qr-code-with-logo" && slug !== "qr-code-color-contrast") await next();
       await next();
       await page.getByTestId("confirm-step").locator("input").first().fill(`Demo ${slug} ${locale}`);
       if (slug === "password-protected-qr-code") {
@@ -210,13 +305,14 @@ for (const [slug, type, typeKey] of cases) {
       const response = await responsePromise;
       expect(response.ok(), await response.text()).toBe(true);
       expect(response.request().postDataJSON().contentType).toBe(type);
+      if (slug === "qr-code-color-contrast") expect(response.request().postDataJSON().design).toMatchObject({ foreground: "#166534", margin: 20 });
       await expect(page.getByTestId("created-qr-success")).toBeVisible();
       if (slug === "youtube-video-qr-code") {
         const savedUrl = new URL(response.request().postDataJSON().content.url);
         expect(savedUrl.searchParams.get("v")).toBe("DEMO_VIDEO");
         expect(savedUrl.searchParams.get("t")).toBe("90");
       }
-      if (slug === "qr-code-png-vs-svg") {
+      if (exportCapture) {
         const exports = page.getByTestId("qr-created-modal").getByTestId("qr-export-section");
         await exports.getByRole("button", { name: "512×512", exact: true }).click();
         await page.screenshot({ path: `${assetDir}/${slug}-${locale}.png`, animations: "disabled", timeout: 15_000 });

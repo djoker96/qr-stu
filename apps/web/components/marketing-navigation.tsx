@@ -49,6 +49,7 @@ export function MarketingNavigation({ locale, label }: { locale: ContentLocale; 
   const commonLinks = [
     [copy.pricing, "/pricing"],
     [copy.guides, "/guides"],
+    ["Blog", "/blog"],
     [copy.about, "/about"],
   ] as const;
 
