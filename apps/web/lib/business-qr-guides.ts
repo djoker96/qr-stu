@@ -190,7 +190,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       kind: "guide",
       task: "VN02",
       publishedAt: DATE,
-      updatedAt: DATE,
+      updatedAt: "2026-11-12",
       readingTime: "6 phút đọc",
       title: "Cách tạo mã QR cho Google Form khảo sát khách hàng",
       seoTitle: "Tạo mã QR cho Google Form khảo sát | QR STUDIO",
@@ -205,7 +205,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       sections: [
         {
           title: "Chuẩn bị một khảo sát khách có thể hoàn thành",
-          paragraphs: [
+          paragraphs: [["Khảo sát và đăng ký qua biểu mẫu nằm trong ", {"label": "các ứng dụng QR cho doanh nghiệp", "href": "/blog/qr-code-business-marketing-uses"}, ". Nếu cần gửi thêm tài liệu tham khảo trước câu hỏi, chuẩn bị một đích riêng theo ", {"label": "hướng dẫn QR cho PDF và tài liệu", "href": "/blog/create-pdf-qr-code"}, ", rồi thử cả quyền xem tài liệu lẫn quyền gửi phản hồi."],
             "Một khảo sát tại quầy nên có mục đích rõ, chẳng hạn góp ý về lần mua hàng vừa diễn ra. Ví dụ demo có hai câu chọn mức hài lòng và một câu góp ý không bắt buộc. Tên khảo sát và lời mời cạnh QR cần cho khách biết họ sắp trả lời về việc gì.",
             "Chỉ hỏi thông tin cần cho khảo sát. Kiểm tra cài đặt thu email, yêu cầu đăng nhập và giới hạn câu trả lời để chúng phù hợp với người được mời. Các tài khoản Workspace có thể áp dụng chính sách riêng cho người trả lời bên ngoài tổ chức.",
           ],
@@ -277,7 +277,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       kind: "guide",
       task: "VN02",
       publishedAt: DATE,
-      updatedAt: DATE,
+      updatedAt: "2026-11-12",
       readingTime: "5 min read",
       title: "How to create a QR code for a Google Forms survey",
       seoTitle: "Create a Google Forms survey QR | QR STUDIO",
@@ -292,7 +292,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       sections: [
         {
           title: "Prepare a survey customers can complete",
-          paragraphs: [
+          paragraphs: [["Surveys and form registration are among the ", {"label": "business uses for QR codes", "href": "/blog/qr-code-business-marketing-uses"}, ". If respondents also need a reference document, prepare a separate destination using the ", {"label": "PDF and document QR guide", "href": "/blog/create-pdf-qr-code"}, ", then test document access as well as form submission permissions."],
             "Give the survey one clear purpose, such as feedback on today's purchase. A simple demo can use two rating questions and one optional comment. Tell visitors what the survey covers in both its title and the invitation beside the code.",
             "Review email collection, sign-in requirements and response limits for the audience you intend to reach. Workspace accounts may apply additional rules for respondents outside the organization.",
           ],
@@ -455,7 +455,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       kind: "guide",
       task: "VN04",
       publishedAt: DATE,
-      updatedAt: DATE,
+      updatedAt: "2026-11-12",
       readingTime: "5 phút đọc",
       title: "Cách lấy mã QR Zalo OA cho cửa hàng và theo dõi lượt quét tại quầy",
       seoTitle: "Mã QR Zalo OA cho cửa hàng và điểm đặt | QR STUDIO",
@@ -476,7 +476,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
             "Tải mã QR sẵn có hoặc sao chép đường dẫn Official Account.",
             "Mở thử và đối chiếu tên OA, ảnh đại diện cùng thông tin nhận diện mà doanh nghiệp đang công bố.",
           ],
-          paragraphs: ["Dùng mã sẵn có khi mục tiêu là giúp khách truy cập OA. Đường dẫn cá nhân, nhóm trò chuyện và ZaloPay phục vụ các mục đích riêng. Chuẩn bị đúng link OA trước khi thêm thiết kế hoặc đặt mã tại cửa hàng."],
+          paragraphs: [["Khi chọn giữa OA, menu và khảo sát tại quầy, xem ", {"label": "15 cách dùng QR trong kinh doanh", "href": "/blog/qr-code-business-marketing-uses"}, " để đặt từng mã theo một hành động rõ ràng. Với OA, báo cáo quét và dữ liệu Quan tâm vẫn cần được đọc từ đúng hệ thống."], "Dùng mã sẵn có khi mục tiêu là giúp khách truy cập OA. Đường dẫn cá nhân, nhóm trò chuyện và ZaloPay phục vụ các mục đích riêng. Chuẩn bị đúng link OA trước khi thêm thiết kế hoặc đặt mã tại cửa hàng."],
         },
         {
           title: "Thiết kế cách đo trước khi đặt mã",
@@ -535,13 +535,93 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       ],
       sources: [{ label: "Zalo OA: mã QR và đường dẫn Official Account", href: ZALO_HELP }],
     },
+    en: {
+      kind: "guide", task: "VN04", publishedAt: "2026-11-12", updatedAt: "2026-11-12", readingTime: "5 min read",
+      title: "How to get a Zalo OA QR code and track scans at your store",
+      seoTitle: "Zalo OA QR codes for store counters | QR STUDIO",
+      description: "Get your Zalo Official Account link, create separate QR codes for each placement and compare QR scans with follower data from Zalo OA.",
+      eyebrow: "Connect through Zalo OA",
+      lead: "Copy your business Official Account link or download its QR code in OA Manager. To compare a store counter with a flyer, create separate Website QR codes in QR STUDIO that open the same OA link. Check actual Follow actions in Zalo OA; a QR scan alone does not confirm a new follower.",
+      primaryCta: { label: "Create a QR code for your OA link", href: "/#tao-qr" },
+      secondaryCta: { label: "Explore scan reporting", href: "/qr-code-analytics" },
+      image: "/marketing/guides/zalo-oa-qr-code-en.png",
+      imageAlt: "English QR STUDIO Website form containing a demo Zalo Official Account link",
+      imageCaption: "Local product screenshot using DEMO_OA_ID. Replace it with your business Official Account link before publishing.",
+      sections: [
+        {
+          title: "Where do you find the Official Account QR code and link?",
+          steps: [
+            "Sign in to OA Manager with permission to manage the correct business account.",
+            "Follow Zalo's instructions to open Management, Account management and Account information; labels may appear in Vietnamese.",
+            "Download the existing QR code or copy the Official Account link.",
+            "Open the link and compare the OA name, profile image and business details with your published information.",
+          ],
+          paragraphs: [["When choosing between an OA, menu or counter survey, review ", {"label": "15 business QR use cases", "href": "/blog/qr-code-business-marketing-uses"}, " and give each placement a clear action. For an OA, scan reports and Follow data still need to be read from their respective systems."], "The built-in OA code is useful when you simply want customers to open that account. Personal profiles, group invitations and ZaloPay links serve different purposes. Confirm the OA destination before customizing a design or placing a code in your store."],
+        },
+        {
+          title: "Plan placement reporting before printing",
+          paragraphs: [
+            "Using the same QR image everywhere combines visits in one code's report. Create one code for the counter and another for a flyer if you need separate reports, even when both open the same OA.",
+            "For example, use demo names OA - advice counter and OA - November flyer. Record placement dates, quantities and location changes. Compare scans over the same period and consider foot traffic before deciding which placement works better.",
+          ],
+        },
+        {
+          title: "Create a separate code in QR STUDIO",
+          steps: [
+            "Choose Website and paste the verified OA link into the URL field.",
+            "Name the code after its placement and campaign.",
+            "Choose a readable design, sign up or sign in to save, then download a format supported by your plan.",
+            "Repeat for the second placement when separate reporting is needed.",
+            "Add a clear invitation, such as Open our Zalo Official Account for information and contact details.",
+          ],
+          paragraphs: ["Website QR codes are available on Free within its limits. For multiple placements or branches, check your remaining code allowance and reporting features on Pricing."],
+        },
+        {
+          title: "Check the customer experience on a phone",
+          bullets: [
+            "Scan the downloaded code and confirm that it opens the intended business OA.",
+            "Try a device with Zalo installed and a different browser context. App opening can depend on the device and sign-in state.",
+            "Match the printed invitation to the content customers see on the OA.",
+            "Retest every placement after changing an OA destination.",
+            "For verification, stop after confirming the correct OA. Following or messaging remains a deliberate customer action.",
+          ],
+        },
+        {
+          title: "Keep scan reports separate from followers",
+          table: {
+            headers: ["Metric", "Where to confirm it"],
+            rows: [
+              ["Visits through the counter code", "QR STUDIO report for that placement"],
+              ["Visits through the flyer code", "QR STUDIO report for the flyer"],
+              ["Followers and activity on the OA", "The tools and data Zalo OA makes available to your account"],
+            ],
+          },
+          paragraphs: ["A scan records activity through the QR link. Use Zalo OA data for new followers over the same period. Attribute a follower to a placement only when a verified source mechanism supports that conclusion in the relevant system."],
+        },
+        {
+          title: "Update a link or offer more contact options",
+          paragraphs: [
+            "When your OA link changes, edit the destination of each affected dynamic Website code and test the existing downloaded images again. Maintain a placement list so that no campaign is missed.",
+            "A Link List page can help customers choose between Zalo, your website and a store location. Put the main action first and test every button. The related multiple-links guide explains the setup.",
+          ],
+        },
+      ],
+      related: [
+        { label: "All guides", href: "/guides" },
+        { label: "One QR code for multiple links", href: "/guides/qr-code-link-page" },
+        { label: "Read scan reports", href: "/guides/qr-code-scan-tracking" },
+        { label: "Change a QR destination", href: "/guides/change-qr-code-destination" },
+        { label: "Plans and limits", href: "/pricing" },
+      ],
+      sources: [{ label: "Zalo OA: Official Account QR codes and links (Vietnamese)", href: ZALO_HELP }],
+    },
   },
   "/guides/google-maps-location-qr-code": {
     vi: {
       kind: "guide",
       task: "VN05",
       publishedAt: DATE,
-      updatedAt: DATE,
+      updatedAt: "2026-11-12",
       readingTime: "5 phút đọc",
       title: "Cách tạo mã QR chỉ đường đến đúng chi nhánh trên Google Maps",
       seoTitle: "Tạo mã QR chỉ đường Google Maps | QR STUDIO",
@@ -556,7 +636,7 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
       sections: [
         {
           title: "Mã cần mở địa điểm hay một tuyến đường?",
-          paragraphs: [
+          paragraphs: [["Trong ", {"label": "15 ứng dụng QR cho kinh doanh và marketing", "href": "/blog/qr-code-business-marketing-uses"}, ", Maps phục vụ nhu cầu đến địa điểm. Chọn lời mời chỉ đường riêng giúp khách phân biệt mã này với mã menu, khảo sát hoặc lời mời đánh giá tại cùng cửa hàng."],
             "Với khách đến cửa hàng từ nhiều nơi khác nhau, link mở địa điểm giúp họ xác nhận thông tin rồi chọn chỉ đường từ vị trí phù hợp. Nếu bạn chia sẻ một tuyến đường cụ thể, kiểm tra cả điểm xuất phát và điểm đến mà link đó đã lưu.",
             "Một tìm kiếm theo tên chuỗi có thể trả nhiều chi nhánh. Chọn đúng kết quả và kiểm tra địa chỉ, điểm ghim cùng lối vào dành cho khách. Nếu dữ liệu trên Maps cần chỉnh sửa, xử lý tại Maps hoặc Hồ sơ doanh nghiệp rồi xác nhận lại trước khi phát hành mã.",
           ],
@@ -618,6 +698,84 @@ export const BUSINESS_QR_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePag
         { label: "Giá và hạn mức", href: "/pricing" },
       ],
       sources: [{ label: "Google Maps: chia sẻ địa điểm và thông tin đường đi", href: `${MAPS_HELP}?hl=vi` }],
+    },
+    en: {
+      kind: "guide", task: "VN05", publishedAt: "2026-11-12", updatedAt: "2026-11-12", readingTime: "5 min read",
+      title: "How to create a Google Maps QR code for the right branch",
+      seoTitle: "Create a Google Maps location QR code | QR STUDIO",
+      description: "Create a Google Maps QR code for a store, verify its address and pin, and manage separate destinations for each branch.",
+      eyebrow: "Help customers find your store",
+      lead: "Open the correct place in Google Maps, copy its sharing link and create a Website QR code in QR STUDIO. After saving, scan the downloaded image and confirm the name, address and map pin. For several branches, use a clearly named destination and code for each location.",
+      primaryCta: { label: "Create a location QR code", href: "/#tao-qr" },
+      secondaryCta: { label: "Explore dynamic QR codes", href: "/dynamic-qr-code" },
+      image: "/marketing/guides/google-maps-location-qr-code-en.png",
+      imageAlt: "English QR STUDIO Website form with a demo Google Maps URL for a location in Hanoi",
+      imageCaption: "Local product screenshot using a public location as a demo. Verify your own store link and address before publishing.",
+      sections: [
+        {
+          title: "Should the code open a place or a route?",
+          paragraphs: [["Among ", {"label": "15 business and marketing uses for QR codes", "href": "/blog/qr-code-business-marketing-uses"}, ", Maps addresses finding a location. Give this code its own directions invitation so customers can distinguish it from menu, survey and review codes at the same store."],
+            "For customers starting from different locations, a place link lets them confirm the destination and choose directions from a suitable starting point. If you share a specific route, check both the saved origin and destination.",
+            "A search for a chain name may show several branches. Choose the exact result, verify its address and pin, and consider the customer entrance. Correct source information in Maps or Business Profile before publishing when needed.",
+          ],
+        },
+        {
+          title: "Copy the sharing link for the correct location",
+          steps: [
+            "Open Google Maps and select the specific branch.",
+            "Compare the business name, street number, road and area with your published store information.",
+            "Use Maps sharing to copy the selected place or route link.",
+            "Open the link in another context and check that it still identifies the intended location.",
+          ],
+          paragraphs: ["For a directions link, check the complete route rather than only its final name. A route prepared from an employee's location may not be the experience every customer needs."],
+        },
+        {
+          title: "Create a QR code for the Maps link",
+          steps: [
+            "Choose Website in QR STUDIO and paste the Maps link into URL.",
+            "Include the branch and placement in the code name, such as Demo branch A - directions card.",
+            "Choose contrasting colors, sign up or sign in to save, then download a format supported by your plan.",
+            "Add an invitation such as Scan to open our location in Google Maps and a readable address beside the code.",
+            "Scan the downloaded image on a phone and verify the displayed destination again.",
+          ],
+          paragraphs: ["Website QR codes are available on Free within its limits. To change a link later, update the existing dynamic code and retest the same image that has already been distributed."],
+        },
+        {
+          title: "A checklist for avoiding the wrong branch",
+          table: {
+            headers: ["Check", "What must match"],
+            rows: [
+              ["Place name", "The correct business and branch"],
+              ["Address and pin", "The customer destination and appropriate entrance"],
+              ["Mobile experience", "The correct place in the Maps app or browser"],
+              ["Artwork", "The saved code belonging to the branch named on the print"],
+            ],
+          },
+          paragraphs: ["Check the downloaded image and the final layout. For similarly named locations, ask the reviewer to confirm the full address, rather than simply noting that Maps opened."],
+        },
+        {
+          title: "Manage multiple branches and moves",
+          paragraphs: [
+            "Keep a table of code names, addresses, Maps links and placements. Each Website code opens its configured destination. If customers should choose a branch themselves, use a Link List page with clearly named buttons.",
+            "After a move, correct the Maps source information where necessary, update affected dynamic QR destinations and test each code again. A redirect change does not update the address printed beside an existing image.",
+          ],
+        },
+        {
+          title: "Measure visits and choose the right invitation",
+          paragraphs: [
+            "QR reports help compare code placements over the same period. Confirm actual store visits with store records or another relevant system and identify that source when reporting results.",
+            "A review invitation and a directions link lead to different actions. Use a review link from Google Business Profile if reviews are your goal. Make each printed invitation specific so customers know what will open.",
+          ],
+        },
+      ],
+      related: [
+        { label: "All guides", href: "/guides" },
+        { label: "One QR code for multiple links", href: "/guides/qr-code-link-page" },
+        { label: "Change a destination after printing", href: "/guides/change-qr-code-destination" },
+        { label: "Read scan reports", href: "/guides/qr-code-scan-tracking" },
+        { label: "Plans and limits", href: "/pricing" },
+      ],
+      sources: [{ label: "Google Maps: share places and directions", href: `${MAPS_HELP}?hl=en` }],
     },
   },
   "/guides/password-protected-qr-code": {

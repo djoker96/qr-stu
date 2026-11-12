@@ -164,9 +164,11 @@ describe("mutation origin guard", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
-  test("returns 404 for unpublished guides and falls unsupported locales back to English", () => {
-    expect(proxy(new NextRequest("https://app.example/guides/print-qr-code")).status).toBe(404);
-    expect(proxy(new NextRequest("https://app.example/en/guides/qr-code-not-scanning")).status).toBe(404);
+  test("returns 404 for draft articles and falls unsupported locales back to English", () => {
+    expect(proxy(new NextRequest("https://app.example/blog/attendance-qr-code")).status).toBe(404);
+    expect(proxy(new NextRequest("https://app.example/en/blog/attendance-qr-code")).status).toBe(404);
+    expect(proxy(new NextRequest("https://app.example/guides/print-qr-code")).status).toBe(200);
+    expect(proxy(new NextRequest("https://app.example/en/guides/qr-code-not-scanning")).status).toBe(200);
     expect(proxy(new NextRequest("https://app.example/fr/pricing")).status).toBe(308);
   });
 });

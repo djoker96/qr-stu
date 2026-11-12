@@ -62,6 +62,7 @@ export async function SiteFooter() {
           <Link href={localizedPublicPath(locale, "/qr-code-menu")} className="transition-colors hover:text-foreground">QR Menu</Link>
           <Link href={localizedPublicPath(locale, "/qr-code-analytics")} className="transition-colors hover:text-foreground">QR Analytics</Link>
           <Link href={localizedPublicPath(locale, "/guides")} className="transition-colors hover:text-foreground">{locale === "en" ? "Guides" : "Hướng dẫn"}</Link>
+          <Link href={localizedPublicPath(locale, "/blog")} className="transition-colors hover:text-foreground">Blog</Link>
           <Link href={localizedPublicPath(locale, "/about")} className="transition-colors hover:text-foreground">
             {t("about")}
           </Link>

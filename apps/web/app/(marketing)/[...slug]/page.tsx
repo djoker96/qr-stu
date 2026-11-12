@@ -67,6 +67,7 @@ function faqSchema(faq: readonly MarketingFaq[]) {
 
 function articleSchema(page: GuidePageContent, pathname: string, locale: ContentLocale) {
   const url = marketingUrl(localizeMarketingHref(locale, pathname));
+  const hub = pathname.startsWith("/blog/") ? "/blog" : "/guides";
   return [
     {
       "@type": "Article",
@@ -85,7 +86,7 @@ function articleSchema(page: GuidePageContent, pathname: string, locale: Content
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: locale === "vi" ? "Trang chủ" : "Home", item: marketingUrl(locale === "vi" ? "/" : "/en") },
-        { "@type": "ListItem", position: 2, name: locale === "vi" ? "Hướng dẫn" : "Guides", item: marketingUrl(localizeMarketingHref(locale, "/guides")) },
+        { "@type": "ListItem", position: 2, name: hub === "/blog" ? "Blog" : locale === "vi" ? "Hướng dẫn" : "Guides", item: marketingUrl(localizeMarketingHref(locale, hub)) },
         { "@type": "ListItem", position: 3, name: page.title, item: url },
       ],
     },

@@ -10,7 +10,7 @@ const SVG_IMAGES = "https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorials/S
 export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: GuidePageContent; en?: GuidePageContent }>>> = {
   "/guides/youtube-video-qr-code": {
     vi: {
-      kind: "guide", task: "CONTENT-YOUTUBE", publishedAt: DATE, updatedAt: DATE, readingTime: "6 phút đọc",
+      kind: "guide", task: "CONTENT-YOUTUBE", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "6 phút đọc",
       title: "Cách tạo mã QR cho video YouTube và danh sách phát",
       seoTitle: "Tạo mã QR video YouTube và playlist | QR STUDIO",
       description: "Tạo QR dẫn tới video hoặc playlist YouTube, giữ mốc thời gian, kiểm tra quyền xem và phân biệt lượt quét với lượt xem video.",
@@ -24,7 +24,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
       sections: [
         {
           title: "Chọn một video hay cả playlist?",
-          paragraphs: [
+          paragraphs: [["Trong ", {"label": "15 ứng dụng QR cho kinh doanh", "href": "/blog/qr-code-business-marketing-uses"}, ", video phù hợp để giải thích cách dùng sản phẩm hoặc giới thiệu dịch vụ. Chọn đúng video, mốc bắt đầu và quyền xem trước khi đánh giá hiệu quả từ báo cáo của từng nền tảng."],
             "Dùng một video khi khách cần xem ngay cách lắp đặt, sử dụng hoặc bảo quản một sản phẩm. Dùng playlist khi có nhiều bước hoặc nhiều mẫu sản phẩm và người xem cần chọn nội dung tiếp theo. Đặt tên video và playlist dễ nhận biết trên điện thoại.",
             "QR Trang web mở URL đã lưu. Video vẫn do YouTube cung cấp, nên hãy kiểm tra phụ đề, nội dung và quyền phát hành tại đó. QR STUDIO không yêu cầu tải file video lên để tạo kiểu mã này.",
           ],
@@ -87,7 +87,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
       ],
     },
     en: {
-      kind: "guide", task: "CONTENT-YOUTUBE", publishedAt: DATE, updatedAt: DATE, readingTime: "6 min read",
+      kind: "guide", task: "CONTENT-YOUTUBE", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "6 min read",
       title: "How to create a QR code for a YouTube video or playlist",
       seoTitle: "Create a YouTube video or playlist QR code | QR STUDIO",
       description: "Turn a YouTube video or playlist into a QR code, preserve a start time, check viewing access and understand how scans differ from video views.",
@@ -101,7 +101,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
       sections: [
         {
           title: "Should the code open a video or a playlist?",
-          paragraphs: [
+          paragraphs: [["Among ", {"label": "15 business QR applications", "href": "/blog/qr-code-business-marketing-uses"}, ", video can explain a product or introduce a service. Verify the video, start time and visibility before assessing results from each platform’s own reports."],
             "Choose one video when a customer needs a specific installation, usage or care guide. Choose a playlist for a sequence of instructions or several product models. Give the videos and playlist clear names that work on a small screen.",
             "A Website QR opens the URL you save. YouTube continues to host the video, so manage its content, captions and publication settings there. This QR type does not require uploading a video file to QR STUDIO.",
           ],
@@ -166,7 +166,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
   },
   "/guides/facebook-page-qr-code": {
     vi: {
-      kind: "guide", task: "CONTENT-FACEBOOK", publishedAt: DATE, updatedAt: DATE, readingTime: "5 phút đọc",
+      kind: "guide", task: "CONTENT-FACEBOOK", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "5 phút đọc",
       title: "Cách tạo mã QR cho Fanpage Facebook của cửa hàng",
       seoTitle: "Tạo mã QR Fanpage Facebook cho cửa hàng | QR STUDIO",
       description: "Lấy link Trang Facebook, tạo QR tại quầy, kiểm tra người nhận có xem được và phân biệt lượt quét với lượt theo dõi Fanpage.",
@@ -185,7 +185,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
             "Trên trình duyệt, sao chép địa chỉ của Trang đang xem. Nếu sao chép link bằng chức năng chia sẻ trong ứng dụng, mở thử link đó trong trình duyệt trước khi tạo QR.",
             "Kiểm tra link dẫn tới Trang, thay vì trang cá nhân, nhóm, bài viết riêng hoặc màn hình quản trị của cửa hàng.",
           ],
-          paragraphs: ["Ví dụ minh họa là https://www.facebook.com/DEMO_SHOP_PAGE. Thay toàn bộ URL này bằng địa chỉ Trang thật. Giữ tên Trang và địa chỉ khách sẽ thấy nhất quán với thông tin trên bảng tại quầy."],
+          paragraphs: [["Fanpage là một trong ", {"label": "các ứng dụng QR kết nối khách hàng", "href": "/blog/qr-code-business-marketing-uses"}, ". Nêu rõ mã mở Trang Facebook và đặt mã khác cho địa điểm hoặc menu nếu đó là hành động khách cần ưu tiên."], "Ví dụ minh họa là https://www.facebook.com/DEMO_SHOP_PAGE. Thay toàn bộ URL này bằng địa chỉ Trang thật. Giữ tên Trang và địa chỉ khách sẽ thấy nhất quán với thông tin trên bảng tại quầy."],
         },
         {
           title: "Tạo QR Fanpage trong QR STUDIO",
@@ -236,10 +236,32 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
       ],
       sources: [{ label: "Meta: giới hạn quốc gia và độ tuổi của Trang", href: "https://www.facebook.com/help/778445532225441" }],
     },
+    en: {
+      kind: "guide", task: "CONTENT-FACEBOOK", publishedAt: "2026-11-12", updatedAt: "2026-11-12", readingTime: "5 min read",
+      title: "How to create a Facebook Page QR code for your shop",
+      seoTitle: "Create a Facebook Page QR for your shop | QR STUDIO",
+      description: "Copy your Facebook Page link, create a counter QR and test recipient access. Keep scan counts separate from new Page followers and interactions.",
+      eyebrow: "Connect with your shop",
+      lead: "Open your shop's Facebook Page, copy its URL and paste it into Website in QR STUDIO. Save and download the code for customers to open the Page on their phones. Test as a customer: Facebook still controls Page restrictions and sign-in requirements.",
+      primaryCta: { label: "Create a Facebook Page QR", href: "/#tao-qr" }, secondaryCta: { label: "Explore QR scan reports", href: "/qr-code-analytics" },
+      image: "/marketing/guides/facebook-page-qr-code-en.png",
+      imageAlt: "QR STUDIO Website form containing a demo shop's Facebook Page URL",
+      imageCaption: "Real local product screenshot. DEMO_SHOP_PAGE is a placeholder, not an operating shop's Facebook Page.",
+      sections: [
+        { title: "Copy the customer-facing Page link", steps: ["Open the intended Facebook Page and verify its name, image and contact details so it is not confused with another business.", "In a browser, copy the Page address. If using an app sharing action, open the copied link in a browser before creating the QR.", "Confirm it opens the Page rather than a personal profile, group, individual post or administrative screen."], paragraphs: [["A Facebook Page is one of the ", {"label": "QR applications for customer communication", "href": "/blog/qr-code-business-marketing-uses"}, ". State that the code opens your Page, and use a separate code for directions or a menu when that is the customer’s main task."], "The demo https://www.facebook.com/DEMO_SHOP_PAGE illustrates the URL field. Replace it with the real Page address and keep the identity customers see consistent with the sign at your counter." ] },
+        { title: "Create the Page QR in QR STUDIO", steps: ["Open the creator, select Website and paste the Facebook Page URL.", "Name the code by placement, such as Demo Page - checkout counter. Use separate codes for placements you want to compare.", "Choose a clear design and register or sign in to save it in a workspace.", "Download an allowed format and add a prompt such as Scan for updates from our shop on Facebook." ] },
+        { title: "Check the recipient experience", paragraphs: ["Open the direct link and the exported QR on a phone. Confirm the correct Page, contact details and useful content. Test with an appropriate viewer account and, where useful, a private window to see what a signed-out visitor encounters.", "Facebook may require sign-in. Meta's guidance says country or age restrictions limit who can see a Page and make it unavailable when signed out. Someone with appropriate Page access should review the relevant settings. Changing the QR artwork does not change those access conditions." ] },
+        { title: "Does scanning automatically like or follow a Page?", paragraphs: ["A Website QR opens the saved Facebook link. Visitors choose their own actions through the interface and access they have. Avoid prompts claiming that scanning automatically follows, likes or sends a message.", "Whether a link opens in an app or browser depends on the device, settings and sign-in state. Ask visitors to verify the shop identity and choose their desired action after opening the Page." ] },
+        { title: "Measure a counter sign carefully", paragraphs: ["Use QR STUDIO for visits through each placement code during the selected period. Review follower and interaction data supplied by Facebook to evaluate activity on the Page.", "One person can scan repeatedly or view without following. New followers can also arrive from other sources. Without suitable source attribution, report the metrics separately instead of assigning all follower growth to the counter QR." ] },
+        { title: "Common problems and updates", bullets: ["A post URL was copied instead of the Page URL: open and verify it before saving.", "Only an administrator tested access: repeat with an intended recipient.", "The Page address changed or became unavailable: update the existing dynamic Website destination and test the circulating code.", "The sign promises Facebook and Zalo but has one destination: use an accurate prompt or a link list when visitors need a channel choice." ] },
+      ],
+      related: [{ label: "All guides", href: "/guides" }, { label: "Zalo OA at the counter", href: "/guides/zalo-oa-qr-code" }, { label: "One QR for several links", href: "/guides/qr-code-link-page" }, { label: "Read scan reports", href: "/guides/qr-code-scan-tracking" }, { label: "Plans and limits", href: "/pricing" }],
+      sources: [{ label: "Meta: Page country and age restrictions", href: "https://www.facebook.com/help/778445532225441" }],
+    },
   },
   "/guides/office-document-qr-code": {
     vi: {
-      kind: "guide", task: "CONTENT-OFFICE", publishedAt: DATE, updatedAt: DATE, readingTime: "6 phút đọc",
+      kind: "guide", task: "CONTENT-OFFICE", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "6 phút đọc",
       title: "Cách tạo mã QR cho file Word, Excel và PowerPoint",
       seoTitle: "Tạo mã QR cho Word, Excel, PowerPoint | QR STUDIO",
       description: "Chia sẻ file Word, Excel hoặc PowerPoint bằng link OneDrive và QR, chọn quyền xem đúng người nhận hoặc xuất PDF để tải lên QR STUDIO.",
@@ -261,7 +283,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
               ["Tạo nhiều QR từ các dòng trong Excel", "Chuẩn bị CSV theo bài Bulk QR; đây là thao tác khác"],
             ],
           },
-          paragraphs: ["Loại QR PDF của QR STUDIO nhận file PDF. File .docx, .xlsx và .pptx cần được chia sẻ bằng link ở nơi lưu trữ hoặc chuyển thành PDF phù hợp. Đường dẫn ổ đĩa như C:\\TaiLieu\\bang-gia.xlsx chỉ trỏ tới máy của bạn, nên khách không thể dùng nó như một link website."],
+          paragraphs: [["Nếu người nhận chỉ cần đọc một bản cố định, ", {"label": "hướng dẫn QR cho PDF và tài liệu", "href": "/blog/create-pdf-qr-code"}, " giúp so sánh việc chuyển Office sang PDF với việc chia sẻ link OneDrive hoặc Drive. Chọn theo nhu cầu cập nhật và quyền truy cập, không chỉ theo đuôi file."], "Loại QR PDF của QR STUDIO nhận file PDF. File .docx, .xlsx và .pptx cần được chia sẻ bằng link ở nơi lưu trữ hoặc chuyển thành PDF phù hợp. Đường dẫn ổ đĩa như C:\\TaiLieu\\bang-gia.xlsx chỉ trỏ tới máy của bạn, nên khách không thể dùng nó như một link website."],
         },
         {
           title: "Chuẩn bị tài liệu dành cho người nhận",
@@ -321,10 +343,32 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
         { label: "Microsoft: chia sẻ file mà người nhận không cần đăng nhập", href: "https://support.microsoft.com/en-us/word/share-access-to-a-file-with-no-sign-in-necessary" },
       ],
     },
+    en: {
+      kind: "guide", task: "CONTENT-OFFICE", publishedAt: "2026-11-12", updatedAt: "2026-11-12", readingTime: "6 min read",
+      title: "How to create a QR code for Word, Excel and PowerPoint files",
+      seoTitle: "QR codes for Word, Excel and PowerPoint | QR STUDIO",
+      description: "Share Office documents through a OneDrive link and QR, select suitable viewing permissions or export a PDF to upload to QR STUDIO.",
+      eyebrow: "Share Office documents",
+      lead: "Store the Word, Excel or PowerPoint file on OneDrive, create a sharing link with appropriate access and use it in a QR STUDIO Website code. Microsoft controls document access for the visitor. To upload directly to PDF QR content, export the document as PDF first.",
+      primaryCta: { label: "Create an Office document QR", href: "/#tao-qr" }, secondaryCta: { label: "Explore PDF QR", href: "/pdf-qr-code" },
+      image: "/marketing/guides/office-document-qr-code-en.png",
+      imageAlt: "QR STUDIO Website form using a demo OneDrive sharing link for an Office document",
+      imageCaption: "Real local screenshot. DEMO_DOCUMENT is a placeholder; replace it with a OneDrive sharing link whose permissions you have checked.",
+      sections: [
+        { title: "Choose an Office link or a PDF copy", table: { headers: ["Need", "Preparation"], rows: [["View a Word, Excel or PowerPoint file managed in OneDrive", "Create a sharing link and use Website QR"], ["Distribute an approved fixed-layout document", "Export and inspect a PDF, then use PDF QR"], ["Create many QR codes from Excel rows", "Prepare CSV using the Bulk QR guide; this is a separate task"]] }, paragraphs: [["If recipients only need a fixed reading copy, the ", {"label": "PDF and document QR guide", "href": "/blog/create-pdf-qr-code"}, " compares converting Office files to PDF with sharing a OneDrive or Drive link. Choose based on updates and access requirements, rather than the extension alone."], "PDF content accepts PDF files. Share .docx, .xlsx and .pptx files through their storage service, or convert suitable content to PDF. A local disk path such as C:\\Documents\\prices.xlsx refers to your computer and is not a website link customers can open." ] },
+        { title: "Prepare the recipient-facing document", bullets: ["Use a version approved for the audience, with a clear title, version and contact details.", "For Excel, inspect the whole workbook and its sheets before sharing; consider a PDF containing only the intended material.", "Review Word and PowerPoint for unfinished content and check their phone layout.", "Assign a source-file owner so updates do not unexpectedly remove access or replace the active link." ] },
+        { title: "Copy a OneDrive link with suitable permissions", steps: ["Save the file to OneDrive or open it in Word, Excel or PowerPoint for the web, then choose Share.", "Select the audience your account permits: anyone with the link, people in the organization or specific people. Organization policies may disable broad sharing.", "Choose viewing permission when recipients only need to read, apply the setting and copy the link.", "Test with an allowed viewer. For a public link, test while signed out too; for restricted content, check both an allowed and unauthorized recipient."], paragraphs: ["View permission does not automatically mean downloads are blocked. Download restrictions, sign-in requirements and sharing choices depend on the Microsoft account and configuration. Verify the actual conditions before distribution." ] },
+        { title: "Create the Word, Excel or PowerPoint QR", steps: ["Choose Website in QR STUDIO and paste the complete OneDrive sharing URL.", "Name the code for the document and placement, such as Demo price list - advice desk. Avoid permission-management screen URLs.", "Review the design, register or sign in to save the code and download an allowed format.", "Open the exported QR on a phone. Verify document name, version and access, then add a prompt such as Scan for the price list."], paragraphs: ["The screenshot URL https://onedrive.live.com/?id=DEMO_DOCUMENT illustrates the form only. Copy the actual sharing link generated by OneDrive; do not construct a live URL by imitating the placeholder." ] },
+        { title: "Update the file or switch to PDF", paragraphs: ["After editing the source, open the same shared link and circulating QR to confirm the intended version. If the replacement file has a different URL, edit the existing dynamic Website destination and test the old artwork again.", "For a PDF release, export the necessary pages, sheets or slides, inspect the PDF and upload it through PDF QR. Later replacements of a QR STUDIO-hosted PDF use the PDF update workflow. A Website code pointing to OneDrive continues to use OneDrive's file and access management." ] },
+        { title: "Troubleshoot document access", bullets: ["Access is requested: compare the sharing audience and recipient account instead of testing only as the owner.", "Recipients can edit unexpectedly: review link permissions and retest after correcting them.", "The file is hard to read on mobile: simplify the published version or use an inspected PDF.", "Scans are reported as downloads: scans reflect access through the code; use the document system for reading, downloading or editing data where available." ] },
+      ],
+      related: [{ label: "All guides", href: "/guides" }, { label: "Google Drive QR", href: "/guides/google-drive-qr-code" }, { label: "Replace a PDF and keep the QR", href: "/guides/update-pdf-qr-code" }, { label: "Bulk QR from CSV", href: "/guides/bulk-qr-code-csv" }, { label: "Plans and limits", href: "/pricing" }],
+      sources: [{ label: "Microsoft: share files and folders in OneDrive", href: "https://support.microsoft.com/en-us/onedrive/share-files-and-folders-in-microsoft-onedrive" }, { label: "Microsoft: share without sign-in", href: "https://support.microsoft.com/en-us/word/share-access-to-a-file-with-no-sign-in-necessary" }],
+    },
   },
   "/guides/qr-code-png-vs-svg": {
     vi: {
-      kind: "guide", task: "CONTENT-EXPORT", publishedAt: DATE, updatedAt: DATE, readingTime: "6 phút đọc",
+      kind: "guide", task: "CONTENT-EXPORT", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "6 phút đọc",
       title: "Cách tải mã QR PNG hoặc SVG và chọn đúng định dạng",
       seoTitle: "Mã QR PNG hay SVG? Cách tải đúng file | QR STUDIO",
       description: "So sánh QR PNG và SVG, tải file trong QR STUDIO theo gói, kiểm tra logo và tránh làm mờ mã khi đưa vào thiết kế.",
@@ -347,7 +391,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
               ["Nhu cầu thường gặp", "Chèn ảnh QR vào tài liệu hoặc giao diện", "Đưa QR vào bản thiết kế cần thay đổi kích thước"],
             ],
           },
-          paragraphs: ["PNG dùng nén không mất dữ liệu hình ảnh. SVG mô tả các phần vector, nhưng logo bitmap được nhúng vào SVG vẫn có độ phân giải hữu hạn. Vì vậy, chỉ đổi sang SVG không tự làm một logo nhỏ trở nên sắc nét."],
+          paragraphs: [["Chọn file là một bước trong ", {"label": "quy trình thiết kế và in QR", "href": "/guides/print-qr-code"}, ". Khi đã biết định dạng nơi in cần, dùng ", {"label": "hướng dẫn kích thước QR", "href": "/blog/qr-code-size-guide"}, " để tính phần lưới và vùng trắng trên bố cục, thay vì suy từ tên định dạng ra khả năng quét."], "PNG dùng nén không mất dữ liệu hình ảnh. SVG mô tả các phần vector, nhưng logo bitmap được nhúng vào SVG vẫn có độ phân giải hữu hạn. Vì vậy, chỉ đổi sang SVG không tự làm một logo nhỏ trở nên sắc nét."],
         },
         {
           title: "Gói nào tải được PNG hoặc SVG?",
@@ -406,7 +450,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
       ],
     },
     en: {
-      kind: "guide", task: "CONTENT-EXPORT", publishedAt: DATE, updatedAt: DATE, readingTime: "6 min read",
+      kind: "guide", task: "CONTENT-EXPORT", publishedAt: DATE, updatedAt: "2026-11-12", readingTime: "6 min read",
       title: "QR code PNG vs SVG: how to choose and download",
       seoTitle: "QR code PNG vs SVG: choose and download | QR STUDIO",
       description: "Choose PNG or SVG for your QR code, download the right format for your QR STUDIO plan and keep the image clear when adding it to a design.",
@@ -429,7 +473,7 @@ export const CHANNEL_DOCUMENT_GUIDES: Readonly<Record<string, Readonly<{ vi: Gui
               ["Typical use", "Placing a QR image in a document or interface", "Adding a QR to a design that needs resizing"],
             ],
           },
-          paragraphs: ["PNG uses lossless image compression. SVG describes vector elements, but a bitmap logo embedded inside an SVG still has a finite resolution. Exporting as SVG does not automatically sharpen a small source logo."],
+          paragraphs: [["File choice is one part of ", {"label": "designing and printing a QR code", "href": "/guides/print-qr-code"}, ". After confirming the required format, use the ", {"label": "QR size guide", "href": "/blog/qr-code-size-guide"}, " to account for the grid and clear space; a file extension alone does not establish readability."], "PNG uses lossless image compression. SVG describes vector elements, but a bitmap logo embedded inside an SVG still has a finite resolution. Exporting as SVG does not automatically sharpen a small source logo."],
         },
         {
           title: "Which plans include PNG and SVG downloads?",

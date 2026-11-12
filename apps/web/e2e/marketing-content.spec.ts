@@ -3,15 +3,18 @@ import { expect, test } from "@playwright/test";
 import { QR_STUDIO_GUIDES } from "../lib/qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
+import { QR_BLOG_CONTENT } from "../lib/qr-blog-content";
+import { QR_PRINT_GUIDES } from "../lib/qr-print-guides";
 import { getPublicRoute } from "../i18n/config";
 
-const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES };
+const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES, ...QR_PRINT_GUIDES, ...QR_BLOG_CONTENT };
 
 const paths = [
   "/pricing",
   "/dynamic-qr-code",
   "/pdf-qr-code",
   "/guides",
+  "/blog",
   "/qr-code-menu",
   "/qr-code-analytics",
   "/guides/static-vs-dynamic-qr-code",
@@ -23,9 +26,11 @@ const paths = [
   ...Object.keys(QR_STUDIO_GUIDES),
   ...Object.keys(BUSINESS_QR_GUIDES),
   ...Object.keys(CHANNEL_DOCUMENT_GUIDES),
+  ...Object.keys(QR_PRINT_GUIDES),
+  ...Object.keys(QR_BLOG_CONTENT),
 ] as const;
 
-test("63 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
+test("95 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
   test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
@@ -46,10 +51,10 @@ test("63 marketing URLs expose SSR content and only published locale metadata", 
   }
 });
 
-test("blocked guides stay unpublished and unsupported locale falls back to English", async ({ request }) => {
-  for (const path of ["/guides/print-qr-code", "/en/guides/print-qr-code", "/guides/qr-code-not-scanning", "/en/guides/qr-code-not-scanning"])
-    expect((await request.get(path)).status(), path).toBe(404);
-  for (const slug of ["google-review-qr-code", "zalo-oa-qr-code", "google-maps-location-qr-code", "facebook-page-qr-code", "office-document-qr-code"])
+test("drafts stay unpublished and unsupported locale falls back to English", async ({ request }) => {
+  for (const slug of ["bank-transfer-qr-code", "qr-code-without-sign-up", "attendance-qr-code", "event-check-in-qr-code"])
+    for (const prefix of ["", "/en"]) expect((await request.get(`${prefix}/blog/${slug}`)).status(), slug).toBe(404);
+  for (const slug of ["google-review-qr-code"])
     expect((await request.get(`/en/guides/${slug}`, { maxRedirects: 0 })).status(), slug).toBe(404);
 
   const fallback = await request.get("/fr/pricing?from=t17", { maxRedirects: 0 });
@@ -59,12 +64,12 @@ test("blocked guides stay unpublished and unsupported locale falls back to Engli
   expect(new URL(location!, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4000").pathname).toBe("/en/pricing");
 });
 
-test("guides hubs publish 28 VI and 23 EN articles with working internal links", async ({ page, request }) => {
+test("guides hubs publish 30 VI and 29 EN articles with working internal links", async ({ page, request }) => {
   test.setTimeout(120_000);
   for (const prefix of ["", "/en"]) {
     await page.goto(`${prefix}/guides`);
     const articleLinks = page.locator(`main a[href^="${prefix}/guides/"]`);
-    await expect(articleLinks).toHaveCount(prefix ? 23 : 28);
+    await expect(articleLinks).toHaveCount(prefix ? 29 : 30);
 
     const hrefs = await page.locator('header a[href^="/"], footer a[href^="/"], main a[href^="/"]').evaluateAll((links) =>
       [...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href")).filter(Boolean))] as string[],
@@ -86,6 +91,8 @@ test("illustrated guides expose matching schema, working images and localized li
       const graph = await page.locator('#marketing-structured-data').textContent();
       const article = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "Article");
       expect(article).toMatchObject({ headline: content.title, inLanguage: locale, datePublished: content.publishedAt, author: { name: "QR STUDIO" }, publisher: { name: "QR STUDIO" } });
+      const breadcrumb = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "BreadcrumbList");
+      expect(breadcrumb.itemListElement[1].item).toBe(`https://qr-stu.com${prefix}${pathname.startsWith("/blog/") ? "/blog" : "/guides"}`);
       expect((await request.get(content.image!)).status()).toBe(200);
       const internalLinks = await page.locator('main a[href^="/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
       if (locale === "en") expect(internalLinks.every((href) => href.startsWith("/en")), pathname).toBe(true);
@@ -93,8 +100,38 @@ test("illustrated guides expose matching schema, working images and localized li
   }
 });
 
+test("blog hubs curate 29 articles and body links render localized crawlable anchors", async ({ page, request }) => {
+  for (const prefix of ["", "/en"]) {
+    await page.goto(`${prefix}/blog`);
+    await expect(page.locator("main h2")).toHaveCount(5);
+    const articles = page.locator(`main a[href^="${prefix}/blog/"], main a[href^="${prefix}/guides/"]`);
+    await expect(articles).toHaveCount(29);
+    expect(new Set(await articles.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).size).toBe(29);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.goto(`${prefix}/blog/how-to-create-a-qr-code`);
+    for (const id of ["on-mobile", "on-desktop"]) {
+      await expect(page.locator(`section#${id}`)).toHaveCount(1);
+      await page.locator(`a[href="#${id}"]`).click();
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    }
+    const response = await request.get(`${prefix}/guides/qr-studio-getting-started`);
+    expect(await response.text()).toContain(`href="${prefix}/blog/how-to-create-a-qr-code"`);
+    await page.goto(`${prefix}/blog/qr-code-size-guide`);
+    await expect(page.locator(`section p a[href="${prefix}/guides/print-qr-code"]`)).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: prefix ? "Choose language" : "Chọn ngôn ngữ", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /English/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("Vietnamese-only articles offer only their published language", async ({ page }) => {
-  for (const slug of ["zalo-oa-qr-code", "facebook-page-qr-code", "office-document-qr-code"]) {
+  for (const slug of ["google-review-qr-code"]) {
     await page.goto(`/guides/${slug}`);
     await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
@@ -124,6 +161,8 @@ test("structured data parses and matches the visible page types", async ({ page 
     ["/dynamic-qr-code", ["FAQPage"]],
     ["/guides/change-qr-code-destination", ["Article", "BreadcrumbList"]],
     ["/guides", ["CollectionPage"]],
+    ["/blog", ["CollectionPage"]],
+    ["/blog/what-is-a-qr-code", ["Article", "BreadcrumbList"]],
   ] as const) {
     await page.goto(route);
     const schemas = await page.locator('script[type="application/ld+json"]').allTextContents();
@@ -141,8 +180,8 @@ test("homepage declares the primary brand and its domain-linked short name", asy
   }
 });
 
-test("new guides fit mobile and their image and table layouts remain accessible", async ({ page }) => {
-  test.setTimeout(120_000);
+test("articles fit mobile and their image and table layouts remain accessible", async ({ page }) => {
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 320, height: 900 });
   for (const pathname of Object.keys(illustratedGuides)) {
     for (const locale of getPublicRoute(pathname)!.locales) {

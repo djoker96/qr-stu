@@ -380,7 +380,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(77);
+  expect(rows).toHaveLength(109);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");

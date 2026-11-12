@@ -80,12 +80,16 @@ function PageHero({
   );
 }
 
-function ContentSection({ section, index }: { section: MarketingSection; index: number }) {
+function ContentSection({ section, index, locale }: { section: MarketingSection; index: number; locale: ContentLocale }) {
   return (
-    <section id={`section-${index + 1}`} className="scroll-mt-24 border-t py-10 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
+    <section id={section.id ?? `section-${index + 1}`} className="scroll-mt-24 border-t py-10 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
       <h2 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">{section.title}</h2>
-      {section.paragraphs?.map((paragraph) => (
-        <p key={paragraph} className="mt-4 max-w-[72ch] leading-7 text-muted-foreground">{paragraph}</p>
+      {section.paragraphs?.map((paragraph, paragraphIndex) => (
+        <p key={paragraphIndex} className="mt-4 max-w-[72ch] leading-7 text-muted-foreground">
+          {typeof paragraph === "string" ? paragraph : paragraph.map((part, partIndex) => typeof part === "string" ? part : (
+            <Link key={partIndex} href={localizedHref(locale, part.href)} className="text-primary-contrast underline underline-offset-4">{part.label}</Link>
+          ))}
+        </p>
       ))}
       {section.bullets && (
         <ul className="mt-5 grid gap-3">
@@ -156,7 +160,7 @@ export function LandingPage({ page, locale }: { page: LandingPageContent; locale
         ))}
       </section>
       <div className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
-        {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} />)}
+        {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} />)}
         <section className="border-t py-10">
           <h2 className="text-2xl font-semibold tracking-tight">{locale === "vi" ? "Câu hỏi thường gặp" : "Frequently asked questions"}</h2>
           <div className="mt-6 divide-y border-y">
@@ -182,11 +186,11 @@ export function GuidePage({ page, locale }: { page: GuidePageContent; locale: Co
         <aside className="self-start lg:sticky lg:top-24">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{locale === "vi" ? "Trong bài" : "In this guide"}</p>
           <nav className="mt-4 grid gap-3 text-sm">
-            {page.sections.map((section, index) => <a key={section.title} href={`#section-${index + 1}`} className="text-muted-foreground transition-colors hover:text-foreground">{section.title}</a>)}
+            {page.sections.map((section, index) => <a key={section.title} href={`#${section.id ?? `section-${index + 1}`}`} className="text-muted-foreground transition-colors hover:text-foreground">{section.title}</a>)}
           </nav>
         </aside>
         <div className="min-w-0">
-          {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} />)}
+          {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} />)}
           <section className="border-t py-10">
             <h2 className="text-xl font-semibold">{locale === "vi" ? "Nguồn tham khảo" : "Sources"}</h2>
             <ul className="mt-4 grid gap-2 text-sm">
