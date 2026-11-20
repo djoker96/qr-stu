@@ -416,7 +416,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
   },
   "/guides/qr-code-event-registration": {
     vi: {
-      kind: "guide", task: "QS11", publishedAt: DATE, updatedAt: DATE, readingTime: "5 phút đọc",
+      kind: "guide", task: "QS11", publishedAt: DATE, updatedAt: "2026-11-20", readingTime: "5 phút đọc",
       title: "Cách tạo mã QR dẫn tới biểu mẫu đăng ký sự kiện", seoTitle: "Tạo mã QR đăng ký sự kiện | QR STUDIO",
       description: "Dẫn người quét tới form đăng ký sự kiện có sẵn bằng QR STUDIO. Kiểm tra quyền truy cập, UTM, xác nhận gửi form và trang đích sau khi kết thúc.",
       eyebrow: "QR cho đăng ký sự kiện",
@@ -431,11 +431,11 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "Khi đủ chỗ hoặc kết thúc sự kiện", paragraphs: ["Chốt trước thông báo mà khách tới muộn sẽ thấy. Có thể đóng form bằng chức năng của nhà cung cấp hoặc đổi đích QR động hiện có sang trang thông báo; kiểm tra lại cùng mã sau thay đổi.", "Nếu ấn phẩm còn ở ngoài thị trường, giữ thông báo đủ lâu để giải thích sự kiện đã kết thúc. Không thay đích sang nội dung không liên quan khiến người quét hiểu nhầm lời mời ban đầu."] },
         { title: "Báo cáo ba bước riêng biệt", table: { headers: ["Bước", "Nguồn đối chiếu", "Không được suy ra"], rows: [["Quét mã", "QR Analytics", "Đã đăng ký"], ["Gửi form thành công", "Dữ liệu nhà cung cấp form", "Đã tới tham dự"], ["Tham dự thực tế", "Quy trình của ban tổ chức", "QR STUDIO tự check-in"]] }, paragraphs: ["Số đăng ký và số khách tham dự cần được ban tổ chức xác nhận. Không quảng cáo QR này như vé riêng cho từng người hoặc công cụ kiểm soát vào cửa."] },
       ],
-      related: [{ label: "Tất cả hướng dẫn", href: "/guides" }, { label: "Gắn UTM cho QR", href: "/guides/qr-code-campaign-utm" }, { label: "Đổi đích QR hiện có", href: "/guides/change-qr-code-destination" }, { label: "QR động", href: "/dynamic-qr-code" }, { label: "Bảng giá", href: "/pricing" }],
+      related: [{ label: "QR thiệp cưới và xác nhận tham dự", href: "/blog/wedding-invitation-qr-code" }, { label: "Tất cả hướng dẫn", href: "/guides" }, { label: "Gắn UTM cho QR", href: "/guides/qr-code-campaign-utm" }, { label: "Đổi đích QR hiện có", href: "/guides/change-qr-code-destination" }, { label: "QR động", href: "/dynamic-qr-code" }, { label: "Bảng giá", href: "/pricing" }],
       sources: [{ label: "Google Analytics: URL có tham số chiến dịch", href: UTM_GUIDE }, { label: "QR STUDIO: điều kiện QR động", href: "https://qr-stu.com/dynamic-qr-code" }],
     },
     en: {
-      kind: "guide", task: "QS11", publishedAt: DATE, updatedAt: DATE, readingTime: "5 min read",
+      kind: "guide", task: "QS11", publishedAt: DATE, updatedAt: "2026-11-20", readingTime: "5 min read",
       title: "How to create a QR code for event registration", seoTitle: "Create an event registration QR code | QR STUDIO",
       description: "Link a QR STUDIO code to an existing event registration form. Check public access, campaign tags, successful submissions and the post-event destination.",
       eyebrow: "Event registration QR",
@@ -450,7 +450,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
         { title: "When registration closes or the event ends", paragraphs: ["Decide what late visitors should see. Close the form through the provider's controls or update the existing dynamic QR to an explanatory page, then check the same code again.", "If printed invitations remain in circulation, keep an end-of-event message available long enough to explain what happened. Avoid switching to unrelated content that conflicts with the original invitation."] },
         { title: "Report three separate steps", table: { headers: ["Step", "Evidence source", "Does not prove"], rows: [["Code access", "QR Analytics", "A completed registration"], ["Successful form submission", "Form provider records", "Attendance"], ["Actual attendance", "Organizer's process", "Automatic QR STUDIO check-in"]] }, paragraphs: ["Registration and attendance totals need confirmation from the organizer. Do not market this shared QR as a unique attendee ticket or an entry-control system."] },
       ],
-      related: [{ label: "All guides", href: "/guides" }, { label: "Add QR campaign UTMs", href: "/guides/qr-code-campaign-utm" }, { label: "Update an existing destination", href: "/guides/change-qr-code-destination" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }, { label: "Pricing", href: "/pricing" }],
+      related: [{ label: "Wedding invitation and RSVP QR codes", href: "/blog/wedding-invitation-qr-code" }, { label: "All guides", href: "/guides" }, { label: "Add QR campaign UTMs", href: "/guides/qr-code-campaign-utm" }, { label: "Update an existing destination", href: "/guides/change-qr-code-destination" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }, { label: "Pricing", href: "/pricing" }],
       sources: [{ label: "Google Analytics: campaign-tagged URLs", href: UTM_GUIDE }, { label: "QR STUDIO: dynamic QR conditions", href: "https://qr-stu.com/en/dynamic-qr-code" }],
     },
   },

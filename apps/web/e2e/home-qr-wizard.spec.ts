@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLANS } from "@qr/billing-core/plans";
-import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
+import { PUBLIC_ROUTES, localizedPath, stripLocalePrefix } from "../i18n/config.ts";
+import { MARKETING_CONTENT } from "../lib/marketing-content.ts";
 
 const HOME_SEO_TITLE = "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
 const HOME_SEO_DESCRIPTION = "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace.";
@@ -362,13 +363,13 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/xml");
   const xml = await response.text();
-  expect(xml).not.toContain("<lastmod>");
 
   const rows = await page.evaluate((source) => {
     const document = new DOMParser().parseFromString(source, "application/xml");
     if (document.querySelector("parsererror")) throw new Error("Invalid sitemap XML");
     return Array.from(document.querySelectorAll("url")).map((node) => ({
       loc: node.querySelector("loc")?.textContent ?? "",
+      lastModified: node.querySelector("lastmod")?.textContent ?? null,
       alternates: Object.fromEntries(Array.from(node.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link")).map((link) => [
         link.getAttribute("hreflang") ?? "",
         link.getAttribute("href") ?? "",
@@ -383,6 +384,10 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
   expect(rows).toHaveLength(109);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
+    const pathname = new URL(row.loc).pathname;
+    const prefixed = stripLocalePrefix(pathname);
+    const content = MARKETING_CONTENT[prefixed?.pathname ?? pathname]?.[prefixed?.locale === "en" ? "en" : "vi"];
+    expect(row.lastModified, row.loc).toBe(content?.kind === "guide" ? content.updatedAt : null);
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");
     expect(row.alternates["x-default"]).toMatch(/^https:\/\/qr-stu\.com(?:\/|$)/);
     for (const alternate of Object.values(row.alternates)) {
