@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PUBLIC_ROUTES, localizedPath } from "@/i18n/config.ts";
+import { MARKETING_CONTENT } from "@/lib/marketing-content.ts";
 import sitemap from "./sitemap.ts";
 
 describe("marketing sitemap", () => {
@@ -24,8 +25,26 @@ describe("marketing sitemap", () => {
       for (const url of urls) {
         const entry = entries.find((candidate) => candidate.url === url);
         expect(entry?.alternates?.languages).toEqual(expectedAlternates);
-        expect(entry).not.toHaveProperty("lastModified");
       }
+    }
+  });
+
+  test("uses each article edition's actual update date and omits unknown dates", () => {
+    const entries = sitemap();
+    const datedUrls = new Set<string>();
+    for (const [pathname, editions] of Object.entries(MARKETING_CONTENT)) {
+      for (const locale of ["vi", "en"] as const) {
+        const page = editions[locale];
+        if (page?.kind !== "guide") continue;
+        const url = new URL(localizedPath(locale, pathname), "https://qr-stu.com").toString();
+        datedUrls.add(url);
+        expect(entries.find((entry) => entry.url === url)?.lastModified, url).toBe(page.updatedAt);
+        expect(page.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
+    }
+    expect(datedUrls.size).toBe(81);
+    for (const entry of entries) {
+      if (!datedUrls.has(entry.url)) expect(entry).not.toHaveProperty("lastModified");
     }
   });
 
