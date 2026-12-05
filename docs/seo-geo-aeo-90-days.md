@@ -103,19 +103,34 @@ Từ tuần 3, chủ sản phẩm chủ động tiếp cận khoảng 5 khách p
 
 ### Funnel và hợp đồng sự kiện
 
-Tái sử dụng GA4 hiện có trên marketing và dashboard, chỉ gửi sau đồng ý analytics. Xác minh cookie/session, consent và referrer xuyên `qr-stu.com` → `dashboard.qr-stu.com`; không thêm UTM vào liên kết nội bộ làm sai nguồn.
+GA4 dùng chung một web stream cho marketing và dashboard. Lựa chọn consent v2 nói rõ phạm vi cả hai. Cookie consent dành cho tên miền chung của hai host đã cấu hình. Người đã chọn ở banner cũ được hỏi lại vì phạm vi sử dụng thay đổi. Có thể đổi hoặc rút đồng ý trong mục Tùy chọn phân tích.
 
-| Sự kiện | Chỉ ghi nhận khi |
+| Sự kiện | Điều kiện và dữ liệu gửi |
 |---|---|
-| `qr_tool_start` | Người dùng bắt đầu tương tác với wizard, một lần cho mỗi phiên thao tác |
-| `sign_up` | Backend xác nhận tạo tài khoản thành công, không phải lúc bấm nút |
-| `qr_created` | API xác nhận lưu QR thành công; dùng lần đầu để tính activation |
-| `begin_checkout` | Checkout được tạo/mở thành công |
-| `purchase` | Đơn hàng được backend xác nhận đã thanh toán; dùng transaction ID để tránh ghi trùng |
+| `page_view` | Google Tag dùng `send_page_view: false`. Ứng dụng gửi mỗi lượt tải hoặc đổi đường dẫn sau consent, dùng đường dẫn nội dung công khai hoặc mẫu đường dẫn dashboard. Referrer chỉ giữ origin ngoài site ở lần vào marketing. Dashboard bỏ referrer để duy trì nguồn từ phiên marketing, gồm cả lúc quay về từ Google/SSO hoặc thanh toán. UTM chỉ lấy nguồn và medium trong danh sách cho phép tại điểm vào marketing. |
+| `qr_tool_start` | Lần đầu chọn loại hoặc tiếp tục từ bước chọn trong mỗi lần thao tác wizard. Gửi loại QR, ngôn ngữ và bề mặt. Khôi phục draft trên dashboard là phần tiếp theo của lần thao tác trước đó. |
+| `sign_up` | Backend xác nhận vừa tạo tài khoản và đã mở session thành công qua email, Google hoặc SSO. Dấu hiệu một lần trên dashboard hết hạn sau hai phút và chỉ chứa phương thức đăng ký. Đăng nhập tài khoản cũ, magic link đăng nhập và lỗi xác thực không tạo dấu hiệu này. |
+| `qr_created` | Wizard nhận ID và QR đã lưu từ API. Gửi loại QR, gói và ngôn ngữ. Trong trang hiện tại, mỗi ID phản hồi chỉ được phát một lần. |
+| `begin_checkout` | Billing nhận phiên checkout thành công. Gửi gói, chu kỳ, tiền tệ, giá trị và hạng mục từ phiên backend. Một checkout ID chỉ được phát một lần trong bộ nhớ trình duyệt còn hiệu lực. |
+| `purchase` | Endpoint trạng thái trả `paid` kèm bản ghi `payments.status='success'` của phiên. Gửi ID bản ghi thanh toán làm `transaction_id`, số tiền của bản ghi, tiền tệ và hạng mục. Billing có thể đọc lại phiên được lưu trong tab khi quay về hoặc tải lại. Khoản thanh toán hoàn tất sau khi phiên trình duyệt mất được tính trong backend. |
 
-Phân tích theo trang đích, ngôn ngữ, nguồn/medium, loại QR và gói khi thích hợp. Giá trị/currency của purchase lấy từ đơn đã thanh toán. Người từ chối analytics vẫn sử dụng sản phẩm bình thường. Tổng tài khoản và đơn trả phí trong backend là nguồn đối chiếu; GA4 chỉ phản ánh phần lưu lượng đo được, không phải toàn bộ doanh thu.
+Mọi sự kiện chỉ gửi khi có consent. Payload loại bỏ query và hash khỏi URL, chuẩn hóa ID đường dẫn, và không nhận email, payload QR, URL đích, mật khẩu hoặc tên do người dùng nhập. IDs QR và checkout chỉ dùng để chống ghi trùng phía trình duyệt. Purchase dùng đơn vị tiền tệ chính, ví dụ 1.900 cent là 19 USD.
 
-Không gửi email, nội dung QR, mật khẩu Wi-Fi hoặc URL đích khách hàng vào analytics. Loại query chứa token/mã xác thực và dữ liệu nhạy cảm khỏi `page_location`/`page_referrer` trước khi bật pageview trên các trang ứng dụng; tránh double pageview.
+**Đối chiếu backend theo cohort.** Đếm ID tài khoản từ `users.created_at`. Với luồng wizard, lấy lần thành công đầu tiên của mỗi `audit_logs.actor_user_id` theo `MIN(created_at)` với action `qr:create`. Khi đối chiếu activation toàn sản phẩm, tính thêm audit `qr:bulk_create` có số QR tạo thành công. Đối chiếu `target_id` với QR test sau mỗi lần kiểm. Các đường tạo QR chưa ghi audit theo người thao tác nằm ngoài chỉ số này. Với lần mua đầu, lấy lần `payments.status='success'` có `amount > 0` đầu tiên theo chủ workspace và tính theo từng tiền tệ. Lọc tài khoản test/nội bộ ở bước báo cáo, áp dụng khoảng ngày sau khi tìm lần đầu. Tỷ lệ GA4 chỉ tính trên lưu lượng đo được sau consent.
+
+**Kiểm tra trước khi phát hành.** Trong GA4 Web Stream, tắt Enhanced Measurement tự động để tránh pageview theo history và các sự kiện tự động có URL/form đầu vào. Kiểm tra stream dùng cùng cookie GA trên marketing và dashboard, không có self-referral, và không có tag thứ hai phát `page_view`. Dùng DebugView kiểm tra năm sự kiện với tài khoản test, bật key event phù hợp sau khi đã xác nhận, rồi lọc traffic nội bộ khỏi báo cáo vận hành. [GA4 pageviews](https://developers.google.com/analytics/devguides/collection/ga4/views) · [GA4 sự kiện đề xuất](https://developers.google.com/analytics/devguides/collection/ga4/reference/events)
+
+### Kiểm chứng T15 cục bộ
+
+| Tình huống | Kết quả quan sát |
+|---|---|
+| Từ chối hoặc rút consent | Trang và wizard vẫn hoạt động. Chrome không tải Google Tag khi từ chối và dừng gửi sự kiện sau khi rút. |
+| Vào từ nguồn mẫu ChatGPT, chọn loại QR, chuyển sang dashboard | Một `qr_tool_start`; nguồn ở pageview marketing và không có referrer nội bộ ở pageview dashboard. Consent dùng chung qua hai host HTTPS. |
+| Đăng ký lỗi, thử lại thành công, tải lại và đăng nhập | Một `sign_up` cho tài khoản tạo thật trong DB test. |
+| Lưu QR lỗi rồi lưu thành công | Một `qr_created`. Có một QR và một audit tạo QR cho tài khoản test. |
+| Checkout lỗi, phiên chờ, có giao dịch thành công, tải lại | Một `begin_checkout` khi trả phiên thành công và một `purchase` sau khi endpoint đọc bản ghi thanh toán thành công. |
+
+Phép thử dùng Chrome, PostgreSQL và Redis cục bộ, cùng phản hồi giả lập cho nhà cung cấp ngoài. Test bắt payload qua mạng trình duyệt với Google Tag giả lập. R01 còn bước DebugView và kiểm chứng cổng thanh toán sandbox.
 
 ### Bảng theo dõi hàng tuần
 

@@ -21,7 +21,8 @@
     "privacy": "개인정보처리방침",
     "terms": "서비스 약관",
     "analyticsConsentTitle": "분석 허용",
-    "analyticsConsentBody": "사이트 이용 방식을 파악하고 QR-Stu를 개선하기 위해 Google Analytics를 사용합니다. 동의한 후에만 Google Analytics가 로드됩니다.",
+    "analyticsConsentSettings": "분석 환경설정",
+    "analyticsConsentBody": "QR STUDIO 웹사이트와 대시보드에서 Google Analytics를 사용합니다. 선택은 두 곳에 적용되며 언제든지 변경할 수 있습니다.",
     "analyticsConsentAccept": "분석 허용",
     "analyticsConsentDecline": "거부"
   },

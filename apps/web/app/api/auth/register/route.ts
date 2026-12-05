@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     }, { captcha: getCaptcha(), email: getEmailSender() });
     if (!result.ok) return NextResponse.json({ error: result.reason }, { status: 400 });
     if (result.createdUserId) {
-      await acceptSession(await createSession(getDb(), result.createdUserId, ctx));
+      await acceptSession(await createSession(getDb(), result.createdUserId, ctx), "email");
       if (!result.verificationEmailSent) console.error("Verification email delivery failed for a new account");
     }
     return NextResponse.json({

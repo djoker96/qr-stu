@@ -21,7 +21,8 @@
     "privacy": "Политика конфиденциальности",
     "terms": "Условия использования",
     "analyticsConsentTitle": "Разрешить аналитику",
-    "analyticsConsentBody": "Мы используем Google Analytics, чтобы понимать использование сайта и улучшать QR-Stu. Google Analytics загружается только после вашего согласия.",
+    "analyticsConsentSettings": "Настройки аналитики",
+    "analyticsConsentBody": "Мы используем Google Analytics на сайте и в панели QR STUDIO. Ваш выбор действует на обеих площадках, и его можно изменить в любое время.",
     "analyticsConsentAccept": "Разрешить аналитику",
     "analyticsConsentDecline": "Отклонить"
   },

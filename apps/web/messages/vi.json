@@ -21,7 +21,8 @@
     "privacy": "Chính sách bảo mật",
     "terms": "Điều khoản dịch vụ",
     "analyticsConsentTitle": "Cho phép phân tích truy cập",
-    "analyticsConsentBody": "Chúng tôi dùng Google Analytics để hiểu cách mọi người sử dụng website và cải thiện QR-Stu. Google Analytics chỉ được tải sau khi bạn đồng ý.",
+    "analyticsConsentSettings": "Tùy chọn phân tích",
+    "analyticsConsentBody": "Chúng tôi dùng Google Analytics để đo việc sử dụng website QR STUDIO và dashboard. Lựa chọn áp dụng cho cả hai và bạn có thể đổi bất cứ lúc nào.",
     "analyticsConsentAccept": "Cho phép",
     "analyticsConsentDecline": "Từ chối"
   },

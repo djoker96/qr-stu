@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import GoogleAnalyticsConsent from "@/components/google-analytics-consent";
+import { siteHref } from "@/lib/urls";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LOCALES, OG_LOCALES, localizedPath, type Locale } from "@/i18n/config.ts";
@@ -43,6 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const locale = (await getLocale()) as Locale;
+  return <>{children}<div className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref(localizedPath(locale === "vi" ? "vi" : "en", "/privacy"))} /></div></>;
 }

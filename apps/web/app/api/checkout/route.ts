@@ -185,6 +185,7 @@ export async function POST(req: Request): Promise<Response> {
         const { pending } = checkout;
         return NextResponse.json({
           sessionId: pending.id,
+          planTier: pending.planTier,
           gateway: pending.gateway,
           originalAmount: pending.amount + pending.discountAmount,
           discountAmount: pending.discountAmount,
@@ -214,6 +215,7 @@ export async function POST(req: Request): Promise<Response> {
         : undefined);
       return NextResponse.json({
         sessionId: result.sessionId,
+        planTier: checkoutInput.planTier,
         gateway: result.gateway,
         originalAmount: result.originalAmount,
         discountAmount: result.discountAmount,

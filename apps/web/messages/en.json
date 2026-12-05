@@ -21,7 +21,8 @@
     "privacy": "Privacy policy",
     "terms": "Terms of service",
     "analyticsConsentTitle": "Allow analytics",
-    "analyticsConsentBody": "We use Google Analytics to understand how people use the website and improve QR-Stu. Google Analytics loads only after you allow it.",
+    "analyticsConsentSettings": "Analytics preferences",
+    "analyticsConsentBody": "We use Google Analytics to measure use of the QR STUDIO website and dashboard. Your choice applies to both and you can change it at any time.",
     "analyticsConsentAccept": "Allow analytics",
     "analyticsConsentDecline": "Decline"
   },

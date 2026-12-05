@@ -58,7 +58,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     const result = await loginWithOidc(db, providerId, profile);
 
     // Set session cookie
-    await acceptSession(result.session);
+    await acceptSession(result.session, result.created ? "sso" : undefined);
 
     // Redirect to dashboard
     return NextResponse.redirect(new URL(next, url.origin));
