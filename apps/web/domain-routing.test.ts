@@ -27,7 +27,7 @@ test("dashboard root rewrites internally without redirecting authenticated visit
 });
 
 test("agent discovery stays on the marketing host", async () => {
-  for (const path of ["/api/guides", "/api/mcp", "/api/mcp/server-card", "/docs/api.md", "/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/agent-skills/index.json"]) {
+  for (const path of ["/api/guides", "/api/mcp", "/api/mcp/server-card", "/docs/api.md", "/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/agent-skills/index.json", "/.well-known/search", "/docs/agent-search.md"]) {
     expect((await request(`https://qr-stu.com${path}`)).status).toBe(200);
     expect((await request(`https://dashboard.qr-stu.com${path}`)).status).toBe(404);
     expect((await request(`https://scan.qr-stu.com${path}`)).status).toBe(404);

@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { messagesByLocale } from "./messages.ts";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import {
   DEFAULT_LOCALE,
@@ -9,17 +10,6 @@ import {
   resolveAppLocale,
   type Locale,
 } from "./config.ts";
-
-const messagesByLocale: Record<Locale, () => Promise<{ default: Record<string, unknown> }>> = {
-  vi: () => import("../messages/vi.json"),
-  en: () => import("../messages/en.json"),
-  fr: () => import("../messages/fr.json"),
-  es: () => import("../messages/es.json"),
-  de: () => import("../messages/de.json"),
-  ja: () => import("../messages/ja.json"),
-  ko: () => import("../messages/ko.json"),
-  ru: () => import("../messages/ru.json"),
-};
 
 export default getRequestConfig(async ({ requestLocale }) => {
   const requested = localeFromLanguageTag(await requestLocale);

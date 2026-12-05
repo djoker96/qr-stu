@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import Negotiator from "negotiator";
 import { marketingMarkdown } from "./lib/marketing-markdown.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
+import { AGENT_SEARCH_DOC_PATH, AGENT_SEARCH_PATH, API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
@@ -137,6 +137,9 @@ export async function proxy(request: NextRequest) {
   if (onSite && appPage) return go(pathname, appOrigin());
   if (onApp && pathname === "/robots.txt") return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
   if (onApp && pathname === "/sitemap.xml") return go(pathname, siteOrigin());
+  if ([AGENT_SEARCH_PATH, AGENT_SEARCH_DOC_PATH].includes(pathname) && origin !== siteOrigin()) {
+    return new NextResponse(null, { status: 404 });
+  }
   const discoveryApi = [API_GUIDES_PATH, MCP_PATH, MCP_CARD_PATH].includes(pathname);
   if (onApp && (discoveryApi || pathname.startsWith("/.well-known/agent-skills/") ||
     [API_DOC_PATH, OPENAPI_PATH, API_CATALOG_PATH, "/.well-known/ai-catalog.json", "/.well-known/mcp/server-card.json"].includes(pathname))) {
@@ -188,6 +191,9 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
   if (onApp) requestHeaders.set("x-surface", "app");
+  else if (publicRoute?.published && publicRoute.surface === "marketing" && origin === siteOrigin()) {
+    requestHeaders.set("x-surface", "marketing");
+  }
   if (onApp && pagePath === "/") {
     requestHeaders.set("x-pathname", "/");
     if (prefixed) requestHeaders.set("x-locale", prefixed.locale);

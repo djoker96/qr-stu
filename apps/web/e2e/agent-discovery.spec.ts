@@ -121,3 +121,42 @@ test("marketing pages negotiate Markdown while browsers still receive HTML", asy
   expect(unsupportedLocale.headers().location).toMatch(/\/en\/privacy$/);
   expect((await request.get("/blog/event-check-in-qr-code", { headers: markdown })).status()).toBe(404);
 });
+
+test("agents discover search on marketing pages and retrieve relevant Markdown results", async ({ page, request }) => {
+  await page.goto("/");
+  const metadata: Record<string, string> = {};
+  for (const key of ["endpoint", "instructions", "method", "documentation"]) {
+    const meta = page.locator(`head meta[name="agent:${key}"]`);
+    await expect(meta).toHaveAttribute("content", /\S/);
+    metadata[key] = (await meta.getAttribute("content"))!;
+  }
+  expect(metadata.endpoint).toMatch(/\/.well-known\/search\?q=\{query\}$/);
+  expect(metadata.method).toBe("GET");
+  expect((await request.get(new URL(metadata.documentation!).pathname)).status()).toBe(200);
+
+  const guide = await request.get("/en/guides/change-qr-code-destination", { headers: { accept: "text/markdown" } });
+  const frontMatter = (await guide.text()).split("---\n")[1];
+  expect(frontMatter?.startsWith("agent:\n")).toBeTruthy();
+  for (const [key, value] of Object.entries(metadata)) expect(frontMatter).toContain(`  ${key}: ${JSON.stringify(value)}\n`);
+
+  const searchPath = new URL(metadata.endpoint!).pathname;
+  const example = "How do I change a QR destination after printing?";
+  const results = await request.get(searchPath, { params: { q: example }, headers: { "accept-language": "en" } });
+  expect(results.status()).toBe(200);
+  expect(results.headers()["content-type"]).toContain("text/markdown");
+  const body = await results.text();
+  expect(body.startsWith(`# Search results for: "${example}"\n`)).toBeTruthy();
+  expect(body.match(/^## \[.*$/m)?.[0]).toContain("/en/guides/change-qr-code-destination)");
+  expect(body).toContain("Only a dynamic QR");
+
+  const vietnamese = await request.get(searchPath, { params: { q: "doi duong dan QR sau khi in" } });
+  expect((await vietnamese.text()).match(/^## \[.*$/m)?.[0]).toContain("/guides/change-qr-code-destination)");
+  const legal = await request.get(searchPath, { params: { q: "refundable" }, headers: { "accept-language": "en" } });
+  expect(await legal.text()).toContain("/en/terms)");
+  expect((await request.get(searchPath, { params: { q: "   " } })).status()).toBe(400);
+  expect((await request.get(searchPath, { params: { q: "a".repeat(241) } })).status()).toBe(400);
+  const empty = await request.get(searchPath, { params: { q: "qxvzw52091" } });
+  expect(await empty.text()).toContain("No matching public pages.");
+  const escaped = await request.get(searchPath, { params: { q: "qxvzw52091\n# <script>" } });
+  expect(await escaped.text()).toContain('qxvzw52091 \\# \\<script\\>');
+});

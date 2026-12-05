@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { INTL_LOCALES, OG_LOCALES, type Locale } from "@/i18n/config.ts";
+import { agentSearchMetadata } from "@/lib/agent-search-metadata.ts";
 import { marketingOrigin } from "@/lib/seo.ts";
 import "./globals.css";
 
@@ -42,9 +44,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = (await getLocale()) as Locale;
   const messages = await getMessages();
   const t = await getTranslations("Common");
+  const isMarketing = (await headers()).get("x-surface") === "marketing";
   return (
     <html lang={INTL_LOCALES[locale].split("-")[0]} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
+        {isMarketing && Object.entries(agentSearchMetadata()).map(([name, content]) => (
+          <meta key={name} name={`agent:${name}`} content={content} />
+        ))}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/theme-init.js" />
       </head>
