@@ -84,7 +84,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
           {children}
         </main>
-        <footer className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref("/privacy")} /></footer>
+        <footer className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref("/privacy")} inline /></footer>
       </div>
     </div>
   );
