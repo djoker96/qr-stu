@@ -18,9 +18,11 @@ function locationOrigin() {
 export default function GoogleAnalyticsConsent({
   nonce,
   privacyHref,
+  inline = false,
 }: {
   nonce?: string;
   privacyHref: string;
+  inline?: boolean;
 }) {
   const t = useOptionalTranslations("Common");
   const pathname = usePathname();
@@ -125,7 +127,7 @@ export default function GoogleAnalyticsConsent({
         <aside
           role="region"
           aria-label={t("analyticsConsentTitle")}
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border bg-card/95 p-4 shadow-lg backdrop-blur sm:inset-x-6 sm:p-5"
+          className={`mx-auto max-w-2xl rounded-xl border bg-card/95 p-4 sm:p-5 ${inline ? "" : "fixed inset-x-3 bottom-3 z-50 shadow-lg backdrop-blur sm:inset-x-6"}`}
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
