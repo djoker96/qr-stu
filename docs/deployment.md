@@ -68,6 +68,25 @@ Run `bun test --isolate apps/web/lib/qr-export.test.ts 'apps/web/app/api/workspa
 
 For the Worker API token, grant only Workers Scripts, Workers KV Storage, Queues edit access, and Workers Routes write access on zone `qr-stu.com` for the QR-Stu account/zone. The application token used for KV synchronization only needs write access to the selected namespace.
 
+### Public agent discovery
+
+Release the application before advertising its agent catalog in DNS. Confirm that `https://qr-stu.com/.well-known/ai-catalog.json` and the URLs it advertises resolve on the marketing host.
+
+1. In the `qr-stu.com` Cloudflare zone, add a [Configuration Rule for Markdown for Agents](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/#enable-for-specific-subdomains-or-paths) with expression `http.host eq "qr-stu.com"`. Set **Markdown for Agents** to **On**. The feature requires a supported Cloudflare plan.
+2. Add a DNS-only ServiceMode record named `_index._agents.qr-stu.com` with priority `1`, target `qr-stu.com.`, and parameters `alpn="h2" port=443`. Prefer `SVCB` where the provider accepts it, or use a manual `HTTPS` record at the DNS-only name. The target serves the organization catalog at `/.well-known/ai-catalog.json`. See the [DNS-AID draft](https://www.ietf.org/archive/id/draft-mozleywilliams-dnsop-dnsaid-02.html#section-3.2) and [Cloudflare record guidance](https://developers.cloudflare.com/dns/manage-dns-records/reference/dns-record-types/#svcb-and-https).
+3. [Enable DNSSEC](https://developers.cloudflare.com/dns/dnssec/) on the Cloudflare zone and publish the Cloudflare-provided DS record at the registrar. Verify the discovery record through a validating resolver after the DS record propagates.
+
+```sh
+curl -fsS -D - -o /dev/null https://qr-stu.com/
+curl -fsS -D - -o /dev/null -H 'Accept: text/markdown' https://qr-stu.com/
+curl -fsS https://qr-stu.com/robots.txt
+delv qr-stu.com DS
+delv _index._agents.qr-stu.com SVCB
+delv _index._agents.qr-stu.com HTTPS
+```
+
+Expect `text/html` for the default homepage, `text/markdown` for the negotiated response, and a fully validated DNS answer for the published record type. The public marketing routes and `robots.txt` declare `ai-train=no, search=yes, ai-input=no`.
+
 ## 2. GitHub settings
 
 Create a `production` environment for release secrets. Add these secrets:

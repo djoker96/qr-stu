@@ -20,6 +20,7 @@ drizzle/.snapshot
 
 # third-party skills clone (not part of product)
 agent-skills/
+!/apps/web/public/.well-known/agent-skills/
 
 # next auto-generated
 next-env.d.ts

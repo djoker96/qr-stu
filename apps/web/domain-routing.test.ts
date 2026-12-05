@@ -26,6 +26,16 @@ test("dashboard root rewrites internally without redirecting authenticated visit
   expect(response.headers.get("x-robots-tag")).toContain("noindex");
 });
 
+test("agent discovery stays on the marketing host", () => {
+  for (const path of ["/api/guides", "/api/mcp", "/api/mcp/server-card", "/docs/api.md", "/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/agent-skills/index.json"]) {
+    expect(request(`https://qr-stu.com${path}`).status).toBe(200);
+    expect(request(`https://dashboard.qr-stu.com${path}`).status).toBe(404);
+    expect(request(`https://scan.qr-stu.com${path}`).status).toBe(404);
+  }
+  expect(request("https://dashboard.qr-stu.com/", { headers: { cookie: "qr_session=existing" } }).headers.get("Link")).toBeNull();
+  expect(request("https://qr-stu.com/api/mcp", { method: "POST", headers: { origin: "https://example.com" } }).status).toBe(403);
+});
+
 test("anonymous visitor attempts migration once, without a redirect loop", () => {
   expect(request("https://dashboard.qr-stu.com/settings").headers.get("location")).toContain("/api/handoff/start?next=%2Fsettings");
   expect(request("https://dashboard.qr-stu.com/settings", { headers: { cookie: "qr_handoff_checked=1" } }).headers.get("location")).toBeNull();
