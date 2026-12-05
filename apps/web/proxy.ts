@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import Negotiator from "negotiator";
+import { marketingMarkdown } from "./lib/marketing-markdown.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
+import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
@@ -13,6 +15,7 @@ import {
   negotiateLocale,
   stripLocalePrefix,
   type Locale,
+  type PublicRoute,
 } from "./i18n/config.ts";
 
 function contentSecurityPolicy(nonce: string): string {
@@ -31,7 +34,7 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-function withContentSecurityPolicy(response: NextResponse, policy: string): NextResponse {
+function withContentSecurityPolicy<T extends Response>(response: T, policy: string): T {
   response.headers.set("Content-Security-Policy", policy);
   return response;
 }
@@ -61,7 +64,7 @@ function localeFromRequest(request: NextRequest): Locale {
   return negotiateLocale(request.headers.get("accept-language"));
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const cspHeader = contentSecurityPolicy(nonce);
   const pathname = normalizedPath(request.nextUrl.pathname);
@@ -223,8 +226,11 @@ export function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = publicRoute.pathname;
     const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-    if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
-    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
+    if (publicRoute.surface === "marketing") {
+      const marketing = await marketingResponse(request, publicRoute, prefixed.locale, origin, response);
+      return withContentSecurityPolicy(marketing, cspHeader);
+    }
+    setLocaleCookie(response, prefixed.locale);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -246,8 +252,11 @@ export function proxy(request: NextRequest) {
       return withContentSecurityPolicy(response, cspHeader);
     }
     const response = NextResponse.next({ request: { headers: requestHeaders } });
-    if (publicRoute.surface === "app") setLocaleCookie(response, locale);
-    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
+    if (publicRoute.surface === "marketing") {
+      const marketing = await marketingResponse(request, publicRoute, locale, origin, response);
+      return withContentSecurityPolicy(marketing, cspHeader);
+    }
+    setLocaleCookie(response, locale);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -268,11 +277,23 @@ export function proxy(request: NextRequest) {
   return withContentSecurityPolicy(response, cspHeader);
 }
 
-function addAgentHeaders(response: NextResponse, pagePath: string) {
+async function marketingResponse(
+  request: NextRequest, page: PublicRoute, locale: Locale, origin: string, response: Response,
+) {
+  const accept = request.headers.get("accept") ?? undefined;
+  if (accept && origin === siteOrigin() && ["GET", "HEAD"].includes(request.method)) {
+    const mediaType = new Negotiator({ headers: { accept } }).mediaType(["text/html; charset=utf-8", MARKDOWN_CONTENT_TYPE]);
+    if (mediaType === MARKDOWN_CONTENT_TYPE) {
+      response = await marketingMarkdown(new URL(localizedPath(locale, page.pathname), origin), locale, request.method);
+    }
+  }
+
+  response.headers.set("Cache-Control", "no-store");
   response.headers.set("Content-Signal", PUBLIC_CONTENT_SIGNAL);
-  if (pagePath === "/") {
+  if (page.pathname === "/") {
     response.headers.append("Link", `<${API_CATALOG_PATH}>; rel="api-catalog", <${API_DOC_PATH}>; rel="service-doc"`);
   }
+  return response;
 }
 
 export const config = {

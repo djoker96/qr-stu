@@ -325,7 +325,7 @@ export default async function Home() {
             <ArrowRight className="size-4" aria-hidden="true" />
           </a>
           <h1 className={styles.heroTitle}>
-            {t("title")}
+            {t("title")}{" "}
             <span className="mt-2 block text-primary-contrast">QR STUDIO</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground">
@@ -358,7 +358,7 @@ export default async function Home() {
           </ul>
         </section>
 
-        <div className={styles.creator}>
+        <div className={styles.creator} data-markdown-exclude>
           <HomeQrCreator />
         </div>
 
