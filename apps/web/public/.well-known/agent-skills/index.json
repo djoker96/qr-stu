@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "qr-stu-guides",
+      "type": "skill-md",
+      "description": "Find official QR-Stu guides for QR creation, destination updates, scan tracking and bulk generation.",
+      "url": "/.well-known/agent-skills/qr-stu-guides/SKILL.md",
+      "digest": "sha256:4563af09b2d7e49ab6c2fea6eb88e8da065fa450117b22f5dcfe433b89ac75c7"
+    }
+  ]
+}

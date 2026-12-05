@@ -33,22 +33,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { pathname, locale, page } = await pageContext(params);
   if (!page) return { title: "Not found", robots: { index: false, follow: false } };
   const canonical = localizeMarketingHref(locale, pathname);
+  const pageTitle = page.seoTitle ?? page.title;
+  const title = /QR STUDIO/i.test(pageTitle) ? pageTitle : `${pageTitle} | QR STUDIO`;
   return {
-    title: page.title,
+    title: { absolute: title },
     description: page.description,
     alternates: { canonical, languages: publicRouteAlternates(pathname) },
     openGraph: {
       type: page.kind === "guide" ? "article" : "website",
       locale: OG_LOCALES[locale],
-      siteName: "QR-Stu",
-      title: `${page.title} | QR-Stu`,
+      siteName: "QR STUDIO",
+      title,
       description: page.description,
       url: canonical,
       images: page.kind !== "pricing" && page.kind !== "guides" && page.image
-        ? [{ url: marketingUrl(page.image), width: 1440, height: 960, alt: page.imageAlt ?? "QR-Stu" }]
-        : [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
+        ? [{ url: marketingUrl(page.image), width: 1440, height: 960, alt: page.imageAlt ?? "QR STUDIO" }]
+        : [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
     },
-    twitter: { card: "summary_large_image", title: `${page.title} | QR-Stu`, description: page.description },
+    twitter: { card: "summary_large_image", title, description: page.description },
   };
 }
 
@@ -65,6 +67,7 @@ function faqSchema(faq: readonly MarketingFaq[]) {
 
 function articleSchema(page: GuidePageContent, pathname: string, locale: ContentLocale) {
   const url = marketingUrl(localizeMarketingHref(locale, pathname));
+  const hub = pathname.startsWith("/blog/") ? "/blog" : "/guides";
   return [
     {
       "@type": "Article",
@@ -74,16 +77,16 @@ function articleSchema(page: GuidePageContent, pathname: string, locale: Content
       dateModified: page.updatedAt,
       inLanguage: locale,
       mainEntityOfPage: url,
-      author: { "@type": "Organization", name: "QR-Stu", url: marketingUrl("/about") },
-      editor: { "@type": "Organization", name: "QR-Stu", url: marketingUrl("/about") },
-      publisher: { "@type": "Organization", name: "QR-Stu", url: marketingUrl("/") },
+      author: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/about") },
+      editor: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/about") },
+      publisher: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/") },
       ...(page.image ? { image: marketingUrl(page.image) } : {}),
     },
     {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: locale === "vi" ? "Trang chủ" : "Home", item: marketingUrl(locale === "vi" ? "/" : "/en") },
-        { "@type": "ListItem", position: 2, name: locale === "vi" ? "Hướng dẫn" : "Guides", item: marketingUrl(localizeMarketingHref(locale, "/guides")) },
+        { "@type": "ListItem", position: 2, name: hub === "/blog" ? "Blog" : locale === "vi" ? "Hướng dẫn" : "Guides", item: marketingUrl(localizeMarketingHref(locale, hub)) },
         { "@type": "ListItem", position: 3, name: page.title, item: url },
       ],
     },
@@ -105,7 +108,7 @@ function structuredData(pathname: string, locale: ContentLocale, page: Marketing
     graph.push(faqSchema(page.faq));
     graph.push({
       "@type": "SoftwareApplication",
-      name: "QR-Stu",
+      name: "QR STUDIO",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       offers: (["free", "pro", "premium"] as const).map((tier) => ({

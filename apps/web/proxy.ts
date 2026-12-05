@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
+import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
@@ -133,11 +134,16 @@ export function proxy(request: NextRequest) {
   if (onSite && appPage) return go(pathname, appOrigin());
   if (onApp && pathname === "/robots.txt") return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
   if (onApp && pathname === "/sitemap.xml") return go(pathname, siteOrigin());
+  const discoveryApi = [API_GUIDES_PATH, MCP_PATH, MCP_CARD_PATH].includes(pathname);
+  if (onApp && (discoveryApi || pathname.startsWith("/.well-known/agent-skills/") ||
+    [API_DOC_PATH, OPENAPI_PATH, API_CATALOG_PATH, "/.well-known/ai-catalog.json", "/.well-known/mcp/server-card.json"].includes(pathname))) {
+    return new NextResponse(null, { status: 404 });
+  }
   if (onSite && (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/integrations/"))) {
     if (request.method === "GET") return go(pathname, appOrigin());
     return NextResponse.json({ error: "use_dashboard" }, { status: 409 });
   }
-  if (onSite && pathname.startsWith("/api/") && !["/api/health", "/api/locale"].includes(pathname) &&
+  if (onSite && pathname.startsWith("/api/") && !discoveryApi && !["/api/health", "/api/locale"].includes(pathname) &&
     !["/api/handoff/", "/api/webhooks/", "/api/internal/", "/api/cron/"].some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -218,6 +224,7 @@ export function proxy(request: NextRequest) {
     url.pathname = publicRoute.pathname;
     const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
+    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -240,6 +247,7 @@ export function proxy(request: NextRequest) {
     }
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     if (publicRoute.surface === "app") setLocaleCookie(response, locale);
+    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -258,6 +266,13 @@ export function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
   return withContentSecurityPolicy(response, cspHeader);
+}
+
+function addAgentHeaders(response: NextResponse, pagePath: string) {
+  response.headers.set("Content-Signal", PUBLIC_CONTENT_SIGNAL);
+  if (pagePath === "/") {
+    response.headers.append("Link", `<${API_CATALOG_PATH}>; rel="api-catalog", <${API_DOC_PATH}>; rel="service-doc"`);
+  }
 }
 
 export const config = {

@@ -1,7 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLANS } from "@qr/billing-core/plans";
-import { PUBLIC_ROUTES, localizedPath } from "../i18n/config.ts";
+import { PUBLIC_ROUTES, localizedPath, stripLocalePrefix } from "../i18n/config.ts";
+import { MARKETING_CONTENT } from "../lib/marketing-content.ts";
+
+const HOME_SEO_TITLE = "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
+const HOME_SEO_DESCRIPTION = "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace.";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -36,6 +40,12 @@ test("homepage SSR exposes all supported locale metadata", async ({ request }) =
     const canonical = route === "/" ? "https://qr-stu.com" : new URL(route, "https://qr-stu.com").toString();
     expect(html).toContain(`rel="canonical" href="${canonical}"`);
     expect(html).toContain(languageLabel);
+    if (locale === "en") {
+      expect(html).toContain(`<title>QR STUDIO | Create, manage and track QR codes</title>`);
+      expect(html).toContain('name="description" content="Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."');
+      expect(html).toContain(`property="og:title" content="QR STUDIO | Create, manage and track QR codes"`);
+      expect(html).toContain(`name="twitter:title" content="QR STUDIO | Create, manage and track QR codes"`);
+    }
   }
 });
 
@@ -112,8 +122,8 @@ test("legal fallbacks, links and switcher follow the two published locales", asy
 
 test("About publishes factual Vietnamese and English content with policy links", async ({ page, request }) => {
   for (const [route, lang, title, privacy, terms, creator] of [
-    ["/about", "vi", "Giới thiệu QR-Stu", "/privacy", "/terms", "/#tao-qr"],
-    ["/en/about", "en", "About QR-Stu", "/en/privacy", "/en/terms", "/en#tao-qr"],
+    ["/about", "vi", "Giới thiệu QR STUDIO", "/privacy", "/terms", "/#tao-qr"],
+    ["/en/about", "en", "About QR STUDIO", "/en/privacy", "/en/terms", "/en#tao-qr"],
   ] as const) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
@@ -129,8 +139,9 @@ test("About publishes factual Vietnamese and English content with policy links",
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     const main = page.locator("main");
     await expect(main).toContainText("contact@qr-stu.com");
-    await expect(main).toContainText(lang === "vi" ? "một loại QR tĩnh" : "one static Wi‑Fi QR type");
-    await expect(main).toContainText(lang === "vi" ? "10 loại QR động" : "10 dynamic types");
+    await expect(main).toContainText(lang === "vi" ? "QR tĩnh cho Wi‑Fi" : "static Wi‑Fi QR");
+    await expect(main).toContainText(lang === "vi" ? "QR động cho website" : "dynamic codes for websites");
+    await expect(main).toContainText("QR-Stu");
     await expect(main.locator(`a[href="${privacy}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${terms}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${creator}"]`)).toBeVisible();
@@ -185,15 +196,16 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect((html.match(/aria-pressed=/g) ?? []).length).toBe(11);
   expect((html.match(/<h1\b/g) ?? []).length).toBe(1);
   expect((html.match(/<main\b/g) ?? []).length).toBe(1);
-  expect(html).toContain("<title>Tạo mã QR miễn phí trực tuyến</title>");
-  expect(html).toContain(
-    'name="description" content="Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí; hoặc chọn Wi‑Fi, danh thiếp, menu, ứng dụng và nhiều nội dung khác ở gói phù hợp. Tùy chỉnh màu sắc, logo, khung và xem trước trực tuyến, sau đó đăng ký để lưu và tải file."',
-  );
-  expect(html).toContain('property="og:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
+  const escapedTitle = HOME_SEO_TITLE.replaceAll("&", "&amp;");
+  expect(html).toContain(`<title>${escapedTitle}</title>`);
+  expect(html).toContain(`name="description" content="${HOME_SEO_DESCRIPTION}"`);
+  expect(html).toContain(`property="og:title" content="${escapedTitle}"`);
+  expect(html).toContain(`property="og:description" content="${HOME_SEO_DESCRIPTION}"`);
   expect(html).toContain('property="og:type" content="website"');
   expect(html).toContain('property="og:locale" content="vi_VN"');
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
-  expect(html).toContain('name="twitter:title" content="Tạo mã QR miễn phí trực tuyến | QR-Stu"');
+  expect(html).toContain(`name="twitter:title" content="${escapedTitle}"`);
+  expect(html).toContain(`name="twitter:description" content="${HOME_SEO_DESCRIPTION}"`);
   expect(html).toContain('rel="canonical"');
   expect(html).toContain('id="home-structured-data"');
   expect(html).toContain('"@type":"FAQPage"');
@@ -226,6 +238,9 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect(html).not.toContain("Đang tải Wizard");
 
   await page.goto("/");
+  await expect(page).toHaveTitle(HOME_SEO_TITLE);
+  await expect(page.locator("h1")).toContainText("Tạo mã QR miễn phí trực tuyến");
+  await expect(page.locator("main > section").first()).toContainText("Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí;");
   await expect(page.locator("#tao-qr")).toBeVisible();
   await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
@@ -348,13 +363,13 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/xml");
   const xml = await response.text();
-  expect(xml).not.toContain("<lastmod>");
 
   const rows = await page.evaluate((source) => {
     const document = new DOMParser().parseFromString(source, "application/xml");
     if (document.querySelector("parsererror")) throw new Error("Invalid sitemap XML");
     return Array.from(document.querySelectorAll("url")).map((node) => ({
       loc: node.querySelector("loc")?.textContent ?? "",
+      lastModified: node.querySelector("lastmod")?.textContent ?? null,
       alternates: Object.fromEntries(Array.from(node.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link")).map((link) => [
         link.getAttribute("hreflang") ?? "",
         link.getAttribute("href") ?? "",
@@ -366,9 +381,13 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(38);
+  expect(rows).toHaveLength(109);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
+    const pathname = new URL(row.loc).pathname;
+    const prefixed = stripLocalePrefix(pathname);
+    const content = MARKETING_CONTENT[prefixed?.pathname ?? pathname]?.[prefixed?.locale === "en" ? "en" : "vi"];
+    expect(row.lastModified, row.loc).toBe(content?.kind === "guide" ? content.updatedAt : null);
     expect(new URL(row.loc).origin).toBe("https://qr-stu.com");
     expect(row.alternates["x-default"]).toMatch(/^https:\/\/qr-stu\.com(?:\/|$)/);
     for (const alternate of Object.values(row.alternates)) {

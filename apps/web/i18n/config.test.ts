@@ -58,8 +58,8 @@ describe("locale configuration", () => {
     expect(getPublicRoute("/en/not-published")).toBeNull();
   });
 
-  test("keeps print-dependent guides unpublished", () => {
-    for (const pathname of ["/guides/print-qr-code", "/guides/qr-code-not-scanning"]) {
+  test("keeps unsupported product topics as unpublished drafts", () => {
+    for (const pathname of ["/blog/bank-transfer-qr-code", "/blog/qr-code-without-sign-up", "/blog/attendance-qr-code", "/blog/event-check-in-qr-code"]) {
       expect(getPublicRoute(pathname)).toMatchObject({ pathname, published: false });
     }
   });

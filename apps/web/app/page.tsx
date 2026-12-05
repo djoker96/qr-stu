@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { HomeQrCreator } from "@/components/home-qr-creator";
+import { PublicGuidesWebMcp } from "@/components/public-guides-webmcp";
 import { LOCALES, OG_LOCALES, localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
 type HomeTranslator = (key: string, values?: Record<string, string | number>) => string;
@@ -53,27 +54,34 @@ const PUBLIC_PLAN_TIERS = ["free", "pro", "premium"] as const;
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
-  const pageTitle = t("title");
-  const pageDescription = t("description");
+  const pageTitle = locale === "vi"
+    ? "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
+    : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
+  const pageDescription = locale === "vi"
+    ? "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace."
+    : locale === "en"
+      ? "Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."
+      : t("description");
+  const socialTitle = /QR STUDIO/i.test(pageTitle) ? pageTitle : `${pageTitle} | QR STUDIO`;
   const canonical = localizedPath(locale, "/");
   const languages = publicRouteAlternates("/");
 
   return {
-    title: pageTitle,
+    title: { absolute: socialTitle },
     description: pageDescription,
     alternates: { canonical, languages },
     openGraph: {
       type: "website",
       locale: OG_LOCALES[locale],
-      siteName: "QR-Stu",
-      title: `${pageTitle} | QR-Stu`,
+      siteName: "QR STUDIO",
+      title: socialTitle,
       description: pageDescription,
       url: canonical,
-      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR-Stu" }],
+      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${pageTitle} | QR-Stu`,
+      title: socialTitle,
       description: pageDescription,
       images: [marketingUrl("/opengraph-image")],
     },
@@ -260,7 +268,8 @@ export default async function Home() {
       {
         "@type": "Organization",
         "@id": organizationId,
-        name: "QR-Stu",
+        name: "QR STUDIO",
+        alternateName: "QR-Stu",
         url: siteUrl,
         logo: marketingUrl("/QR-STU-FAVICON.svg"),
         email: "contact@qr-stu.com",
@@ -268,7 +277,8 @@ export default async function Home() {
       {
         "@type": "WebSite",
         "@id": `${siteUrl}/#website`,
-        name: "QR-Stu",
+        name: "QR STUDIO",
+        alternateName: "QR-Stu",
         url: siteUrl,
         inLanguage: LOCALES,
         publisher: { "@id": organizationId },
@@ -276,7 +286,7 @@ export default async function Home() {
       {
         "@type": "SoftwareApplication",
         "@id": `${siteUrl}/#software`,
-        name: "QR-Stu",
+        name: "QR STUDIO",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
         url: marketingUrl(localizedPath(locale, "/")),
@@ -316,7 +326,7 @@ export default async function Home() {
           </a>
           <h1 className={styles.heroTitle}>
             {t("title")}
-            <span className="mt-2 block text-primary-contrast">QR-Stu</span>
+            <span className="mt-2 block text-primary-contrast">QR STUDIO</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground">
             {t("description")}
@@ -364,6 +374,16 @@ export default async function Home() {
               <p className="measure mt-6 text-[15px] leading-relaxed text-muted-foreground">
                 {catalog.introLong}
               </p>
+              {(locale === "vi" || locale === "en") && (
+                <nav aria-label={locale === "vi" ? "Hướng dẫn bắt đầu" : "Getting started guides"} className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+                  <Link href={localizedPublicPath(locale, "/guides/google-drive-qr-code")} className="underline underline-offset-4">
+                    {locale === "vi" ? "Tạo QR cho Google Drive" : "Create a Google Drive QR"}
+                  </Link>
+                  <Link href={localizedPublicPath(locale, "/guides/google-forms-qr-code")} className="underline underline-offset-4">
+                    {locale === "vi" ? "Tạo QR cho Google Form" : "Create a Google Forms QR"}
+                  </Link>
+                </nav>
+              )}
             </div>
             <div className="grid gap-px overflow-hidden border-y border-border bg-border self-end sm:grid-cols-2">
               {[
@@ -757,6 +777,7 @@ export default async function Home() {
       </main>
 
       <SiteFooter />
+      <PublicGuidesWebMcp />
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 The production layout is one isolated Compose project on the shared VPS, a Cloudflare Tunnel for the web app, and a Cloudflare Worker for QR redirects. The GitHub repository and GHCR image remain private.
 
+Use Bun **1.4.4** for installs, CI and the Docker build/runtime. The lockfile uses version 3 for the scoped `@typescript-eslint/typescript-estree>minimatch` security override; older Bun versions cannot reproduce it. Run `bun install --frozen-lockfile` with the pinned version. Keep the unaffected minimatch 3 consumers on their existing API.
+
 ## Domain cutover
 
 - `qr-stu.com`: marketing, pricing and legal pages; existing signed payment webhooks and internal Worker endpoints remain here.
@@ -66,6 +68,25 @@ Run `bun test --isolate apps/web/lib/qr-export.test.ts 'apps/web/app/api/workspa
 
 For the Worker API token, grant only Workers Scripts, Workers KV Storage, Queues edit access, and Workers Routes write access on zone `qr-stu.com` for the QR-Stu account/zone. The application token used for KV synchronization only needs write access to the selected namespace.
 
+### Public agent discovery
+
+Release the application before advertising its agent catalog in DNS. Confirm that `https://qr-stu.com/.well-known/ai-catalog.json` and the URLs it advertises resolve on the marketing host.
+
+1. In the `qr-stu.com` Cloudflare zone, add a [Configuration Rule for Markdown for Agents](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/#enable-for-specific-subdomains-or-paths) with expression `http.host eq "qr-stu.com"`. Set **Markdown for Agents** to **On**. The feature requires a supported Cloudflare plan.
+2. Add a DNS-only ServiceMode record named `_index._agents.qr-stu.com` with priority `1`, target `qr-stu.com.`, and parameters `alpn="h2" port=443`. Prefer `SVCB` where the provider accepts it, or use a manual `HTTPS` record at the DNS-only name. The target serves the organization catalog at `/.well-known/ai-catalog.json`. See the [DNS-AID draft](https://www.ietf.org/archive/id/draft-mozleywilliams-dnsop-dnsaid-02.html#section-3.2) and [Cloudflare record guidance](https://developers.cloudflare.com/dns/manage-dns-records/reference/dns-record-types/#svcb-and-https).
+3. [Enable DNSSEC](https://developers.cloudflare.com/dns/dnssec/) on the Cloudflare zone and publish the Cloudflare-provided DS record at the registrar. Verify the discovery record through a validating resolver after the DS record propagates.
+
+```sh
+curl -fsS -D - -o /dev/null https://qr-stu.com/
+curl -fsS -D - -o /dev/null -H 'Accept: text/markdown' https://qr-stu.com/
+curl -fsS https://qr-stu.com/robots.txt
+delv qr-stu.com DS
+delv _index._agents.qr-stu.com SVCB
+delv _index._agents.qr-stu.com HTTPS
+```
+
+Expect `text/html` for the default homepage, `text/markdown` for the negotiated response, and a fully validated DNS answer for the published record type. The public marketing routes and `robots.txt` declare `ai-train=no, search=yes, ai-input=no`.
+
 ## 2. GitHub settings
 
 Create a `production` environment for release secrets. Add these secrets:
@@ -74,11 +95,11 @@ Create a `production` environment for release secrets. Add these secrets:
 - `VPS_HOST`, `VPS_USER`, `VPS_SSH_PRIVATE_KEY`, `VPS_SSH_KNOWN_HOSTS`
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_KV_NAMESPACE_ID`, `INTERNAL_SECRET`
 
-GitHub Free does not provide branch protection for this private repository. The release workflow compensates by accepting only a full SHA reachable from `main` with a successful completed `CI` push run for that exact SHA. Restrict repository write access to the owner and do not push directly to `main` without review. The VPS deployment user uses a dedicated forced-command SSH key. Log that user into GHCR once using a read-only classic PAT:
+GitHub Free does not provide branch protection for this private repository. The release workflow compensates by accepting only a full SHA reachable from `main` with a successful completed `CI` push run for that exact SHA. Restrict repository write access to the owner and do not push directly to `main` without review. The VPS deployment user uses a dedicated forced-command SSH key.
 
-```sh
-printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u GITHUB_OWNER --password-stdin
-```
+The `deploy-vps` job grants its `GITHUB_TOKEN` only `packages: read` and sends it through SSH stdin. `ci-release.sh` logs into GHCR with that job token in an isolated temporary `DOCKER_CONFIG`, runs the release, and removes the credentials on success, failure or a catchable termination signal. No long-lived registry token is needed for CI releases. The token expires when the job finishes. See [GitHub token permissions](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token) and [Docker registry login](https://docs.docker.com/reference/cli/docker/login/).
+
+Install the current `deploy/ci-release.sh` on the VPS before releasing with this workflow; the SSH command remains restricted to `release` plus one validated immutable image tag. Run the workflow from updated `main` rather than rerunning a workflow version that predates stdin authentication. Manual release/rollback commands outside CI need their own registry authentication.
 
 ## 3. Repeat releases (quick path)
 
