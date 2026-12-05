@@ -85,7 +85,7 @@ test("homepage registers a working WebMCP tool", async ({ page }) => {
 test("marketing pages negotiate Markdown while browsers still receive HTML", async ({ request }) => {
   const markdown = { accept: "text/markdown" };
   const home = await request.get("/", { headers: markdown });
-  expect(home.ok()).toBeTruthy();
+  expect(home.status(), await home.text()).toBe(200);
   expect(home.headers()["content-type"]).toContain("text/markdown");
   expect(home.headers()["content-language"]).toBe("vi");
   expect((home.headers().vary ?? "").toLowerCase().split(",").map((value) => value.trim())).toContain("accept");
@@ -120,7 +120,4 @@ test("marketing pages negotiate Markdown while browsers still receive HTML", asy
   expect(unsupportedLocale.status()).toBe(308);
   expect(unsupportedLocale.headers().location).toMatch(/\/en\/privacy$/);
   expect((await request.get("/blog/event-check-in-qr-code", { headers: markdown })).status()).toBe(404);
-  expect((await request.get("/api/internal/marketing-markdown", {
-    headers: { ...markdown, "x-markdown-source": "/" },
-  })).status()).toBe(404);
 });

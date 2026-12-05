@@ -1,26 +1,13 @@
 import { NodeHtmlMarkdown } from "node-html-markdown";
 import { parse } from "node-html-parser";
-import { DEFAULT_LOCALE, getPublicRoute, localizedPath, stripLocalePrefix, type Locale } from "@/i18n/config.ts";
-import { MARKDOWN_CONTENT_TYPE } from "@/lib/discovery-paths.ts";
-import { siteOrigin } from "@/lib/urls.ts";
-
-function sourcePage(request: Request) {
-  const path = request.headers.get("x-markdown-source");
-  if (!path) return null;
-  const page = getPublicRoute(path);
-  const locale = stripLocalePrefix(path)?.locale ?? DEFAULT_LOCALE;
-  if (!page?.published || page.surface !== "marketing" || !page.locales.includes(locale) || localizedPath(locale, page.pathname) !== path) {
-    return null;
-  }
-  return { path, locale };
-}
+import type { Locale } from "../i18n/config.ts";
+import { MARKDOWN_CONTENT_TYPE } from "./discovery-paths.ts";
 
 function markdownHeaders(locale: Locale): HeadersInit {
   return {
     "Content-Type": MARKDOWN_CONTENT_TYPE,
     Vary: "Accept",
     "Content-Language": locale,
-    "Cache-Control": "private, no-store",
   };
 }
 
@@ -47,15 +34,14 @@ function convertPage(html: string, canonical: URL): string {
   return markdown + "\n";
 }
 
-export async function GET(request: Request) {
-  const page = sourcePage(request);
-  if (!page) return new Response(null, { status: 404 });
-  const canonical = new URL(page.path, siteOrigin());
+export async function marketingMarkdown(canonical: URL, locale: Locale, method: string) {
+  const headers = markdownHeaders(locale);
+  if (method === "HEAD") return new Response(null, { headers });
 
   try {
     // Re-render the public page without the incoming cookies, headers, or query string.
-    const origin = new URL(page.path, `http://127.0.0.1:${process.env.PORT ?? "4000"}`);
-    const html = await fetch(origin, {
+    const origin = new URL(canonical.pathname, `http://127.0.0.1:${process.env.PORT ?? "4000"}`);
+    const html = await fetch(origin.href, {
       headers: { Accept: "text/html", Host: canonical.host },
       cache: "no-store",
       redirect: "error",
@@ -64,16 +50,9 @@ export async function GET(request: Request) {
     if (!html.ok || !html.headers.get("content-type")?.startsWith("text/html")) {
       throw new Error(`Unexpected HTML response (${html.status})`);
     }
-    return new Response(convertPage(await html.text(), canonical), { headers: markdownHeaders(page.locale) });
+    return new Response(convertPage(await html.text(), canonical), { headers });
   } catch (error) {
-    console.error("Public Markdown conversion failed", page.path, error);
-    return new Response("Markdown temporarily unavailable.\n", { status: 503, headers: markdownHeaders(page.locale) });
+    console.error("Public Markdown conversion failed", canonical.pathname, error);
+    return new Response("Markdown temporarily unavailable.\n", { status: 503, headers });
   }
-}
-
-export function HEAD(request: Request) {
-  const page = sourcePage(request);
-  return page
-    ? new Response(null, { headers: markdownHeaders(page.locale) })
-    : new Response(null, { status: 404 });
 }
