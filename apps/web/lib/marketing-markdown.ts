@@ -1,6 +1,7 @@
 import { NodeHtmlMarkdown } from "node-html-markdown";
 import { parse } from "node-html-parser";
 import type { Locale } from "../i18n/config.ts";
+import { agentSearchMetadata } from "./agent-search-metadata.ts";
 import { MARKDOWN_CONTENT_TYPE } from "./discovery-paths.ts";
 
 function markdownHeaders(locale: Locale): HeadersInit {
@@ -31,7 +32,8 @@ function convertPage(html: string, canonical: URL): string {
 
   const markdown = NodeHtmlMarkdown.translate(main.innerHTML).trim();
   if (!markdown) throw new Error("Marketing page produced empty Markdown");
-  return markdown + "\n";
+  const entries = Object.entries(agentSearchMetadata()).map(([key, value]) => `  ${key}: ${JSON.stringify(value)}`);
+  return `---\nagent:\n${entries.join("\n")}\n---\n\n${markdown}\n`;
 }
 
 export async function marketingMarkdown(canonical: URL, locale: Locale, method: string) {
