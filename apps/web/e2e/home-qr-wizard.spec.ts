@@ -109,8 +109,9 @@ test("legal fallbacks, links and switcher follow the two published locales", asy
   await expect(page.locator('a[href="/en/terms"]').first()).toBeVisible();
 
   await page.goto("/fr/register");
-  await expect(page.locator('a[href="/en/privacy"]')).toBeVisible();
-  await expect(page.locator('a[href="/en/terms"]')).toBeVisible();
+  const registrationTerms = page.locator("p").filter({ has: page.locator('a[href="/en/terms"]') });
+  await expect(registrationTerms.locator('a[href="/en/privacy"]')).toBeVisible();
+  await expect(registrationTerms.locator('a[href="/en/terms"]')).toBeVisible();
 
   await page.goto("/en/privacy");
   const trigger = page.getByRole("button", { name: "Choose language" }).first();
