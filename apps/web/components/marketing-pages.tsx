@@ -63,8 +63,8 @@ function PageHero({
           </div>
           {page.kind === "guide" && (
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              <span>{locale === "vi" ? "Biên tập: QR STUDIO" : "Edited by QR STUDIO"}</span>
-              <span className="inline-flex items-center gap-1.5"><Clock3 className="size-4" aria-hidden="true" />{page.readingTime}</span>
+              <span>{locale === "vi" ? "Biên tập: QR STUDIO" : "Edited by QR STUDIO"}</span>{" "}
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="size-4" aria-hidden="true" />{page.readingTime}</span>{" "}
               <time dateTime={page.updatedAt}>{locale === "vi" ? "Cập nhật" : "Updated"} {page.updatedAt}</time>
             </div>
           )}
@@ -105,7 +105,7 @@ function ContentSection({ section, index, locale }: { section: MarketingSection;
         <ol className="mt-6 grid gap-5">
           {section.steps.map((step, stepIndex) => (
             <li key={step} className="grid max-w-[76ch] grid-cols-[2.25rem_1fr] gap-4 leading-7 text-muted-foreground">
-              <span className="grid size-9 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{stepIndex + 1}</span>
+              <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{stepIndex + 1}</span>
               <span className="pt-1">{step}</span>
             </li>
           ))}

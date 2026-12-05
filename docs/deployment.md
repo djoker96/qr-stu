@@ -72,7 +72,7 @@ For the Worker API token, grant only Workers Scripts, Workers KV Storage, Queues
 
 Release the application before advertising its agent catalog in DNS. Confirm that `https://qr-stu.com/.well-known/ai-catalog.json` and the URLs it advertises resolve on the marketing host.
 
-1. In the `qr-stu.com` Cloudflare zone, add a [Configuration Rule for Markdown for Agents](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/#enable-for-specific-subdomains-or-paths) with expression `http.host eq "qr-stu.com"`. Set **Markdown for Agents** to **On**. The feature requires a supported Cloudflare plan.
+1. QR-Stu negotiates Markdown at the origin for published marketing pages on `qr-stu.com`. Send `Accept: text/markdown` to request the page content as Markdown. The response is uncacheable and the origin serves HTML by default. This works through Cloudflare Free.
 2. Add a DNS-only ServiceMode record named `_index._agents.qr-stu.com` with priority `1`, target `qr-stu.com.`, and parameters `alpn="h2" port=443`. Prefer `SVCB` where the provider accepts it, or use a manual `HTTPS` record at the DNS-only name. The target serves the organization catalog at `/.well-known/ai-catalog.json`. See the [DNS-AID draft](https://www.ietf.org/archive/id/draft-mozleywilliams-dnsop-dnsaid-02.html#section-3.2) and [Cloudflare record guidance](https://developers.cloudflare.com/dns/manage-dns-records/reference/dns-record-types/#svcb-and-https).
 3. [Enable DNSSEC](https://developers.cloudflare.com/dns/dnssec/) on the Cloudflare zone and publish the Cloudflare-provided DS record at the registrar. Verify the discovery record through a validating resolver after the DS record propagates.
 

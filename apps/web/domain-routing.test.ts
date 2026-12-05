@@ -117,3 +117,15 @@ test("Tunnel Host selects a configured public origin while rewrites stay interna
   expect(legacy.headers.get("location")).toBe("https://dashboard.qr-stu.com/en/login?next=%2Fsettings");
   expect(request("http://0.0.0.0:4000/api/checkout", { method: "POST", headers: { ...headers, origin: "https://dashboard.qr-stu.com" } }).status).toBe(200);
 });
+
+test("Markdown negotiation is restricted to published marketing pages on the site host", () => {
+  const agent = { headers: { accept: "text/markdown", "x-markdown-source": "/login" } };
+  const marketing = request("https://qr-stu.com/en/pricing", agent);
+  expect(marketing.headers.get("x-middleware-rewrite")).toBe("https://qr-stu.com/api/internal/marketing-markdown");
+  expect(marketing.headers.get("x-middleware-request-x-markdown-source")).toBe("/en/pricing");
+  const dashboard = request("https://dashboard.qr-stu.com/", {
+    headers: { ...agent.headers, cookie: "qr_session=existing" },
+  });
+  expect(dashboard.headers.get("x-middleware-rewrite")).toBe("https://dashboard.qr-stu.com/dashboard");
+  expect(request("https://scan.qr-stu.com/p/example", agent).headers.get("x-middleware-rewrite")).toBeNull();
+});

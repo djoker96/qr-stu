@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import Negotiator from "negotiator";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
+import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
@@ -13,7 +14,10 @@ import {
   negotiateLocale,
   stripLocalePrefix,
   type Locale,
+  type PublicRoute,
 } from "./i18n/config.ts";
+
+const MARKDOWN_ROUTE = "/api/internal/marketing-markdown";
 
 function contentSecurityPolicy(nonce: string): string {
   return [
@@ -65,6 +69,7 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const cspHeader = contentSecurityPolicy(nonce);
   const pathname = normalizedPath(request.nextUrl.pathname);
+  if (pathname === MARKDOWN_ROUTE) return new NextResponse(null, { status: 404 });
   const prefixed = stripLocalePrefix(pathname);
   const pagePath = prefixed?.pathname ?? pathname;
   const publicRoute = getPublicRoute(pathname);
@@ -222,7 +227,8 @@ export function proxy(request: NextRequest) {
     requestHeaders.set("x-locale", prefixed.locale);
     const url = request.nextUrl.clone();
     url.pathname = publicRoute.pathname;
-    const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    const response = markdownRewrite(request, publicRoute, prefixed.locale, origin)
+      ?? NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
     if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
     return withContentSecurityPolicy(response, cspHeader);
@@ -245,7 +251,8 @@ export function proxy(request: NextRequest) {
       setLocaleCookie(response, locale);
       return withContentSecurityPolicy(response, cspHeader);
     }
-    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    const response = markdownRewrite(request, publicRoute, locale, origin)
+      ?? NextResponse.next({ request: { headers: requestHeaders } });
     if (publicRoute.surface === "app") setLocaleCookie(response, locale);
     if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
     return withContentSecurityPolicy(response, cspHeader);
@@ -268,7 +275,23 @@ export function proxy(request: NextRequest) {
   return withContentSecurityPolicy(response, cspHeader);
 }
 
+function markdownRewrite(request: NextRequest, page: PublicRoute, locale: Locale, origin: string) {
+  if (page.surface !== "marketing" || origin !== siteOrigin() || !["GET", "HEAD"].includes(request.method)) return null;
+
+  const accept = request.headers.get("accept") ?? undefined;
+  const mediaType = new Negotiator({ headers: { accept } }).mediaType(["text/html; charset=utf-8", MARKDOWN_CONTENT_TYPE]);
+  if (mediaType !== MARKDOWN_CONTENT_TYPE) return null;
+
+  const url = request.nextUrl.clone();
+  url.pathname = MARKDOWN_ROUTE;
+  url.search = "";
+  const headers = new Headers(request.headers);
+  headers.set("x-markdown-source", localizedPath(locale, page.pathname));
+  return NextResponse.rewrite(url, { request: { headers } });
+}
+
 function addAgentHeaders(response: NextResponse, pagePath: string) {
+  response.headers.set("Cache-Control", "no-store");
   response.headers.set("Content-Signal", PUBLIC_CONTENT_SIGNAL);
   if (pagePath === "/") {
     response.headers.append("Link", `<${API_CATALOG_PATH}>; rel="api-catalog", <${API_DOC_PATH}>; rel="service-doc"`);

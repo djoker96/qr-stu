@@ -81,3 +81,46 @@ test("homepage registers a working WebMCP tool", async ({ page }) => {
   const result = await registered.evaluate(async (items) => (await items[0]!.execute({ locale: "en" })).content[0]!.text);
   expect(JSON.parse(result)).toMatchObject({ locale: "en", guides: expect.any(Array) });
 });
+
+test("marketing pages negotiate Markdown while browsers still receive HTML", async ({ request }) => {
+  const markdown = { accept: "text/markdown" };
+  const home = await request.get("/", { headers: markdown });
+  expect(home.ok()).toBeTruthy();
+  expect(home.headers()["content-type"]).toContain("text/markdown");
+  expect(home.headers()["content-language"]).toBe("vi");
+  expect((home.headers().vary ?? "").toLowerCase().split(",").map((value) => value.trim())).toContain("accept");
+  expect(home.headers()["cache-control"]).toContain("no-store");
+  expect(home.headers().link).toContain('rel="api-catalog"');
+  expect(home.headers()["content-signal"]).toContain("ai-train=no");
+  const homeMarkdown = await home.text();
+  expect(homeMarkdown).toMatch(/^# .*QR STUDIO/m);
+  expect(homeMarkdown).not.toContain("<script");
+
+  const guide = await request.get("/en/guides/change-qr-code-destination", {
+    headers: { accept: "text/markdown; charset=utf-8, text/html;q=0.5" },
+  });
+  expect(guide.ok()).toBeTruthy();
+  expect(guide.headers()["content-type"]).toContain("text/markdown");
+  expect(guide.headers()["content-language"]).toBe("en");
+  const guideMarkdown = await guide.text();
+  expect(guideMarkdown).toContain("# Change a QR destination after printing");
+  expect(guideMarkdown).toMatch(/\(https?:\/\/[^)]+\/en\/dynamic-qr-code\)/);
+  expect(guideMarkdown).toContain("1. Sign in and open the workspace");
+
+  const head = await request.head("/", { headers: markdown });
+  expect(head.headers()["content-type"]).toContain("text/markdown");
+  expect(await head.body()).toHaveLength(0);
+
+  for (const accept of ["*/*", "text/*", "text/markdown;q=0, */*", "text/html;q=1, text/markdown;q=0.5"]) {
+    const browser = await request.get("/", { headers: { accept } });
+    expect(browser.headers()["content-type"]).toContain("text/html");
+    expect(browser.headers()["cache-control"]).toContain("no-store");
+  }
+  const unsupportedLocale = await request.get("/fr/privacy", { headers: markdown, maxRedirects: 0 });
+  expect(unsupportedLocale.status()).toBe(308);
+  expect(unsupportedLocale.headers().location).toMatch(/\/en\/privacy$/);
+  expect((await request.get("/blog/event-check-in-qr-code", { headers: markdown })).status()).toBe(404);
+  expect((await request.get("/api/internal/marketing-markdown", {
+    headers: { ...markdown, "x-markdown-source": "/" },
+  })).status()).toBe(404);
+});
