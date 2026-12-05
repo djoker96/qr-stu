@@ -39,6 +39,8 @@ import {
 } from "@/lib/plan-copy";
 import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { billingEvent, type BillingFacts } from "@/lib/ga4";
+import { analyticsAllowed, trackFunnelEvent } from "@/lib/ga4-client";
 import { PaddleCheckoutButton } from "@/components/paddle-checkout";
 import {
   isBillingCountryCode,
@@ -101,6 +103,7 @@ interface CheckoutState {
 
 interface CheckoutResult {
   sessionId: string;
+  planTier?: string;
   gateway: string;
   originalAmount: number;
   discountAmount: number;
@@ -125,6 +128,33 @@ interface CheckoutResult {
   periodDays?: number;
   taxAmount?: number;
   totalAmount?: number;
+}
+
+type PaymentStatus = {
+  status: "pending" | "paid" | "expired" | "unknown";
+  periodEnd?: string;
+  throttled?: boolean;
+  purchase?: BillingFacts & { transactionId: string };
+};
+
+function reportPurchase(data: PaymentStatus) {
+  if (data.status !== "paid" || !data.purchase?.transactionId) return;
+  const params = billingEvent(data.purchase);
+  if (!params) return;
+  const transaction_id = data.purchase.transactionId;
+  trackFunnelEvent({ name: "purchase", params: { ...params, transaction_id } }, transaction_id);
+}
+
+function pendingAnalyticsCheckout(workspaceId: string, sessionId?: string): string | null {
+  if (!analyticsAllowed()) return null;
+  const key = `qrstudio:ga4:pending:${workspaceId}`;
+  try {
+    if (sessionId === "") sessionStorage.removeItem(key);
+    else if (sessionId) sessionStorage.setItem(key, sessionId);
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 export interface BillingPanelProps {
@@ -413,6 +443,7 @@ export default function BillingPanel({
   const [paymentError, setPaymentError] = useState(false);
   const [paymentSucceeded, setPaymentSucceeded] = useState(false);
   const [confirmedPeriodEnd, setConfirmedPeriodEnd] = useState<string | null>(null);
+  const checkoutSubmitting = useRef(false);
   const successDialog = useRef<HTMLDialogElement>(null);
   const checkoutDialog = useRef<HTMLDialogElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -443,6 +474,31 @@ export default function BillingPanel({
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
 
+  // A provider redirect or reload can outlive the checkout dialog.
+  useEffect(() => {
+    let active = true;
+    const recover = async () => {
+      const sessionId = pendingAnalyticsCheckout(workspaceId);
+      if (!sessionId) return;
+      try {
+        const response = await fetch(`/api/checkout-status?sessionId=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
+        if (!response.ok || !active) return;
+        const data: PaymentStatus = await response.json();
+        if (!active || pendingAnalyticsCheckout(workspaceId) !== sessionId) return;
+        reportPurchase(data);
+        if ((data.status === "paid" && data.purchase && window.gtag) || data.status === "expired") {
+          pendingAnalyticsCheckout(workspaceId, "");
+        }
+      } catch {
+        // Retry on the next billing visit or window focus.
+      }
+    };
+    if (checkout?.checkoutResult?.sessionId) return;
+    void recover();
+    window.addEventListener("focus", recover);
+    return () => { active = false; window.removeEventListener("focus", recover); };
+  }, [checkout?.checkoutResult?.sessionId, workspaceId]);
+
   // Start polling khi có checkoutResult.sessionId
   useEffect(() => {
     if (!checkout?.checkoutResult?.sessionId) return;
@@ -464,9 +520,11 @@ export default function BillingPanel({
           body: JSON.stringify({ sessionId, force: true }),
         } : { cache: "no-store" });
         if (!res.ok) throw new Error("Payment status unavailable");
-        const data = await res.json() as { status: "pending" | "paid" | "expired" | "unknown"; periodEnd?: string };
+        const data: PaymentStatus = await res.json();
         if (cancelled) return;
         if (data.status === "paid") {
+          reportPurchase(data);
+          if (data.purchase && window.gtag && pendingAnalyticsCheckout(workspaceId) === sessionId) pendingAnalyticsCheckout(workspaceId, "");
           if (pollRef.current) clearInterval(pollRef.current);
           cancelled = true;
           setPaymentError(false);
@@ -475,9 +533,10 @@ export default function BillingPanel({
           router.refresh();
           setCheckout(null);
         } else if (data.status === "expired") {
+          if (pendingAnalyticsCheckout(workspaceId) === sessionId) pendingAnalyticsCheckout(workspaceId, "");
           if (pollRef.current) clearInterval(pollRef.current);
           setPaymentError(true);
-        } else if (reconcile && !(data as { throttled?: boolean }).throttled) {
+        } else if (reconcile && !data.throttled) {
           setPaymentError(data.status === "unknown" || Date.now() >= expiresAt);
         }
       } catch {
@@ -490,15 +549,16 @@ export default function BillingPanel({
     void check();
     pollRef.current = setInterval(check, 3000);
     return () => { cancelled = true; if (pollRef.current) clearInterval(pollRef.current); };
-  }, [checkout?.checkoutResult?.sessionId, checkout?.checkoutResult?.gateway, checkout?.checkoutResult?.expiresAt, checkout?.periodEnd, router]);
+  }, [checkout?.checkoutResult?.sessionId, checkout?.checkoutResult?.gateway, checkout?.checkoutResult?.expiresAt, checkout?.periodEnd, router, workspaceId]);
 
   // Tạo checkout session qua /api/checkout
   async function createCheckoutSession() {
-    if (!checkout) return;
+    if (!checkout || checkoutSubmitting.current) return;
     if (!savedBillingCountry) {
       setCheckout((prev) => prev ? { ...prev, countryRequired: true } : prev);
       return;
     }
+    checkoutSubmitting.current = true;
     setCreatingSession(true);
     try {
       const res = await fetch("/api/checkout", {
@@ -542,14 +602,28 @@ export default function BillingPanel({
         showToast(errMap[data.error] ?? tx("Không thể tạo phiên thanh toán."));
         return;
       }
+      const result = data as CheckoutResult;
+      if (result.sessionId) {
+        const params = billingEvent({
+          planTier: result.planTier ?? "",
+          billingCycle: result.billingCycle ?? "",
+          currency: result.currency,
+          amount: result.amount,
+        });
+        if (params) {
+          trackFunnelEvent({ name: "begin_checkout", params }, result.sessionId);
+          pendingAnalyticsCheckout(workspaceId, result.sessionId);
+        }
+      }
       setCheckout((prev) => prev ? {
         ...prev,
-          checkoutResult: data as CheckoutResult,
-          currency: (data as CheckoutResult).currency,
-        } : prev);
+        checkoutResult: result,
+        currency: result.currency,
+      } : prev);
     } catch {
       showToast(tx("Lỗi mạng. Vui lòng thử lại."));
     } finally {
+      checkoutSubmitting.current = false;
       setCreatingSession(false);
     }
   }

@@ -2,29 +2,17 @@
 
 import Link from "next/link";
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { ANALYTICS_CONSENT, ANALYTICS_SIGNUP, GA4_ID, analyticsDomain, analyticsPage, analyticsReferrer } from "@/lib/ga4";
+import { analyticsAllowed, analyticsCookie, setAnalyticsCookie, trackFunnelEvent } from "@/lib/ga4-client";
 import { buttonVariants } from "@/components/ui/button";
 import { useOptionalTranslations } from "@/lib/intl-client";
 
-const GOOGLE_ANALYTICS_ID = "G-JW9DME4QFX";
-const CONSENT_STORAGE_KEY = "qrstudio:analytics-consent:v1";
 type Consent = "granted" | "denied";
 
-function readConsent(): Consent | null {
-  try {
-    const value = window.localStorage.getItem(CONSENT_STORAGE_KEY);
-    return value === "granted" || value === "denied" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveConsent(value: Consent): void {
-  try {
-    window.localStorage.setItem(CONSENT_STORAGE_KEY, value);
-  } catch {
-    // Private browsing or blocked storage should not prevent the current choice.
-  }
+function locationOrigin() {
+  return typeof window === "undefined" ? "" : window.location.origin;
 }
 
 export default function GoogleAnalyticsConsent({
@@ -35,30 +23,105 @@ export default function GoogleAnalyticsConsent({
   privacyHref: string;
 }) {
   const t = useOptionalTranslations("Common");
+  const pathname = usePathname();
   const [consent, setConsent] = useState<Consent | null | undefined>(undefined);
+  const [ready, setReady] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const lastPage = useRef<string | null>(null);
+  const app = process.env.NEXT_PUBLIC_APP_URL ?? locationOrigin();
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? app;
+  const domain = app && site ? analyticsDomain(site, app) : undefined;
 
-  useEffect(() => setConsent(readConsent()), []);
+  useEffect(() => {
+    function syncConsent() {
+      const value = analyticsCookie(ANALYTICS_CONSENT);
+      if (value !== "granted" && window.gtag) {
+        window[`ga-disable-${GA4_ID}`] = true;
+      }
+      setConsent(value === "granted" || value === "denied" ? value : null);
+    }
+    syncConsent();
+    window.addEventListener("focus", syncConsent);
+    window.addEventListener("pageshow", syncConsent);
+    return () => {
+      window.removeEventListener("focus", syncConsent);
+      window.removeEventListener("pageshow", syncConsent);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (consent !== "granted" || !analyticsAllowed() || lastPage.current === pathname) return;
+    const initial = lastPage.current === null;
+    const acquisitionPage = initial && (site === app || location.origin === new URL(site).origin);
+    const page = analyticsPage(location.href, acquisitionPage);
+    const page_referrer = acquisitionPage ? analyticsReferrer(document.referrer, [site, app]) : "";
+    const context = { page_location: page.page_location, page_title: page.page_title, page_referrer, ignore_referrer: !page_referrer };
+    if (!window.gtag) {
+      window.dataLayer = window.dataLayer ?? [];
+      // Google Tag expects its documented arguments object in the data layer.
+      // eslint-disable-next-line prefer-rest-params
+      window.gtag = function () { window.dataLayer?.push(arguments); };
+      window.gtag("set", context);
+      window.gtag("js", new Date());
+      window.gtag("config", GA4_ID, {
+        send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
+        ...(domain ? { cookie_domain: domain } : {}),
+      });
+    }
+    window.gtag("set", context);
+    window.gtag("event", "page_view", { ...page, ...context });
+    lastPage.current = pathname;
+    setReady(true);
+    const method = analyticsCookie(ANALYTICS_SIGNUP);
+    if (method === "email" || method === "google" || method === "sso") {
+      setAnalyticsCookie(ANALYTICS_SIGNUP, "", 0);
+      trackFunnelEvent({ name: "sign_up", params: { method } });
+    }
+  }, [app, consent, domain, pathname, site]);
+
+  function saveConsent(value: Consent) {
+    setAnalyticsCookie(ANALYTICS_CONSENT, value, 180 * 24 * 60 * 60, domain);
+    if (value === "denied") {
+      window[`ga-disable-${GA4_ID}`] = true;
+      setAnalyticsCookie(ANALYTICS_SIGNUP, "", 0);
+      for (const key of ["_ga", `_ga_${GA4_ID.slice(2)}`]) {
+        setAnalyticsCookie(key, "", 0);
+        if (domain) setAnalyticsCookie(key, "", 0, domain);
+      }
+      for (const storageName of ["localStorage", "sessionStorage"] as const) {
+        try {
+          const storage = window[storageName];
+          for (const key of Object.keys(storage)) {
+            if (key.startsWith("qrstudio:ga4:")) storage.removeItem(key);
+          }
+        } catch {
+          // Consent and Google Tag stay disabled if storage is unavailable.
+        }
+      }
+      setReady(false);
+    } else if (window[`ga-disable-${GA4_ID}`] && window.gtag) {
+      window.location.reload();
+      return;
+    } else {
+      window[`ga-disable-${GA4_ID}`] = false;
+    }
+    setConsent(value);
+    setEditing(false);
+  }
 
   if (consent === undefined) return null;
 
   return (
     <>
-      {consent === "granted" && (
-        <>
-          <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}`}
-            strategy="afterInteractive"
-            nonce={nonce}
-          />
-          <Script id="google-analytics" strategy="afterInteractive" nonce={nonce}>
-            {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${GOOGLE_ANALYTICS_ID}');`}
-          </Script>
-        </>
+      {ready && consent === "granted" && (
+        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`} strategy="afterInteractive" nonce={nonce} referrerPolicy="no-referrer" />
       )}
-      {consent === null && (
+      {consent !== null && !editing && (
+        <button type="button" className="text-left text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={() => setEditing(true)}>
+          {t("analyticsConsentSettings")}
+        </button>
+      )}
+      {(consent === null || editing) && (
         <aside
           role="region"
           aria-label={t("analyticsConsentTitle")}
@@ -78,20 +141,14 @@ gtag('config', '${GOOGLE_ANALYTICS_ID}');`}
               <button
                 type="button"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
-                onClick={() => {
-                  saveConsent("denied");
-                  setConsent("denied");
-                }}
+                onClick={() => saveConsent("denied")}
               >
                 {t("analyticsConsentDecline")}
               </button>
               <button
                 type="button"
                 className={buttonVariants({ size: "sm" })}
-                onClick={() => {
-                  saveConsent("granted");
-                  setConsent("granted");
-                }}
+                onClick={() => saveConsent("granted")}
               >
                 {t("analyticsConsentAccept")}
               </button>

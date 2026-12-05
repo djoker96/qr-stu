@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import postgres from "postgres";
+import { captureAnalytics } from "./ga4-test-helper";
 import { createHash, randomBytes } from "node:crypto";
 import { generateTOTP, hashPassword } from "@qr/auth";
 
@@ -108,4 +109,84 @@ test("new visitor reaches localized login and legal pages stay on site", async (
   await expect(page.locator("#email")).toBeVisible();
   await page.goto(`${app}/en/privacy`);
   await expect(page).toHaveURL(`${site}/en/privacy`);
+});
+
+
+test("preserves consent from an acquired visitor through signup and the first saved QR", async ({ page, context }) => {
+  const analytics = await captureAnalytics(page);
+  const email = `ga4-${crypto.randomUUID()}@e2e.test`;
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "vi", url: app }]);
+  await page.addInitScript(() => {
+    window.turnstile = {
+      render: (_container, options) => { setTimeout(() => options.callback("e2e-captcha"), 0); return "ga4-test"; },
+      remove: () => {},
+    };
+  });
+  await page.route("https://challenges.cloudflare.com/**", route => route.abort());
+  const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
+  try {
+    await page.goto(`${site}/?token=ga4-only-secret&utm_source=chatgpt.com&utm_medium=referral`, {
+      referer: "https://chatgpt.com/private-thread?token=ga4-only-secret",
+    });
+    await page.getByRole("button", { name: "Cho phép", exact: true }).click();
+    await expect.poll(() => analytics.hits.find((hit) => hit.name === "page_view")?.params).toMatchObject({
+      page_location: `${site}/`, page_referrer: "https://chatgpt.com/", campaign_source: "chatgpt.com",
+    });
+    const wizard = page.locator("#tao-qr");
+    const next = wizard.getByRole("button", { name: "Tiếp tục", exact: true });
+    await next.click();
+    await wizard.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/only-in-qr");
+    await next.click();
+    await next.click();
+    await wizard.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+    await wizard.getByRole("link", { name: "Đăng ký miễn phí" }).click();
+    await expect(page).toHaveURL(new RegExp(`^${app}/register`));
+    await expect(page.getByRole("region", { name: "Cho phép phân tích truy cập" })).toHaveCount(0);
+    expect((await context.cookies()).find((c) => c.name === "qr_analytics_consent_v2")?.domain).toBe(".qr.test");
+    await expect.poll(() => analytics.hits.some((hit) => hit.params.page_location === `${app}/register` && hit.params.page_referrer === "")).toBe(true);
+
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill("Ga4-password1!");
+    await page.locator("#password-confirmation").fill("Ga4-password1!");
+    const signup = page.getByRole("button", { name: "Tạo tài khoản", exact: true });
+    await page.route("**/api/auth/register", route => route.fulfill({ status: 503, json: { error: "unavailable" } }), { times: 1 });
+    await signup.click();
+    await expect(page.getByRole("alert").filter({ has: page.getByRole("link", { name: /xác minh/i }) })).toBeVisible();
+    expect(analytics.hits.filter((hit) => hit.name === "sign_up")).toHaveLength(0);
+    await signup.click();
+    await expect(page).toHaveURL(`${app}/workspaces?resumeQr=1`);
+    await expect.poll(() => analytics.hits.filter((hit) => hit.name === "sign_up")).toMatchObject([{ params: { method: "email" } }]);
+    await page.reload();
+    await page.locator('a[href*="/qr/new?resumeQr=1"]').first().click();
+    await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
+    const save = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true });
+    await page.route(/\/api\/workspaces\/[^/]+\/qr$/, async route => {
+      if (route.request().method() === "POST") await route.fulfill({ status: 503, json: { error: "unavailable" } });
+      else await route.continue();
+    }, { times: 1 });
+    await save.click();
+    await expect(page.getByText("Không thể tạo mã QR. Kiểm tra lại nội dung và thử lại.")).toBeVisible();
+    expect(analytics.hits.filter((hit) => hit.name === "qr_created")).toHaveLength(0);
+    await save.click();
+    await expect.poll(() => analytics.hits.filter((hit) => hit.name === "qr_created")).toMatchObject([{
+      params: { qr_type: "url", plan_tier: "free", page_location: `${app}/workspaces/:workspace/qr/new` },
+    }]);
+    await page.reload();
+    expect(await page.evaluate(async () => (await fetch("/api/auth/logout", { method: "POST" })).status)).toBe(200);
+    await page.goto(`${app}/login`);
+    await page.locator("#email").fill(email);
+    await page.locator("#pw").fill("Ga4-password1!");
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page).toHaveURL(`${app}/`);
+    await expect.poll(() => analytics.hits.filter((hit) => hit.name !== "page_view").map((hit) => hit.name))
+      .toEqual(["qr_tool_start", "sign_up", "qr_created"]);
+    expect(JSON.stringify(analytics.hits)).not.toMatch(/ga4-only-secret|only-in-qr|private-thread|@e2e\.test/);
+    expect(await sql`select q.id from qr_codes q join workspaces w on w.id = q.workspace_id join users u on u.id = w.owner_id where u.email = ${email}`).toHaveLength(1);
+    await expect.poll(async () => (await sql`select a.id from audit_logs a join users u on u.id = a.actor_user_id where u.email = ${email} and a.action = 'qr:create'`).length).toBe(1);
+  } finally {
+    await sql`delete from audit_logs where actor_user_id in (select id from users where email = ${email})`;
+    await sql`delete from workspaces where owner_id in (select id from users where email = ${email})`;
+    await sql`delete from users where email = ${email}`;
+    await sql.end();
+  }
 });

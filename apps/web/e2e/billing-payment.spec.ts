@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { captureAnalytics } from "./ga4-test-helper";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { eq } from "drizzle-orm";
 import postgres from "postgres";
@@ -26,47 +27,81 @@ test.afterAll(async () => {
   if (!userId) return;
   const sql = postgres(databaseUrl, { max: 1 });
   try {
+    await sql`delete from payments where workspace_id = ${workspaceId}`;
     await sql`delete from workspaces where id = ${workspaceId}`;
     await sql`delete from users where id = ${userId}`;
   } finally { await sql.end(); }
 });
 
 test("automatically reconciles, explains errors and opens success dialog only after paid", async ({ page, context }) => {
+  const checkoutId = crypto.randomUUID();
+  const paymentId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 900000).toISOString();
   const sql = postgres(databaseUrl, { max: 1 });
   try {
     const db = drizzle(sql, { schema });
     await db.update(schema.users).set({ country: "VN" }).where(eq(schema.users.id, userId));
+    await db.insert(schema.paymentSessions).values({
+      id: checkoutId, workspaceId, gateway: "sepay", planTier: "pro", billingCycle: "monthly",
+      amount: 149000, payContent: `QR${"A".repeat(30)}`, expiresAt: new Date(expiresAt),
+    });
     const session = await createSession(db, userId);
     await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL }, { name: "NEXT_LOCALE", value: "vi", url: baseURL }]);
   } finally { await sql.end(); }
-  let paid = false;
+  const analytics = await captureAnalytics(page);
   let reconciliationCalls = 0;
   await page.route("**/api/checkout", route => route.fulfill({ json: {
-    sessionId: "synthetic-session", gateway: "sepay", amount: 149000, currency: "VND",
-    payContent: `QR${"A".repeat(30)}`, checkoutType: "qr", expiresAt: new Date(Date.now() + 900000).toISOString(),
+    sessionId: checkoutId, planTier: "pro", billingCycle: "monthly", gateway: "sepay", amount: 149000, currency: "VND",
+    payContent: `QR${"A".repeat(30)}`, checkoutType: "qr", expiresAt,
   } }));
   await page.route("**/api/checkout-status**", route => {
     if (route.request().method() === "POST") {
       reconciliationCalls++;
       return route.fulfill({ status: 503, json: { status: "unknown", error: "reconciliation_unavailable" } });
     }
-    return route.fulfill({ json: { status: paid ? "paid" : "pending" } });
+    return route.continue();
   });
   await page.goto(`/workspaces/${workspaceId}/billing`);
+  await page.getByRole("button", { name: "Cho phép", exact: true }).click();
+  await expect.poll(() => analytics.hits.map((hit) => hit.name)).toEqual(["page_view"]);
   await page.getByRole("button", { name: "Nâng lên", exact: true }).first().click();
   await expect(page.getByRole("dialog", { name: "Thanh toán gói Pro" })).toBeVisible();
   const continueButton = page.getByRole("button", { name: "Tiếp tục thanh toán", exact: true });
   await expect(continueButton).toBeFocused();
+  await page.route("**/api/checkout", route => route.fulfill({ status: 503, json: { error: "gateway_not_configured" } }), { times: 1 });
   await continueButton.click();
+  await expect(page.getByText("Phương thức thanh toán chưa được cấu hình.")).toBeVisible();
+  expect(analytics.hits.filter((hit) => hit.name === "begin_checkout")).toHaveLength(0);
+  await continueButton.click();
+  await expect.poll(() => analytics.hits.filter((hit) => hit.name === "begin_checkout")).toMatchObject([
+    { params: { value: 149000, currency: "VND", plan_tier: "pro", billing_cycle: "monthly" } },
+  ]);
+  expect(analytics.hits.filter((hit) => hit.name === "purchase")).toHaveLength(0);
   await expect(page.getByRole("alert").filter({ hasText: "Hệ thống chưa thể xác nhận thanh toán" })).toBeVisible();
   await expect(page.getByRole("link", { name: "contact@qr-stu.com" })).toBeVisible();
   expect(reconciliationCalls).toBe(1);
   await expect(page.getByRole("button", { name: "Tôi đã chuyển khoản" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Hoàn tất thanh toán" })).toBeVisible();
-  paid = true;
+  const settlement = postgres(databaseUrl, { max: 1 });
+  try {
+    const db = drizzle(settlement, { schema });
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.payments).values({
+        id: paymentId, sessionId: checkoutId, workspaceId, gateway: "sepay", currency: "VND",
+        amount: 149000, planTier: "pro", billingCycle: "monthly", status: "success",
+      });
+      await tx.update(schema.paymentSessions).set({ status: "paid" }).where(eq(schema.paymentSessions.id, checkoutId));
+    });
+  } finally { await settlement.end(); }
   await expect(page.getByRole("dialog", { name: "Chúc mừng! Thanh toán thành công." })).toBeVisible({ timeout: 10000 });
   await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(() => analytics.hits.filter((hit) => hit.name === "purchase")).toMatchObject([
+    { params: { transaction_id: paymentId, value: 149000, currency: "VND" } },
+  ]);
+  await page.reload();
+  await expect.poll(() => analytics.hits.filter((hit) => hit.name === "page_view")).toHaveLength(2);
+  expect(analytics.hits.filter((hit) => hit.name === "purchase")).toHaveLength(1);
 });
 
 test("requires billing country before creating a checkout session", async ({ page, context }) => {

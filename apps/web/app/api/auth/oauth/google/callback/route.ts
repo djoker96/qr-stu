@@ -32,7 +32,7 @@ export async function GET(req: Request) {
       return NextResponse.redirect(authAppUrl("/settings?google=linked"));
     }
     const result = await loginWithOAuthGoogle(getDb(), profile, requestContext(req));
-    await acceptSession(result.session);
+    await acceptSession(result.session, result.created ? "google" : undefined);
     return NextResponse.redirect(authAppUrl(flow.next));
   } catch (error) {
     if (!flow.link && await requireSecondFactor(error, "oauth_google")) {

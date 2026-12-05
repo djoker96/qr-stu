@@ -1,4 +1,7 @@
 import { getDb } from "@qr/db";
+import { headers } from "next/headers";
+import GoogleAnalyticsConsent from "@/components/google-analytics-consent";
+import { siteHref } from "@/lib/urls";
 import { listForUser } from "@qr/workspace";
 import {
   accountQrCount,
@@ -21,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const t = await getTranslations("Auth");
   const db = getDb();
   const workspaces = await listForUser(db, user.id);
@@ -80,6 +84,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
           {children}
         </main>
+        <footer className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref("/privacy")} /></footer>
       </div>
     </div>
   );

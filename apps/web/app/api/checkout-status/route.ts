@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership } from "@/lib/workspace-guard";
@@ -11,12 +11,28 @@ export const runtime = "nodejs";
 
 async function statusPayload(db: ReturnType<typeof getDb>, session: typeof schema.paymentSessions.$inferSelect) {
   if (session.status !== "paid") return { status: session.status };
-  const subscription = await db.query.subscriptions.findFirst({
-    where: session.subscriptionId
-      ? eq(schema.subscriptions.id, session.subscriptionId)
-      : eq(schema.subscriptions.workspaceId, session.workspaceId),
-  });
-  return { status: session.status, periodEnd: subscription?.currentPeriodEnd?.toISOString() };
+  const [subscription, payment] = await Promise.all([
+    db.query.subscriptions.findFirst({
+      where: session.subscriptionId
+        ? eq(schema.subscriptions.id, session.subscriptionId)
+        : eq(schema.subscriptions.workspaceId, session.workspaceId),
+    }),
+    db.query.payments.findFirst({
+      columns: { id: true, amount: true, currency: true, planTier: true, billingCycle: true },
+      where: and(eq(schema.payments.sessionId, session.id), eq(schema.payments.status, "success")),
+    }).catch(() => undefined),
+  ]);
+  return {
+    status: session.status,
+    periodEnd: subscription?.currentPeriodEnd?.toISOString(),
+    purchase: payment?.planTier && payment.billingCycle ? {
+      transactionId: payment.id,
+      amount: payment.amount,
+      currency: payment.currency,
+      planTier: payment.planTier,
+      billingCycle: payment.billingCycle,
+    } : undefined,
+  };
 }
 
 // GET /api/checkout-status?sessionId=... — polling endpoint
