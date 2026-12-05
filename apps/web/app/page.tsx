@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { HomeQrCreator } from "@/components/home-qr-creator";
+import { PublicGuidesWebMcp } from "@/components/public-guides-webmcp";
 import { LOCALES, OG_LOCALES, localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
 type HomeTranslator = (key: string, values?: Record<string, string | number>) => string;
@@ -776,6 +777,7 @@ export default async function Home() {
       </main>
 
       <SiteFooter />
+      <PublicGuidesWebMcp />
     </div>
   );
 }
