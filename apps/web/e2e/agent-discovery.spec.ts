@@ -8,7 +8,7 @@ test("homepage advertises a working API catalog and publishes content signals", 
     expect(home.headers()["content-type"]).toContain("text/html");
     expect(home.headers().link).toContain('</.well-known/api-catalog>; rel="api-catalog"');
     expect(home.headers().link).toContain('</docs/api.md>; rel="service-doc"');
-    expect(home.headers()["content-signal"]).toBe("ai-train=no, search=yes, ai-input=no");
+    expect(home.headers()["content-signal"]).toBe("ai-train=no, search=yes, ai-input=yes");
   }
   const catalog = await request.get("/.well-known/api-catalog");
   expect(catalog.headers()["content-type"]).toBe("application/linkset+json");
@@ -24,7 +24,9 @@ test("homepage advertises a working API catalog and publishes content signals", 
   const docs = await request.get(new URL(api["service-doc"][0].href).pathname);
   expect(docs.headers()["content-type"]).toContain("text/markdown");
   expect(new URL(api.status[0].href).pathname).toBe("/api/health");
-  expect(await (await request.get("/robots.txt")).text()).toContain("Content-Signal: ai-train=no, search=yes, ai-input=no");
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("User-Agent: *\nAllow: /\nContent-Signal: ai-train=no, search=yes, ai-input=yes");
+  expect(robots).toMatch(/User-Agent: ClaudeBot\nUser-Agent: Google-Extended\nUser-Agent: GPTBot\nDisallow: \/\n/);
 });
 
 test("agent manifests resolve and the MCP server runs the advertised tool", async ({ request }) => {

@@ -87,7 +87,7 @@ delv _index._agents.qr-stu.com HTTPS
 
 Test the origin-managed [agent search](https://qr-stu.com/docs/agent-search.md) with `curl --get 'https://qr-stu.com/.well-known/search' --data-urlencode 'q=dynamic QR'`. Search uses the published marketing catalog, which updates with each deployment.
 
-Expect `text/html` for the default homepage, `text/markdown` for the negotiated response, and a fully validated DNS answer for the published record type. The public marketing routes and `robots.txt` declare `ai-train=no, search=yes, ai-input=no`.
+Expect `text/html` for the default homepage, `text/markdown` for the negotiated response, and a fully validated DNS answer for the published record type. The public marketing routes and `robots.txt` declare `ai-train=no, search=yes, ai-input=yes`. The marketing `robots.txt` also publishes crawler-specific training opt-outs.
 
 ## 2. GitHub settings
 

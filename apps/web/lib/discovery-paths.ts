@@ -7,7 +7,7 @@ export const API_DOC_PATH = "/docs/api.md";
 export const OPENAPI_PATH = "/docs/api/openapi.json";
 export const MCP_PATH = "/api/mcp";
 export const MCP_CARD_PATH = "/api/mcp/server-card";
-export const PUBLIC_CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=no";
+export const PUBLIC_CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=yes";
 
 export const GUIDE_TOOL = {
   name: "list_qr_guides",
