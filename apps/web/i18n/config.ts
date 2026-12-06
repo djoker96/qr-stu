@@ -197,6 +197,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   })),
   ...[
     "/guides/google-review-qr-code",
+    "/tao-ma-qr-wifi",
+    "/tao-ma-qr-hinh-anh",
   ].map((pathname) => ({
     pathname,
     surface: "marketing" as const,

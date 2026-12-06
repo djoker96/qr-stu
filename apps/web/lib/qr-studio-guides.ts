@@ -57,7 +57,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Thêm logo, chọn màu thương hiệu và tải mã QR trên QR STUDIO. Kiểm tra thiết kế có thể quét trước khi dùng trên ấn phẩm hoặc chia sẻ với khách.",
       eyebrow: "Thiết kế QR thương hiệu",
       lead: "Bạn có thể thêm logo ở bước Thiết kế của QR STUDIO sau khi đăng nhập và chọn workspace. Bắt đầu bằng một mã có nội dung hợp lệ, tải logo lên, chỉnh màu rồi kiểm tra file xuất. Logo đẹp không thay thế việc thử quét thiết kế cuối cùng.",
-      primaryCta: { label: "Thiết kế QR có logo", href: "/#tao-qr" }, secondaryCta: { label: "Kiểm tra định dạng theo gói", href: "/pricing" },
+      primaryCta: { label: "Thiết kế QR có logo", href: "/workspaces?createQr=url" }, secondaryCta: { label: "Kiểm tra định dạng theo gói", href: "/pricing" },
       image: "/marketing/guides/qr-code-with-logo-vi.png", imageAlt: "Bước Thiết kế QR STUDIO với logo demo được tải lên",
       imageCaption: "Ảnh thao tác local với logo mẫu, không phải bằng chứng về tỷ lệ quét trên mọi thiết bị.",
       sections: [
@@ -179,7 +179,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Tạo danh thiếp QR bằng vCard trên QR STUDIO, chọn thông tin liên hệ công khai và kiểm tra trải nghiệm mở, lưu danh bạ trước khi chia sẻ.",
       eyebrow: "Danh thiếp số",
       lead: "Chọn BIO & VCard trong QR STUDIO để tạo trang hồ sơ liên hệ cho danh thiếp QR. Điền thông tin công việc, lưu mã rồi thử nút điện thoại, email và website. Luồng hiện tại trình bày thông tin liên hệ, không tự tải file .vcf hoặc đồng bộ danh bạ. BIO & VCard cần gói hỗ trợ; hãy đối chiếu Pricing trước khi bắt đầu.",
-      primaryCta: { label: "Tạo danh thiếp QR", href: "/#tao-qr" }, secondaryCta: { label: "Xem gói hỗ trợ vCard", href: "/pricing" },
+      primaryCta: { label: "Tạo danh thiếp QR", href: "/workspaces?createQr=bio" }, secondaryCta: { label: "Xem gói hỗ trợ vCard", href: "/pricing" },
       image: "/marketing/guides/qr-code-business-card-vi.png", imageAlt: "Biểu mẫu BIO & VCard QR STUDIO với tên và thông tin công việc demo",
       imageCaption: "Danh tính và địa chỉ liên hệ trong ảnh là dữ liệu demo local, không phải hồ sơ khách hàng.",
       sections: [
@@ -261,7 +261,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Tạo QR gallery ảnh sản phẩm trên QR STUDIO: chuẩn bị ảnh, nhập tiêu đề, sắp xếp thứ tự và kiểm tra trang công khai trên màn hình điện thoại.",
       eyebrow: "Gallery sản phẩm",
       lead: "Chọn Hình ảnh (bộ sưu tập) để QR mở một trang ảnh có tiêu đề, mô tả và website liên quan. QR STUDIO hiện cho chọn tối đa 10 ảnh trong biểu mẫu gallery. Loại nội dung này cần Pro/Premium; ảnh phải được tải trong workspace đã đăng nhập.",
-      primaryCta: { label: "Tạo QR bộ sưu tập", href: "/#tao-qr" }, secondaryCta: { label: "Xem gói hỗ trợ gallery", href: "/pricing" },
+      primaryCta: { label: "Tạo QR bộ sưu tập", href: "/tao-ma-qr-hinh-anh" }, secondaryCta: { label: "Xem gói hỗ trợ gallery", href: "/pricing" },
       image: "/marketing/guides/qr-code-image-gallery-vi.png", imageAlt: "Biểu mẫu Bộ sưu tập QR STUDIO với ảnh sản phẩm minh họa được tải lên",
       imageCaption: "Ảnh hình học mẫu do nhóm biên tập tạo để demo thao tác local, không phải sản phẩm khách hàng.",
       sections: [
@@ -461,7 +461,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Tạo QR Wi-Fi trên QR STUDIO bằng tên mạng, loại bảo mật và mật khẩu mạng khách. Hiểu vì sao đổi thông tin mạng cần tạo và thay lại mã QR tĩnh.",
       eyebrow: "Wi-Fi cho khách",
       lead: "QR Wi-Fi chứa trực tiếp thông tin mạng để thiết bị hỗ trợ có thể đề nghị kết nối. Trong QR STUDIO, Wi-Fi là QR tĩnh và cần gói hỗ trợ loại nội dung này. Nếu thay SSID hoặc mật khẩu, bạn phải tạo và thay hình QR; sửa một URL đích không cập nhật được dữ liệu trong mã đã in.",
-      primaryCta: { label: "Tạo QR Wi-Fi", href: "/#tao-qr" }, secondaryCta: { label: "Xem gói hỗ trợ Wi-Fi", href: "/pricing" },
+      primaryCta: { label: "Tạo QR Wi-Fi", href: "/tao-ma-qr-wifi" }, secondaryCta: { label: "Xem gói hỗ trợ Wi-Fi", href: "/pricing" },
       image: "/marketing/guides/wifi-qr-code-vi.png", imageAlt: "Biểu mẫu Wi-Fi QR STUDIO với SSID mạng khách demo và mật khẩu được che",
       imageCaption: "Tên mạng và mật khẩu chỉ là dữ liệu demo local; chưa phải thử nghiệm kết nối trên router hay điện thoại thật.",
       sections: [

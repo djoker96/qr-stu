@@ -45,7 +45,7 @@ export const QR_BLOG_CONTENT: Readonly<Record<string, Readonly<Record<ContentLoc
       description: "Hiểu mã QR lưu dữ liệu gì, được đọc như thế nào, khác biệt giữa QR tĩnh và động và cách chọn một ứng dụng phù hợp cho cửa hàng.",
       eyebrow: "Kiến thức QR",
       lead: "Mã QR là mã vạch hai chiều gồm các ô vuông mã hóa dữ liệu. Khi đọc mã, phần mềm giải mã dữ liệu rồi đề xuất hành động tương ứng, chẳng hạn mở một URL. Với QR dẫn tới website, nội dung trang nằm trên website; hình QR chứa dữ liệu để thiết bị tìm tới đó.",
-      primaryCta: { label: "Tạo QR cho website", href: "/#tao-qr" },
+      primaryCta: { label: "Tạo QR cho website", href: "/?type=url#tao-qr" },
       secondaryCta: { label: "Học cách tạo mã QR", href: "/blog/how-to-create-a-qr-code" },
       image: "/marketing/blog/what-is-a-qr-code-vi.png",
       imageAlt: "Sơ đồ từ một mã QR thật, chỉ ra ô dữ liệu, ba góc định vị và vùng trắng xung quanh",

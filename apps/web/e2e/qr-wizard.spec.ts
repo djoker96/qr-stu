@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
+import { ANALYTICS_CONSENT } from "../lib/ga4";
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4100";
@@ -55,6 +56,7 @@ test.beforeEach(async ({ context }) => {
     await context.addCookies([
       { name: "qr_session", value: session.token, url: baseURL },
       { name: "NEXT_LOCALE", value: "vi", url: baseURL },
+      { name: ANALYTICS_CONSENT, value: "denied", url: baseURL },
     ]);
   } finally {
     await sql.end();
@@ -100,6 +102,14 @@ async function next(page: Page) {
     .getByRole("button", { name: "Tiếp tục", exact: true })
     .click();
 }
+
+test("marketing entry preserves QR type through workspace selection", async ({ page }) => {
+  for (const type of ["gallery", "wifi", "menu", "bio", "url"]) {
+    await page.goto(`/workspaces?createQr=${type}`);
+    await page.getByRole("main").getByRole("link", { name: /QR Wizard E2E/ }).click();
+    await expect(page.getByTestId(`content-form-${type}`)).toBeVisible();
+  }
+});
 
 test("wizard đồng bộ mobile: bước, lỗi, nhãn, Escape và điều hướng trên dashboard/trang chủ", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -530,15 +540,15 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   await expect(modal).toBeVisible();
   await modal.getByRole("link", { name: "Mở trang chi tiết", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/qr/${created.id}$`));
-  const detailRenderers = page.locator("[data-qr-renderer]");
-  await expect(detailRenderers).toHaveCount(2);
-  await expect(detailRenderers.first()).toHaveAttribute(
-    "data-status",
-    "ready",
-  );
+  const downloadTitle = page.getByText("Tải QR xuống", { exact: true });
+  const previewCard = page.locator('[data-slot="card"]').filter({ has: downloadTitle });
+  const detailPreview = previewCard.getByRole("img", { name: "Xem trước mã QR", exact: true });
+  await expect(detailPreview).toBeVisible();
+  await expect(detailPreview).toHaveAttribute("data-status", "ready");
+  await expect(detailPreview.locator("svg").first()).toBeVisible();
   await expect(page.getByText("Dynamic · Trang web", { exact: true })).toBeVisible();
 
-  const downloadPanel = page.getByText("Tải QR xuống").locator("..");
+  const downloadPanel = downloadTitle.locator("..");
   for (const format of ["PNG", "JPEG", "SVG", "PDF", "EPS", "IN ẤN"])
     await expect(
       downloadPanel.getByRole("button", { name: format, exact: true }),

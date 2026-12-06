@@ -1790,26 +1790,38 @@ export default function QrWizard({
   workspaceId,
   tier = "free",
   publicMode = false,
+  initialType,
 }: {
   workspaceId: string;
   tier?: Tier;
   publicMode?: boolean;
+  initialType?: QrContentType;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
   const limits = PLANS[tier];
-  const [step, setStep] = useState<Step>(1);
-  const [maxStep, setMaxStep] = useState<Step>(1);
-  const [state, setState] = useState(createInitialWizardState);
+  const allowed = limits.qrContentTypes;
+  const canStart = initialType && (allowed === "all" || allowed.includes(initialType));
+  const [step, setStep] = useState<Step>(canStart ? 2 : 1);
+  const [maxStep, setMaxStep] = useState<Step>(step);
+  const [state, setState] = useState(() => {
+    const initial = createInitialWizardState();
+    if (canStart) {
+      initial.type = initialType;
+      if (initialType === "url") initial.contents.url.url = "";
+    }
+    return initial;
+  });
   const [designLogo, setDesignLogo] = useState<UploadedAsset>();
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>(
     [],
   );
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("qr");
-  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
+  const lockedEntry = initialType && !canStart ? initialType : null;
+  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry));
+  const [previewMode, setPreviewMode] = useState<PreviewMode>(lockedEntry ? "scan" : "qr");
+  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const wizardRef = useRef<HTMLDivElement>(null);
@@ -1924,7 +1936,7 @@ export default function QrWizard({
   }
 
   function nextStep() {
-    if (step === 1) trackToolStart(state.type);
+    if (step === 1 || step === 2) trackToolStart(state.type);
     if (step === 2) {
       const contentErrors = validateWizardContent(state.type, state.contents, {
         allowPendingUploads: publicMode,

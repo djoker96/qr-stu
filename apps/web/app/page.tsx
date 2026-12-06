@@ -55,10 +55,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
   const pageTitle = locale === "vi"
-    ? "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét"
+    ? "Tạo mã QR Code miễn phí online | QR STUDIO"
     : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
   const pageDescription = locale === "vi"
-    ? "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace."
+    ? "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free."
     : locale === "en"
       ? "Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."
       : t("description");
@@ -240,8 +240,18 @@ const FEATURE_ICONS: LucideIcon[] = [RefreshCw, Activity, MonitorSmartphone, Fol
 const INDUSTRY_ICONS: LucideIcon[] = [UtensilsCrossed, TicketPercent, Activity, FileText, LayoutTemplate, Images];
 const TRUST_ICONS: LucideIcon[] = [Eye, QrCode, ShieldCheck, Lock];
 
-export default async function Home() {
+const VI_TYPE_LINKS: Record<string, string> = {
+  url: "/?type=url#tao-qr",
+  pdf: "/pdf-qr-code",
+  bio: "/guides/qr-code-business-card",
+  gallery: "/tao-ma-qr-hinh-anh",
+  menu: "/qr-code-menu",
+  wifi: "/tao-ma-qr-wifi",
+};
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ type?: string | string[] }> }) {
   const locale = (await getLocale()) as Locale;
+  const linkEntry = locale === "vi" && (await searchParams).type === "url";
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const translations = await getTranslations("Home");
   const t = translations as unknown as HomeTranslator & { raw: (key: string) => unknown };
@@ -359,7 +369,7 @@ export default async function Home() {
         </section>
 
         <div className={styles.creator} data-markdown-exclude>
-          <HomeQrCreator />
+          <HomeQrCreator initialType={linkEntry ? "url" : undefined} />
         </div>
 
         <section id="gioi-thieu" className={styles.section}>
@@ -434,10 +444,10 @@ export default async function Home() {
                   <h3 className="mt-4 text-[17px] font-medium tracking-tight">QR {type.label}</h3>
                   <p className="mt-2 flex-1 text-[14px] leading-relaxed text-muted-foreground">{type.description}</p>
                   <a
-                    href="#tao-qr"
+                    href={locale === "vi" ? VI_TYPE_LINKS[type.key] ?? "#tao-qr" : "#tao-qr"}
                     className="mt-4 inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-primary-contrast underline-offset-4 hover:underline"
                   >
-                    {t("openTool")} {type.label}
+                    {locale === "vi" && type.key === "url" ? "Tạo mã QR từ link" : `${t("openTool")} ${type.label}`}
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </a>
                 </article>

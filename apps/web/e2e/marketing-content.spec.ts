@@ -16,6 +16,8 @@ const paths = [
   "/guides",
   "/blog",
   "/qr-code-menu",
+  "/tao-ma-qr-hinh-anh",
+  "/tao-ma-qr-wifi",
   "/qr-code-analytics",
   "/guides/static-vs-dynamic-qr-code",
   "/guides/change-qr-code-destination",
@@ -30,7 +32,7 @@ const paths = [
   ...Object.keys(QR_BLOG_CONTENT),
 ] as const;
 
-test("95 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
+test("marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
   test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
@@ -49,6 +51,32 @@ test("95 marketing URLs expose SSR content and only published locale metadata", 
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
   }
+});
+
+test("Vietnamese QR entry points open the matching form and preserve the canonical", async ({ page, request }) => {
+  await page.goto("/guides/google-drive-qr-code");
+  await page.getByRole("link", { name: "Tạo QR cho link Drive", exact: true }).first().click();
+  const url = page.getByRole("textbox", { name: "URL", exact: true });
+  await expect(url).toHaveValue("");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://qr-stu.com");
+  await url.fill("https://example.com/thuc-don");
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.getByTestId("content-form-url")).toHaveCount(0);
+
+  await page.goto("/pdf-qr-code");
+  await expect(page.getByTestId("content-form-pdf")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const [slug, type] of [["tao-ma-qr-hinh-anh", "gallery"], ["tao-ma-qr-wifi", "wifi"]]) {
+    await page.goto(`/${slug}`);
+    await expect(page.locator("main h1")).toHaveCount(1);
+    await expect(page.locator(`main a[href="/workspaces?createQr=${type}"]`)).toBeVisible();
+    expect(await page.locator("html").evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect((await request.get(`/en/${slug}`, { maxRedirects: 0 })).status()).toBe(404);
+  }
+  await page.getByRole("link", { name: "Mở biểu mẫu Wi-Fi trong workspace" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/workspaces?createQr=wifi");
 });
 
 test("drafts stay unpublished and unsupported locale falls back to English", async ({ request }) => {
