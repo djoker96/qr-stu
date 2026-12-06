@@ -12,7 +12,7 @@ describe("marketing sitemap", () => {
     );
 
     expect(entries.map((entry) => entry.url).sort()).toEqual(expectedUrls.sort());
-    expect(entries).toHaveLength(109);
+    expect(entries).toHaveLength(111);
 
     for (const route of published) {
       const urls = route.locales.map((locale) =>

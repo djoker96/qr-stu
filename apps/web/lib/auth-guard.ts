@@ -61,8 +61,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 export async function requireUser(redirectTo = "/login"): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) {
-    const next = splitOrigins() && redirectTo === "/login" ? await requestReturnTo() : null;
-    redirect(next ? `/login?next=${encodeURIComponent(safeReturnTo(next))}` : redirectTo);
+    const next = redirectTo === "/login" ? await requestReturnTo() : null;
+    const preserveNext = next && (splitOrigins() || next.startsWith("/workspaces?createQr="));
+    redirect(preserveNext ? `/login?next=${encodeURIComponent(safeReturnTo(next))}` : redirectTo);
   }
   return user;
 }

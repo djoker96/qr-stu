@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { listForUser } from "@qr/workspace";
 import { requireUser } from "@/lib/auth-guard.ts";
 import WorkspaceList from "./list.tsx";
+import { workspaceQrType } from "@/lib/qr-entry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function WorkspacesPage({
         <h1 className="text-[23px] font-semibold tracking-tight">{t("workspace")}</h1>
         <p className="text-sm text-muted-foreground">{t("workspaceManage")}</p>
       </div>
-      <WorkspaceList initial={workspaces} resumeQr={resumeQr} />
+      <WorkspaceList initial={workspaces} resumeQr={resumeQr} createQr={workspaceQrType(params.createQr)} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createSession } from "@qr/auth";
@@ -42,6 +43,7 @@ test.afterAll(async () => {
   if (!userId) return;
   const sql = postgres(databaseUrl, { max: 1 });
   try {
+    await sql`delete from audit_logs where actor_user_id = ${userId}`;
     await sql`delete from workspaces where id = ${workspaceId}`;
     await sql`delete from users where id = ${userId}`;
   } finally {
@@ -61,6 +63,36 @@ test.beforeEach(async ({ context }) => {
   } finally {
     await sql.end();
   }
+});
+
+test("workspace Free keeps a paid QR entry locked", async ({ page }) => {
+  await page.goto(`/workspaces/${workspaceId}/qr/new?type=wifi`);
+  await expect(page.getByTestId("content-form-wifi")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Wi.Fi/i }).first()).toHaveAttribute("aria-disabled", "true");
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.getByTestId("content-form-url")).toBeVisible();
+});
+
+test("a public link draft produces a downloadable PNG in a Free workspace", async ({ page }) => {
+  await page.goto("/?type=url#tao-qr");
+  const destination = "https://example.com/thuc-don";
+  await page.getByRole("textbox", { name: "URL", exact: true }).fill(destination);
+  const next = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục", exact: true });
+  await next.click();
+  await next.click();
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await page.goto(`/workspaces/${workspaceId}/qr/new?resumeQr=1`);
+  await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
+  const save = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith(`/api/workspaces/${workspaceId}/qr`));
+  await page.getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+  const response = await save;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().content.url).toBe(destination);
+  const downloading = page.waitForEvent("download");
+  await page.getByTestId("qr-created-modal").getByRole("button", { name: "PNG", exact: true }).click();
+  const download = await downloading;
+  const png = await readFile((await download.path())!);
+  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
 });
 
 test("Chi tiết QR chuyển Link đích sang trạng thái đã lưu sau khi API thành công", async ({ page }) => {

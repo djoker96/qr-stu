@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { getPublicRoute } from "@/i18n/config";
+import { workspaceQrType } from "./qr-entry";
 import { MARKETING_CONTENT, PUBLISHED_MARKETING_PATHS } from "./marketing-content";
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
@@ -10,8 +11,8 @@ import { QR_PRINT_GUIDES } from "./qr-print-guides";
 
 describe("marketing content registry", () => {
   test("publishes only the languages with complete content for each route", () => {
-    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(48);
-    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(48);
+    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(50);
+    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(50);
     for (const pathname of PUBLISHED_MARKETING_PATHS) {
       const route = getPublicRoute(pathname);
       expect(route?.published).toBe(true);
@@ -43,14 +44,21 @@ describe("marketing content registry", () => {
           ...(page.kind === "guides" ? page.groups.flatMap((group) => group.links) : []),
         ];
         for (const link of links) {
-          const pathname = link.href.split("#", 1)[0] || "/";
+          const url = new URL(link.href, "https://qr-stu.com");
+          const pathname = url.pathname;
+          expect(url.origin, link.href).toBe("https://qr-stu.com");
           expect(link.label.trim()).toBeTruthy();
           expect(link.href).not.toMatch(/utm_|^\/en\//);
+          if (pathname === "/workspaces") {
+            expect(workspaceQrType(url.searchParams.get("createQr")), link.href).toBeDefined();
+            continue;
+          }
           expect(allowedProductPaths.has(pathname) || getPublicRoute(pathname)?.published, link.href).toBe(true);
           if (!allowedProductPaths.has(pathname)) expect(getPublicRoute(pathname)?.locales).toContain(locale);
           const hash = link.href.split("#")[1];
           if (hash && pathname !== "/") {
             const destination = MARKETING_CONTENT[pathname]?.[locale];
+            if (hash === "tao-qr" && destination?.kind === "landing" && destination.creatorType) continue;
             expect(destination && "sections" in destination && destination.sections.some((section, index) => (section.id ?? `section-${index + 1}`) === hash), link.href).toBe(true);
           }
         }

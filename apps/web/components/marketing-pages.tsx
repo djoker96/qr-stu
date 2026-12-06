@@ -20,8 +20,10 @@ import {
 } from "@/lib/marketing-content";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { HomeQrCreator } from "@/components/home-qr-creator";
 
 function localizedHref(locale: ContentLocale, href: string): string {
+  if (href.startsWith("/workspaces?createQr=")) return appHref(href);
   const localized = localizeMarketingHref(locale, href);
   return href === "/register" || href.startsWith("/register#") ? appHref(localized) : localized;
 }
@@ -150,6 +152,11 @@ export function LandingPage({ page, locale }: { page: LandingPageContent; locale
   return (
     <>
       <PageHero page={page} locale={locale} />
+      {page.creatorType && (
+        <div className="mx-auto max-w-7xl px-4 py-8" data-markdown-exclude>
+          <HomeQrCreator initialType={page.creatorType} />
+        </div>
+      )}
       <section aria-label={locale === "vi" ? "Điểm chính" : "Key points"} className="mx-auto grid max-w-7xl gap-px border-x bg-border sm:grid-cols-3">
         {page.highlights.map((item, index) => (
           <article key={item.title} className={cn("bg-background p-6 sm:p-8", index === 1 && "sm:bg-muted/25")}>

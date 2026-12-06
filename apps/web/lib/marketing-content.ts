@@ -3,6 +3,7 @@ import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
 import { BLOG_TOPIC_GROUPS, QR_BLOG_CONTENT } from "./qr-blog-content";
 import { QR_PRINT_GUIDES } from "./qr-print-guides";
+import { VI_QR_LANDINGS } from "./vi-qr-landings";
 
 export type ContentLocale = "vi" | "en";
 
@@ -34,6 +35,7 @@ type BasePage = Readonly<{
 
 export type LandingPageContent = BasePage & Readonly<{
   kind: "landing";
+  creatorType?: "url" | "pdf";
   image?: string;
   imageAlt?: string;
   imageCaption?: string;
@@ -202,10 +204,10 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   },
   "/pdf-qr-code": {
     vi: {
-      kind: "landing", task: "T19", eyebrow: "QR PDF", title: "Chia sẻ PDF bằng QR và thay tài liệu khi cần",
+      kind: "landing", task: "T19", eyebrow: "QR PDF", title: "Tạo mã QR cho file PDF", creatorType: "pdf",
       description: "Tạo QR cho PDF, mở tài liệu trên mobile và thay file PDF trong QR STUDIO mà vẫn giữ nguyên mã đã phát hành.",
       lead: "QR PDF của QR STUDIO mở một trang tài liệu được lưu trong workspace. Bạn có thể thay file PDF gắn với cùng bản ghi, vì vậy mã QR đã in tiếp tục mở tài liệu mới.",
-      primaryCta: { label: "Tạo QR cho PDF", href: "/#tao-qr" }, secondaryCta: { label: "Tải PDF mẫu", href: "/downloads/qr-stu-sample-document.pdf" },
+      primaryCta: { label: "Mở biểu mẫu PDF", href: "/pdf-qr-code#tao-qr" }, secondaryCta: { label: "Tải PDF mẫu", href: "/downloads/qr-stu-sample-document.pdf" },
       image: "/marketing/pdf-replacement-demo.png", imageAlt: "Màn hình QR STUDIO thay file PDF cho một mã QR hiện có", imageCaption: "Dữ liệu demo: thay tài liệu A bằng B trong cùng mã QR PDF.",
       highlights: [
         { title: "Giữ nguyên mã", body: "File được thay trên cùng file ID nên trang QR tiếp tục dùng liên kết hiện tại." },
@@ -213,7 +215,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Quyền theo workspace", body: "Chỉ thành viên có quyền ghi QR trong workspace mới có thể thay tài liệu." },
       ],
       sections: [
-        { title: "Tạo QR PDF", steps: ["Chọn loại PDF trong công cụ tạo QR.", "Tải PDF an toàn, nhập tiêu đề và kiểm tra bản xem trước.", "Đăng ký hoặc đăng nhập để lưu mã, sau đó tải hình QR theo định dạng gói hỗ trợ."] },
+        { title: "Tạo QR PDF", steps: ["Nhập tiêu đề và mô tả trong biểu mẫu PDF bên trên.", "Đăng nhập vào workspace, khôi phục bản nháp và thêm tệp PDF của bạn ở bước Nội dung.", "Kiểm tra bản xem trước, lưu mã rồi tải hình QR theo định dạng gói hỗ trợ."] },
         { title: "Cập nhật tài liệu", steps: ["Mở trang chi tiết QR PDF.", "Chọn Thay PDF và tải file mới không quá 10 MB.", "Lưu, mở liên kết công khai ở phiên chưa đăng nhập và xác nhận tài liệu mới."] },
         { title: "Tải PDF lên hay dùng liên kết Drive?", paragraphs: ["Chọn PDF khi muốn lưu một tài liệu trong workspace và thay file ở cùng mã. Chọn Trang web với link Drive khi muốn giữ tài liệu hoặc thư mục tại Google Drive. Với link Drive, người quét phải có quyền đọc tại Drive; việc tạo QR không tự cấp quyền cho file."] },
         { title: "Lưu ý quyền truy cập", bullets: ["Không dùng tài liệu chứa dữ liệu khách hàng làm ví dụ công khai.", "Nếu PDF có quyền truy cập riêng, hãy kiểm tra ở trình duyệt hoặc thiết bị không đăng nhập.", "Việc thay PDF không thay cho kiểm soát phiên bản hoặc quy trình phê duyệt tài liệu của tổ chức."] },
@@ -252,10 +254,10 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   },
   "/qr-code-menu": {
     vi: {
-      kind: "landing", task: "T21", eyebrow: "QR Menu", title: "Cập nhật thực đơn mà không thay mã QR trên bàn",
+      kind: "landing", task: "T21", eyebrow: "QR Menu", title: "Tạo mã QR menu cho nhà hàng",
       description: "So sánh menu PDF và QR Menu của QR STUDIO, tạo thực đơn có nhóm món và cập nhật nội dung sau khi đã đặt mã tại quán.",
       lead: "QR Menu tạo một trang thực đơn có nhóm món, tên, mô tả, giá, ảnh và giờ mở cửa. Người có quyền có thể sửa nội dung trên cùng mã; tính năng này không nhận đặt món hoặc thanh toán.",
-      primaryCta: { label: "Tạo QR Menu", href: "/#tao-qr" }, secondaryCta: { label: "So sánh gói", href: "/pricing" },
+      primaryCta: { label: "Tạo thực đơn trong workspace Pro", href: "/workspaces?createQr=menu" }, secondaryCta: { label: "Dùng thực đơn PDF với gói Free", href: "/pdf-qr-code" },
       image: "/marketing/menu-editor-demo.png", imageAlt: "Trình sửa QR Menu của QR STUDIO với dữ liệu nhà hàng demo", imageCaption: "Dữ liệu demo của một quán giả định; không phải menu hoặc đánh giá khách hàng thật.",
       highlights: [
         { title: "Sửa trực tiếp", body: "Cập nhật nhóm món và món ăn trong trang chi tiết mà vẫn giữ slug QR hiện tại." },
@@ -580,6 +582,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       sources: [{ label: "DENSO Wave: generating QR codes", href: DENSO_GENERATE }],
     },
   },
+  ...VI_QR_LANDINGS,
   ...QR_STUDIO_GUIDES,
   ...BUSINESS_QR_GUIDES,
   ...CHANNEL_DOCUMENT_GUIDES,

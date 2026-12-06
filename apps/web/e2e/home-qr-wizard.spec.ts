@@ -4,8 +4,8 @@ import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath, stripLocalePrefix } from "../i18n/config.ts";
 import { MARKETING_CONTENT } from "../lib/marketing-content.ts";
 
-const HOME_SEO_TITLE = "QR STUDIO | Tạo mã QR miễn phí online | Quản lý & theo dõi lượt quét";
-const HOME_SEO_DESCRIPTION = "QR STUDIO tạo mã QR online cho website, Google Drive, Google Form và PDF. Bắt đầu với Free theo hạn mức, lưu mã và theo dõi lượt quét trong workspace.";
+const HOME_SEO_TITLE = "Tạo mã QR Code miễn phí online | QR STUDIO";
+const HOME_SEO_DESCRIPTION = "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free.";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -382,7 +382,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(109);
+  expect(rows).toHaveLength(111);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     const pathname = new URL(row.loc).pathname;
