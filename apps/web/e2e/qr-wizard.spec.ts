@@ -540,13 +540,15 @@ test("tạo Website có thiết kế, xuất SVG và hiển thị cùng renderer
   await expect(modal).toBeVisible();
   await modal.getByRole("link", { name: "Mở trang chi tiết", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/qr/${created.id}$`));
-  const detailPreview = page.getByRole("img", { name: "Xem trước mã QR", exact: true });
+  const downloadTitle = page.getByText("Tải QR xuống", { exact: true });
+  const previewCard = page.locator('[data-slot="card"]').filter({ has: downloadTitle });
+  const detailPreview = previewCard.getByRole("img", { name: "Xem trước mã QR", exact: true });
   await expect(detailPreview).toBeVisible();
   await expect(detailPreview).toHaveAttribute("data-status", "ready");
   await expect(detailPreview.locator("svg").first()).toBeVisible();
   await expect(page.getByText("Dynamic · Trang web", { exact: true })).toBeVisible();
 
-  const downloadPanel = page.getByText("Tải QR xuống").locator("..");
+  const downloadPanel = downloadTitle.locator("..");
   for (const format of ["PNG", "JPEG", "SVG", "PDF", "EPS", "IN ẤN"])
     await expect(
       downloadPanel.getByRole("button", { name: format, exact: true }),
