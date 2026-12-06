@@ -36,6 +36,25 @@ test("agent discovery stays on the marketing host", async () => {
   expect((await request("https://qr-stu.com/api/mcp", { method: "POST", headers: { origin: "https://example.com" } })).status).toBe(403);
 });
 
+test("agent OAuth metadata and API stay on the site and consent stays on the dashboard", async () => {
+  const site = "https://qr-stu.com";
+  const app = "https://dashboard.qr-stu.com";
+  for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/agent-oauth-jwks.json",
+    "/.well-known/oauth-protected-resource/api/agent/qr", "/api/agent/oauth/token", "/api/agent/qr", "/docs/agent-oauth.md"]) {
+    expect((await request(site + path)).status).toBe(200);
+    expect((await request(app + path)).status).toBe(404);
+    expect((await request("https://scan.qr-stu.com" + path)).status).toBe(404);
+  }
+  for (const path of ["/oauth/authorize", "/oauth/consent", "/oauth/consent/decision"]) {
+    expect((await request(site + path)).status).toBe(404);
+    const dashboard = await request(app + path);
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.headers.get("cache-control")).toContain("no-store");
+    expect(dashboard.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(dashboard.headers.get("content-security-policy")).not.toContain("googletagmanager");
+  }
+});
+
 test("anonymous visitor attempts migration once, without a redirect loop", async () => {
   expect((await request("https://dashboard.qr-stu.com/settings")).headers.get("location")).toContain("/api/handoff/start?next=%2Fsettings");
   expect((await request("https://dashboard.qr-stu.com/settings", { headers: { cookie: "qr_handoff_checked=1" } })).headers.get("location")).toBeNull();

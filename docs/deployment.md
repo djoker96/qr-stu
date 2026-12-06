@@ -89,6 +89,12 @@ Test the origin-managed [agent search](https://qr-stu.com/docs/agent-search.md) 
 
 Expect `text/html` for the default homepage, `text/markdown` for the negotiated response, and a fully validated DNS answer for the published record type. The public marketing routes and `robots.txt` declare `ai-train=no, search=yes, ai-input=no`.
 
+### Agent OAuth
+
+The [agent OAuth guide](https://qr-stu.com/docs/agent-oauth.md) describes the production Authorization Code flow. The installed-agent client works without extra configuration. To register a hosted public client, set `AGENT_OAUTH_CLIENTS` in the web environment to a JSON array of objects with `id`, `name` and an exact HTTPS `redirectUri`. Hosted clients exchange the code from their backend. Recreating the web container loads the updated allowlist.
+
+Signing keys are generated on demand and live in the persistent Redis volume, encrypted with a key derived from `AUTH_SECRET` for the issuer. Rotating that secret or rebuilding an empty Redis instance creates a new signing key and invalidates previously issued tokens. Users can authorize again immediately. If Redis returns an unreadable key, OAuth fails closed. Restore the corresponding Redis data and auth secret, or remove only the unreadable signing-key entry and restart the web instances to regenerate it. Authorization codes expire after two minutes and access tokens after ten. Redeeming a code again fails. A previously issued access token remains bound to its expiry and authorizing session and workspace role.
+
 ## 2. GitHub settings
 
 Create a `production` environment for release secrets. Add these secrets:

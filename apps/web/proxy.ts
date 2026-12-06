@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import Negotiator from "negotiator";
 import { marketingMarkdown } from "./lib/marketing-markdown.ts";
+import {
+  OAUTH_AUTHORIZE_PATH, OAUTH_CONSENT_PATH, OAUTH_DECISION_PATH, OAUTH_DOC_PATH, OAUTH_JWKS_PATH,
+  OAUTH_METADATA_PATH, OAUTH_QR_PATH, OAUTH_RESOURCE_METADATA_PATH, OAUTH_TOKEN_PATH,
+} from "./lib/agent-oauth/paths.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
 import { AGENT_SEARCH_DOC_PATH, AGENT_SEARCH_PATH, API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
@@ -18,7 +22,21 @@ import {
   type PublicRoute,
 } from "./i18n/config.ts";
 
-function contentSecurityPolicy(nonce: string): string {
+const oauthBrowserPaths = [OAUTH_AUTHORIZE_PATH, OAUTH_CONSENT_PATH, OAUTH_DECISION_PATH];
+const oauthSitePaths = [OAUTH_METADATA_PATH, OAUTH_RESOURCE_METADATA_PATH, OAUTH_JWKS_PATH, OAUTH_TOKEN_PATH, OAUTH_QR_PATH, OAUTH_DOC_PATH];
+
+function contentSecurityPolicy(nonce: string, oauthBrowser: boolean): string {
+  if (oauthBrowser) {
+    return [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+  }
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com https://cdn.paddle.com https://www.googletagmanager.com${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
@@ -66,13 +84,17 @@ function localeFromRequest(request: NextRequest): Locale {
 
 export async function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  const cspHeader = contentSecurityPolicy(nonce);
   const pathname = normalizedPath(request.nextUrl.pathname);
+  const oauthBrowser = oauthBrowserPaths.includes(pathname);
+  const cspHeader = contentSecurityPolicy(nonce, oauthBrowser);
   const prefixed = stripLocalePrefix(pathname);
   const pagePath = prefixed?.pathname ?? pathname;
   const publicRoute = getPublicRoute(pathname);
   const split = splitOrigins();
   const origin = requestOrigin(request);
+  if ((oauthBrowser && origin !== appOrigin()) || (oauthSitePaths.includes(pathname) && origin !== siteOrigin())) {
+    return new NextResponse(null, { status: 404 });
+  }
   const onApp = split && origin === appOrigin();
   const onSite = split && origin === siteOrigin();
   const onScan = split && origin === scanOrigin();
@@ -149,7 +171,7 @@ export async function proxy(request: NextRequest) {
     if (request.method === "GET") return go(pathname, appOrigin());
     return NextResponse.json({ error: "use_dashboard" }, { status: 409 });
   }
-  if (onSite && pathname.startsWith("/api/") && !discoveryApi && !["/api/health", "/api/locale"].includes(pathname) &&
+  if (onSite && pathname.startsWith("/api/") && !discoveryApi && !["/api/health", "/api/locale", OAUTH_QR_PATH, OAUTH_TOKEN_PATH].includes(pathname) &&
     !["/api/handoff/", "/api/webhooks/", "/api/internal/", "/api/cron/"].some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -203,7 +225,7 @@ export async function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return withContentSecurityPolicy(response, cspHeader);
   }
-  if (pathname === "/transfer" || pathname.startsWith("/api/handoff/")) {
+  if (oauthBrowser || pathname === "/transfer" || pathname.startsWith("/api/handoff/")) {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("Cache-Control", "private, no-store");

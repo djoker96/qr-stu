@@ -129,7 +129,7 @@ export default function LoginPage() {
       setSsoProviders(found);
       if (found.length === 0) setSsoNotFound(true);
       const only = found.length === 1 ? found[0] : undefined;
-      if (only) window.location.href = `/api/auth/sso/${only.id}`;
+      if (only) window.location.href = `/api/auth/sso/${only.id}?next=${encodeURIComponent(next)}`;
     } finally {
       setSsoChecking(false);
     }

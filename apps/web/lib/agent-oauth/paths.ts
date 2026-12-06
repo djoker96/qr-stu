@@ -1,0 +1,10 @@
+export const OAUTH_METADATA_PATH = "/.well-known/oauth-authorization-server";
+export const OAUTH_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/api/agent/qr";
+export const OAUTH_JWKS_PATH = "/.well-known/agent-oauth-jwks.json";
+export const OAUTH_AUTHORIZE_PATH = "/oauth/authorize";
+export const OAUTH_CONSENT_PATH = "/oauth/consent";
+export const OAUTH_DECISION_PATH = "/oauth/consent/decision";
+export const OAUTH_TOKEN_PATH = "/api/agent/oauth/token";
+export const OAUTH_QR_PATH = "/api/agent/qr";
+export const OAUTH_DOC_PATH = "/docs/agent-oauth.md";
+export const QR_LIST_SCOPE = "qr:list";

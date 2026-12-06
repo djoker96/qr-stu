@@ -17,6 +17,7 @@ export const runtime = "nodejs";
  * Handle IdP callback: validate state, exchange code, login, set session.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ providerId: string }> }) {
+  let next = safeReturnTo(null);
   try {
     const { providerId } = await params;
     const url = requestUrl(req);
@@ -35,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     // Validate CSRF state
     const jar = await cookies();
     const savedState = jar.get("qr_sso_state")?.value;
-    const next = safeReturnTo(jar.get("qr_sso_next")?.value);
+    next = safeReturnTo(jar.get("qr_sso_next")?.value);
     jar.delete("qr_sso_state");
     jar.delete("qr_sso_next");
 
@@ -63,7 +64,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     // Redirect to dashboard
     return NextResponse.redirect(new URL(next, url.origin));
   } catch (e) {
-    if (await requireSecondFactor(e, "oauth_oidc")) return NextResponse.redirect(authAppUrl("/login?twoFactor=1"));
+    if (await requireSecondFactor(e, "oauth_oidc")) {
+      return NextResponse.redirect(authAppUrl(`/login?twoFactor=1&next=${encodeURIComponent(next)}`));
+    }
     if (e instanceof SessionPolicyError) return NextResponse.redirect(authAppUrl("/login?error=oauth_failed"));
     const m = ssoErrorStatus(e);
     if (m) {
