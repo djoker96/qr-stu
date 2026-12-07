@@ -55,10 +55,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
   const pageTitle = locale === "vi"
-    ? "Tạo mã QR Code miễn phí online | QR STUDIO"
+    ? "Công cụ tạo mã QR Code online | QR STUDIO"
     : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
   const pageDescription = locale === "vi"
-    ? "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free."
+    ? "Tạo và quản lý mã QR cho website, tài liệu, hình ảnh, menu và Wi-Fi. Xem trước thiết kế và theo dõi lượt quét với QR STUDIO."
     : locale === "en"
       ? "Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."
       : t("description");
@@ -241,7 +241,7 @@ const INDUSTRY_ICONS: LucideIcon[] = [UtensilsCrossed, TicketPercent, Activity, 
 const TRUST_ICONS: LucideIcon[] = [Eye, QrCode, ShieldCheck, Lock];
 
 const VI_TYPE_LINKS: Record<string, string> = {
-  url: "/?type=url#tao-qr",
+  url: "/tao-ma-qr-tu-link",
   pdf: "/pdf-qr-code",
   bio: "/guides/qr-code-business-card",
   gallery: "/tao-ma-qr-hinh-anh",
@@ -386,6 +386,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               </p>
               {(locale === "vi" || locale === "en") && (
                 <nav aria-label={locale === "vi" ? "Hướng dẫn bắt đầu" : "Getting started guides"} className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+                  {locale === "vi" && (
+                    <>
+                      <Link href="/tao-ma-qr-mien-phi" className="underline underline-offset-4">Tạo QR với gói Free</Link>
+                      <Link href="/tao-ma-qr-theo-nen-tang" className="underline underline-offset-4">Tạo QR theo nền tảng</Link>
+                    </>
+                  )}
                   <Link href={localizedPublicPath(locale, "/guides/google-drive-qr-code")} className="underline underline-offset-4">
                     {locale === "vi" ? "Tạo QR cho Google Drive" : "Create a Google Drive QR"}
                   </Link>
@@ -533,6 +539,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               title={t("designTitle")}
               body={t("designBody")}
             />
+            {locale === "vi" && (
+              <Link href="/tao-ma-qr-co-logo" className="mt-4 inline-block text-sm font-medium text-primary-contrast underline underline-offset-4">
+                Tạo mã QR có logo
+              </Link>
+            )}
             <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2">
               {catalog.customization.map((item, index) => {
                 const Icon = CUSTOMIZATION_ICONS[index] ?? Palette;

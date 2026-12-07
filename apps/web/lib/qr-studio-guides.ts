@@ -14,7 +14,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Tạo QR website đầu tiên với QR STUDIO: nhập URL, xem trước, lưu vào workspace, tải ảnh theo gói và kiểm tra liên kết trước khi chia sẻ.",
       eyebrow: "Bắt đầu với QR STUDIO",
       lead: "Để tạo QR website trên QR STUDIO, chọn Trang web, nhập URL HTTP/HTTPS, kiểm tra bản xem trước rồi lưu mã trong workspace. Bạn có thể thử công cụ ở trang chủ; đăng ký hoặc đăng nhập là bước cần thiết để lưu mã và tải file của mã đã tạo.",
-      primaryCta: { label: "Tạo QR đầu tiên", href: "/#tao-qr" }, secondaryCta: { label: "Xem gói Free", href: "/pricing" },
+      primaryCta: { label: "Tạo QR đầu tiên", href: "/#tao-qr" }, secondaryCta: { label: "Xem gói Free", href: "/tao-ma-qr-mien-phi" },
       image: "/marketing/guides/qr-studio-getting-started-vi.png",
       imageAlt: "Nhập URL website trong công cụ tạo QR STUDIO với dữ liệu demo",
       imageCaption: "Thao tác trên ứng dụng local, dữ liệu demo: tạo QR website cho một chiến dịch mẫu.",
@@ -57,7 +57,7 @@ export const QR_STUDIO_GUIDES: Readonly<Record<string, Readonly<Record<ContentLo
       description: "Thêm logo, chọn màu thương hiệu và tải mã QR trên QR STUDIO. Kiểm tra thiết kế có thể quét trước khi dùng trên ấn phẩm hoặc chia sẻ với khách.",
       eyebrow: "Thiết kế QR thương hiệu",
       lead: "Bạn có thể thêm logo ở bước Thiết kế của QR STUDIO sau khi đăng nhập và chọn workspace. Bắt đầu bằng một mã có nội dung hợp lệ, tải logo lên, chỉnh màu rồi kiểm tra file xuất. Logo đẹp không thay thế việc thử quét thiết kế cuối cùng.",
-      primaryCta: { label: "Thiết kế QR có logo", href: "/workspaces?createQr=url" }, secondaryCta: { label: "Kiểm tra định dạng theo gói", href: "/pricing" },
+      primaryCta: { label: "Thiết kế QR có logo", href: "/tao-ma-qr-co-logo" }, secondaryCta: { label: "Kiểm tra định dạng theo gói", href: "/pricing" },
       image: "/marketing/guides/qr-code-with-logo-vi.png", imageAlt: "Bước Thiết kế QR STUDIO với logo demo được tải lên",
       imageCaption: "Ảnh thao tác local với logo mẫu, không phải bằng chứng về tỷ lệ quét trên mọi thiết bị.",
       sections: [
