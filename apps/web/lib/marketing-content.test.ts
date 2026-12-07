@@ -11,8 +11,8 @@ import { QR_PRINT_GUIDES } from "./qr-print-guides";
 
 describe("marketing content registry", () => {
   test("publishes only the languages with complete content for each route", () => {
-    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(50);
-    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(50);
+    expect(PUBLISHED_MARKETING_PATHS).toHaveLength(54);
+    expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(54);
     for (const pathname of PUBLISHED_MARKETING_PATHS) {
       const route = getPublicRoute(pathname);
       expect(route?.published).toBe(true);

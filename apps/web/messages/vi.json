@@ -28,7 +28,7 @@
   },
   "Home": {
     "badge": "Tạo và tùy chỉnh QR trực tuyến",
-    "title": "Tạo mã QR miễn phí trực tuyến",
+    "title": "Tạo mã QR trực tuyến",
     "description": "Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí; hoặc chọn Wi‑Fi, danh thiếp, menu, ứng dụng và nhiều nội dung khác ở gói phù hợp. Tùy chỉnh màu sắc, logo, khung và xem trước trực tuyến, sau đó đăng ký để lưu và tải file.",
     "createQr": "Tạo mã QR",
     "viewPricing": "Xem bảng giá",

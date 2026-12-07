@@ -4,8 +4,8 @@ import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath, stripLocalePrefix } from "../i18n/config.ts";
 import { MARKETING_CONTENT } from "../lib/marketing-content.ts";
 
-const HOME_SEO_TITLE = "Tạo mã QR Code miễn phí online | QR STUDIO";
-const HOME_SEO_DESCRIPTION = "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free.";
+const HOME_SEO_TITLE = "Công cụ tạo mã QR Code online | QR STUDIO";
+const HOME_SEO_DESCRIPTION = "Tạo và quản lý mã QR cho website, tài liệu, hình ảnh, menu và Wi-Fi. Xem trước thiết kế và theo dõi lượt quét với QR STUDIO.";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -240,7 +240,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
 
   await page.goto("/");
   await expect(page).toHaveTitle(HOME_SEO_TITLE);
-  await expect(page.locator("h1")).toContainText("Tạo mã QR miễn phí trực tuyến");
+  await expect(page.locator("h1")).toContainText("Tạo mã QR trực tuyến");
   await expect(page.locator("main > section").first()).toContainText("Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí;");
   await expect(page.locator("#tao-qr")).toBeVisible();
   await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
@@ -382,7 +382,7 @@ test("sitemap publishes every live locale with reciprocal alternates", async ({ 
     .filter((route) => route.surface === "marketing" && route.published)
     .flatMap((route) => route.locales.map((locale) => localizedPath(locale, route.pathname)));
   expect(rows.map((row) => new URL(row.loc).pathname).sort()).toEqual(expectedPaths.sort());
-  expect(rows).toHaveLength(111);
+  expect(rows).toHaveLength(115);
   const locations = new Set(rows.map((row) => row.loc));
   for (const row of rows) {
     const pathname = new URL(row.loc).pathname;
