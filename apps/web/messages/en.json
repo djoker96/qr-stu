@@ -142,6 +142,8 @@
     "tagline": "Dynamic QR, simply managed",
     "heroTitle": "Every QR code, in one place.",
     "heroBody": "Create, update and track the performance of every QR code in your workspace.",
+    "pauseAnimation": "Pause animations",
+    "resumeAnimation": "Resume animations",
     "login": "Sign in",
     "loginPrompt": "Enter your email and password to access QR-Stu.",
     "passwordLabel": "Password",

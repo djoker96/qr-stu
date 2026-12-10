@@ -1,0 +1,74 @@
+@media (prefers-reduced-motion: no-preference) {
+  .loginForm {
+    animation: form-in 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .qrCard,
+  .chartCard {
+    animation: card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .chartCard {
+    animation-delay: 380ms;
+  }
+
+  .scanPreview::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(to bottom, transparent 38%, #15c65433 49%, #0b6e2e99 50%, transparent 51%);
+    animation: scan-pass 5.5s linear 550ms infinite paused;
+  }
+
+  .panel[data-page-visible]:not([data-motion-paused]) .scanPreview[data-in-view]::after {
+    animation-play-state: running;
+  }
+
+  .motionControl {
+    display: inline-grid;
+  }
+
+  .chartBars > span {
+    transform-origin: bottom;
+    animation: bar-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 760ms backwards;
+  }
+
+  .chartBars > span:nth-child(n + 4) {
+    animation-delay: 830ms;
+  }
+
+  .chartBars > span:nth-child(n + 7) {
+    animation-delay: 900ms;
+  }
+}
+
+@keyframes form-in {
+  from { transform: translateY(8px); }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes scan-pass {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%);
+  }
+
+  4%, 23% { opacity: 1; }
+
+  27%, 100% {
+    opacity: 0;
+    transform: translateY(50%);
+  }
+}
+
+@keyframes bar-in {
+  from { transform: scaleY(0); }
+}

@@ -164,6 +164,8 @@
     "tagline": "QR động, quản lý đơn giản",
     "heroTitle": "Mọi mã QR, cùng một nơi.",
     "heroBody": "Tạo, cập nhật và theo dõi hiệu quả của từng mã QR trong không gian làm việc của bạn.",
+    "pauseAnimation": "Tạm dừng hiệu ứng",
+    "resumeAnimation": "Tiếp tục hiệu ứng",
     "login": "Đăng nhập",
     "loginPrompt": "Nhập email và mật khẩu để truy cập QR-Stu.",
     "passwordLabel": "Mật khẩu",
