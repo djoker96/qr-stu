@@ -154,6 +154,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
+      login
       footer={
         <>
           {t("noAccount")} {" "}
@@ -313,7 +314,7 @@ export default function LoginPage() {
               type="button"
               onClick={findSso}
               disabled={ssoChecking}
-              className="font-medium text-primary hover:underline disabled:opacity-60"
+              className="font-medium text-primary-contrast hover:underline disabled:opacity-60"
             >
               {ssoChecking ? t("ssoLoading") : t("ssoSignIn")}
             </button>

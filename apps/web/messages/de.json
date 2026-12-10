@@ -142,6 +142,8 @@
     "tagline": "Dynamische QR-Codes, einfach verwaltet",
     "heroTitle": "Alle QR-Codes an einem Ort.",
     "heroBody": "Erstelle, aktualisiere und verfolge jeden QR-Code in deinem Workspace.",
+    "pauseAnimation": "Animationen pausieren",
+    "resumeAnimation": "Animationen fortsetzen",
     "login": "Anmelden",
     "loginPrompt": "Gib E-Mail und Passwort ein, um auf QR-Stu zuzugreifen.",
     "passwordLabel": "Passwort",

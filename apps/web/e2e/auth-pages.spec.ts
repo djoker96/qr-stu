@@ -86,20 +86,66 @@ test("auth pages preserve login actions and respond at each supported breakpoint
   await expect(page.getByRole("button", { name: "Đăng nhập SSO" })).toBeVisible();
 
   for (const { width, height, visualVisible } of [
+    { width: 320, height: 720, visualVisible: false },
     { width: 390, height: 844, visualVisible: false },
     { width: 768, height: 900, visualVisible: false },
     { width: 1024, height: 900, visualVisible: true },
     { width: 1440, height: 900, visualVisible: true },
   ]) {
     await page.setViewportSize({ width, height });
-    await page.goto("/register");
-    if (visualVisible) {
-      await expect(page.getByTestId("auth-visual")).toBeVisible();
-    } else {
-      await expect(page.getByTestId("auth-visual")).toBeHidden();
+    for (const route of ["/login", "/register"]) {
+      await page.goto(route);
+      const visual = page.getByTestId("auth-visual");
+      if (visualVisible) {
+        await expect(visual).toBeVisible();
+        const visualX = await visual.evaluate((element) => element.getBoundingClientRect().left);
+        const formX = await page.getByTestId("auth-form").evaluate((element) => element.getBoundingClientRect().left);
+        if (route === "/login") {
+          expect(visualX).toBeGreaterThan(formX);
+        } else {
+          expect(visualX).toBeLessThan(formX);
+        }
+      } else {
+        await expect(visual).toBeHidden();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   }
+});
+
+test("login panel loops can be paused and honor reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/login");
+
+  const visual = page.getByTestId("auth-visual");
+  const loopStates = () => visual.evaluate((element) => element.getAnimations({ subtree: true })
+    .filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity)
+    .map((animation) => animation.playState));
+  const backdropChanges = () => visual.locator("canvas").evaluate(async (element) => {
+    const canvas = element as HTMLCanvasElement;
+    const before = canvas.toDataURL();
+    for (let frame = 0; frame < 5; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+    return before !== canvas.toDataURL();
+  });
+  const pause = visual.getByRole("button", { name: "Tạm dừng hiệu ứng" });
+  await expect.poll(loopStates).toEqual(["running"]);
+  await expect.poll(backdropChanges).toBe(true);
+
+  await pause.press("Enter");
+  await expect.poll(loopStates).toEqual(["paused"]);
+  await expect.poll(backdropChanges).toBe(false);
+
+  await visual.getByRole("button", { name: "Tiếp tục hiệu ứng" }).press("Enter");
+  await expect.poll(loopStates).toEqual(["running"]);
+  await expect.poll(backdropChanges).toBe(true);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pause).toBeHidden();
+  await expect.poll(loopStates).toEqual([]);
+  await expect.poll(backdropChanges).toBe(false);
 });
 
 test("đặt lại mật khẩu chặn mật khẩu chưa đạt policy", async ({ page }) => {

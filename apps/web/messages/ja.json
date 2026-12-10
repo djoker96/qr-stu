@@ -142,6 +142,8 @@
     "tagline": "動的QRをシンプルに管理",
     "heroTitle": "すべてのQRをひとつの場所に。",
     "heroBody": "ワークスペースでQRコードを作成、更新、効果測定できます。",
+    "pauseAnimation": "アニメーションを一時停止",
+    "resumeAnimation": "アニメーションを再開",
     "login": "ログイン",
     "loginPrompt": "QR-Stuにアクセスするにはメールアドレスとパスワードを入力してください。",
     "passwordLabel": "パスワード",
