@@ -1,6 +1,7 @@
 "use client";
 
 import { appHref } from "@/lib/urls";
+import { trackFunnelEvent } from "@/lib/ga4-client";
 
 import {
   startTransition,
@@ -1789,29 +1790,43 @@ export default function QrWizard({
   workspaceId,
   tier = "free",
   publicMode = false,
+  initialType,
 }: {
   workspaceId: string;
   tier?: Tier;
   publicMode?: boolean;
+  initialType?: QrContentType;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
   const limits = PLANS[tier];
-  const [step, setStep] = useState<Step>(1);
-  const [maxStep, setMaxStep] = useState<Step>(1);
-  const [state, setState] = useState(createInitialWizardState);
+  const allowed = limits.qrContentTypes;
+  const canStart = initialType && (allowed === "all" || allowed.includes(initialType));
+  const [step, setStep] = useState<Step>(canStart ? 2 : 1);
+  const [maxStep, setMaxStep] = useState<Step>(step);
+  const [state, setState] = useState(() => {
+    const initial = createInitialWizardState();
+    if (canStart) {
+      initial.type = initialType;
+      if (initialType === "url") initial.contents.url.url = "";
+    }
+    return initial;
+  });
   const [designLogo, setDesignLogo] = useState<UploadedAsset>();
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>(
     [],
   );
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("qr");
-  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(null);
+  const lockedEntry = initialType && !canStart ? initialType : null;
+  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry));
+  const [previewMode, setPreviewMode] = useState<PreviewMode>(lockedEntry ? "scan" : "qr");
+  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const wizardRef = useRef<HTMLDivElement>(null);
+  const toolStarted = useRef(false);
+  const saving = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const [exportNotice, setExportNotice] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -1848,6 +1863,7 @@ export default function QrWizard({
   function restoreDraft() {
     if (!pendingDraft) return;
     setState(pendingDraft);
+    toolStarted.current = true;
     setPendingDraft(null);
     setStep(4);
     setMaxStep(4);
@@ -1886,7 +1902,18 @@ export default function QrWizard({
   const scanPreview = buildPreviewContent(previewType, deferredContents);
   const Heading = publicMode ? "h2" : "h1";
 
+  function trackToolStart(type: QrContentType) {
+    if (!toolStarted.current) {
+      toolStarted.current = trackFunnelEvent({
+        name: "qr_tool_start",
+        params: { qr_type: type, surface: publicMode ? "marketing" : "dashboard" },
+      });
+    }
+  }
+
   function selectType(type: QrContentType) {
+    if (created) toolStarted.current = false;
+    trackToolStart(type);
     updateState({ type });
     setLockedPeek(null);
     setCreated(null);
@@ -1909,6 +1936,7 @@ export default function QrWizard({
   }
 
   function nextStep() {
+    if (step === 1 || step === 2) trackToolStart(state.type);
     if (step === 2) {
       const contentErrors = validateWizardContent(state.type, state.contents, {
         allowPendingUploads: publicMode,
@@ -1950,6 +1978,7 @@ export default function QrWizard({
   }
 
   async function submit() {
+    if (saving.current || created) return;
     const nextErrors = validateWizardContent(state.type, state.contents, {
       allowPendingUploads: publicMode,
     });
@@ -1989,6 +2018,7 @@ export default function QrWizard({
       return;
     }
 
+    saving.current = true;
     setSubmitting(true);
     setErrors([]);
     try {
@@ -2030,6 +2060,7 @@ export default function QrWizard({
             : tx("Không thể tạo mã QR. Kiểm tra lại nội dung và thử lại.");
         throw new Error(message);
       }
+      trackFunnelEvent({ name: "qr_created", params: { qr_type: state.type, plan_tier: tier } }, result.id);
       setCreated({ id: result.id, slug: result.slug, qrData: result.qrData });
       setCreatedModalOpen(true);
       clearQrDraft();
@@ -2038,6 +2069,7 @@ export default function QrWizard({
         error instanceof Error ? error.message : tx("Không thể tạo mã QR."),
       ]);
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   }

@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import Negotiator from "negotiator";
+import { marketingMarkdown } from "./lib/marketing-markdown.ts";
+import {
+  OAUTH_AUTHORIZE_PATH, OAUTH_CONSENT_PATH, OAUTH_DECISION_PATH, OAUTH_DOC_PATH, OAUTH_JWKS_PATH,
+  OAUTH_METADATA_PATH, OAUTH_QR_PATH, OAUTH_RESOURCE_METADATA_PATH, OAUTH_TOKEN_PATH,
+} from "./lib/agent-oauth/paths.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
+import { AGENT_SEARCH_DOC_PATH, AGENT_SEARCH_PATH, API_CATALOG_PATH, API_DOC_PATH, API_GUIDES_PATH, MARKDOWN_CONTENT_TYPE, MCP_CARD_PATH, MCP_PATH, OPENAPI_PATH, PUBLIC_CONTENT_SIGNAL } from "./lib/discovery-paths.ts";
 import { appOrigin, siteOrigin, scanOrigin, managerOrigin, splitOrigins, requestOrigin, requestUrl } from "./lib/urls.ts";
 import {
   DEFAULT_LOCALE,
@@ -13,9 +19,24 @@ import {
   negotiateLocale,
   stripLocalePrefix,
   type Locale,
+  type PublicRoute,
 } from "./i18n/config.ts";
 
-function contentSecurityPolicy(nonce: string): string {
+const oauthBrowserPaths = [OAUTH_AUTHORIZE_PATH, OAUTH_CONSENT_PATH, OAUTH_DECISION_PATH];
+const oauthSitePaths = [OAUTH_METADATA_PATH, OAUTH_RESOURCE_METADATA_PATH, OAUTH_JWKS_PATH, OAUTH_TOKEN_PATH, OAUTH_QR_PATH, OAUTH_DOC_PATH];
+
+function contentSecurityPolicy(nonce: string, oauthBrowser: boolean): string {
+  if (oauthBrowser) {
+    return [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+  }
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com https://cdn.paddle.com https://www.googletagmanager.com${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
@@ -31,7 +52,7 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-function withContentSecurityPolicy(response: NextResponse, policy: string): NextResponse {
+function withContentSecurityPolicy<T extends Response>(response: T, policy: string): T {
   response.headers.set("Content-Security-Policy", policy);
   return response;
 }
@@ -61,15 +82,19 @@ function localeFromRequest(request: NextRequest): Locale {
   return negotiateLocale(request.headers.get("accept-language"));
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  const cspHeader = contentSecurityPolicy(nonce);
   const pathname = normalizedPath(request.nextUrl.pathname);
+  const oauthBrowser = oauthBrowserPaths.includes(pathname);
+  const cspHeader = contentSecurityPolicy(nonce, oauthBrowser);
   const prefixed = stripLocalePrefix(pathname);
   const pagePath = prefixed?.pathname ?? pathname;
   const publicRoute = getPublicRoute(pathname);
   const split = splitOrigins();
   const origin = requestOrigin(request);
+  if ((oauthBrowser && origin !== appOrigin()) || (oauthSitePaths.includes(pathname) && origin !== siteOrigin())) {
+    return new NextResponse(null, { status: 404 });
+  }
   const onApp = split && origin === appOrigin();
   const onSite = split && origin === siteOrigin();
   const onScan = split && origin === scanOrigin();
@@ -134,6 +159,9 @@ export function proxy(request: NextRequest) {
   if (onSite && appPage) return go(pathname, appOrigin());
   if (onApp && pathname === "/robots.txt") return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
   if (onApp && pathname === "/sitemap.xml") return go(pathname, siteOrigin());
+  if ([AGENT_SEARCH_PATH, AGENT_SEARCH_DOC_PATH].includes(pathname) && origin !== siteOrigin()) {
+    return new NextResponse(null, { status: 404 });
+  }
   const discoveryApi = [API_GUIDES_PATH, MCP_PATH, MCP_CARD_PATH].includes(pathname);
   if (onApp && (discoveryApi || pathname.startsWith("/.well-known/agent-skills/") ||
     [API_DOC_PATH, OPENAPI_PATH, API_CATALOG_PATH, "/.well-known/ai-catalog.json", "/.well-known/mcp/server-card.json"].includes(pathname))) {
@@ -143,7 +171,7 @@ export function proxy(request: NextRequest) {
     if (request.method === "GET") return go(pathname, appOrigin());
     return NextResponse.json({ error: "use_dashboard" }, { status: 409 });
   }
-  if (onSite && pathname.startsWith("/api/") && !discoveryApi && !["/api/health", "/api/locale"].includes(pathname) &&
+  if (onSite && pathname.startsWith("/api/") && !discoveryApi && !["/api/health", "/api/locale", OAUTH_QR_PATH, OAUTH_TOKEN_PATH].includes(pathname) &&
     !["/api/handoff/", "/api/webhooks/", "/api/internal/", "/api/cron/"].some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -185,6 +213,9 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
   if (onApp) requestHeaders.set("x-surface", "app");
+  else if (publicRoute?.published && publicRoute.surface === "marketing" && origin === siteOrigin()) {
+    requestHeaders.set("x-surface", "marketing");
+  }
   if (onApp && pagePath === "/") {
     requestHeaders.set("x-pathname", "/");
     if (prefixed) requestHeaders.set("x-locale", prefixed.locale);
@@ -194,7 +225,7 @@ export function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return withContentSecurityPolicy(response, cspHeader);
   }
-  if (pathname === "/transfer" || pathname.startsWith("/api/handoff/")) {
+  if (oauthBrowser || pathname === "/transfer" || pathname.startsWith("/api/handoff/")) {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("Cache-Control", "private, no-store");
@@ -223,8 +254,11 @@ export function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = publicRoute.pathname;
     const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-    if (publicRoute.surface === "app") setLocaleCookie(response, prefixed.locale);
-    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
+    if (publicRoute.surface === "marketing") {
+      const marketing = await marketingResponse(request, publicRoute, prefixed.locale, origin, response);
+      return withContentSecurityPolicy(marketing, cspHeader);
+    }
+    setLocaleCookie(response, prefixed.locale);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -246,8 +280,11 @@ export function proxy(request: NextRequest) {
       return withContentSecurityPolicy(response, cspHeader);
     }
     const response = NextResponse.next({ request: { headers: requestHeaders } });
-    if (publicRoute.surface === "app") setLocaleCookie(response, locale);
-    if (publicRoute.surface === "marketing") addAgentHeaders(response, pagePath);
+    if (publicRoute.surface === "marketing") {
+      const marketing = await marketingResponse(request, publicRoute, locale, origin, response);
+      return withContentSecurityPolicy(marketing, cspHeader);
+    }
+    setLocaleCookie(response, locale);
     return withContentSecurityPolicy(response, cspHeader);
   }
 
@@ -268,11 +305,23 @@ export function proxy(request: NextRequest) {
   return withContentSecurityPolicy(response, cspHeader);
 }
 
-function addAgentHeaders(response: NextResponse, pagePath: string) {
+async function marketingResponse(
+  request: NextRequest, page: PublicRoute, locale: Locale, origin: string, response: Response,
+) {
+  const accept = request.headers.get("accept") ?? undefined;
+  if (accept && origin === siteOrigin() && ["GET", "HEAD"].includes(request.method)) {
+    const mediaType = new Negotiator({ headers: { accept } }).mediaType(["text/html; charset=utf-8", MARKDOWN_CONTENT_TYPE]);
+    if (mediaType === MARKDOWN_CONTENT_TYPE) {
+      response = await marketingMarkdown(new URL(localizedPath(locale, page.pathname), origin), locale, request.method);
+    }
+  }
+
+  response.headers.set("Cache-Control", "no-store");
   response.headers.set("Content-Signal", PUBLIC_CONTENT_SIGNAL);
-  if (pagePath === "/") {
+  if (page.pathname === "/") {
     response.headers.append("Link", `<${API_CATALOG_PATH}>; rel="api-catalog", <${API_DOC_PATH}>; rel="service-doc"`);
   }
+  return response;
 }
 
 export const config = {

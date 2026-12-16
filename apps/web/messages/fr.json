@@ -21,7 +21,8 @@
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d’utilisation",
     "analyticsConsentTitle": "Autoriser les statistiques",
-    "analyticsConsentBody": "Nous utilisons Google Analytics pour comprendre comment le site est utilisé et améliorer QR-Stu. Google Analytics se charge uniquement après votre accord.",
+    "analyticsConsentSettings": "Préférences statistiques",
+    "analyticsConsentBody": "Nous utilisons Google Analytics sur le site et le tableau de bord QR STUDIO. Votre choix s’applique aux deux et peut être modifié à tout moment.",
     "analyticsConsentAccept": "Autoriser les statistiques",
     "analyticsConsentDecline": "Refuser"
   },
@@ -141,6 +142,8 @@
     "tagline": "QR dynamiques, gestion simple",
     "heroTitle": "Tous vos QR, au même endroit.",
     "heroBody": "Créez, mettez à jour et suivez chaque QR dans votre espace de travail.",
+    "pauseAnimation": "Mettre les animations en pause",
+    "resumeAnimation": "Reprendre les animations",
     "login": "Se connecter",
     "loginPrompt": "Saisissez votre e-mail et votre mot de passe pour accéder à QR-Stu.",
     "passwordLabel": "Mot de passe",

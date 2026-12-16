@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import type { workspaceQrType } from "@/lib/qr-entry";
 
 interface Ws {
   id: string;
@@ -17,12 +18,17 @@ interface Ws {
   role: string;
 }
 
-export default function WorkspaceList({ initial, resumeQr = false }: { initial: Ws[]; resumeQr?: boolean }) {
+export default function WorkspaceList({ initial, resumeQr = false, createQr }: {
+  initial: Ws[];
+  resumeQr?: boolean;
+  createQr?: ReturnType<typeof workspaceQrType>;
+}) {
   const router = useRouter();
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const list = initial;
   const [name, setName] = useState("");
+  const wizardPath = resumeQr ? "/qr/new?resumeQr=1" : createQr ? `/qr/new?type=${createQr}` : "";
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -33,7 +39,7 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
     });
     const ws = await res.json();
     if (ws.id) {
-      router.push(resumeQr ? `/workspaces/${ws.id}/qr/new?resumeQr=1` : `/workspaces/${ws.id}/qr`);
+      router.push(`/workspaces/${ws.id}${wizardPath || "/qr"}`);
     }
   }
 
@@ -47,7 +53,7 @@ export default function WorkspaceList({ initial, resumeQr = false }: { initial: 
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((w) => (
-          <Link key={w.id} href={resumeQr ? `/workspaces/${w.id}/qr/new?resumeQr=1` : `/workspaces/${w.id}`}>
+          <Link key={w.id} href={`/workspaces/${w.id}${wizardPath}`}>
             <Card className="transition-all hover:shadow-md hover:ring-primary/40">
               <CardContent className="flex items-center gap-3 p-4">
                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">

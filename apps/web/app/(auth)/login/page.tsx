@@ -129,7 +129,7 @@ export default function LoginPage() {
       setSsoProviders(found);
       if (found.length === 0) setSsoNotFound(true);
       const only = found.length === 1 ? found[0] : undefined;
-      if (only) window.location.href = `/api/auth/sso/${only.id}`;
+      if (only) window.location.href = `/api/auth/sso/${only.id}?next=${encodeURIComponent(next)}`;
     } finally {
       setSsoChecking(false);
     }
@@ -154,6 +154,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
+      login
       footer={
         <>
           {t("noAccount")} {" "}
@@ -313,7 +314,7 @@ export default function LoginPage() {
               type="button"
               onClick={findSso}
               disabled={ssoChecking}
-              className="font-medium text-primary hover:underline disabled:opacity-60"
+              className="font-medium text-primary-contrast hover:underline disabled:opacity-60"
             >
               {ssoChecking ? t("ssoLoading") : t("ssoSignIn")}
             </button>

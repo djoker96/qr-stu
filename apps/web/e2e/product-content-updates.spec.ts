@@ -171,8 +171,9 @@ test("thay PDF giữ nguyên fileId, QR và slug", async ({ page }) => {
   await screenshot(page, "pdf-before");
   await page.locator('input[type="file"][accept*="pdf"]').setInputFiles(samplePdf);
   await page.getByRole("button", { name: "Thay PDF", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("giữ nguyên mã QR");
-  await page.getByRole("status").scrollIntoViewIfNeeded();
+  const replacementStatus = page.getByRole("status").filter({ hasText: "Đã thay PDF và giữ nguyên mã QR." });
+  await expect(replacementStatus).toBeVisible();
+  await replacementStatus.scrollIntoViewIfNeeded();
   await screenshot(page, "pdf-after");
 
   const sql = postgres(databaseUrl, { max: 1 });

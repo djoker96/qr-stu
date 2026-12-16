@@ -6,8 +6,16 @@ import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
 import { QR_BLOG_CONTENT } from "../lib/qr-blog-content";
 import { QR_PRINT_GUIDES } from "../lib/qr-print-guides";
 import { getPublicRoute } from "../i18n/config";
+import { ANALYTICS_CONSENT } from "../lib/ga4";
 
 const illustratedGuides = { ...QR_STUDIO_GUIDES, ...BUSINESS_QR_GUIDES, ...CHANNEL_DOCUMENT_GUIDES, ...QR_PRINT_GUIDES, ...QR_BLOG_CONTENT };
+
+const keywordLandingPaths = [
+  "/tao-ma-qr-mien-phi",
+  "/tao-ma-qr-tu-link",
+  "/tao-ma-qr-co-logo",
+  "/tao-ma-qr-theo-nen-tang",
+] as const;
 
 const paths = [
   "/pricing",
@@ -16,6 +24,9 @@ const paths = [
   "/guides",
   "/blog",
   "/qr-code-menu",
+  "/tao-ma-qr-hinh-anh",
+  "/tao-ma-qr-wifi",
+  ...keywordLandingPaths,
   "/qr-code-analytics",
   "/guides/static-vs-dynamic-qr-code",
   "/guides/change-qr-code-destination",
@@ -30,7 +41,7 @@ const paths = [
   ...Object.keys(QR_BLOG_CONTENT),
 ] as const;
 
-test("95 marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
+test("marketing URLs expose SSR content and only published locale metadata", async ({ request }) => {
   test.setTimeout(120_000);
   for (const pathname of paths) {
     for (const [route, lang] of [[pathname, "vi"], [`/en${pathname}`, "en"]] as const) {
@@ -49,6 +60,73 @@ test("95 marketing URLs expose SSR content and only published locale metadata", 
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
   }
+});
+
+test("Vietnamese QR entry points open the matching form and preserve the canonical", async ({ page, request }) => {
+  await page.goto("/guides/google-drive-qr-code");
+  await page.getByRole("link", { name: "Tạo QR cho link Drive", exact: true }).first().click();
+  const url = page.getByRole("textbox", { name: "URL", exact: true });
+  await expect(url).toHaveValue("");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://qr-stu.com/tao-ma-qr-theo-nen-tang");
+  await url.fill("https://example.com/thuc-don");
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.getByTestId("content-form-url")).toHaveCount(0);
+
+  await page.goto("/pdf-qr-code");
+  await expect(page.getByTestId("content-form-pdf")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const [slug, type] of [["tao-ma-qr-hinh-anh", "gallery"], ["tao-ma-qr-wifi", "wifi"]]) {
+    await page.goto(`/${slug}`);
+    await expect(page.locator("main h1")).toHaveCount(1);
+    await expect(page.locator(`main a[href="/workspaces?createQr=${type}"]`)).toBeVisible();
+    expect(await page.locator("html").evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect((await request.get(`/en/${slug}`, { maxRedirects: 0 })).status()).toBe(404);
+  }
+  await page.getByRole("link", { name: "Mở biểu mẫu Wi-Fi trong workspace" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/workspaces?createQr=wifi");
+});
+
+test("Vietnamese keyword landing pages link to working tools", async ({ page, request, baseURL }) => {
+  await page.context().addCookies([{ name: ANALYTICS_CONSENT, value: "denied", url: baseURL! }]);
+  await page.goto("/");
+  for (const path of keywordLandingPaths) {
+    await expect(page.locator(`main a[href="${path}"]`)).toBeVisible();
+    expect((await request.get(`/en${path}`, { maxRedirects: 0 })).status()).toBe(404);
+  }
+  expect((await request.get("/tao-ma-qr-thanh-toan")).status()).toBe(404);
+
+  await page.setViewportSize({ width: 320, height: 812 });
+  for (const path of keywordLandingPaths) {
+    await page.goto(path);
+    expect(await page.locator("html").evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  await page.getByRole("link", { name: "Tìm loại link theo nền tảng" }).click();
+  await expect(page).toHaveURL(/#chon-link$/);
+  await expect(page.getByRole("row").filter({ hasText: "Google Forms" })).toContainText("Link trả lời");
+
+  await page.goto("/tao-ma-qr-tu-link");
+  await page.getByRole("link", { name: "Dán link để tạo QR" }).click();
+  const input = page.getByRole("textbox", { name: "URL", exact: true });
+  await expect(input).toHaveValue("");
+  const next = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục" });
+  await next.click();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.fill("https://example.com/lich-hen");
+  await next.click();
+  await expect(page.getByRole("switch", { name: "Nền trong suốt" })).toBeVisible();
+
+  await page.goto("/tao-ma-qr-mien-phi");
+  await page.getByRole("link", { name: "Mở công cụ tạo QR", exact: true }).click();
+  await expect(page).toHaveURL(/\/#tao-qr$/);
+  await expect(page.getByRole("region", { name: "Tạo mã QR mới" })).toBeVisible();
+
+  await page.goto("/tao-ma-qr-co-logo");
+  await page.getByRole("link", { name: "Tạo QR có logo trong workspace" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/workspaces?createQr=url");
 });
 
 test("drafts stay unpublished and unsupported locale falls back to English", async ({ request }) => {

@@ -21,7 +21,8 @@
     "privacy": "プライバシーポリシー",
     "terms": "利用規約",
     "analyticsConsentTitle": "アクセス解析を許可",
-    "analyticsConsentBody": "サイトの利用状況を理解し、QR-Stuを改善するためにGoogle Analyticsを使用します。Google Analyticsは同意後にのみ読み込まれます。",
+    "analyticsConsentSettings": "アクセス解析の設定",
+    "analyticsConsentBody": "QR STUDIO のウェブサイトとダッシュボードで Google Analytics を使用します。設定は両方に適用され、いつでも変更できます。",
     "analyticsConsentAccept": "解析を許可",
     "analyticsConsentDecline": "拒否"
   },
@@ -141,6 +142,8 @@
     "tagline": "動的QRをシンプルに管理",
     "heroTitle": "すべてのQRをひとつの場所に。",
     "heroBody": "ワークスペースでQRコードを作成、更新、効果測定できます。",
+    "pauseAnimation": "アニメーションを一時停止",
+    "resumeAnimation": "アニメーションを再開",
     "login": "ログイン",
     "loginPrompt": "QR-Stuにアクセスするにはメールアドレスとパスワードを入力してください。",
     "passwordLabel": "パスワード",
