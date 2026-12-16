@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { parse } from "node-html-parser";
 import { QR_STUDIO_GUIDES } from "../lib/qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "../lib/business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "../lib/channel-document-guides";
@@ -59,6 +60,23 @@ test("marketing URLs expose SSR content and only published locale metadata", asy
       const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
+  }
+});
+
+test("server HTML links to the published language versions of the current page", async ({ request }) => {
+  const homeAlternates = { vi: "/", en: "/en", fr: "/fr", es: "/es", de: "/de", ja: "/ja", ko: "/ko", ru: "/ru" };
+  const pricingAlternates = { vi: "/pricing", en: "/en/pricing" };
+  for (const [path, alternates, active] of [
+    ["/", homeAlternates, "vi"],
+    ["/ja", homeAlternates, "ja"],
+    ["/en/pricing", pricingAlternates, "en"],
+    ["/tao-ma-qr-tu-link", {}, null],
+  ] as const) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    const links = parse(await response.text()).querySelectorAll("footer a[hreflang][href]");
+    expect(Object.fromEntries(links.map((link) => [link.getAttribute("hreflang"), link.getAttribute("href")])), path).toEqual(alternates);
+    expect(links.find((link) => link.getAttribute("aria-current") === "page")?.getAttribute("hreflang") ?? null).toBe(active);
   }
 });
 

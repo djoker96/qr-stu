@@ -146,7 +146,8 @@ test("About publishes factual Vietnamese and English content with policy links",
     await expect(main.locator(`a[href="${privacy}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${terms}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${creator}"]`)).toBeVisible();
-    await expect(page.locator(`a[href="${route}"]`)).toHaveCount(2);
+    await expect(page.locator(`a[href="${route}"]:not([hreflang])`)).toHaveCount(2);
+    await expect(page.locator(`footer a[href="${route}"][hreflang="${lang}"]`)).toHaveAttribute("aria-current", "page");
   }
 
   const fallback = await request.get("/fr/about?from=t08", { maxRedirects: 0 });
