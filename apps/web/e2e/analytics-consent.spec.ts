@@ -20,7 +20,6 @@ test("declining consent keeps wizard usable without requests to Google Analytics
   await page.getByRole("button", { name: "Từ chối" }).click();
   await page.reload();
   await expect(page.locator(GA_SCRIPT)).toHaveCount(0);
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await expect(page.getByTestId("content-form-url")).toBeVisible();
   expect(analytics.scriptRequests).toEqual([]);
   expect(analytics.hits).toEqual([]);
@@ -39,9 +38,8 @@ test("accepting and withdrawing consent controls page and wizard analytics", asy
     campaign_source: "chatgpt.com", campaign_medium: "referral",
   });
 
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/private-destination");
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
   await expect.poll(() => analytics.hits.map((hit) => hit.name)).toEqual(["page_view", "qr_tool_start"]);
   expect(JSON.stringify(analytics.hits)).not.toMatch(/synthetic-secret|synthetic-referrer|fixture|private-destination/);
 

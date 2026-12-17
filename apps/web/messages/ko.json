@@ -1,5 +1,17 @@
 {
   "Common": {
+    "rightsReserved": "All rights reserved.",
+    "navTemplates": "템플릿",
+    "navTools": "도구",
+    "navCompany": "회사",
+    "navLegal": "법률 정보",
+    "myAccount": "내 계정",
+    "navProducts": "제품",
+    "navResources": "자료",
+    "navAccount": "계정",
+    "navGuides": "가이드",
+    "navDynamicQr": "동적 QR",
+    "siteSummary": "콘텐츠용 QR 코드를 만들고 관리하며 스캔 현황을 확인하세요.",
     "language": "언어",
     "chooseLanguage": "언어 선택",
     "searchLanguage": "언어 검색…",
@@ -27,6 +39,40 @@
     "analyticsConsentDecline": "거부"
   },
   "Home": {
+    "comparisonTitle": "Design a QR code in your own style",
+    "comparisonBody": "Add a logo and choose colors, patterns, eyes and frames to create a QR code that fits your brand. Explore the before-and-after examples, then start with your own URL, PDF or link list. Dynamic QR codes let you update destinations and track scans after publishing.",
+    "galleryTitle": "Explore QR code examples",
+    "galleryBody": "Explore examples of custom and artistic QR codes. Colors, logos and shapes offer many ways to present a QR code. Find a style you like and start designing a QR code for your own content.",
+    "galleryCta": "Explore more QR code examples",
+    "scaleTitle": "Ready to scale",
+    "scaleBody": "Start with QR codes for websites, PDFs and link lists. Expand to more content types, export formats and campaign management tools as your needs grow.",
+    "pauseGallery": "Pause image gallery",
+    "playGallery": "Resume image gallery",
+    "beforeLabel": "Before",
+    "afterLabel": "After",
+    "compareImages": "Drag to compare the before and after designs",
+    "faqBasics": "Understanding QR codes",
+    "faqCreate": "Create and customize QR codes",
+    "faqPrivacy": "Analytics, security and privacy",
+    "qrExamples": "QR design examples",
+    "capabilityFormats": "Export formats",
+    "capabilityTypes": "QR content types",
+    "capabilityFree": "QR types on Free",
+    "heroDescription": "링크, PDF, 링크 목록 등의 QR 코드를 만드세요. 로고와 색상, 패턴을 선택하고 미리 본 후 로그인해 저장하고 다운로드하세요.",
+    "quickStart": "시작할 콘텐츠를 선택하세요",
+    "pdfExampleTitle": "인쇄 후 PDF 교체",
+    "pdfExampleBody": "이미 인쇄한 QR 코드를 그대로 사용하면서 카탈로그나 가격표를 업데이트하세요.",
+    "pdfExampleImage": "QR STUDIO의 파일 교체 전후를 보여주는 샘플 PDF 두 개.",
+    "pdfExampleLink": "PDF용 QR 코드 살펴보기",
+    "menuExampleTitle": "메뉴 업데이트",
+    "menuExampleBody": "온라인으로 메뉴와 가격을 바꾸세요. 손님은 같은 QR 코드를 스캔해 최신 메뉴를 볼 수 있습니다.",
+    "menuExampleImage": "메뉴 항목, 가격, 카테고리를 편집하는 QR STUDIO 화면.",
+    "menuExampleLink": "메뉴용 QR 코드 살펴보기",
+    "analyticsExampleTitle": "스캔 현황 추적",
+    "analyticsExampleBody": "기간, 기기, 국가별 스캔 데이터를 확인해 캠페인 성과를 평가하세요.",
+    "analyticsExampleImage": "QR STUDIO의 스캔 추이 차트와 기기 보고서.",
+    "analyticsExampleLink": "QR 분석 살펴보기",
+    "utmExampleGuide": "UTM 가이드",
     "badge": "온라인에서 QR 코드 만들기 및 맞춤 설정",
     "title": "무료로 온라인 QR 코드 만들기",
     "description": "URL, PDF, 링크 목록 QR 코드를 무료로 만들고 Wi‑Fi, 연락처, 메뉴, 앱 등도 플랜에 따라 사용할 수 있습니다. 색상과 로고, 프레임을 설정하고 미리 본 뒤 가입하여 저장하고 다운로드하세요.",
@@ -41,7 +87,7 @@
     "introBody": "필요한 콘텐츠를 선택하고 브라우저에서 미리 본 다음 로그인하여 워크스페이스에 저장하세요. QR-Stu에서 디자인과 연결 대상을 한곳에서 관리할 수 있습니다.",
     "introContentCount": "11가지 콘텐츠 유형",
     "introContentBody": "URL과 PDF부터 메뉴, 앱, 소셜까지.",
-    "introStepsCount": "명확한 4단계",
+    "introStepsCount": "명확한 3단계",
     "introStepsBody": "선택, 입력, 디자인, 확인.",
     "introPreviewCount": "실시간 미리보기",
     "introPreviewBody": "게시 전에 스캔하세요.",
@@ -53,7 +99,7 @@
     "openTool": "생성기 열기",
     "processEyebrow": "사용 방법",
     "processTitle": "무료로 QR 코드 만드는 방법",
-    "processBody": "사용할 QR을 만들고 확인하고 저장하는 네 단계입니다.",
+    "processBody": "세 단계로 QR 코드를 만들고 확인한 후 저장하세요.",
     "compareEyebrow": "선택하기 전에",
     "compareTitle": "정적 QR과 동적 QR의 차이는 무엇인가요?",
     "compareBody": "콘텐츠 유형에 따라 게시 후 코드의 작동 방식이 결정됩니다.",
@@ -115,7 +161,69 @@
     "planEnterpriseBlurb": "규모와 요구 사항에 맞춰 제공합니다.",
     "planEnterpriseCta": "문의하기",
     "analyticsAdvancedShort": "국가 및 도시별 스캔 통계",
-    "planBullet": {"workspaces":"워크스페이스 {count, number}개","workspacesUnlimited":"워크스페이스 무제한","qr":"QR 코드 {count, number}개 (정적 또는 동적)","qrUnlimited":"QR 코드 무제한","campaigns":"캠페인 {count, number}개","campaignsUnlimited":"캠페인 무제한","scans":"월 {count, number}회 스캔","scansUnlimited":"스캔 무제한","seats":"멤버 {count, number}명","seatsUnlimited":"멤버 무제한","allContentTypes":"11가지 QR 유형 모두","freeContentTypes":"3가지 유형: 웹사이트, PDF, 링크 목록","allExports":"모든 형식과 크기","limitedExports":"{formats}, 최대 {size, number}px","allAnalytics":"모든 기간 분석","recentAnalytics":"최근 7일 분석","bulkCreate":"CSV 일괄 생성","reportExport":"PDF / Excel / CSV 보고서 내보내기","whiteLabel":"맞춤 브랜드와 도메인","integrations":"통합, API와 웹훅","enterpriseSupport":"SSO / SAML, SLA 및 전담 지원"}
+    "planBullet": {
+      "workspaces": "워크스페이스 {count, number}개",
+      "workspacesUnlimited": "워크스페이스 무제한",
+      "qr": "QR 코드 {count, number}개 (정적 또는 동적)",
+      "qrUnlimited": "QR 코드 무제한",
+      "campaigns": "캠페인 {count, number}개",
+      "campaignsUnlimited": "캠페인 무제한",
+      "scans": "월 {count, number}회 스캔",
+      "scansUnlimited": "스캔 무제한",
+      "seats": "멤버 {count, number}명",
+      "seatsUnlimited": "멤버 무제한",
+      "allContentTypes": "11가지 QR 유형 모두",
+      "freeContentTypes": "3가지 유형: 웹사이트, PDF, 링크 목록",
+      "allExports": "모든 형식과 크기",
+      "limitedExports": "{formats}, 최대 {size, number}px",
+      "allAnalytics": "모든 기간 분석",
+      "recentAnalytics": "최근 7일 분석",
+      "bulkCreate": "CSV 일괄 생성",
+      "reportExport": "PDF / Excel / CSV 보고서 내보내기",
+      "whiteLabel": "맞춤 브랜드와 도메인",
+      "integrations": "통합, API와 웹훅",
+      "enterpriseSupport": "SSO / SAML, SLA 및 전담 지원"
+    },
+    "featureCards": [
+      {
+        "title": "Free to get started",
+        "body": "Create QR codes for website URLs, PDFs and link lists with Free. Choose colors, dots and eyes, and preview in your browser. Sign in to save to your workspace and download PNG or JPEG within your plan limits."
+      },
+      {
+        "title": "Design QR codes your way",
+        "body": "Choose dot and eye styles, colors and frames for a recognizable QR code. Add your brand logo, keep a clear quiet zone and preview every change. Test your code before sharing or printing."
+      },
+      {
+        "title": "Static and dynamic QR codes",
+        "body": "Static QR codes encode a destination directly. Dynamic QR codes use a link so you can update content after printing and track scans in your workspace."
+      },
+      {
+        "title": "Customize for your brand",
+        "body": "Match your brand with logos, colors, dots and eyes. Keep the same design across business cards, menus, documents and packaging."
+      },
+      {
+        "title": "Image QR codes with your background",
+        "body": "Choose a background from the library or upload your own. Preview your image QR code and download a PNG in your browser. Test scanning at the size you plan to use."
+      },
+      {
+        "title": "A gallery of design examples",
+        "body": "Explore QR code examples for websites, WiFi, contact cards, social media and more. Choose a style, then customize your colors, logo and code."
+      },
+      {
+        "title": "Protect dynamic QR codes",
+        "body": "Set passwords, expiration dates or scan limits using the features in your plan. Check the status and destination before sharing."
+      },
+      {
+        "title": "11 QR content types",
+        "body": "Create QR codes for URLs, WiFi, PDFs, contact cards, menus, apps and image galleries. Each content type has its own form and preview."
+      },
+      {
+        "title": "Create QR codes in bulk",
+        "body": "Import up to 200 URLs at a time from a CSV and apply a shared design. Available with Pro and above for products, documents and campaigns."
+      }
+    ],
+    "ctaStaticDynamic": "Static and dynamic QR codes",
+    "ctaFormats": "PNG · JPG · SVG · PDF · EPS"
   },
   "Auth": {
     "captchaUnavailable": "보안 인증을 불러오지 못했습니다. 나중에 다시 시도하세요.",
@@ -258,6 +366,12 @@
     "home": "홈"
   },
   "App": {
+    "publicPreviewTitle": "Preview your QR code",
+    "publicPreviewBody": "Review and save your QR code design",
+    "publicStyleClassic": "기본 QR",
+    "publicStyleRounded": "둥근 QR",
+    "publicStyleColor": "컬러 QR",
+    "publicDesignHeading": "QR 코드 디자인",
     "navWork": "작업",
     "navOverview": "개요",
     "navQr": "QR 코드",
@@ -435,16 +549,369 @@
     "qrTypeSocialDescription": "이미지와 여러 소셜 네트워크",
     "homeCatalog": {
       "introLong": "URL, 문서, 연락처, Wi‑Fi 등을 스캔 가능한 코드로 바꿔 보세요. Free에서는 URL, PDF, 링크 목록으로 시작하고 필요에 따라 연락처 카드, 메뉴, 랜딩 페이지, 앱과 소셜 기능을 추가할 수 있습니다. 저장 전 모든 단계를 미리 볼 수 있습니다. 설치 없이 데스크톱과 모바일에서 사용하며, 로그인 후 워크스페이스에 디자인을 저장하고 요금제에 맞는 형식으로 내보낼 수 있습니다.",
-      "qrTypes": [{"key":"url","label":"웹사이트","description":"HTTP/HTTPS URL로 연결하고 인쇄 후에도 목적지를 변경합니다.","mode":"dynamic","tier":"free"},{"key":"pdf","label":"PDF","description":"문서, 카탈로그, 가격표와 브로셔를 모바일로 공유합니다.","mode":"dynamic","tier":"free"},{"key":"links","label":"링크 목록","description":"웹사이트, 블로그와 소셜 채널을 하나의 바이오 링크로 묶습니다.","mode":"dynamic","tier":"free"},{"key":"bio","label":"BIO & VCard","description":"개인 및 연락처 정보를 공유합니다.","mode":"dynamic","tier":"pro"},{"key":"landing","label":"랜딩 페이지","description":"위젯, 이미지, 동영상, 지도와 버튼으로 페이지를 만듭니다.","mode":"dynamic","tier":"pro"},{"key":"gallery","label":"이미지","description":"제품, 포트폴리오, 이벤트용 이미지를 최대 10장 공유합니다.","mode":"dynamic","tier":"pro"},{"key":"menu","label":"메뉴","description":"메뉴, 가격, 그룹, 영업시간과 연락처를 표시합니다.","mode":"dynamic","tier":"pro"},{"key":"app","label":"앱","description":"기기에 따라 App Store, Google Play 또는 Amazon으로 연결합니다.","mode":"dynamic","tier":"pro"},{"key":"coupon","label":"쿠폰","description":"코드, 만료일, 약관과 CTA가 있는 혜택을 만듭니다.","mode":"dynamic","tier":"pro"},{"key":"wifi","label":"Wi‑Fi","description":"SSID, 보안 유형과 비밀번호를 코드에 직접 저장합니다.","mode":"static","tier":"pro"},{"key":"social","label":"소셜","description":"여러 소셜 계정과 소개 이미지를 한 페이지에 모읍니다.","mode":"dynamic","tier":"pro"}],
-      "steps": [{"title":"QR 유형 선택","body":"웹사이트, PDF, 링크 목록, Wi‑Fi 또는 다른 콘텐츠를 선택합니다."},{"title":"콘텐츠 입력","body":"URL, 문서 또는 스캔 후 표시할 정보를 입력합니다."},{"title":"디자인 맞춤 설정","body":"색상, 눈, 프레임, CTA와 로고를 브랜드에 맞춥니다."},{"title":"확인하고 다운로드","body":"미리 보고 스캔한 뒤 가입하여 저장하고 내보냅니다."}],
-      "customization": [{"title":"로고 추가","body":"충분한 대비를 유지하면서 코드 중앙에 로고를 배치합니다."},{"title":"색상과 눈 변경","body":"스캔 가능성을 유지하며 배경, 코드, 점과 바깥 눈을 선택합니다."},{"title":"프레임과 CTA","body":"‘메뉴를 보려면 스캔’ 같은 안내 문구와 프레임을 추가합니다."},{"title":"용도에 맞는 형식","body":"Free는 512px PNG/JPEG, Pro는 SVG, PDF, EPS와 큰 크기를 지원합니다."}],
-      "features": [{"title":"동적 QR 목적지 변경","body":"웹사이트 QR을 다시 인쇄하지 않고 URL을 업데이트합니다.","span":true},{"title":"스캔 추적","body":"전체·순 스캔 수와 시간별 추세를 확인합니다."},{"title":"기기와 국가 확인","body":"기기, 운영체제, 브라우저와 국가를 보고서에서 확인합니다."},{"title":"여러 QR 관리","body":"대시보드에서 검색, 필터, 정렬, 폴더, 태그와 상태를 관리합니다.","span":true},{"title":"CSV 일괄 생성","body":"Pro는 같은 디자인으로 한 번에 최대 200개 URL을 가져옵니다."},{"title":"동적 QR 보호","body":"비밀번호, 만료일과 스캔 한도를 설정합니다."}],
-      "industries": [{"title":"레스토랑과 카페","body":"비대면 메뉴, 고객 Wi‑Fi, 연락처와 시즌 혜택을 제공합니다."},{"title":"소매와 이커머스","body":"제품 링크, 쿠폰, 사용 설명과 포장 후 랜딩 페이지를 연결합니다."},{"title":"마케팅과 광고","body":"포스터, 배너, 전단지와 포장을 측정 가능한 페이지로 연결합니다."},{"title":"교육","body":"PDF, 갤러리, 영상, 학습 자료와 수업 링크를 공유합니다."},{"title":"이벤트","body":"일정, 지도, 발표자 또는 체크인 페이지로 안내합니다."},{"title":"부동산","body":"매물 갤러리, 투어, 중개인 정보와 문의 양식을 보여 줍니다."}],
-      "benefits": ["URL을 다시 입력하지 않고 정보를 공유합니다.","인쇄물과 온라인 콘텐츠를 현대적인 기기에서 연결합니다.","Wi‑Fi, 명함, 메뉴와 문서 입력을 줄입니다.","재인쇄 없이 동적 목적지를 업데이트합니다.","스캔 데이터로 캠페인 성과를 측정합니다.","색상, 로고와 프레임을 브랜드에 맞춥니다.","디지털용 PNG/JPEG와 인쇄용 SVG/PDF/EPS를 내보냅니다.","소프트웨어 설치나 카드 등록 없이 Free로 시작합니다."],
-      "tips": ["QR 코드와 배경 사이의 대비를 선명하게 유지하세요.","주변에 여백을 두고 위치 패턴을 가리지 마세요.","정사각형을 늘리거나 비율을 바꾸지 마세요.","실제 스캔 거리에서 너무 작게 만들지 마세요.","복잡하거나 반사되는 배경을 피하세요.","인쇄 또는 공개 전에 여러 휴대폰으로 테스트하세요.","큰 인쇄에는 SVG, PDF 또는 EPS를 사용하세요.","사용자가 다음 행동을 알 수 있도록 CTA를 옆에 배치하세요."],
-      "trustSignals": [{"title":"저장 전 미리 보기","body":"가입 또는 다운로드 전에 코드와 목적지를 확인합니다."},{"title":"워터마크 없음","body":"QR-Stu 워터마크 없이 디자인 그대로 내보냅니다."},{"title":"명확한 개인정보 보호","body":"계정과 스캔 데이터 처리 방식을 확인합니다.","href":"privacy"},{"title":"투명한 약관과 요금","body":"기간, 요금제와 한도를 사용 전에 공개합니다.","href":"terms"}],
-      "faq": [{"q":"QR 코드란 무엇인가요?","a":"휴대폰 카메라로 스캔해 URL을 열거나 인코딩된 콘텐츠를 보여 주는 정사각형 이미지입니다."},{"q":"무료 QR 코드는 어떻게 만드나요?","a":"URL, PDF 또는 링크 목록을 선택하고 입력·맞춤 설정·미리 보기를 한 뒤 가입합니다."},{"q":"Free에는 무엇이 포함되나요?","a":"Free는 웹사이트, PDF, 링크 목록과 512px 이하 PNG/JPEG를 지원합니다."},{"q":"QR 코드는 만료되나요?","a":"Wi‑Fi는 데이터가 코드에 있는 정적 QR입니다. 동적 QR은 리디렉션을 사용하며 만료일을 설정할 수 있습니다."},{"q":"만든 후 링크를 바꿀 수 있나요?","a":"동적 웹사이트 QR이라면 가능합니다. 이미지는 그대로 두고 워크스페이스에서 목적지를 변경합니다."},{"q":"로고를 추가할 수 있나요?","a":"가능합니다. 로그인 후 로고를 업로드해 중앙에 놓고 공개 전에 대비를 확인하세요."},{"q":"PNG와 SVG 중 무엇을 받아야 하나요?","a":"PNG/JPEG는 웹과 소셜, SVG/PDF/EPS는 큰 인쇄에 적합합니다."},{"q":"QR 코드는 얼마나 크게 해야 하나요?","a":"거리, 소재와 환경에 따라 다릅니다. 여백을 두고 실제 거리에서 테스트하세요."},{"q":"스캔을 추적할 수 있나요?","a":"동적 QR은 시간, 기기, 운영체제, 브라우저와 국가별 통계를 제공합니다."},{"q":"QR을 일괄 생성할 수 있나요?","a":"가능합니다. Pro CSV 기능으로 한 번에 최대 200개 URL을 가져옵니다."},{"q":"QR 코드를 어떻게 테스트하나요?","a":"미리 보기를 사용한 뒤 인쇄 전에 여러 휴대폰으로 스캔하세요."},{"q":"QR 데이터는 안전한가요?","a":"동적 코드에 비밀번호와 한도를 설정할 수 있습니다. 자세한 내용은 개인정보 보호정책을 확인하세요."}],
-      "comparison": {"rows":[{"label":"사용 가능한 유형","staticValue":"Wi‑Fi","dynamicValue":"나머지 10개 콘텐츠 유형"},{"label":"생성 후 목적지 변경","staticValue":"불가","dynamicValue":"웹사이트 QR은 가능"},{"label":"스캔 추적","staticValue":"불가","dynamicValue":"요금제와 기간에 따라 가능"},{"label":"리디렉션 의존","staticValue":"없음","dynamicValue":"있음"},{"label":"적합한 용도","staticValue":"Wi‑Fi와 고정 데이터","dynamicValue":"웹사이트, 캠페인과 호스팅 콘텐츠"}],"staticTitle":"내용이 고정이면 정적 QR","staticBody":"정적 Wi‑Fi QR은 네트워크 정보를 이미지에 저장하며 인터넷이나 리디렉션이 필요하지 않습니다.","dynamicTitle":"관리가 필요하면 동적 QR","dynamicBody":"동적 QR은 URL 변경, 스캔 추적, 비밀번호와 한도 설정에 유용합니다."}
-    }
+      "qrTypes": [
+        {
+          "key": "url",
+          "label": "웹사이트",
+          "description": "HTTP/HTTPS URL로 연결하고 인쇄 후에도 목적지를 변경합니다.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "pdf",
+          "label": "PDF",
+          "description": "문서, 카탈로그, 가격표와 브로셔를 모바일로 공유합니다.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "links",
+          "label": "링크 목록",
+          "description": "웹사이트, 블로그와 소셜 채널을 하나의 바이오 링크로 묶습니다.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "bio",
+          "label": "BIO & VCard",
+          "description": "개인 및 연락처 정보를 공유합니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "landing",
+          "label": "랜딩 페이지",
+          "description": "위젯, 이미지, 동영상, 지도와 버튼으로 페이지를 만듭니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "gallery",
+          "label": "이미지",
+          "description": "제품, 포트폴리오, 이벤트용 이미지를 최대 10장 공유합니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "menu",
+          "label": "메뉴",
+          "description": "메뉴, 가격, 그룹, 영업시간과 연락처를 표시합니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "app",
+          "label": "앱",
+          "description": "기기에 따라 App Store, Google Play 또는 Amazon으로 연결합니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "coupon",
+          "label": "쿠폰",
+          "description": "코드, 만료일, 약관과 CTA가 있는 혜택을 만듭니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "wifi",
+          "label": "Wi‑Fi",
+          "description": "SSID, 보안 유형과 비밀번호를 코드에 직접 저장합니다.",
+          "mode": "static",
+          "tier": "pro"
+        },
+        {
+          "key": "social",
+          "label": "소셜",
+          "description": "여러 소셜 계정과 소개 이미지를 한 페이지에 모읍니다.",
+          "mode": "dynamic",
+          "tier": "pro"
+        }
+      ],
+      "steps": [
+        {
+          "title": "QR 유형 선택",
+          "body": "웹사이트, PDF, 링크 목록, Wi‑Fi 또는 다른 콘텐츠를 선택합니다."
+        },
+        {
+          "title": "콘텐츠 입력",
+          "body": "URL, 문서 또는 스캔 후 표시할 정보를 입력합니다."
+        },
+        {
+          "title": "디자인 맞춤 설정",
+          "body": "색상, 눈, 프레임, CTA와 로고를 브랜드에 맞춥니다."
+        },
+        {
+          "title": "확인하고 다운로드",
+          "body": "미리 보고 스캔한 뒤 가입하여 저장하고 내보냅니다."
+        }
+      ],
+      "customization": [
+        {
+          "title": "로고 추가",
+          "body": "충분한 대비를 유지하면서 코드 중앙에 로고를 배치합니다."
+        },
+        {
+          "title": "색상과 눈 변경",
+          "body": "스캔 가능성을 유지하며 배경, 코드, 점과 바깥 눈을 선택합니다."
+        },
+        {
+          "title": "프레임과 CTA",
+          "body": "‘메뉴를 보려면 스캔’ 같은 안내 문구와 프레임을 추가합니다."
+        },
+        {
+          "title": "용도에 맞는 형식",
+          "body": "Free는 512px PNG/JPEG, Pro는 SVG, PDF, EPS와 큰 크기를 지원합니다."
+        }
+      ],
+      "features": [
+        {
+          "title": "동적 QR 목적지 변경",
+          "body": "웹사이트 QR을 다시 인쇄하지 않고 URL을 업데이트합니다.",
+          "span": true
+        },
+        {
+          "title": "스캔 추적",
+          "body": "전체·순 스캔 수와 시간별 추세를 확인합니다."
+        },
+        {
+          "title": "기기와 국가 확인",
+          "body": "기기, 운영체제, 브라우저와 국가를 보고서에서 확인합니다."
+        },
+        {
+          "title": "여러 QR 관리",
+          "body": "대시보드에서 검색, 필터, 정렬, 폴더, 태그와 상태를 관리합니다.",
+          "span": true
+        },
+        {
+          "title": "CSV 일괄 생성",
+          "body": "Pro는 같은 디자인으로 한 번에 최대 200개 URL을 가져옵니다."
+        },
+        {
+          "title": "동적 QR 보호",
+          "body": "비밀번호, 만료일과 스캔 한도를 설정합니다."
+        }
+      ],
+      "industries": [
+        {
+          "title": "레스토랑과 카페",
+          "body": "비대면 메뉴, 고객 Wi‑Fi, 연락처와 시즌 혜택을 제공합니다."
+        },
+        {
+          "title": "소매와 이커머스",
+          "body": "제품 링크, 쿠폰, 사용 설명과 포장 후 랜딩 페이지를 연결합니다."
+        },
+        {
+          "title": "마케팅과 광고",
+          "body": "포스터, 배너, 전단지와 포장을 측정 가능한 페이지로 연결합니다."
+        },
+        {
+          "title": "교육",
+          "body": "PDF, 갤러리, 영상, 학습 자료와 수업 링크를 공유합니다."
+        },
+        {
+          "title": "이벤트",
+          "body": "일정, 지도, 발표자 또는 체크인 페이지로 안내합니다."
+        },
+        {
+          "title": "부동산",
+          "body": "매물 갤러리, 투어, 중개인 정보와 문의 양식을 보여 줍니다."
+        }
+      ],
+      "benefits": [
+        "URL을 다시 입력하지 않고 정보를 공유합니다.",
+        "인쇄물과 온라인 콘텐츠를 현대적인 기기에서 연결합니다.",
+        "Wi‑Fi, 명함, 메뉴와 문서 입력을 줄입니다.",
+        "재인쇄 없이 동적 목적지를 업데이트합니다.",
+        "스캔 데이터로 캠페인 성과를 측정합니다.",
+        "색상, 로고와 프레임을 브랜드에 맞춥니다.",
+        "디지털용 PNG/JPEG와 인쇄용 SVG/PDF/EPS를 내보냅니다.",
+        "소프트웨어 설치나 카드 등록 없이 Free로 시작합니다."
+      ],
+      "tips": [
+        "QR 코드와 배경 사이의 대비를 선명하게 유지하세요.",
+        "주변에 여백을 두고 위치 패턴을 가리지 마세요.",
+        "정사각형을 늘리거나 비율을 바꾸지 마세요.",
+        "실제 스캔 거리에서 너무 작게 만들지 마세요.",
+        "복잡하거나 반사되는 배경을 피하세요.",
+        "인쇄 또는 공개 전에 여러 휴대폰으로 테스트하세요.",
+        "큰 인쇄에는 SVG, PDF 또는 EPS를 사용하세요.",
+        "사용자가 다음 행동을 알 수 있도록 CTA를 옆에 배치하세요."
+      ],
+      "trustSignals": [
+        {
+          "title": "저장 전 미리 보기",
+          "body": "가입 또는 다운로드 전에 코드와 목적지를 확인합니다."
+        },
+        {
+          "title": "워터마크 없음",
+          "body": "QR-Stu 워터마크 없이 디자인 그대로 내보냅니다."
+        },
+        {
+          "title": "명확한 개인정보 보호",
+          "body": "계정과 스캔 데이터 처리 방식을 확인합니다.",
+          "href": "privacy"
+        },
+        {
+          "title": "투명한 약관과 요금",
+          "body": "기간, 요금제와 한도를 사용 전에 공개합니다.",
+          "href": "terms"
+        }
+      ],
+      "faq": [
+        {
+          "q": "QR 코드란 무엇인가요?",
+          "a": "휴대폰 카메라로 스캔해 URL을 열거나 인코딩된 콘텐츠를 보여 주는 정사각형 이미지입니다."
+        },
+        {
+          "q": "Who invented the QR code?",
+          "a": "Masahiro Hara and his team at Denso Wave developed the QR code in Japan in 1994 to track parts in automotive manufacturing."
+        },
+        {
+          "q": "How is a QR code different from a barcode?",
+          "a": "QR codes store data horizontally and vertically and can be read from different angles. One-dimensional barcodes store information in parallel lines and are commonly used on product labels."
+        },
+        {
+          "q": "Free에는 무엇이 포함되나요?",
+          "a": "Free는 웹사이트, PDF, 링크 목록과 512px 이하 PNG/JPEG를 지원합니다."
+        },
+        {
+          "q": "How do I scan a QR code on a phone?",
+          "a": "Open the Camera app, keep the entire QR code in view and tap the notification. If it is not recognized, check the lighting, focus and clear space around the code."
+        },
+        {
+          "q": "QR 코드는 만료되나요?",
+          "a": "Wi‑Fi는 데이터가 코드에 있는 정적 QR입니다. 동적 QR은 리디렉션을 사용하며 만료일을 설정할 수 있습니다."
+        },
+        {
+          "q": "Does scanning a QR code need an internet connection?",
+          "a": "A phone can read the data encoded in a QR image locally. Internet access is needed to open a website, download a PDF or access online content after scanning."
+        },
+        {
+          "q": "QR 코드를 어떻게 테스트하나요?",
+          "a": "미리 보기를 사용한 뒤 인쇄 전에 여러 휴대폰으로 스캔하세요."
+        },
+        {
+          "q": "Why can I scan a code but not open its content?",
+          "a": "The QR image and its destination are separate. Check the URL, sharing permissions and website availability. A destination that requires sign-in can still require sign-in when opened from a QR code."
+        },
+        {
+          "q": "무료 QR 코드는 어떻게 만드나요?",
+          "a": "URL, PDF 또는 링크 목록을 선택하고 입력·맞춤 설정·미리 보기를 한 뒤 가입합니다."
+        },
+        {
+          "q": "만든 후 링크를 바꿀 수 있나요?",
+          "a": "동적 웹사이트 QR이라면 가능합니다. 이미지는 그대로 두고 워크스페이스에서 목적지를 변경합니다."
+        },
+        {
+          "q": "로고를 추가할 수 있나요?",
+          "a": "가능합니다. 로그인 후 로고를 업로드해 중앙에 놓고 공개 전에 대비를 확인하세요."
+        },
+        {
+          "q": "PNG와 SVG 중 무엇을 받아야 하나요?",
+          "a": "PNG/JPEG는 웹과 소셜, SVG/PDF/EPS는 큰 인쇄에 적합합니다."
+        },
+        {
+          "q": "QR 코드는 얼마나 크게 해야 하나요?",
+          "a": "거리, 소재와 환경에 따라 다릅니다. 여백을 두고 실제 거리에서 테스트하세요."
+        },
+        {
+          "q": "QR을 일괄 생성할 수 있나요?",
+          "a": "가능합니다. Pro CSV 기능으로 한 번에 최대 200개 URL을 가져옵니다."
+        },
+        {
+          "q": "Can I replace a PDF after printing its QR code?",
+          "a": "For a PDF QR saved in a workspace, update the document from the QR detail page. Review the preview and test a scan after replacing a file to confirm the new content."
+        },
+        {
+          "q": "How do I update a QR menu?",
+          "a": "Open the Menu code in your workspace, edit categories, dishes or prices and save. Guests can scan the existing QR code to view the updated menu."
+        },
+        {
+          "q": "스캔을 추적할 수 있나요?",
+          "a": "동적 QR은 시간, 기기, 운영체제, 브라우저와 국가별 통계를 제공합니다."
+        },
+        {
+          "q": "Can I identify who scanned a QR code?",
+          "a": "Scan reports show aggregate information. A QR code does not identify an individual by itself. If the destination includes a form, information submitted through that form is handled by that service."
+        },
+        {
+          "q": "Can I use UTM parameters with a QR code?",
+          "a": "Yes. Add UTM parameters to the destination URL to distinguish sources, channels and campaigns. The Website QR form in your workspace includes a UTM builder for these parameters."
+        },
+        {
+          "q": "Do reports distinguish devices and countries?",
+          "a": "Analytics shows breakdowns by device, operating system, browser and country when data is available. Select a date range to review campaign trends."
+        },
+        {
+          "q": "How can I control access to a shared document?",
+          "a": "Check sharing permissions on the document service and the QR protection options available on your plan. Open the destination in a signed-out session before publishing the code on printed material."
+        },
+        {
+          "q": "QR 데이터는 안전한가요?",
+          "a": "동적 코드에 비밀번호와 한도를 설정할 수 있습니다. 자세한 내용은 개인정보 보호정책을 확인하세요."
+        }
+      ],
+      "comparison": {
+        "rows": [
+          {
+            "label": "사용 가능한 유형",
+            "staticValue": "Wi‑Fi",
+            "dynamicValue": "나머지 10개 콘텐츠 유형"
+          },
+          {
+            "label": "생성 후 목적지 변경",
+            "staticValue": "불가",
+            "dynamicValue": "웹사이트 QR은 가능"
+          },
+          {
+            "label": "스캔 추적",
+            "staticValue": "불가",
+            "dynamicValue": "요금제와 기간에 따라 가능"
+          },
+          {
+            "label": "리디렉션 의존",
+            "staticValue": "없음",
+            "dynamicValue": "있음"
+          },
+          {
+            "label": "적합한 용도",
+            "staticValue": "Wi‑Fi와 고정 데이터",
+            "dynamicValue": "웹사이트, 캠페인과 호스팅 콘텐츠"
+          }
+        ],
+        "staticTitle": "내용이 고정이면 정적 QR",
+        "staticBody": "정적 Wi‑Fi QR은 네트워크 정보를 이미지에 저장하며 인터넷이나 리디렉션이 필요하지 않습니다.",
+        "dynamicTitle": "관리가 필요하면 동적 QR",
+        "dynamicBody": "동적 QR은 URL 변경, 스캔 추적, 비밀번호와 한도 설정에 유용합니다."
+      }
+    },
+    "publicStyleTab": "Style",
+    "publicTemplatesTitle": "Templates",
+    "publicTemplateLabel": "Template {number}",
+    "publicContentHeading": "Create a QR code for {type}",
+    "publicStyleHeading": "Choose your QR code style",
+    "publicMoreStyles": "Customize style",
+    "publicStyleCustom": "Custom QR code",
+    "publicStyleCustomBody": "Design it your way",
+    "publicStyleImage": "Image QR code",
+    "publicStyleImageBody": "With a background image",
+    "publicImageBackground": "QR background image",
+    "publicImageRequired": "Choose a background image before downloading.",
+    "publicImageExportError": "Check the URL and background image, then try again.",
+    "publicCreateDownload": "Create & download QR code",
+    "publicRandomTemplate": "Surprise me",
+    "publicUpdatePreview": "Update preview",
+    "publicPreviewReadiness": "Ready to test scan",
+    "publicPreviewLabel": "QR code preview"
+  },
+  "HomeTools": {
+    "qr": "QR code",
+    "smartlink": "Smart links",
+    "barcode": "Barcode",
+    "toolTabs": "Creation tools",
+    "freePledge": "FREE · NO WATERMARK",
+    "smartlinkPledge": "UPDATABLE · TRACKABLE",
+    "draft": "Draft"
   }
 }

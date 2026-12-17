@@ -312,3 +312,39 @@ test("marketing layout is accessible, theme-safe and fits supported viewports", 
   await expect(page.locator("html")).toHaveClass(/dark/);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("public menus support keyboard navigation on desktop and mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en");
+  const header = page.locator("header").first();
+  const products = header.getByRole("button", { name: "Features", exact: true });
+  await products.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "QR PDF" })).toHaveAttribute("href", "/en/pdf-qr-code");
+  await page.keyboard.press("Escape");
+  await expect(products).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "QR PDF" })).toBeHidden();
+
+  const creator = header.getByRole("button", { name: "Create a QR code", exact: true });
+  await creator.hover();
+  await expect(page.getByRole("menuitem", { name: "Links and content", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "PDF QR code generator", exact: true })).toHaveAttribute("href", "/en?type=pdf#tao-qr");
+  await page.getByRole("menuitem", { name: "Social media", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "YouTube QR code generator", exact: true })).toHaveAttribute("href", "/en/guides/youtube-video-qr-code");
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/en/privacy");
+  const mobileMenu = header.getByRole("button", { name: /open.*menu/i });
+  await mobileMenu.press("Enter");
+  const guides = header.getByRole("link", { name: "Guides", exact: true });
+  await expect(guides).toHaveAttribute("href", "/en/guides");
+  await expect(header.getByRole("button", { name: "Choose language" })).toBeVisible();
+  const close = header.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toHaveAttribute("aria-expanded", "true");
+  await guides.press("Escape");
+  await expect(mobileMenu).toBeFocused();
+  await expect(mobileMenu).toHaveAttribute("aria-expanded", "false");
+  await expect(guides).toBeHidden();
+  await expect(page.locator("footer").getByRole("link", { name: "Terms of service" })).toHaveAttribute("href", "/en/terms");
+});
