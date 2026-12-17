@@ -1,8 +1,9 @@
 import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { generateToken, hashToken, checkToken, type StoredToken } from "./tokens.ts";
-import { invalidateAllSessions, createSession, type CreatedSession, type SessionContext } from "./session.ts";
+import { generateToken, hashToken, checkToken } from "./tokens.ts";
+import { createSession, type CreatedSession, type SessionContext } from "./session.ts";
+import { establishEmailOwnership } from "./email-ownership.ts";
 import type { EmailSender } from "./email.ts";
 
 export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000; // 15'
@@ -50,27 +51,23 @@ export async function consumeMagicLink(
     .where(eq(schema.magicLinkTokens.tokenHash, hashToken(rawToken)))
     .limit(1);
 
-  const stored: StoredToken | null = row
-    ? { tokenHash: row.tokenHash, expiresAt: row.expiresAt, consumedAt: row.consumedAt }
-    : null;
-  const status = checkToken(stored, rawToken, now);
-  if (status !== "valid") return { status };
+  if (!row) return { status: "invalid" };
 
   const consumed = await db.transaction(async (tx) => {
-    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, row!.userId)).for("update");
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, row.userId)).for("update");
     if (!user || user.status !== "active") return "invalid" as const;
+    const [current] = await tx.select().from(schema.magicLinkTokens).where(eq(schema.magicLinkTokens.id, row.id));
+    const status = checkToken(current ?? null, rawToken, now);
+    if (status !== "valid") return status;
     const changed = await tx.update(schema.magicLinkTokens).set({ consumedAt: now })
-      .where(and(eq(schema.magicLinkTokens.id, row!.id), isNull(schema.magicLinkTokens.consumedAt)))
+      .where(and(eq(schema.magicLinkTokens.id, row.id), isNull(schema.magicLinkTokens.consumedAt)))
       .returning({ id: schema.magicLinkTokens.id });
     if (!changed.length) return "consumed" as const;
-    if (!user.emailVerifiedAt) {
-      await tx.update(schema.users).set({ emailVerifiedAt: now }).where(eq(schema.users.id, user.id));
-      await invalidateAllSessions(tx, user.id);
-    }
+    await establishEmailOwnership(tx, user, now);
     return "ok" as const;
   });
   if (consumed !== "ok") return { status: consumed };
 
-  const session = await createSession(db, row!.userId, ctx, now);
+  const session = await createSession(db, row.userId, ctx, now);
   return { status: "ok", session };
 }

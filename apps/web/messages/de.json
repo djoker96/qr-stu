@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "Bestätige deine E-Mail in den Kontoeinstellungen und öffne diese Einladung erneut.",
     "inviteError": "Beim Verarbeiten der Einladung ist ein Fehler aufgetreten. Versuche es in wenigen Minuten erneut.",
     "verifyDescription": "Deine E-Mail-Adresse wurde erfolgreich bestätigt.",
+    "verifyPasswordSetup": "Lege nach der E-Mail-Bestätigung ein neues Passwort fest, um dich mit einem Passwort anzumelden.",
     "verifyReturnDashboard": "Zum Dashboard",
     "verifyErrorDescription": "Der Link ist ungültig oder älter als 24 Stunden. Melde dich an, um einen neuen anzufordern.",
     "verifyBackLogin": "Zur Anmeldung"

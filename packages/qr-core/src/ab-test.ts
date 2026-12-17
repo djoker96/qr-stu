@@ -5,7 +5,7 @@
  * the same visitor always sees the same variant.
  */
 
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
@@ -47,6 +47,57 @@ export class VariantNotFoundError extends Error {
     super("Variant not found");
     this.name = "VariantNotFoundError";
   }
+}
+
+export class AbTestInputError extends Error {
+  constructor(message = "Invalid A/B test update") {
+    super(message);
+    this.name = "AbTestInputError";
+  }
+}
+
+export interface AbTestScope {
+  workspaceId: string;
+  campaignId: string;
+  testId: string;
+}
+
+type AbTestPatch = Partial<Pick<AbTest, "name" | "status" | "startDate" | "endDate">>;
+
+function editablePatch(input: unknown): AbTestPatch {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new AbTestInputError();
+  const values = input as Record<string, unknown>;
+  const allowed = ["name", "status", "startDate", "endDate"];
+  if (Object.keys(values).some((key) => !allowed.includes(key))) throw new AbTestInputError();
+  const patch: AbTestPatch = {};
+  if (values.name !== undefined) {
+    if (typeof values.name !== "string" || !values.name.trim()) throw new AbTestInputError();
+    patch.name = values.name.trim();
+  }
+  if (values.status !== undefined) {
+    if (values.status !== "draft" && values.status !== "active" && values.status !== "ended") throw new AbTestInputError();
+    patch.status = values.status;
+  }
+  for (const field of ["startDate", "endDate"] as const) {
+    const value = values[field];
+    if (value === undefined) continue;
+    if (value === null) { patch[field] = null; continue; }
+    if (typeof value !== "string" && !(value instanceof Date)) throw new AbTestInputError();
+    const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+    if (!Number.isFinite(date.getTime())) throw new AbTestInputError();
+    patch[field] = date;
+  }
+  if (Object.keys(patch).length === 0) throw new AbTestInputError();
+  return patch;
+}
+
+function scopedTest(db: Db, scope: AbTestScope) {
+  return and(
+    eq(schema.abTests.id, scope.testId),
+    eq(schema.abTests.campaignId, scope.campaignId),
+    inArray(schema.abTests.campaignId, db.select({ id: schema.campaigns.id })
+      .from(schema.campaigns).where(eq(schema.campaigns.workspaceId, scope.workspaceId))),
+  );
 }
 
 // ─── Helpers ────────────────────────────────────────────────
@@ -108,12 +159,20 @@ export async function getAbTest(db: Db, testId: string): Promise<AbTest> {
 
 export async function updateAbTest(
   db: Db,
-  testId: string,
-  patch: Partial<{ name: string; status: string; startDate: Date; endDate: Date }>,
+  scope: AbTestScope,
+  input: unknown,
 ): Promise<AbTest> {
-  const [row] = await db.update(schema.abTests).set(patch).where(eq(schema.abTests.id, testId)).returning();
-  if (!row) throw new AbTestNotFoundError();
-  return testFromRow(row);
+  const patch = editablePatch(input);
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(schema.abTests).where(scopedTest(tx, scope)).for("update");
+    if (!existing) throw new AbTestNotFoundError();
+    const start = patch.startDate !== undefined ? patch.startDate : existing.startDate;
+    const end = patch.endDate !== undefined ? patch.endDate : existing.endDate;
+    if (start && end && end < start) throw new AbTestInputError("End date must follow start date");
+    const [row] = await tx.update(schema.abTests).set(patch).where(scopedTest(tx, scope)).returning();
+    if (!row) throw new AbTestNotFoundError();
+    return testFromRow(row);
+  });
 }
 
 export async function deleteAbTest(db: Db, testId: string): Promise<void> {
@@ -194,25 +253,23 @@ export function selectVariant(
  */
 export async function declareWinner(
   db: Db,
-  testId: string,
+  scope: AbTestScope,
   variantId: string,
   metric: string = "scans",
 ): Promise<AbTest> {
-  const [variant] = await db
-    .select({ id: schema.abTestVariants.id })
-    .from(schema.abTestVariants)
-    .where(and(
-      eq(schema.abTestVariants.id, variantId),
-      eq(schema.abTestVariants.abTestId, testId),
-    ))
-    .limit(1);
-  if (!variant) throw new VariantNotFoundError();
-
-  const [row] = await db
-    .update(schema.abTests)
-    .set({ winnerVariantId: variantId, winningMetric: metric, status: "ended" })
-    .where(eq(schema.abTests.id, testId))
-    .returning();
-  if (!row) throw new AbTestNotFoundError();
-  return testFromRow(row);
+  if (typeof variantId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(variantId)
+    || (metric !== "scans" && metric !== "clicks")) throw new AbTestInputError();
+  return db.transaction(async (tx) => {
+    const [test] = await tx.select({ id: schema.abTests.id }).from(schema.abTests)
+      .where(scopedTest(tx, scope)).for("update");
+    if (!test) throw new AbTestNotFoundError();
+    const [variant] = await tx.select({ id: schema.abTestVariants.id }).from(schema.abTestVariants)
+      .where(and(eq(schema.abTestVariants.id, variantId), eq(schema.abTestVariants.abTestId, scope.testId))).for("update");
+    if (!variant) throw new VariantNotFoundError();
+    const [row] = await tx.update(schema.abTests)
+      .set({ winnerVariantId: variantId, winningMetric: metric, status: "ended" })
+      .where(scopedTest(tx, scope)).returning();
+    if (!row) throw new AbTestNotFoundError();
+    return testFromRow(row);
+  });
 }

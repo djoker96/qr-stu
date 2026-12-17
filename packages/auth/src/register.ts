@@ -1,10 +1,11 @@
-import { eq, and, isNull, ne } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { hashPassword } from "./password.ts";
+import { hashPassword, verifyPassword } from "./password.ts";
 import { isPasswordValid } from "./password-policy.ts";
 import { generateToken, hashToken, checkToken } from "./tokens.ts";
-import { invalidateAllSessions } from "./session.ts";
+import { createSession, invalidateAllSessions, type CreatedSession, type SessionContext } from "./session.ts";
+import { establishEmailOwnership } from "./email-ownership.ts";
 import type { CaptchaVerifier } from "./turnstile.ts";
 import type { EmailSender } from "./email.ts";
 
@@ -49,6 +50,20 @@ export async function registerUser(db: Db, input: RegisterInput, deps: RegisterD
   }
 }
 
+// Email delivery can outlive the account's first mailbox proof. Recheck the
+// registration credential and unverified state under the ownership lock before
+// issuing its session; a later proof revokes any session issued before it.
+export async function createRegistrationSession(
+  db: Db, userId: string, password: string, ctx: SessionContext = {},
+): Promise<CreatedSession | null> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!user || user.status !== "active" || user.emailVerifiedAt || !user.passwordHash) return null;
+    if (!(await verifyPassword(user.passwordHash, password))) return null;
+    return createSession(tx, userId, ctx);
+  });
+}
+
 export async function resendVerification(db: Db, email: string, deps: { email: EmailSender; now?: Date }): Promise<{ ok: true }> {
   const now = deps.now ?? new Date();
   const normalized = email.trim().toLowerCase();
@@ -67,12 +82,13 @@ export async function resendVerification(db: Db, email: string, deps: { email: E
   return { ok: true };
 }
 
-export type VerifyEmailResult = { status: "verified"; userId: string } | { status: "invalid" | "expired" | "consumed" };
+export type VerifyEmailResult =
+  | { status: "verified"; userId: string; firstVerification: boolean; passwordSetupRequired: boolean }
+  | { status: "invalid" | "expired" | "consumed" };
 export async function verifyEmail(
   db: Db,
   rawToken: string,
   now = new Date(),
-  preserveSession?: { userId: string; sessionId: string },
 ): Promise<VerifyEmailResult> {
   const hash = hashToken(rawToken);
   const [token] = await db.select().from(schema.emailVerificationTokens).where(eq(schema.emailVerificationTokens.tokenHash, hash)).limit(1);
@@ -84,15 +100,8 @@ export async function verifyEmail(
     const status = checkToken(row ?? null, rawToken, now);
     if (status !== "valid") return { status };
     await tx.update(schema.emailVerificationTokens).set({ consumedAt: now }).where(eq(schema.emailVerificationTokens.id, token.id));
-    await tx.update(schema.users).set({ emailVerifiedAt: user.emailVerifiedAt ?? now }).where(eq(schema.users.id, user.id));
-    if (preserveSession?.userId === user.id) {
-      await tx.delete(schema.userSessions).where(and(
-        eq(schema.userSessions.userId, user.id),
-        ne(schema.userSessions.id, preserveSession.sessionId),
-      ));
-    } else {
-      await invalidateAllSessions(tx, user.id);
-    }
-    return { status: "verified", userId: user.id };
+    const ownership = await establishEmailOwnership(tx, user, now);
+    if (!ownership.firstVerification) await invalidateAllSessions(tx, user.id);
+    return { status: "verified", userId: user.id, ...ownership };
   });
 }

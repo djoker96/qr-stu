@@ -241,6 +241,7 @@
     "inviteReasonVerificationRequired": "Hãy xác minh email trong Cài đặt tài khoản rồi mở lại lời mời này.",
     "inviteError": "Đã có lỗi khi xử lý lời mời. Thử lại sau ít phút.",
     "verifyDescription": "Email của bạn đã được xác minh thành công.",
+    "verifyPasswordSetup": "Để đăng nhập bằng mật khẩu, hãy thiết lập mật khẩu mới sau khi xác minh email.",
     "verifyReturnDashboard": "Về dashboard",
     "verifyErrorDescription": "Liên kết xác minh sai hoặc đã quá 24 giờ. Đăng nhập để chúng tôi gửi lại liên kết mới.",
     "verifyBackLogin": "Về đăng nhập"

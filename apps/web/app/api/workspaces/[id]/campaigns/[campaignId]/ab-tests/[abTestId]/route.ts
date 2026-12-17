@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import {
   AbTestNotFoundError,
+  AbTestInputError,
   VariantNotFoundError,
   createVariant,
   declareWinner,
@@ -54,20 +55,30 @@ export async function PATCH(req: Request, { params }: { params: Promise<RoutePar
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id, campaignId, abTestId } = await params;
   try { await requireMembership(user.id, id, "campaign:write"); } catch { return NextResponse.json({ error: "forbidden" }, { status: 403 }); }
-  const body = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
   const db = getDb();
   if (!await hasScopedTest(db, id, campaignId, abTestId)) return notFound();
-  if (body.action === "declare_winner" && body.variantId) {
-    try {
-      const test = await declareWinner(db, abTestId, body.variantId, body.metric);
+  const scope = { workspaceId: id, campaignId, testId: abTestId };
+  try {
+    if (Object.hasOwn(body, "action")) {
+      if (body.action !== "declare_winner" || typeof body.variantId !== "string"
+        || (body.metric !== undefined && typeof body.metric !== "string")
+        || Object.keys(body).some((key) => !["action", "variantId", "metric"].includes(key))) {
+        throw new AbTestInputError();
+      }
+      const test = await declareWinner(db, scope, body.variantId, body.metric);
       return NextResponse.json({ test });
-    } catch (error) {
-      if (error instanceof VariantNotFoundError) return notFound();
-      throw error;
     }
+    const test = await updateAbTest(db, scope, body);
+    return NextResponse.json({ test });
+  } catch (error) {
+    if (error instanceof VariantNotFoundError || error instanceof AbTestNotFoundError) return notFound();
+    if (error instanceof AbTestInputError) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+    throw error;
   }
-  const test = await updateAbTest(db, abTestId, body);
-  return NextResponse.json({ test });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<RouteParams> }) {

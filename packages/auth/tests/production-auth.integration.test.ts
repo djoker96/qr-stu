@@ -67,7 +67,10 @@ suite("production authentication policy", () => {
     if (result.status !== "verified") throw new Error("verification failed");
     await Promise.all([ensurePersonalWorkspace(db, result.userId), ensurePersonalWorkspace(db, result.userId)]);
     expect(await db.select().from(schema.workspaces)).toHaveLength(1);
-    expect((await loginWithPassword(db, { email: "owner@example.com", password }, { store: store(), challengeSecret: secret })).status).toBe("ok");
+    expect((await loginWithPassword(db, { email: "owner@example.com", password }, { store: store(), challengeSecret: secret })).status).toBe("invalid");
+    await requestPasswordReset(db, "owner@example.com", { email: sender });
+    expect((await resetPassword(db, resets[0]!, "Owner-new-password1!")).status).toBe("ok");
+    expect((await loginWithPassword(db, { email: "owner@example.com", password: "Owner-new-password1!" }, { store: store(), challengeSecret: secret })).status).toBe("ok");
     const before = verification.length;
     expect(await resendVerification(db, "owner@example.com", { email: sender })).toEqual({ ok: true });
     expect(await resendVerification(db, "unknown@example.com", { email: sender })).toEqual({ ok: true });

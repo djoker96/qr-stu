@@ -66,6 +66,20 @@ export class SsoConfigError extends Error {
   }
 }
 
+export class SsoIssuerImmutableError extends SsoConfigError {
+  constructor() {
+    super("Changing an SSO issuer requires a new provider");
+    this.name = "SsoIssuerImmutableError";
+  }
+}
+
+export class SsoEnrollmentRequiredError extends SsoConfigError {
+  constructor() {
+    super("SSO enrollment requires independent mailbox verification");
+    this.name = "SsoEnrollmentRequiredError";
+  }
+}
+
 export class SsoStateError extends Error {
   constructor() {
     super("Invalid SSO state (CSRF)");
@@ -165,21 +179,25 @@ export async function updateSsoProvider(
   }>,
 ): Promise<SsoProviderConfig> {
   const existing = await getSsoProvider(db, workspaceId, providerId);
+  if (patch.issuer !== undefined && patch.issuer !== existing.issuer) {
+    throw new SsoIssuerImmutableError();
+  }
   const [row] = await db
     .update(schema.ssoProviders)
     .set({
       label: patch.label ?? existing.label,
-      issuer: patch.issuer ?? existing.issuer,
+      issuer: existing.issuer,
       clientId: patch.clientId ?? existing.clientId,
       clientSecret: patch.clientSecret ?? existing.clientSecret,
       scopes: patch.scopes ?? existing.scopes,
       domains: patch.domains ?? (existing.domains as string[] | null),
       status: patch.status ?? existing.status,
     })
-    .where(eq(schema.ssoProviders.id, providerId))
+    .where(and(eq(schema.ssoProviders.id, providerId), eq(schema.ssoProviders.workspaceId, workspaceId)))
     .returning();
 
-  return row! as SsoProviderConfig;
+  if (!row) throw new SsoProviderNotFoundError(providerId);
+  return row as SsoProviderConfig;
 }
 
 export async function deleteSsoProvider(
@@ -293,8 +311,8 @@ export interface SsoLoginResult {
 }
 
 /**
- * Login with OIDC user info.
- * Similar to loginWithOAuthGoogle but provider-agnostic.
+ * Login through an existing OIDC account link.
+ * A tenant-controlled IdP cannot establish global mailbox ownership.
  */
 export async function loginWithOidc(
   db: Db,
@@ -365,43 +383,7 @@ export async function loginWithOidc(
     return { userId: link.userId, session, linked: false, created: false };
   }
 
-  // 3) No link: try matching by email
-  const [existingUser] = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.email, email))
-    .limit(1);
-
-  if (existingUser) {
-    throw new SsoConfigError(
-      "An account with this email already exists; automatic SSO linking is disabled",
-    );
-  }
-
-  // 4) No user: create new
-  const [newUser] = await db
-    .insert(schema.users)
-    .values({
-      email,
-      name: profile.name ?? profile.preferred_username ?? email.split("@")[0],
-      emailVerifiedAt: ts,
-    })
-    .returning({ id: schema.users.id });
-
-  if (!newUser) throw new Error("Failed to create user from SSO");
-
-  await db.insert(schema.oauthAccounts).values({
-    userId: newUser.id,
-    provider: provider as any,
-    providerUserId,
-  });
-
-  const session = await createSession(db, newUser.id, {}, ts);
-  await db.insert(schema.loginHistory).values({
-    userId: newUser.id,
-    success: true,
-    method: `oauth_${provider}`,
-    createdAt: ts,
-  }).catch(() => {});
-  return { userId: newUser.id, session, linked: false, created: true };
+  // Self-declared domains and email_verified claims are not mailbox proof.
+  // Do not create users or links until a separate enrollment flow proves it.
+  throw new SsoEnrollmentRequiredError();
 }

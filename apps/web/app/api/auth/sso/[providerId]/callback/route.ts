@@ -54,12 +54,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     const redirectUri = `${url.origin}/api/auth/sso/${providerId}/callback`;
     const profile = await exchangeOidcCode(config, code, redirectUri);
 
-    // Login/create user
+    // Only an existing account link may issue a session.
     const db = getDb();
     const result = await loginWithOidc(db, providerId, profile);
 
     // Set session cookie
-    await acceptSession(result.session, result.created ? "sso" : undefined);
+    await acceptSession(result.session);
 
     // Redirect to dashboard
     return NextResponse.redirect(new URL(next, url.origin));
