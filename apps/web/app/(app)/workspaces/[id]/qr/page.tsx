@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Layers, Lock, Plus } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getTranslations } from "next-intl/server";
-import { getMembership } from "@qr/workspace";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { listQr, listTags, listFolders, listCampaigns, toPublicQr } from "@qr/qr-core";
 import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import QrListClient, { CreateFolderButton } from "./list-client";
 
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ export default async function QrListPage({
   const sp = await searchParams;
 
   const role = await getMembership(getDb(), id, user.id);
-  if (!role) redirect("/workspaces");
+  if (!role || !checkPermission(role, "qr:read")) redirect("/workspaces");
 
   const canWrite = role === "owner" || role === "admin" || role === "editor";
 
@@ -63,6 +63,7 @@ export default async function QrListPage({
   ]);
   const { campaigns } = campaignsResult;
   const canBulk = hasFeature(getLimits(tier), "bulk_create");
+  const canReadBilling = checkPermission(role, "billing:read");
 
   return (
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
@@ -74,17 +75,24 @@ export default async function QrListPage({
         {canWrite && (
           <div className="flex items-center gap-2">
             <CreateFolderButton workspaceId={id} />
-            <Link
-              href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
-              title={canBulk ? undefined : t("upgradeToCreate")}
-              className={cn(
-                buttonVariants({ size: "sm", variant: "outline" }),
-                !canBulk && "opacity-60",
-              )}
-            >
-              {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-              {t("bulkCreate")}
-            </Link>
+            {canBulk || canReadBilling ? (
+              <Link
+                href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
+                title={canBulk ? undefined : t("upgradeToCreate")}
+                className={cn(
+                  buttonVariants({ size: "sm", variant: "outline" }),
+                  !canBulk && "opacity-60",
+                )}
+              >
+                {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                {t("bulkCreate")}
+              </Link>
+            ) : (
+              <Button variant="outline" size="sm" disabled>
+                <Lock className="h-4 w-4" />
+                {t("bulkCreate")}
+              </Button>
+            )}
             <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>
               <Plus className="h-4 w-4" />
               {t("create")}

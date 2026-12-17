@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { getMembership } from "@qr/workspace";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { listUserSessions } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { isLocale, type Locale } from "@/i18n/config.ts";
@@ -29,6 +29,7 @@ export default async function WorkspaceSettingsPage({
 
   const role = await getMembership(db, id, user.id);
   if (!role) redirect("/workspaces");
+  const canReadBilling = checkPermission(role, "billing:read");
 
   const [ws] = await db
     .select({
@@ -45,7 +46,7 @@ export default async function WorkspaceSettingsPage({
 
   const [sessions, billingData] = await Promise.all([
     listUserSessions(db, user.id, user.sessionId),
-    loadBillingPanelData(id, locale),
+    canReadBilling ? loadBillingPanelData(id, locale) : Promise.resolve(null),
   ]);
 
   return (
@@ -70,13 +71,13 @@ export default async function WorkspaceSettingsPage({
         }))}
         initialLocale={(isLocale(user.locale) ? user.locale : "vi") as Locale}
         initialTimezone={user.timezone}
-        initialTab={query.tab === "billing" ? "billing" : "workspace"}
-        billing={{
+        initialTab={query.tab === "billing" && canReadBilling ? "billing" : "workspace"}
+        billing={billingData ? {
           workspaceId: id,
           billingCountry: user.country,
           countryOptions: billingCountryOptions(locale),
           ...billingData,
-        }}
+        } : null}
       />
     </div>
   );
