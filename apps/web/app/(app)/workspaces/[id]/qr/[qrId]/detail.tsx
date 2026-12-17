@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { Dialog } from "@base-ui/react/dialog";
 import { useRouter } from "next/navigation";
 import {
   Copy,
@@ -74,9 +75,9 @@ function fmtDatetime(d: Date | string | null | undefined, locale = "vi") {
 }
 
 const STATUS_CLS: Record<string, string> = {
-  active: "border-success/40 bg-success/10 text-success",
-  paused: "border-destructive/40 bg-destructive/8 text-destructive",
-  expired: "border-destructive/40 bg-destructive/8 text-destructive",
+  active: "border-success/40 bg-success/10 text-success-contrast",
+  paused: "border-destructive/40 bg-destructive/8 text-destructive-contrast",
+  expired: "border-destructive/40 bg-destructive/8 text-destructive-contrast",
   draft: "border-border bg-secondary text-secondary-foreground",
   archived: "border-border bg-secondary text-muted-foreground",
 };
@@ -104,7 +105,7 @@ const LOCKED_CLASS =
 
 function ProTag() {
   return (
-    <Badge variant="outline" className="h-4 shrink-0 px-1 text-[8px] leading-none">
+    <Badge variant="outline" className="h-5 shrink-0 px-1 text-xs leading-none">
       PRO
     </Badge>
   );
@@ -169,10 +170,10 @@ export function DownloadRow({
               aria-disabled={option.locked}
               title={option.locked ? tx("Cần gói Pro trở lên") : undefined}
               className={cn(
-                "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border text-[11px] font-medium transition-colors",
+                "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border text-xs font-medium transition-colors",
                 option.locked && LOCKED_CLASS,
                 selected
-                  ? "border-primary bg-primary/10 text-primary"
+                  ? "border-primary bg-primary/10 text-primary-contrast"
                   : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
               )}
               aria-pressed={selected}
@@ -211,10 +212,10 @@ export function DownloadRow({
           </button>
         ))}
       </div>
-      {error && <p role="alert" data-testid="qr-export-errors" className="mt-3 text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" data-testid="qr-export-errors" className="mt-3 text-xs text-destructive-contrast">{error}</p>}
       {notice && <p role="status" data-testid="qr-export-notice" className="mt-3 text-xs text-muted-foreground">{notice}</p>}
       {hasLocked && workspaceId && (
-        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           {tx("Gói hiện tại xuất tối đa {size}px.", { size: PLANS[tier].exportMaxSize })}{" "}
           <Link
             href={`/workspaces/${workspaceId}/billing`}
@@ -231,25 +232,42 @@ export function DownloadRow({
 /* ─── Short link copy ─── */
 function ShortLink({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const [error, setError] = useState(false);
   if (!url) return null;
   const displayUrl = url.replace(/^https?:\/\//, "");
-  function copy() {
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+  async function copy() {
+    setCopied(false);
+    setError(false);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError(true);
+    }
   }
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className="mt-2.5 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-border bg-secondary px-3 font-mono text-[12.5px] text-muted-foreground transition-colors hover:border-ring"
-    >
-      <Link2 className="h-3.5 w-3.5 shrink-0" />
-      <span className="flex-1 truncate text-left font-medium text-foreground">{displayUrl}</span>
-      {copied
-        ? <Check className="h-3.5 w-3.5 shrink-0 text-success" />
-        : <Copy className="h-3.5 w-3.5 shrink-0" />}
-    </button>
+    <div className="w-full">
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={tx("Sao chép liên kết")}
+        className="mt-2.5 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-border bg-secondary px-3 font-mono text-[12.5px] text-muted-foreground transition-colors hover:border-ring"
+      >
+        <Link2 className="h-3.5 w-3.5 shrink-0" />
+        <span className="flex-1 truncate text-left font-medium text-foreground">{displayUrl}</span>
+        {copied
+          ? <Check className="h-3.5 w-3.5 shrink-0 text-success-contrast" />
+          : <Copy className="h-3.5 w-3.5 shrink-0" />}
+      </button>
+      <span role="status" className="sr-only">{copied ? tx("Đã sao chép liên kết") : ""}</span>
+      {error && <div role="alert" className="mt-2 text-xs text-destructive-contrast">
+        <p>{tx("Không thể sao chép. Hãy chọn và sao chép liên kết.")}</p>
+        <Input aria-label={tx("Short link")} value={url} readOnly onFocus={(event) => event.target.select()} className="mt-2 font-mono text-xs" />
+      </div>}
+    </div>
   );
 }
 
@@ -318,7 +336,7 @@ function DangerZone({
         <Trash2 className="h-3.5 w-3.5" />
         {isDynamic ? tx("Xoá") : tx("Xoá vĩnh viễn")}
       </Button>
-      {error && <p className="w-full text-[11.5px] text-destructive">{error}</p>}
+      {error && <p className="w-full text-xs text-destructive-contrast">{error}</p>}
     </div>
   );
 }
@@ -376,46 +394,51 @@ function EditQrForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-labelledby="edit-qr-title">
-      <form onSubmit={save} className="w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 id="edit-qr-title" className="text-lg font-semibold">{tx("Chỉnh sửa mã QR")}</h2>
-            <p className="text-[12.5px] text-muted-foreground">{tx("Cập nhật thông tin quản lý của mã QR.")}</p>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={tx("Đóng")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tên mã QR")}
-            <Input className="mt-1.5" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} autoFocus required />
-          </label>
-          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Mô tả")}
-            <textarea className="mt-1.5 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
-            <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
-          </label>
-          <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
-            <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
-          </label>
-          <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
-            <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
-          </label>
-          {qr.type === "dynamic" && (
-          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
-              <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
-            </label>
-          )}
-        </div>
-        {error && <p className="mt-3 text-[12.5px] text-destructive">{error}</p>}
-        <div className="mt-5 flex justify-end gap-2 border-t pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button>
-          <Button type="submit" disabled={saving || !name.trim()}>{saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}</Button>
-        </div>
-      </form>
-    </div>
+    <Dialog.Root defaultOpen disablePointerDismissal onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Backdrop onPointerDown={(event) => event.preventDefault()} className="fixed inset-0 z-50 bg-black/45" />
+        <Dialog.Popup aria-labelledby="edit-qr-title" aria-describedby="edit-qr-description" initialFocus={() => document.querySelector<HTMLInputElement>("#edit-qr-name")} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl">
+          <form onSubmit={save}>
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <Dialog.Title id="edit-qr-title" className="text-lg font-semibold">{tx("Chỉnh sửa mã QR")}</Dialog.Title>
+                <Dialog.Description id="edit-qr-description" className="text-[12.5px] text-muted-foreground">{tx("Cập nhật thông tin quản lý của mã QR.")}</Dialog.Description>
+              </div>
+              <Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} aria-label={tx("Đóng")}>
+                <X className="h-4 w-4" />
+              </Dialog.Close>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tên mã QR")}
+                <Input id="edit-qr-name" className="mt-1.5" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required />
+              </label>
+              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Mô tả")}
+                <textarea className="mt-1.5 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" value={description} onChange={(event) => setDescription(event.target.value)} />
+              </label>
+              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
+                <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
+              </label>
+              <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
+                <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+              </label>
+              <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
+                <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
+              </label>
+              {qr.type === "dynamic" && (
+                <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
+                  <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
+                </label>
+              )}
+            </div>
+            {error && <p className="mt-3 text-[12.5px] text-destructive-contrast">{error}</p>}
+            <div className="mt-5 flex justify-end gap-2 border-t pt-4">
+              <Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button>
+              <Button type="submit" disabled={saving || !name.trim()}>{saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}</Button>
+            </div>
+          </form>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -463,18 +486,15 @@ function DestinationEdit({
 
   return (
     <div>
-      <div
-        className={cn(
-          "flex h-9 items-center gap-2 rounded-[var(--radius)] border bg-card px-2.5 font-mono text-[12.5px] transition-all",
-          dirty ? "border-ring shadow-[0_0_0_3px_color-mix(in_oklch,var(--color-ring)_20%,transparent)]" : "border-border",
-        )}
-      >
-        <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <input
+      <div className="relative">
+        <Link2 aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label={tx("Link đích")}
+          type="url"
           value={val}
           onChange={(e) => setVal(e.target.value)}
           disabled={!canWrite}
-          className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+          className={cn("h-9 pl-9 font-mono text-[12.5px]", dirty && "border-ring")}
           placeholder="https://example.com"
         />
       </div>
@@ -484,13 +504,13 @@ function DestinationEdit({
             {saved ? <Check className="h-3.5 w-3.5" /> : saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
           </Button>
           {dirty && (
-            <Button variant="ghost" size="sm" onClick={() => setVal(savedVal)} className="text-[12px]">
+            <Button aria-label={tx("Huỷ thay đổi")} variant="ghost" size="sm" onClick={() => setVal(savedVal)} className="text-[12px]">
               <X className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-[11.5px] text-destructive">{error}</p>}
+      {error && <p className="mt-2 text-xs text-destructive-contrast">{error}</p>}
     </div>
   );
 }
@@ -536,8 +556,8 @@ function ReplacePdfPanel({ workspaceId, content, canWrite }: { workspaceId: stri
       <p className="mb-3 text-xs leading-5 text-muted-foreground">{tx("File mới thay trên cùng file ID; short link và hình QR không đổi.")}</p>
       <input type="file" accept="application/pdf,.pdf" disabled={!canWrite || busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full text-xs file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2 file:font-medium" />
       {canWrite && <Button type="button" size="sm" className="mt-3" disabled={!file || !fileId || busy} onClick={replace}>{busy ? tx("Đang thay…") : tx("Thay PDF")}</Button>}
-      {message && <p role="status" className="mt-2 text-xs text-success">{message}</p>}
-      {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+      {message && <p role="status" className="mt-2 text-xs text-success-contrast">{message}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-destructive-contrast">{error}</p>}
     </div>
   );
 }
@@ -582,13 +602,16 @@ function MenuContentEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-labelledby="edit-menu-title">
-      <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-xl border bg-card shadow-2xl">
-        <div className="flex items-center justify-between border-b p-5"><div><h2 id="edit-menu-title" className="text-lg font-semibold">{tx("Sửa nội dung Menu")}</h2><p className="text-xs text-muted-foreground">{tx("Slug và hình QR được giữ nguyên khi lưu.")}</p></div><Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={tx("Đóng")}><X className="size-4" /></Button></div>
-        <div className="overflow-y-auto p-5"><ContentForm type="menu" contents={contents} workspaceId={workspaceId} onChange={setContents} /></div>
-        <div className="border-t p-4">{error && <p role="alert" className="mb-3 text-xs text-destructive">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button><Button type="button" disabled={saving} onClick={save}>{saving ? tx("Đang lưu…") : tx("Lưu nội dung")}</Button></div></div>
-      </div>
-    </div>
+    <Dialog.Root defaultOpen disablePointerDismissal onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Backdrop onPointerDown={(event) => event.preventDefault()} className="fixed inset-0 z-50 bg-black/45" />
+        <Dialog.Popup aria-labelledby="edit-menu-title" aria-describedby="edit-menu-description" initialFocus={() => document.querySelector<HTMLInputElement>('[role="dialog"] input')} className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-card shadow-2xl">
+          <div className="flex items-center justify-between border-b p-5"><div><Dialog.Title id="edit-menu-title" className="text-lg font-semibold">{tx("Sửa nội dung Menu")}</Dialog.Title><Dialog.Description id="edit-menu-description" className="text-xs text-muted-foreground">{tx("Slug và hình QR được giữ nguyên khi lưu.")}</Dialog.Description></div><Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} aria-label={tx("Đóng")}><X className="size-4" /></Dialog.Close></div>
+          <div className="min-h-0 overflow-y-auto p-5"><ContentForm type="menu" contents={contents} workspaceId={workspaceId} onChange={setContents} /></div>
+          <div className="border-t p-4">{error && <p role="alert" className="mb-3 text-xs text-destructive-contrast">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button><Button type="button" disabled={saving} onClick={save}>{saving ? tx("Đang lưu…") : tx("Lưu nội dung")}</Button></div></div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -601,46 +624,60 @@ function ScanTable({
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="pl-0">{tx("Thời gian")}</TableHead>
-          <TableHead>{tx("Vị trí")}</TableHead>
-          <TableHead>{tx("Thiết bị")}</TableHead>
-          <TableHead>OS</TableHead>
-          <TableHead className="pr-0 text-right">Bot</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {scans.map((s) => (
-          <TableRow key={s.id}>
-            <TableCell className="whitespace-nowrap pl-0 font-mono text-[12px] text-muted-foreground">
-              {fmtDatetime(s.scannedAt, locale)}
-            </TableCell>
-            <TableCell>
-              <span className="flex items-center gap-1.5">
-                <MapPin className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
-                {s.country ?? "—"}
-              </span>
-            </TableCell>
-            <TableCell>{s.device ?? "—"}</TableCell>
-            <TableCell>
-              {s.os ? <Badge variant="secondary">{s.os}</Badge> : "—"}
-            </TableCell>
-            <TableCell className="pr-0 text-right">
-              {s.isBot && <Badge variant="outline" className="text-[10px]">bot</Badge>}
-            </TableCell>
-          </TableRow>
-        ))}
-        {scans.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-              {tx("Chưa có lượt quét nào.")}
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
+    <>
+      <div className="sm:hidden">
+        {scans.length ? <ul className="divide-y">
+          {scans.map((scan) => <li key={scan.id} className="space-y-2 py-3 text-xs">
+            <time className="font-mono text-muted-foreground" dateTime={new Date(scan.scannedAt).toISOString()}>{fmtDatetime(scan.scannedAt, locale)}</time>
+            <dl className="grid grid-cols-2 gap-2">
+              {[[tx("Vị trí"), scan.country ?? "—"], [tx("Thiết bị"), scan.device ?? "—"], ["OS", scan.os ?? "—"], ["Bot", scan.isBot ? tx("Có") : tx("Không")]].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words font-medium">{value}</dd></div>)}
+            </dl>
+          </li>)}
+        </ul> : <p className="py-8 text-center text-sm text-muted-foreground">{tx("Chưa có lượt quét nào.")}</p>}
+      </div>
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-0">{tx("Thời gian")}</TableHead>
+              <TableHead>{tx("Vị trí")}</TableHead>
+              <TableHead>{tx("Thiết bị")}</TableHead>
+              <TableHead>OS</TableHead>
+              <TableHead className="pr-0 text-right">Bot</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {scans.map((s) => (
+              <TableRow key={s.id}>
+                <TableCell className="whitespace-nowrap pl-0 font-mono text-[12px] text-muted-foreground">
+                  {fmtDatetime(s.scannedAt, locale)}
+                </TableCell>
+                <TableCell>
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
+                    {s.country ?? "—"}
+                  </span>
+                </TableCell>
+                <TableCell>{s.device ?? "—"}</TableCell>
+                <TableCell>
+                  {s.os ? <Badge variant="secondary">{s.os}</Badge> : "—"}
+                </TableCell>
+                <TableCell className="pr-0 text-right">
+                  {s.isBot && <Badge variant="outline" className="text-[10px]">bot</Badge>}
+                </TableCell>
+              </TableRow>
+            ))}
+            {scans.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  {tx("Chưa có lượt quét nào.")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -675,11 +712,17 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
     destination: string;
   }>({ conditions: { ...emptyCond }, destination: "" });
 
+  const [loadError, setLoadError] = useState(false);
+
   const fetchRules = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/${qrId}/rules`);
-      if (res.ok) { const d = await res.json(); setRules(d.rules ?? []); }
-    } catch {} finally { setLoading(false); }
+      if (!res.ok) throw new Error("rules_load_failed");
+      const d = await res.json();
+      setRules(d.rules ?? []);
+    } catch { setLoadError(true); } finally { setLoading(false); }
   }, [workspaceId, qrId]);
   useEffect(() => { fetchRules(); }, [fetchRules]);
 
@@ -767,7 +810,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <span className="text-[13px] text-muted-foreground">
-          {rules.length} {rules.length === 1 ? tx("rule") : tx("rules")}
+          {!loading && !loadError && <>{rules.length} {rules.length === 1 ? tx("rule") : tx("rules")}</>}
         </span>
         {canWrite && (
           <Button
@@ -796,7 +839,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
               const selected = form.conditions[field] as string[] ?? [];
               return (
                 <div key={field} className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase mr-1">
+                  <span className="text-xs font-medium text-muted-foreground uppercase mr-1">
                     {field === "countries" ? tx("Quốc gia") : field === "devices" ? tx("Thiết bị") : field === "os" ? "OS" : tx("Trình duyệt")}:
                   </span>
                   {options.map((opt) => (
@@ -804,10 +847,11 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                       key={opt}
                       type="button"
                       onClick={() => toggleCond(field, opt)}
+                      aria-pressed={selected.includes(opt)}
                       className={cn(
-                        "px-2 py-0.5 rounded text-[11px] border transition-colors",
+                        "min-h-8 min-w-8 px-2 py-1 rounded text-xs border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected.includes(opt)
-                          ? "bg-primary/10 border-primary/30 text-primary font-medium"
+                          ? "bg-primary/10 border-primary/30 text-primary-contrast font-medium"
                           : "bg-card border-border text-muted-foreground hover:border-ring",
                       )}
                     >
@@ -819,12 +863,13 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
             })}
           </div>
           <Input
+            aria-label={tx("Link đích")}
             placeholder={tx("Destination URL (https://...)")}
             value={form.destination}
             onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value }))}
             className="text-[13px]"
           />
-          {error && <p className="text-[12px] text-destructive">{error}</p>}
+          {error && <p className="text-[12px] text-destructive-contrast">{error}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={editingId ? () => handleUpdate(editingId) : handleCreate}>
               {editingId ? tx("Cập nhật") : tx("Tạo rule")}
@@ -839,6 +884,11 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
       {/* Rules list */}
       {loading ? (
         <p className="text-[13px] text-muted-foreground py-4 text-center">{tx("Đang tải...")}</p>
+      ) : loadError ? (
+        <div role="alert" className="space-y-3 py-6 text-center">
+          <p className="text-sm text-destructive-contrast">{tx("Không thể tải redirect rules. Vui lòng thử lại.")}</p>
+          <Button variant="outline" onClick={() => void fetchRules()}>{tx("Thử lại")}</Button>
+        </div>
       ) : rules.length === 0 && !showAdd ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">
@@ -863,15 +913,15 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground">
+                      <span className="text-xs font-mono text-muted-foreground">
                         #{rule.priority}
                       </span>
                       {!rule.isActive && (
                         <Badge variant="outline" className="text-[10px]">{tx("Tắt")}</Badge>
                       )}
                     </div>
-                    <p className="text-[12.5px] font-medium truncate">{fmtRuleChip(rule)}</p>
-                    <p className="text-[12px] text-muted-foreground truncate font-mono">
+                    <p className="text-[12.5px] font-medium break-words">{fmtRuleChip(rule)}</p>
+                    <p className="text-[12px] text-muted-foreground break-all font-mono">
                       → {rule.destination}
                     </p>
                   </div>
@@ -880,7 +930,8 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-7"
+                        className="size-8"
+                        aria-label={tx("Chỉnh sửa rule")}
                         onClick={() => startEdit(rule)}
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -888,7 +939,8 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-7 text-destructive"
+                        className="size-8 text-destructive-contrast"
+                        aria-label={tx("Xoá rule")}
                         onClick={() => handleDelete(rule.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1004,16 +1056,16 @@ export default function QrDetailView({
               {tx("Mã QR")}
             </Link>
             {" / "}
-            <span className="font-mono text-[11px]">#{qr.id.slice(0, 8).toUpperCase()}</span>
+            <span className="font-mono text-xs">#{qr.id.slice(0, 8).toUpperCase()}</span>
           </div>
           <h1 className="text-[23px] font-semibold tracking-tight">{qr.name}</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={cn("font-medium", STATUS_CLS[qr.status])}>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="w-full sm:w-auto"><Badge variant="outline" className={cn("font-medium", STATUS_CLS[qr.status])}>
             {tx(STATUS_LABEL[qr.status] ?? qr.status)}
-          </Badge>
+          </Badge></div>
           {canWrite && (
-            <>
+            <div className="flex w-full gap-2 sm:w-auto [&>button]:h-8 [&>button]:flex-1 sm:[&>button]:flex-none">
               <Button variant="outline" size="sm" onClick={duplicate} disabled={busy}>
                 <Copy className="h-4 w-4" />
                 {tx("Nhân bản")}
@@ -1034,13 +1086,13 @@ export default function QrDetailView({
                 <Pencil className="h-4 w-4" />
                 {tx("Chỉnh sửa")}
               </Button>
-            </>
+            </div>
           )}
         </div>
       </div>
 
       {actionError && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-[13px] text-destructive-contrast">
           {actionError}
         </div>
       )}
@@ -1092,16 +1144,16 @@ export default function QrDetailView({
                   [tx("Mật khẩu"), qr.hasPassword ? tx("Có") : tx("Không")],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="flex flex-col gap-[3px]">
-                    <span className="text-[11.5px] font-medium text-muted-foreground">{k}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{k}</span>
                     <span className="text-[13px] font-medium">{v}</span>
                   </div>
                 ))}
                 {qr.tags.length > 0 && (
                   <div className="col-span-2 flex flex-col gap-[3px]">
-                    <span className="text-[11.5px] font-medium text-muted-foreground">{tx("Tags")}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{tx("Tags")}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {qr.tags.map((t) => (
-                        <span key={t} className="inline-flex items-center rounded-[5px] bg-secondary px-2 py-[2px] text-[11.5px] font-medium text-secondary-foreground">
+                        <span key={t} className="inline-flex items-center rounded-[5px] bg-secondary px-2 py-[2px] text-xs font-medium text-secondary-foreground">
                           {t}
                         </span>
                       ))}
@@ -1110,7 +1162,7 @@ export default function QrDetailView({
                 )}
                 {qr.slug && (
                   <div className="col-span-2 flex flex-col gap-[3px]">
-                    <span className="text-[11.5px] font-medium text-muted-foreground">{tx("Short link")}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{tx("Short link")}</span>
                     <a
                       href={qrData}
                       target="_blank"
@@ -1158,7 +1210,7 @@ export default function QrDetailView({
           <Card className="col-span-2 max-[850px]:col-span-1">
             <CardContent className="p-0">
               {/* tab bar */}
-              <div className="flex gap-0 overflow-x-auto border-b border-border px-[18px]" role="tablist" aria-label={tx("Chi tiết mã QR")}>
+              <div className="grid grid-cols-2 gap-0 border-b border-border px-[18px] sm:flex" role="tablist" aria-label={tx("Chi tiết mã QR")}>
                 {TABS.map((t) => (
                   <button
                     key={t.key}
@@ -1182,7 +1234,6 @@ export default function QrDetailView({
                 {tab === "ana" && (
                   <QrDetailAnalytics
                     data={data}
-                    logoUrl={logoUrl}
                     allowedPeriods={allowedPeriods}
                     advancedAnalytics={advancedAnalytics}
                     from={from}
@@ -1209,10 +1260,10 @@ export default function QrDetailView({
                       [tx("Fallback"), qr.fallbackUrl ?? "—", "mono"],
                     ] as [string, string, string][]).map(([k, v, type]) => (
                       <div key={k} className="border-b py-3">
-                        <div className="mb-1 text-[11.5px] text-muted-foreground">{k}</div>
+                        <div className="mb-1 text-xs text-muted-foreground">{k}</div>
                         <div className={cn("text-[13px] font-medium", type === "mono" && "font-mono text-[12px] break-all")}>
                           {type === "badge" ? (
-                            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">{v}</Badge>
+                            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary-contrast">{v}</Badge>
                           ) : v}
                         </div>
                       </div>
