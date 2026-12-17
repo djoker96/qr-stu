@@ -77,7 +77,16 @@ test("a public link draft produces a downloadable PNG in a Free workspace", asyn
   await page.goto("/?type=url#tao-qr");
   const destination = "https://example.com/thuc-don";
   const creator = page.getByRole("region", { name: "Tạo mã QR mới", exact: true });
+  const navigation = creator.getByTestId("wizard-navigation");
+  const updatePreview = creator.getByRole("button", { name: "Cập nhật bản xem trước", exact: true });
+  await expect(navigation.or(updatePreview)).toBeVisible();
+
   await creator.getByRole("textbox", { name: "URL", exact: true }).fill(destination);
+  if (await navigation.isVisible()) {
+    const next = navigation.getByRole("button", { name: "Tiếp tục", exact: true });
+    await next.click();
+    await next.click();
+  }
   await creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
   await expect(creator.getByRole("status").filter({ hasText: "Bản nháp đã được giữ lại" })).toBeVisible();
 

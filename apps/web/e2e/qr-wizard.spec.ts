@@ -111,19 +111,14 @@ test("marketing entry preserves QR type through workspace selection", async ({ p
   }
 });
 
-test("tạo QR trên mobile: wizard dashboard và biểu mẫu trực tiếp trên trang chủ", async ({ page }) => {
+test("tạo QR trên mobile trong dashboard và trên trang chủ", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const consoleErrors: string[] = [];
   page.on("pageerror", (error) => consoleErrors.push(error.message));
-  await test.step("Wizard dashboard", async () => {
-    await page.goto(`/workspaces/${workspaceId}/qr/new`);
+
+  async function checkStepWizard(submitLabel: string) {
     const navigation = page.getByTestId("wizard-navigation");
     await expect(navigation).toHaveCount(1);
-    await expect(page.locator("main main")).toHaveCount(0);
-    await page.getByRole("button", { name: "Mở menu điều hướng", exact: true }).click();
-    await expect(page.getByRole("menu")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toBeHidden();
     await next(page);
     const url = page.getByRole("textbox", { name: "URL", exact: true });
     await url.fill("");
@@ -158,18 +153,37 @@ test("tạo QR trên mobile: wizard dashboard và biểu mẫu trực tiếp tr�
     await page.locator("label").filter({ hasText: "Tên mã QR" }).click();
     await expect(name).toBeFocused();
     await name.fill("");
-    await navigation.getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+    await navigation.getByRole("button", { name: submitLabel, exact: true }).click();
     await expect(name).toHaveAttribute("aria-invalid", "true");
     await expect(name).toBeFocused();
     await expect(name).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+
+  await test.step("Wizard dashboard", async () => {
+    await page.goto(`/workspaces/${workspaceId}/qr/new`);
+    await expect(page.locator("main main")).toHaveCount(0);
+    await page.getByRole("button", { name: "Mở menu điều hướng", exact: true }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await checkStepWizard("Tạo mã QR");
   });
 
-  await test.step("Biểu mẫu QR trang chủ", async () => {
+  await test.step("Công cụ tạo QR trang chủ", async () => {
     await page.goto("/");
+    await expect(page.locator("main main")).toHaveCount(0);
     const creator = page.getByRole("region", { name: "Tạo mã QR mới", exact: true });
-    const url = creator.getByRole("textbox", { name: "URL", exact: true });
+    const navigation = creator.getByTestId("wizard-navigation");
     const updatePreview = creator.getByRole("button", { name: "Cập nhật bản xem trước", exact: true });
+    await expect(navigation.or(updatePreview)).toBeVisible();
+
+    if (await navigation.isVisible()) {
+      await checkStepWizard("Lưu và đăng nhập");
+      return;
+    }
+
+    const url = creator.getByRole("textbox", { name: "URL", exact: true });
     const saveDraft = creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true });
 
     await expect(saveDraft).toBeDisabled();
