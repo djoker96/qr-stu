@@ -65,7 +65,7 @@ interface Props {
   initialLocale: Locale;
   initialTimezone: string | null;
   initialTab: Tab;
-  billing: BillingPanelProps;
+  billing: BillingPanelProps | null;
 }
 
 type Tab = "workspace" | "security" | "notifications" | "billing" | "branding" | "integrations";
@@ -1642,6 +1642,8 @@ export default function SettingsPanel({
 }: Props) {
   const { tx } = useDashboardCopy();
   const [tab, setTab] = useState<Tab>(initialTab);
+  const activeTab = tab === "billing" && !billing ? "workspace" : tab;
+  const availableTabs = TABS.filter((item) => item.id !== "billing" || Boolean(billing));
   const toast = useToast();
 
   return (
@@ -1649,9 +1651,9 @@ export default function SettingsPanel({
 
       {/* ── left sidebar nav ── */}
       <nav className="flex w-[200px] shrink-0 flex-col gap-0.5 max-md:hidden">
-        {TABS.map((t) => {
+        {availableTabs.map((t) => {
           const Icon = t.icon;
-          const active = tab === t.id;
+          const active = activeTab === t.id;
           return (
             <button
               key={t.id}
@@ -1675,9 +1677,9 @@ export default function SettingsPanel({
 
       {/* ── mobile tab row ── */}
       <div className="md:hidden mb-4 flex gap-1 overflow-x-auto pb-1">
-        {TABS.map((t) => {
+        {availableTabs.map((t) => {
           const Icon = t.icon;
-          const active = tab === t.id;
+          const active = activeTab === t.id;
           return (
             <button
               key={t.id}
@@ -1698,7 +1700,7 @@ export default function SettingsPanel({
 
       {/* ── content ── */}
       <div className="min-w-0 flex-1">
-        {tab === "workspace" && (
+        {activeTab === "workspace" && (
           <WorkspaceSection
             workspaceId={workspaceId}
             workspaceName={workspaceName}
@@ -1710,7 +1712,7 @@ export default function SettingsPanel({
             initialTimezone={initialTimezone}
           />
         )}
-        {tab === "security" && (
+        {activeTab === "security" && (
           <div className="flex flex-col gap-5">
             <SecuritySection
               sessions={sessions}
@@ -1719,14 +1721,14 @@ export default function SettingsPanel({
             <SsoSection workspaceId={workspaceId} onToast={toast.show} />
           </div>
         )}
-        {tab === "notifications" && <NotificationsSection onToast={toast.show} />}
-        {tab === "billing" && <BillingPanel {...billing} view="settings" />}
-        {tab === "branding" && (
+        {activeTab === "notifications" && <NotificationsSection onToast={toast.show} />}
+        {activeTab === "billing" && billing && <BillingPanel {...billing} view="settings" />}
+        {activeTab === "branding" && (
           <BlurredSection>
             <BrandingSection workspaceId={workspaceId} onToast={toast.show} />
           </BlurredSection>
         )}
-        {tab === "integrations" && (
+        {activeTab === "integrations" && (
           <BlurredSection>
             <IntegrationsSection workspaceId={workspaceId} onToast={toast.show} />
           </BlurredSection>

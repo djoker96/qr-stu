@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import dynamic from "next/dynamic";
 import { getDb } from "@qr/db";
-import { getMembership } from "@qr/workspace";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { listFolders, getQrQuota } from "@qr/qr-core";
 import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
@@ -23,7 +23,9 @@ export default async function BulkCreatePage({ params }: { params: Promise<{ id:
 
   // Tạo hàng loạt chỉ có từ gói Pro — chặn cả trang, không chỉ nút.
   const limits = getLimits(await workspaceAccountTier(getDb(), id));
-  if (!hasFeature(limits, "bulk_create")) redirect(`/workspaces/${id}/billing`);
+  if (!hasFeature(limits, "bulk_create")) {
+    redirect(checkPermission(role, "billing:read") ? `/workspaces/${id}/billing` : `/workspaces/${id}/qr`);
+  }
 
   const [folders, quota] = await Promise.all([
     listFolders(getDb(), id),

@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth-guard";
-import { getMembership } from "@qr/workspace";
 import { getDb } from "@qr/db";
+import { MembershipError, requireMembership } from "@/lib/workspace-guard.ts";
 import {
   getExportRows,
   isReportPeriod,
@@ -24,15 +24,18 @@ export async function POST(
   if (!user) return new Response("Unauthorized", { status: 401 });
 
   const { id: workspaceId } = await params;
-  const db = getDb();
-
-  const role = await getMembership(db, workspaceId, user.id);
-  if (!role) return new Response("Forbidden", { status: 403 });
+  try {
+    await requireMembership(user.id, workspaceId, "analytics:read");
+  } catch (error) {
+    if (error instanceof MembershipError) return new Response("Forbidden", { status: 403 });
+    throw error;
+  }
 
   const denied = await featureGate(workspaceId, "report_export");
   if (denied) return denied;
 
   try {
+    const db = getDb();
     const { format, period, from: customFrom, to: customTo } = (await request.json()) as {
       format: "csv" | "excel" | "pdf";
       period: unknown;

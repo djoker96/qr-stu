@@ -13,9 +13,11 @@ mock.module("@/lib/auth-guard.ts", () => ({
   getCurrentUser: mockGetCurrentUser,
 }));
 
-const mockGetMembership = mock(() => Promise.resolve(null as any));
-mock.module("@qr/workspace", () => ({
-  getMembership: mockGetMembership,
+class MockMembershipError extends Error {}
+const mockRequireMembership = mock(() => Promise.resolve("analyst" as any));
+mock.module("@/lib/workspace-guard.ts", () => ({
+  requireMembership: mockRequireMembership,
+  MembershipError: MockMembershipError,
 }));
 
 mock.module("@qr/db", () => ({
@@ -62,7 +64,8 @@ import { POST } from "./route";
 describe("POST /api/workspaces/[id]/reports/export", () => {
   beforeEach(() => {
     mockGetCurrentUser.mockReset();
-    mockGetMembership.mockReset();
+    mockRequireMembership.mockReset();
+    mockRequireMembership.mockResolvedValue("analyst");
     mockGetExportRows.mockReset();
     mockRowsToCsv.mockReset();
     mockRowsToXlsx.mockReset();
@@ -73,7 +76,6 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
 
   it("402 khi gói không có tính năng xuất báo cáo", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
-    mockGetMembership.mockResolvedValue("member" as any);
     mockFeatureGate.mockResolvedValue(
       new Response(JSON.stringify({ error: "plan_feature_required" }), { status: 402 }) as any,
     );
@@ -107,7 +109,7 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
 
   it("403 khi không phải member", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
-    mockGetMembership.mockResolvedValue(null);
+    mockRequireMembership.mockRejectedValue(new MockMembershipError("not_member"));
 
     const res = await POST(
       new Request("http://x", {
@@ -123,7 +125,6 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
 
   it("200 CSV với content-type đúng", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
-    mockGetMembership.mockResolvedValue("member" as any);
     mockPeriodToDates.mockReturnValue({ from: new Date() });
     mockGetExportRows.mockResolvedValue([]);
     mockRowsToCsv.mockReturnValue("QR Name,Scanned At,...\n");
@@ -138,13 +139,13 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
     );
 
     expect(res.status).toBe(200);
+    expect(mockRequireMembership).toHaveBeenCalledWith("u1", "ws1", "analytics:read");
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain(".csv");
   });
 
   it("200 xlsx khi format=excel", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
-    mockGetMembership.mockResolvedValue("member" as any);
     mockPeriodToDates.mockReturnValue({});
     mockGetExportRows.mockResolvedValue([]);
     mockRowsToXlsx.mockReturnValue(Buffer.from("fake-xlsx"));
@@ -165,7 +166,6 @@ describe("POST /api/workspaces/[id]/reports/export", () => {
 
   it("200 PDF với content-type đúng khi format=pdf", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as any);
-    mockGetMembership.mockResolvedValue("member" as any);
     mockPeriodToDates.mockReturnValue({});
     mockGetExportRows.mockResolvedValue([]);
 
