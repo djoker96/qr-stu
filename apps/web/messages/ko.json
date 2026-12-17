@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "계정 설정에서 이메일을 인증한 다음 이 초대를 다시 여세요.",
     "inviteError": "초대를 처리하는 중 문제가 발생했습니다. 몇 분 후 다시 시도하세요.",
     "verifyDescription": "이메일 인증이 완료되었습니다.",
+    "verifyPasswordSetup": "비밀번호로 로그인하려면 이메일 인증 후 새 비밀번호를 설정하세요.",
     "verifyReturnDashboard": "대시보드로 이동",
     "verifyErrorDescription": "인증 링크가 올바르지 않거나 24시간이 지났습니다. 로그인하여 새 링크를 요청하세요.",
     "verifyBackLogin": "로그인으로 돌아가기"

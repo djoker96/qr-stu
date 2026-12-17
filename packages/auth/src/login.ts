@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { createHmac } from "node:crypto";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { hashPassword, verifyPassword } from "./password.ts";
@@ -21,6 +22,10 @@ let DUMMY_HASH: string | null = null;
 async function dummyHash(): Promise<string> {
   if (!DUMMY_HASH) DUMMY_HASH = await hashPassword("dummy-timing-equalizer");
   return DUMMY_HASH;
+}
+
+function passwordBinding(passwordHash: string, secret: string): string {
+  return createHmac("sha256", secret).update("password-credential\0").update(passwordHash).digest("hex");
 }
 
 export interface LoginInput {
@@ -104,27 +109,31 @@ export async function loginWithPassword(
     return { status: "invalid", attemptsRemaining: rl.remaining };
   }
 
-  if (input.ctx?.scope === "manager" && (!user.isAdmin || !user.emailVerifiedAt || !user.twoFactorEnabled)) {
-    return { status: "invalid", attemptsRemaining: rl.remaining };
-  }
-
-  if (user.twoFactorEnabled) {
-    // password đúng nhưng cần mã 2FA — chưa cấp session
-    return {
-      status: "needs_2fa",
-      challenge: createTwoFactorChallenge(user.id, deps.challengeSecret, now, "password", input.ctx?.scope ?? "app"),
-    };
-  }
-
-  let session: CreatedSession;
   try {
-    session = await createSession(db, user.id, input.ctx ?? {}, now);
+    const result = await db.transaction(async (tx): Promise<LoginResult> => {
+      const [current] = await tx.select().from(schema.users).where(eq(schema.users.id, user.id)).for("update");
+      // Serialize the last credential decision with mailbox proof/password changes.
+      if (!current || current.status !== "active" || !current.passwordHash || current.passwordHash !== user.passwordHash) {
+        return { status: "invalid", attemptsRemaining: rl.remaining };
+      }
+      if (input.ctx?.scope === "manager" && (!current.isAdmin || !current.emailVerifiedAt || !current.twoFactorEnabled)) {
+        return { status: "invalid", attemptsRemaining: rl.remaining };
+      }
+      if (current.twoFactorEnabled) {
+        return {
+          status: "needs_2fa",
+          challenge: createTwoFactorChallenge(current.id, deps.challengeSecret, now, "password", input.ctx?.scope ?? "app",
+            passwordBinding(current.passwordHash, deps.challengeSecret)),
+        };
+      }
+      return { status: "ok", session: await createSession(tx, current.id, input.ctx ?? {}, now) };
+    });
+    if (result.status === "ok") await recordLogin(db, user.id, true, "password", input.ctx);
+    return result;
   } catch (error) {
     if (error instanceof SessionPolicyError) return { status: "invalid", attemptsRemaining: 0 };
     throw error;
   }
-  await recordLogin(db, user.id, true, "password", input.ctx);
-  return { status: "ok", session };
 }
 
 // Bước 2 khi needs_2fa: verify TOTP / backup → cấp session.
@@ -143,6 +152,10 @@ export async function complete2faLogin(
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
   if (!user || user.status !== "active" || !user.twoFactorEnabled ||
     (input.ctx?.scope === "manager" && (!user.isAdmin || !user.emailVerifiedAt))) {
+    return { status: "invalid", attemptsRemaining: 0 };
+  }
+  if (method === "password" && (!user.passwordHash ||
+    verifiedChallenge.credentialBinding !== passwordBinding(user.passwordHash, deps.challengeSecret))) {
     return { status: "invalid", attemptsRemaining: 0 };
   }
 
@@ -171,7 +184,14 @@ export async function complete2faLogin(
 
   let session: CreatedSession;
   try {
-    session = await createSession(db, userId, input.ctx ?? {}, now, true);
+    const created = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(schema.users).where(eq(schema.users.id, userId)).for("update");
+      if (!current || (method === "password" && (!current.passwordHash ||
+        verifiedChallenge.credentialBinding !== passwordBinding(current.passwordHash, deps.challengeSecret)))) return null;
+      return createSession(tx, userId, input.ctx ?? {}, now, true);
+    });
+    if (!created) return { status: "invalid", attemptsRemaining: 0 };
+    session = created;
   } catch (error) {
     if (error instanceof SessionPolicyError) return { status: "invalid", attemptsRemaining: 0 };
     throw error;

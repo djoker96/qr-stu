@@ -5,6 +5,7 @@ import { isPasswordValid } from "./password-policy.ts";
 import { hashPassword } from "./password.ts";
 import { generateToken, hashToken, checkToken } from "./tokens.ts";
 import { invalidateAllSessions } from "./session.ts";
+import { establishEmailOwnership } from "./email-ownership.ts";
 import type { EmailSender } from "./email.ts";
 
 export const RESET_TTL_MS = 60 * 60 * 1000; // 1h
@@ -59,10 +60,11 @@ export async function resetPassword(
     const [row] = await tx.select().from(schema.passwordResetTokens).where(eq(schema.passwordResetTokens.id, token.id));
     const status = checkToken(row ?? null, rawToken, now);
     if (status !== "valid") return { status };
+    const ownership = await establishEmailOwnership(tx, user, now);
     await tx.update(schema.passwordResetTokens).set({ consumedAt: now })
       .where(and(eq(schema.passwordResetTokens.userId, user.id), isNull(schema.passwordResetTokens.consumedAt)));
     await tx.update(schema.users).set({ passwordHash }).where(eq(schema.users.id, user.id));
-    await invalidateAllSessions(tx, user.id);
+    if (!ownership.firstVerification) await invalidateAllSessions(tx, user.id);
     return { status: "ok" };
   });
 }

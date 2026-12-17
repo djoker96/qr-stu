@@ -2,7 +2,7 @@
 
 import { siteHref } from "@/lib/urls";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
@@ -17,9 +17,14 @@ export default function VerifyPage() {
   const t = useTranslations("Auth");
   const [status, setStatus] = useState<"loading" | "verified" | "error">("loading");
   const [authenticated, setAuthenticated] = useState(false);
+  const [needsSecondFactor, setNeedsSecondFactor] = useState(false);
+  const [passwordSetupRequired, setPasswordSetupRequired] = useState(false);
   const [next, setNext] = useState("/dashboard");
+  const started = useRef(false);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     const token = new URLSearchParams(window.location.search).get("token");
     setNext(safeReturnTo(new URLSearchParams(window.location.search).get("next")));
     if (!token) return setStatus("error");
@@ -31,6 +36,8 @@ export default function VerifyPage() {
       .then((r) => r.json())
       .then((d) => {
         setAuthenticated(d.status === "verified" && d.authenticated === true);
+        setNeedsSecondFactor(d.needsSecondFactor === true);
+        setPasswordSetupRequired(d.passwordSetupRequired === true);
         setStatus(d.status === "verified" ? "verified" : "error");
       })
       .catch(() => setStatus("error"));
@@ -39,7 +46,7 @@ export default function VerifyPage() {
   return (
     <main id="content" className="grid min-h-dvh place-items-center bg-muted/30 p-6">
       <Card className="w-full max-w-sm">
-        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+        <CardContent className="flex flex-col items-center gap-3 py-10 text-center" aria-live="polite" aria-busy={status === "loading"}>
           <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto" priority />
           {status === "loading" && (
             <>
@@ -54,9 +61,15 @@ export default function VerifyPage() {
               <p className="measure text-sm text-muted-foreground">
                 {t("verifyDescription")}
               </p>
-              <Link href={authenticated ? next : `/login?next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
+              <Link href={authenticated ? next : `/login?${needsSecondFactor ? "twoFactor=1&" : ""}next=${encodeURIComponent(next)}`} className={cn(buttonVariants({ size: "lg" }), "mt-1")}>
                 {authenticated ? t("verifyReturnDashboard") : t("login")}
               </Link>
+              {passwordSetupRequired && (
+                <>
+                  <p className="measure text-center text-sm text-muted-foreground">{t("verifyPasswordSetup")}</p>
+                  <Link href="/reset" className="text-sm underline underline-offset-4">{t("resetPassword")}</Link>
+                </>
+              )}
             </>
           )}
           {status === "error" && (
