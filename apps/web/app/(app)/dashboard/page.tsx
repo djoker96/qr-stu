@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { getDb } from "@qr/db";
 import { getLocale, getTranslations } from "next-intl/server";
-import { listForUser } from "@qr/workspace";
+import { checkPermission, listForUser } from "@qr/workspace";
 import { accountTier, getLimits } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDashboardData } from "@/lib/dashboard.ts";
@@ -110,6 +110,10 @@ export default async function DashboardPage({
   const workspaces = await listForUser(db, user.id);
   const active = workspaces[0];
   if (!active) redirect("/workspaces");
+  const canReadBilling = checkPermission(active.role, "billing:read");
+  if (!checkPermission(active.role, "qr:read") || !checkPermission(active.role, "analytics:read")) {
+    redirect(canReadBilling ? `/workspaces/${active.id}/billing` : "/workspaces");
+  }
 
   const tier = await accountTier(db, user.id);
   const limits = getLimits(tier);
@@ -232,10 +236,12 @@ export default async function DashboardPage({
                 </div>
               )}
             </div>
-            <Link href={`/workspaces/${active.id}/billing`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-              <Sparkles />
-              <span>{t(tier === "premium" || tier === "enterprise" ? "managePlan" : "upgradePlan")}</span>
-            </Link>
+            {canReadBilling && (
+              <Link href={`/workspaces/${active.id}/billing`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                <Sparkles />
+                <span>{t(tier === "premium" || tier === "enterprise" ? "managePlan" : "upgradePlan")}</span>
+              </Link>
+            )}
           </CardContent>
         </Card>
       </div>

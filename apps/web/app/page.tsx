@@ -1,50 +1,16 @@
 import styles from "./home.module.css";
-import { appHref } from "@/lib/urls";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
-import {
-  Activity,
-  AppWindow,
-  ArrowRight,
-  Check,
-  Download,
-  Eye,
-  FileText,
-  FolderPlus,
-  Globe2,
-  Images,
-  Layers,
-  LayoutTemplate,
-  List,
-  Lock,
-  MonitorSmartphone,
-  Palette,
-  QrCode,
-  RefreshCw,
-  Share2,
-  ShieldCheck,
-  Sparkle,
-  TicketPercent,
-  UtensilsCrossed,
-  UserRound,
-  Wifi,
-  type LucideIcon,
-} from "lucide-react";
-import {
-  MAX_YEARLY_DISCOUNT,
-  PLANS,
-  currencyForLocale,
-  localizedPlanBullet,
-  planBulletEntries,
-  planPricingForCurrency,
-} from "@/lib/plan-copy";
+import { ChevronDown, Download, QrCode } from "lucide-react";
+import { PLANS, currencyForLocale } from "@/lib/plan-copy";
 import { marketingOrigin, marketingUrl } from "@/lib/seo";
-import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { HomeQrCreator } from "@/components/home-qr-creator";
+import { MarketingRibbon } from "@/components/marketing-ribbon";
+import { HomeCapabilities, HomeGallery, HomeImageComparison } from "@/components/home-showcase";
 import { PublicGuidesWebMcp } from "@/components/public-guides-webmcp";
 import { LOCALES, OG_LOCALES, localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
@@ -55,10 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Home");
   const pageTitle = locale === "vi"
-    ? "Công cụ tạo mã QR Code online | QR STUDIO"
+    ? "Tạo mã QR Code miễn phí online | QR STUDIO"
     : locale === "en" ? "QR STUDIO | Create, manage and track QR codes" : t("title");
   const pageDescription = locale === "vi"
-    ? "Tạo và quản lý mã QR cho website, tài liệu, hình ảnh, menu và Wi-Fi. Xem trước thiết kế và theo dõi lượt quét với QR STUDIO."
+    ? "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free."
     : locale === "en"
       ? "Create QR codes online with QR STUDIO for websites, Google Drive, Forms and PDFs. Start with Free within its limits, save codes and track scans."
       : t("description");
@@ -89,25 +55,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 function SectionHeading({
-  number,
   eyebrow,
   title,
   body,
 }: {
-  number: string;
   eyebrow?: string;
   title: string;
   body?: string;
 }) {
   return (
     <div className={styles.sectionHeading}>
-      {eyebrow && (
-        <p className={styles.sectionLabel}>
-          <span className="mono">[ <span className="text-primary-contrast">{number}</span> / 12 ]</span>
-          <span>{eyebrow}</span>
-        </p>
-      )}
-      <h2 className="mt-6 text-2xl font-semibold leading-tight sm:text-3xl">
+      {eyebrow && <p className="mb-3 text-sm font-medium text-primary-contrast">{eyebrow}</p>}
+      <h2>
         {title}
       </h2>
       {body && <p className="measure mt-4 text-muted-foreground">{body}</p>}
@@ -115,133 +74,58 @@ function SectionHeading({
   );
 }
 
-function PricingCards({ cycle, locale, t }: { cycle: "monthly" | "yearly"; locale: string; t: HomeTranslator }) {
-  const yearly = cycle === "yearly";
-
-  return (
-    <div className="grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
-      {PUBLIC_PLAN_TIERS.map((tier) => {
-        const p = PLANS[tier];
-        const planKey = tier.charAt(0).toUpperCase() + tier.slice(1);
-        const featured = p.popular === true;
-        const pricing = planPricingForCurrency(tier, currencyForLocale(locale), locale);
-        const price = yearly ? pricing.yearlyMonthly : pricing.monthly;
-        const hasPrice = yearly ? p.priceYearlyMonthly >= 0 : p.priceMonthly >= 0;
-        return (
-          <div
-            key={tier}
-            className={cn(
-              "flex flex-col rounded-xl border border-border bg-background p-6",
-              featured && "bg-primary/8 ring-2 ring-primary",
-              p.comingSoon && "opacity-95",
-            )}
-          >
-            <div className="flex h-[132px] flex-col">
-              <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-semibold tracking-tight">{t(`plan${planKey}Name`)}</h3>
-                {featured && (
-                  <span className="rounded bg-primary px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary-foreground">
-                    {t("popular")}
-                  </span>
-                )}
-                {p.comingSoon && (
-                  <span className="rounded bg-secondary px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-foreground">
-                    {t("comingSoon")}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-[13px] leading-snug text-foreground/70">{t(`plan${planKey}Blurb`)}</p>
-              <div className="mt-auto">
-                <div className="flex items-baseline gap-1">
-                  <span className="mono text-[30px] font-semibold leading-none tracking-tight">
-                    {price}
-                  </span>
-                  {hasPrice && (
-                    <span className="text-[13px] text-foreground/70">{t("perMonth")}</span>
-                  )}
-                </div>
-                {yearly && pricing.discountPercent > 0 && (
-                  <p className="mt-1 text-[12px] text-muted-foreground">
-                    {t("paidYearly")}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <ul className="mt-6 flex flex-col gap-2.5 text-[13.5px]">
-              {planBulletEntries(tier)
-                .filter(({ id }) => id !== "white_label" && id !== "integrations")
-                .map(({ id }) => {
-                  const label = localizedPlanBullet(tier, id, t);
-                  return (
-                    <li key={label} className="flex items-start gap-2">
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-primary-contrast" aria-hidden="true" />
-                      <span className="leading-snug">{label}</span>
-                    </li>
-                  );
-                })}
-            </ul>
-
-            {p.comingSoon ? (
-              <span
-                aria-disabled="true"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "lg" }),
-                  "mt-8 w-full cursor-not-allowed opacity-60",
-                )}
-              >
-                {t(`plan${planKey}Cta`)}
-              </span>
-            ) : (
-              <Link
-                href={appHref(localizedPath(locale as Locale, "/register"))}
-                className={cn(
-                  buttonVariants({ variant: featured ? "default" : "outline", size: "lg" }),
-                  "mt-8 w-full",
-                )}
-              >
-                {t(`plan${planKey}Cta`)}
-              </Link>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 type HomeCatalog = {
-  introLong: string;
   qrTypes: Array<{ key: string; label: string; description: string; mode: "static" | "dynamic"; tier: "free" | "pro" }>;
   steps: Array<{ title: string; body: string }>;
   customization: Array<{ title: string; body: string }>;
   features: Array<{ title: string; body: string; span?: boolean }>;
-  industries: Array<{ title: string; body: string }>;
-  benefits: string[];
-  tips: string[];
-  trustSignals: Array<{ title: string; body: string; href?: "privacy" | "terms" }>;
   faq: Array<{ q: string; a: string }>;
-  comparison: {
-    rows: Array<{ label: string; staticValue: string; dynamicValue: string }>;
-    staticTitle: string;
-    staticBody: string;
-    dynamicTitle: string;
-    dynamicBody: string;
-  };
 };
 
-const QR_TYPE_ICONS: LucideIcon[] = [
-  Globe2, FileText, List, UserRound, LayoutTemplate, Images,
-  UtensilsCrossed, AppWindow, TicketPercent, Wifi, Share2,
+const QUICK_QR_TYPES = [
+  { type: "url" },
+  { type: "pdf" },
+  { type: "links" },
+] as const;
+
+const PARTNER_LOGOS = ["evian-logo", "canon-logo", "supercell-logo", "viettel-text-logo", "kelloggs-logo", "samsung-logo", "bitis-shoe-logo", "trung-nguyen-legend-logo", "vinamilk-symbol-logo", "ikea-oval-logo", "vingroup-bird-logo", "vinfast-v-logo"];
+
+const STEP_IMAGES = [
+  "woman-choosing-qr-code-content-types.webp",
+  "artist-customizing-qr-code-design-tools.webp",
+  "qr-code-scan-analytics-dashboard.webp",
 ];
-const STEP_ICONS: LucideIcon[] = [List, FileText, Palette, Download];
-const CUSTOMIZATION_ICONS: LucideIcon[] = [QrCode, Palette, Sparkle, Download];
-const FEATURE_ICONS: LucideIcon[] = [RefreshCw, Activity, MonitorSmartphone, FolderPlus, Layers, ShieldCheck];
-const INDUSTRY_ICONS: LucideIcon[] = [UtensilsCrossed, TicketPercent, Activity, FileText, LayoutTemplate, Images];
-const TRUST_ICONS: LucideIcon[] = [Eye, QrCode, ShieldCheck, Lock];
+const FEATURE_IMAGES = [
+  "qr-code-free-infinity-palm-icon.webp",
+  "artist-customizing-qr-code-design-tools.webp",
+  "qr-code-timer-digital-background.webp",
+  "custom-shaped-qr-codes-mcdo-starbucks-redbull-chanel.webp",
+  "all-design-custom-ai-generated-qr-codes.webp",
+  "creative-branded-qr-code-examples-amazon-google-appstore.webp",
+  "locked-folder-qr-code-portrait-japan-style-starbucks.webp",
+  "qr-code-type-icons-url-email-phone.webp",
+  "robot-api-qr-code-integration.webp",
+];
+const TYPE_IMAGES: Record<string, string> = {
+  url: "link", pdf: "pdf", links: "link", bio: "vcard", landing: "link",
+  gallery: "instagram", menu: "menu", app: "link", coupon: "link", wifi: "wifi", social: "instagram",
+};
+
+const PLATFORM_CARDS = [
+  { key: "facebook", label: "Facebook", guide: "/guides/facebook-page-qr-code" },
+  { key: "tiktok", label: "TikTok" },
+  { key: "instagram", label: "Instagram" },
+  { key: "youtube", label: "YouTube", guide: "/guides/youtube-video-qr-code" },
+  { key: "google-reviews", label: "Google Review", guide: "/guides/google-review-qr-code" },
+  { key: "google-maps", label: "Google Maps", guide: "/guides/google-maps-location-qr-code" },
+  { key: "telegram", label: "Telegram" },
+  { key: "canva", label: "Canva" },
+  { key: "spotify", label: "Spotify" },
+  { key: "google-forms", label: "Google Form", guide: "/guides/google-forms-qr-code" },
+] as const;
 
 const VI_TYPE_LINKS: Record<string, string> = {
-  url: "/tao-ma-qr-tu-link",
+  url: "/?type=url#tao-qr",
   pdf: "/pdf-qr-code",
   bio: "/guides/qr-code-business-card",
   gallery: "/tao-ma-qr-hinh-anh",
@@ -251,12 +135,36 @@ const VI_TYPE_LINKS: Record<string, string> = {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ type?: string | string[] }> }) {
   const locale = (await getLocale()) as Locale;
-  const linkEntry = locale === "vi" && (await searchParams).type === "url";
+  const requestedType = (await searchParams).type;
+  const initialType = QUICK_QR_TYPES.find(({ type }) => type === requestedType)?.type;
+  const homeHref = localizedPath(locale, "/");
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const translations = await getTranslations("Home");
   const t = translations as unknown as HomeTranslator & { raw: (key: string) => unknown };
   const appTranslations = await getTranslations("App");
   const catalog = (appTranslations as unknown as { raw: (key: string) => unknown }).raw("homeCatalog") as HomeCatalog;
+  const platformCards = PLATFORM_CARDS.map((platform) => ({
+    key: platform.key,
+    label: platform.label,
+    description: locale === "vi"
+      ? `Tạo mã QR từ liên kết ${platform.label} để chia sẻ nội dung của bạn. Thêm logo, tùy chỉnh màu sắc và quản lý đích đến trong QR STUDIO.`
+      : `Create a QR code for your ${platform.label} link to share your content. Add a logo, customize colors and manage the destination in QR STUDIO.`,
+    image: platform.key,
+    href: "guide" in platform ? localizedPublicPath(locale, platform.guide) : `${homeHref}?type=url#tao-qr`,
+  }));
+  const featureCards = t.raw("featureCards") as Array<{ title: string; body: string }>;
+  const contentCards = catalog.qrTypes.map((type) => ({
+    ...type,
+    image: TYPE_IMAGES[type.key] ?? "link",
+    href: QUICK_QR_TYPES.some(({ type: key }) => key === type.key)
+      ? `${homeHref}?type=${type.key}#tao-qr`
+      : locale === "vi" ? VI_TYPE_LINKS[type.key] ?? "#tao-qr" : "#tao-qr",
+  }));
+  const qrCards = [
+    contentCards[0]!, ...platformCards.slice(0, 4), contentCards[1]!, contentCards[9]!,
+    ...platformCards.slice(4, 6), ...contentCards.slice(2, 6),
+    ...platformCards.slice(6), ...contentCards.slice(6, 9), contentCards[10]!,
+  ];
   const faqStructuredData = {
     "@type": "FAQPage",
     inLanguage: locale,
@@ -307,7 +215,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           name: PLANS[tier].name,
           price: currency === "VND" ? PLANS[tier].priceMonthly : PLANS[tier].priceUsdMonthly / 100,
           priceCurrency: currency,
-          url: `${marketingUrl(localizedPath(locale, "/"))}#bang-gia`,
+          url: marketingUrl(localizedPublicPath(locale, "/pricing")),
         })),
       },
       faqStructuredData,
@@ -327,473 +235,118 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       <SiteHeader />
 
       <main id="content" className={styles.main}>
+        <div className={styles.heroStage}>
+        <MarketingRibbon />
         <section className={styles.hero}>
-          <div className={styles.heroMark} aria-hidden="true"><QrCode /></div>
-          <a href="#tao-qr" className={styles.heroBadge}>
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            {t("badge")}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </a>
-          <h1 className={styles.heroTitle}>
-            {t("title")}{" "}
-            <span className="mt-2 block text-primary-contrast">QR STUDIO</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground">
-            {t("description")}
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-xl px-5 text-sm") }>
-              {t("createQr")}
-              <ArrowRight className="size-4" />
-            </a>
-            <a
-              href="#bang-gia"
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 rounded-xl px-5")}
-            >
-              {t("viewPricing")}
-            </a>
-          </div>
-          <ul className="mx-auto mt-10 grid max-w-xl gap-x-5 gap-y-3 text-xs text-muted-foreground sm:grid-cols-2">
-            {[
-              t("noInstall"),
-              t("livePreview"),
-              t("staticDynamic"),
-              t("formats"),
-            ].map((item) => (
-              <li key={item} className="flex items-center justify-center gap-1.5">
-                <Check className="size-3.5 text-primary-contrast" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
+          <h1 className={styles.heroTitle}>{t("title")}</h1>
+          <p>{t("heroDescription")}</p>
         </section>
 
-        <div className={styles.creator} data-markdown-exclude>
-          <HomeQrCreator initialType={linkEntry ? "url" : undefined} />
+        <HomeQrCreator inline initialType={initialType} />
         </div>
 
-        <section id="gioi-thieu" className={styles.section}>
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] max-md:py-12">
-            <div>
-              <SectionHeading
-                number="01"
-                eyebrow={t("introEyebrow")}
-                title={t("introTitle")}
-                body={t("introBody")}
-              />
-              <p className="measure mt-6 text-[15px] leading-relaxed text-muted-foreground">
-                {catalog.introLong}
-              </p>
-              {(locale === "vi" || locale === "en") && (
-                <nav aria-label={locale === "vi" ? "Hướng dẫn bắt đầu" : "Getting started guides"} className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
-                  {locale === "vi" && (
-                    <>
-                      <Link href="/tao-ma-qr-mien-phi" className="underline underline-offset-4">Tạo QR với gói Free</Link>
-                      <Link href="/tao-ma-qr-theo-nen-tang" className="underline underline-offset-4">Tạo QR theo nền tảng</Link>
-                    </>
-                  )}
-                  <Link href={localizedPublicPath(locale, "/guides/google-drive-qr-code")} className="underline underline-offset-4">
-                    {locale === "vi" ? "Tạo QR cho Google Drive" : "Create a Google Drive QR"}
-                  </Link>
-                  <Link href={localizedPublicPath(locale, "/guides/google-forms-qr-code")} className="underline underline-offset-4">
-                    {locale === "vi" ? "Tạo QR cho Google Form" : "Create a Google Forms QR"}
-                  </Link>
-                </nav>
-              )}
-            </div>
-            <div className="grid gap-px overflow-hidden border-y border-border bg-border self-end sm:grid-cols-2">
-              {[
-                [t("introContentCount"), t("introContentBody")],
-                [t("introStepsCount"), t("introStepsBody")],
-                [t("introPreviewCount"), t("introPreviewBody")],
-                [t("introLanguageCount"), t("introLanguageBody")],
-              ].map(([title, body]) => (
-                <div key={title} className="bg-background p-6">
-                  <p className="text-[15px] font-semibold tracking-tight">{title}</p>
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="loai-ma-qr" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <SectionHeading
-            number="02"
-            eyebrow={t("typesEyebrow")}
-            title={t("typesTitle")}
-            body={t("typesBody")}
-          />
-          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-            {catalog.qrTypes.map((type, index) => {
-              const Icon = QR_TYPE_ICONS[index] ?? QrCode;
-              return (
-                <article key={type.key} className={cn("flex flex-col bg-background p-6", index === catalog.qrTypes.length - 1 && "lg:col-span-2")}>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
-                      <Icon className="size-[18px]" aria-hidden="true" />
-                    </span>
-                    <div className="flex flex-wrap justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wide">
-                      <span className="rounded bg-secondary px-1.5 py-1 text-secondary-foreground">QR {type.mode === "static" ? t("static") : t("dynamic")}</span>
-                      <span
-                        className={cn(
-                          "rounded px-1.5 py-1",
-                          type.tier === "free"
-                            ? "bg-primary/12 text-primary-contrast"
-                            : "bg-muted text-foreground",
-                        )}
-                      >
-                        {type.tier === "free" ? t("free") : t("pro")}
-                      </span>
-                    </div>
-                  </div>
-                  <h3 className="mt-4 text-[17px] font-medium tracking-tight">QR {type.label}</h3>
-                  <p className="mt-2 flex-1 text-[14px] leading-relaxed text-muted-foreground">{type.description}</p>
-                  <a
-                    href={locale === "vi" ? VI_TYPE_LINKS[type.key] ?? "#tao-qr" : "#tao-qr"}
-                    className="mt-4 inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-primary-contrast underline-offset-4 hover:underline"
-                  >
-                    {locale === "vi" && type.key === "url" ? "Tạo mã QR từ link" : `${t("openTool")} ${type.label}`}
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </a>
-                </article>
-              );
-            })}
-          </div>
+        <section className={styles.platforms} aria-label={t("typesEyebrow")}>
+          <p>{t("introTitle")}</p>
+          <div>{[...PARTNER_LOGOS, ...PARTNER_LOGOS].map((name, index) => (
+            <Image key={`${name}-${index}`} aria-hidden={index >= PARTNER_LOGOS.length || undefined} src={`/marketing/reference/${name}.webp`} alt={index >= PARTNER_LOGOS.length ? "" : name.replaceAll("-", " ")} width={100} height={45} />
+          ))}</div>
         </section>
 
         <section id="cach-tao-qr" className={styles.section}>
-          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
-            <SectionHeading
-              number="03"
-              eyebrow={t("processEyebrow")}
-              title={t("processTitle")}
-              body={t("processBody")}
-            />
-            <ol className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-              {catalog.steps.map((step, index) => {
-                const Icon = STEP_ICONS[index] ?? FileText;
-                return (
-                  <li key={step.title} className="bg-background p-6">
-                    <div className="flex items-center justify-between">
-                      <span className="mono text-[12px] font-semibold text-primary-contrast">0{index + 1}</span>
-                      <Icon className="size-5 text-primary-contrast" aria-hidden="true" />
-                    </div>
-                    <h3 className="mt-8 text-[17px] font-medium tracking-tight">{step.title}</h3>
-                    <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">{step.body}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
-
-        <section id="qr-tinh-dong" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <SectionHeading
-            number="04"
-            eyebrow={t("compareEyebrow")}
-            title={t("compareTitle")}
-            body={t("compareBody")}
-          />
-          <div className="mt-10 overflow-x-auto rounded-xl border">
-            <table className="w-full table-fixed border-collapse text-left text-xs sm:text-sm">
-              <thead className="bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableFeature")}</th>
-                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableStatic")}</th>
-                  <th scope="col" className="px-3 py-4 sm:px-5 font-semibold">{t("tableDynamic")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {catalog.comparison.rows.map(({ label, staticValue, dynamicValue }) => (
-                  <tr key={label}>
-                    <th scope="row" className="px-3 py-4 sm:px-5 font-medium">{label}</th>
-                    <td className="px-3 py-4 sm:px-5 text-muted-foreground">{staticValue}</td>
-                    <td className="px-3 py-4 sm:px-5 text-muted-foreground">{dynamicValue}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
-            <article className="bg-background p-6">
-              <h3 className="text-[17px] font-medium tracking-tight">{catalog.comparison.staticTitle}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-                {catalog.comparison.staticBody}
-              </p>
-            </article>
-            <article className="bg-background p-6">
-              <h3 className="text-[17px] font-medium tracking-tight">{catalog.comparison.dynamicTitle}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-                {catalog.comparison.dynamicBody}
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section id="thiet-ke-qr" className={styles.section}>
-          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
-            <SectionHeading
-              number="05"
-              eyebrow={t("designEyebrow")}
-              title={t("designTitle")}
-              body={t("designBody")}
-            />
-            {locale === "vi" && (
-              <Link href="/tao-ma-qr-co-logo" className="mt-4 inline-block text-sm font-medium text-primary-contrast underline underline-offset-4">
-                Tạo mã QR có logo
-              </Link>
-            )}
-            <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2">
-              {catalog.customization.map((item, index) => {
-                const Icon = CUSTOMIZATION_ICONS[index] ?? Palette;
-                return (
-                  <article key={item.title} className="bg-background p-6">
-                    <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
-                      <Icon className="size-[18px]" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-4 text-[17px] font-medium tracking-tight">{item.title}</h3>
-                    <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">{item.body}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section id="tinh-nang" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <SectionHeading
-            number="06"
-            eyebrow={t("featuresEyebrow")}
-            title={t("featuresTitle")}
-            body={t("featuresBody")}
-          />
-          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border md:grid-cols-3">
-            {catalog.features.map((feature, index) => {
-              const Icon = FEATURE_ICONS[index] ?? Activity;
-              return (
-                <article
-                  key={feature.title}
-                  className={cn(
-                    "bg-background p-6",
-                    feature.span && "col-span-2 max-md:col-span-1",
-                  )}
-                >
-                  <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
-                    <Icon className="size-[18px]" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 text-[17px] font-medium tracking-tight">{feature.title}</h3>
-                  <p className="measure mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{feature.body}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        <section id="bang-gia" className={styles.section}>
-          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
-            <SectionHeading
-              number="07"
-              eyebrow={t("pricingEyebrow")}
-              title={t("pricingTitle")}
-              body={t("pricingBody", { discount: MAX_YEARLY_DISCOUNT })}
-            />
-
-            <div className="group mt-10">
-              <div className="inline-flex rounded-lg border bg-background p-1" role="radiogroup" aria-label={t("pricingCycle")}>
-                <input
-                  id="pricing-monthly"
-                  name="pricing-cycle"
-                  type="radio"
-                  defaultChecked
-                  className="peer/monthly sr-only"
-                />
-                <label
-                  htmlFor="pricing-monthly"
-                  className="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors peer-checked/monthly:bg-foreground peer-checked/monthly:text-background peer-focus-visible/monthly:ring-2 peer-focus-visible/monthly:ring-ring peer-focus-visible/monthly:ring-offset-2 peer-focus-visible/monthly:ring-offset-background"
-                >
-                  {t("monthly")}
-                </label>
-                <input id="pricing-yearly" name="pricing-cycle" type="radio" className="peer/yearly sr-only" />
-                <label
-                  htmlFor="pricing-yearly"
-                  className="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors peer-checked/yearly:bg-foreground peer-checked/yearly:text-background peer-focus-visible/yearly:ring-2 peer-focus-visible/yearly:ring-ring peer-focus-visible/yearly:ring-offset-2 peer-focus-visible/yearly:ring-offset-background"
-                >
-                  {t("yearly")} <span className="ml-1 text-[12px]">(-{MAX_YEARLY_DISCOUNT}%)</span>
-                </label>
-              </div>
-
-              <div
-                id="pricing-monthly-panel"
-                className="mt-8 group-has-[#pricing-yearly:checked]:hidden"
-                aria-label={t("pricingByMonth")}
-              >
-                <PricingCards cycle="monthly" locale={locale} t={t} />
-              </div>
-              <div
-                id="pricing-yearly-panel"
-                className="mt-8 hidden group-has-[#pricing-yearly:checked]:block"
-                aria-label={t("pricingByYear")}
-              >
-                <PricingCards cycle="yearly" locale={locale} t={t} />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="ung-dung" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <SectionHeading
-            number="08"
-            eyebrow={t("industriesEyebrow")}
-            title={t("industriesTitle")}
-            body={t("industriesBody")}
-          />
-          <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-            {catalog.industries.map((industry, index) => {
-              const Icon = INDUSTRY_ICONS[index] ?? Activity;
-              return (
-                <article key={industry.title} className="bg-background p-6">
-                  <span className="grid size-9 place-items-center rounded-lg bg-secondary text-foreground">
-                    <Icon className="size-[18px]" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 text-[17px] font-medium tracking-tight">{industry.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">{industry.body}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        <section id="loi-ich" className={styles.section}>
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:px-10 lg:grid-cols-[0.8fr_1.2fr] max-md:py-12">
-            <SectionHeading
-              number="09"
-              eyebrow={t("benefitsEyebrow")}
-              title={t("benefitsTitle")}
-              body={t("benefitsBody")}
-            />
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {catalog.benefits.map((benefit) => (
-                <li key={benefit} className="flex items-start gap-3 rounded-xl border bg-card p-4 text-[14px] leading-relaxed">
-                  <Check className="mt-0.5 size-4 shrink-0 text-primary-contrast" aria-hidden="true" />
-                  <span>{benefit}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section id="meo-tao-qr" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <SectionHeading
-            number="10"
-            eyebrow={t("tipsEyebrow")}
-            title={t("tipsTitle")}
-            body={t("tipsBody")}
-          />
-          <ol className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-            {catalog.tips.map((tip, index) => (
-              <li key={tip} className="bg-background p-6">
-                <span className="mono text-[12px] font-semibold text-primary-contrast">{String(index + 1).padStart(2, "0")}</span>
-                <p className="mt-5 text-[14px] leading-relaxed">{tip}</p>
+          <SectionHeading title={t("processTitle")} body={t("processBody")} />
+          <ol className={styles.stepsGrid}>
+            {[catalog.steps[0]!, catalog.steps[2]!, catalog.steps[3]!].map((item, index) => (
+              <li key={item.title} className={styles.stepCard}>
+                <span className={styles.stepNumber}>0{index + 1}</span>
+                <div className={styles.stepArt}><Image src={`/marketing/reference/${STEP_IMAGES[index]}`} alt={item.title} width={600} height={450} sizes="(min-width: 768px) 30vw, 90vw" /></div>
+                <div className={styles.stepCopy}><h3>{item.title}</h3><p>{item.body}</p></div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section id="an-toan" className={styles.section}>
-          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 max-md:py-12">
-            <SectionHeading
-              number="11"
-              eyebrow={t("trustEyebrow")}
-              title={t("trustTitle")}
-              body={t("trustBody")}
-            />
-            <div className="mt-10 grid gap-px overflow-hidden border-y border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-              {catalog.trustSignals.map((signal, index) => {
-                const Icon = TRUST_ICONS[index] ?? ShieldCheck;
-                const content = (
-                  <>
-                    <span className="grid size-9 place-items-center rounded-lg bg-primary/12 text-primary-contrast">
-                      <Icon className="size-[18px]" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-4 text-[16px] font-medium tracking-tight">{signal.title}</h3>
-                    <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">{signal.body}</p>
-                    {signal.href && (
-                      <span className="mt-4 inline-flex text-[13px] font-medium text-primary-contrast underline-offset-4 group-hover:underline">
-                        {t("readMore")} <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
-                      </span>
-                    )}
-                  </>
-                );
-                return signal.href ? (
-                  <Link key={signal.title} href={localizedPublicPath(locale as Locale, `/${signal.href}`)} className="group bg-background p-6">
-                    {content}
-                  </Link>
-                ) : (
-                  <article key={signal.title} className="bg-background p-6">
-                    {content}
-                  </article>
-                );
-              })}
-            </div>
-          </div>
+        <section id="qr-tinh-dong" className={styles.section}>
+          <SectionHeading title={t("comparisonTitle")} body={t("comparisonBody")} />
+          <HomeImageComparison beforeLabel={t("beforeLabel")} afterLabel={t("afterLabel")} label={t("compareImages")} />
+          <a href="#tao-qr" className={styles.action}>{t("createQr")}</a>
         </section>
 
-        <section id="cau-hoi" className={cn(styles.section, "px-6 py-12 sm:px-10 sm:py-16")}>
-          <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
-            <div>
-              <SectionHeading
-                number="12"
-                eyebrow={t("faqEyebrow")}
-                title={t("faqTitle")}
-                body={t("faqBody")}
-              />
-              <p className="measure mt-6 text-[13.5px] leading-relaxed text-muted-foreground">
-                {t("faqContact")} {" "}
-                <a
-                  href="mailto:contact@qr-stu.com"
-                  className="text-foreground underline underline-offset-4 transition-colors hover:text-primary-contrast"
-                >
-                  contact@qr-stu.com
-                </a>
-                .
-              </p>
-            </div>
-            <dl className="flex flex-col">
-              {catalog.faq.map((item) => (
-                <div key={item.q} className="border-b py-5 first:pt-0 last:border-b-0">
-                  <dt className="text-[15px] font-medium tracking-tight">{item.q}</dt>
-                  <dd className="measure mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{item.a}</dd>
+        <section id="ung-dung" className={`${styles.section} ${styles.gallerySection}`}>
+          <SectionHeading title={t("galleryTitle")} body={t("galleryBody")} />
+          <HomeGallery
+            images={["Facebook", "Tiger", "MrBeast", "Launch-Liftoff", "Instagram", "Snowy-Temples-Harmony", "Instagram-Profil", "Minecraft", "DaftPunk", "Iron-Man-Unleashed", "Spotify", "Cheerleader-Shine", "Hyperrealism-Woman", "Biological-Complexity"].map((name) => ({ src: `/marketing/reference/${name}.png`, alt: `${t("qrExamples")} ${name.replaceAll("-", " ")}` }))}
+            pauseLabel={t("pauseGallery")} playLabel={t("playGallery")}
+          />
+          <a href="#thiet-ke-qr" className={styles.action}>{t("galleryCta")}</a>
+        </section>
+
+        <section id="gioi-thieu" className={`${styles.section} ${styles.scaleSection}`}>
+          <div className={styles.scaleIntro}><h2>{t("scaleTitle")}</h2><p>{t("scaleBody")}</p></div>
+          <HomeCapabilities items={[
+            { value: "11", label: t("capabilityTypes") },
+            { value: "5", label: t("capabilityFormats") },
+            { value: "3", label: t("capabilityFree") },
+          ]} />
+        </section>
+
+        <section id="tinh-nang" className={styles.section}>
+          <SectionHeading title={t("featuresTitle")} body={t("featuresBody")} />
+          <div className={styles.featureGrid}>
+            {featureCards.map((item, index) => (
+              <article key={item.title}>
+                <Image src={`/marketing/reference/${FEATURE_IMAGES[index]}`} alt={item.title} width={700} height={500} sizes="(min-width: 768px) 30vw, 90vw" />
+                <div><h3>{item.title}</h3><p>{item.body}</p></div>
+              </article>
+            ))}
+          </div>
+          <a href="#tao-qr" className={styles.action}>{t("createQr")}</a>
+        </section>
+
+        <section id="loai-ma-qr" className={styles.section}>
+          <SectionHeading title={t("typesTitle")} body={t("typesBody")} />
+          {locale === "vi" && (
+            <ul className="my-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <li><Link className="underline underline-offset-4" href="/tao-ma-qr-mien-phi">Tạo mã QR miễn phí</Link></li>
+              <li><Link className="underline underline-offset-4" href="/tao-ma-qr-tu-link">Tạo mã QR từ link</Link></li>
+              <li><Link className="underline underline-offset-4" href="/tao-ma-qr-co-logo">Tạo mã QR có logo</Link></li>
+              <li><Link className="underline underline-offset-4" href="/tao-ma-qr-theo-nen-tang">Tạo mã QR theo nền tảng</Link></li>
+            </ul>
+          )}
+          <div className={styles.typeGrid}>
+            {qrCards.map((type) => (
+              <article key={type.key}>
+                <Image src={`/marketing/reference/${type.image}-qr-code-generator-card.webp`} alt={`QR ${type.label}`} width={600} height={450} sizes="(min-width: 768px) 30vw, 90vw" />
+                <div><h3>QR {type.label}</h3><p>{type.description}</p>
+                  <a href={type.href} className={styles.action}>{t("createQr")}</a>
                 </div>
-              ))}
-            </dl>
+              </article>
+            ))}
           </div>
         </section>
 
-        <section id="bat-dau" className={cn(styles.section, styles.start)}>
-          <div className={styles.startInner}>
-            <p className="inline-flex items-center gap-2 border-b border-border pb-3 text-sm">
-              <span className="text-muted-foreground" aria-hidden="true">{"//"}</span>
-              <Sparkle className="size-4 text-primary-contrast" aria-hidden="true" />
-              {t("createQr")}
-              <span className="text-muted-foreground" aria-hidden="true">\\</span>
-            </p>
-            <h2 className="mt-6 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
-              {t("ctaTitle")}
-            </h2>
-            <p className="mx-auto mt-5 text-base leading-relaxed text-muted-foreground">
-              {t("ctaBody")}
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <a href="#tao-qr" className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-xl px-4")}>
-                {t("ctaButton")}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </a>
-              <a href="#bang-gia" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-11 rounded-xl px-4")}>
-                {t("viewPricing")}
-              </a>
+        <span id="loi-ich" />
+        <span id="meo-tao-qr" />
+        <span id="an-toan" />
+        <span id="bang-gia" />
+        {[t("faqBasics"), t("faqCreate"), t("faqPrivacy")].map((title, group) => (
+          <section key={title} id={group === 0 ? "cau-hoi" : undefined} className={`${styles.section} ${styles.faqSection}`}>
+            {group === 0 && <h2>{t("faqTitle")}</h2>}
+            <p className={styles.faqGroupTitle}>{title}</p>
+            <div className={styles.faq}>
+              {catalog.faq.slice(group === 0 ? 0 : group === 1 ? 9 : 17, group === 0 ? 9 : group === 1 ? 17 : undefined).map((item, index) => (
+                <details key={item.q} open={index === 0}>
+                  <summary>{item.q}<ChevronDown aria-hidden="true" /></summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
             </div>
-          </div>
+          </section>
+        ))}
+        <section id="bat-dau" className={styles.start}>
+          <div className={styles.startNotes}><span><QrCode size={19} />{t("ctaStaticDynamic")}</span><span><Download size={19} />{t("ctaFormats")}</span></div>
+          <h2>{t("ctaTitle")}</h2>
+          <p>{t("ctaBody")}</p>
+          <a href="#tao-qr" className={styles.action}>{t("ctaButton")}</a>
         </section>
       </main>
 

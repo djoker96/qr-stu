@@ -133,11 +133,17 @@ test("preserves consent from an acquired visitor through signup and the first sa
       page_location: `${site}/`, page_referrer: "https://chatgpt.com/", campaign_source: "chatgpt.com",
     });
     const wizard = page.locator("#tao-qr");
-    const next = wizard.getByRole("button", { name: "Tiếp tục", exact: true });
-    await next.click();
+    const navigation = wizard.getByTestId("wizard-navigation");
+    const updatePreview = wizard.getByRole("button", { name: "Cập nhật bản xem trước", exact: true });
+    await expect(navigation.or(updatePreview)).toBeVisible();
+    const stepWizard = await navigation.isVisible();
+    const next = navigation.getByRole("button", { name: "Tiếp tục", exact: true });
+    if (stepWizard) await next.click();
     await wizard.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/only-in-qr");
-    await next.click();
-    await next.click();
+    if (stepWizard) {
+      await next.click();
+      await next.click();
+    }
     await wizard.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
     await wizard.getByRole("link", { name: "Đăng ký miễn phí" }).click();
     await expect(page).toHaveURL(new RegExp(`^${app}/register`));

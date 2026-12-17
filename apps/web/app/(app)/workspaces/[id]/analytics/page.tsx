@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@qr/db";
-import { getMembership } from "@qr/workspace";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { getLimits, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getWorkspaceAnalytics } from "@/lib/analytics";
@@ -26,7 +26,7 @@ export default async function AnalyticsPage({
   const sp = await searchParams;
 
   const role = await getMembership(getDb(), id, user.id);
-  if (!role) redirect("/workspaces");
+  if (!role || !checkPermission(role, "analytics:read")) redirect("/workspaces");
 
   const qrFilter =
     typeof sp.qr === "string"

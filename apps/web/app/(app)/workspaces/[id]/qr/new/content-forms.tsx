@@ -1190,6 +1190,7 @@ export function ContentForm({
   workspaceId,
   publicMode = false,
   urlError,
+  urlPlaceholder,
   onChange,
 }: {
   type: QrContentType;
@@ -1197,6 +1198,7 @@ export function ContentForm({
   workspaceId: string;
   publicMode?: boolean;
   urlError?: string;
+  urlPlaceholder?: string;
   onChange: (contents: WizardContents) => void;
 }) {
   const id = useId();
@@ -1222,7 +1224,7 @@ export function ContentForm({
               aria-label="URL"
               aria-invalid={Boolean(urlError)}
               aria-describedby={urlError ? `${id}-url-error` : undefined}
-              placeholder={DEFAULT_URL}
+              placeholder={urlPlaceholder ?? DEFAULT_URL}
               value={contents.url.url}
               onChange={(event) => patch("url", { url: event.target.value })}
             />

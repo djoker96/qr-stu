@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { parse } from "node-html-parser";
 
 test("homepage advertises a working API catalog and publishes content signals", async ({ request }) => {
   for (const path of ["/", "/en"]) {
@@ -95,7 +96,6 @@ test("marketing pages negotiate Markdown while browsers still receive HTML", asy
   expect(home.headers().link).toContain('rel="api-catalog"');
   expect(home.headers()["content-signal"]).toContain("ai-train=no");
   const homeMarkdown = await home.text();
-  expect(homeMarkdown).toMatch(/^# .*QR STUDIO/m);
   expect(homeMarkdown).not.toContain("<script");
 
   const guide = await request.get("/en/guides/change-qr-code-destination", {
@@ -117,6 +117,9 @@ test("marketing pages negotiate Markdown while browsers still receive HTML", asy
     const browser = await request.get("/", { headers: { accept } });
     expect(browser.headers()["content-type"]).toContain("text/html");
     expect(browser.headers()["cache-control"]).toContain("no-store");
+    const heading = parse(await browser.text()).querySelector("main h1")?.textContent.trim();
+    expect(heading).toBeTruthy();
+    expect(homeMarkdown).toContain(`# ${heading}`);
   }
   const unsupportedLocale = await request.get("/fr/privacy", { headers: markdown, maxRedirects: 0 });
   expect(unsupportedLocale.status()).toBe(308);

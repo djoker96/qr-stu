@@ -4,8 +4,8 @@ import { PLANS } from "@qr/billing-core/plans";
 import { PUBLIC_ROUTES, localizedPath, stripLocalePrefix } from "../i18n/config.ts";
 import { MARKETING_CONTENT } from "../lib/marketing-content.ts";
 
-const HOME_SEO_TITLE = "Công cụ tạo mã QR Code online | QR STUDIO";
-const HOME_SEO_DESCRIPTION = "Tạo và quản lý mã QR cho website, tài liệu, hình ảnh, menu và Wi-Fi. Xem trước thiết kế và theo dõi lượt quét với QR STUDIO.";
+const HOME_SEO_TITLE = "Tạo mã QR Code miễn phí online | QR STUDIO";
+const HOME_SEO_DESCRIPTION = "Tạo mã QR từ link, file PDF hoặc danh sách liên kết. Xem trước miễn phí, đăng nhập để lưu mã và tải PNG hoặc JPEG theo hạn mức gói Free.";
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "accept-language": "vi" });
@@ -146,7 +146,7 @@ test("About publishes factual Vietnamese and English content with policy links",
     await expect(main.locator(`a[href="${privacy}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${terms}"]`)).toBeVisible();
     await expect(main.locator(`a[href="${creator}"]`)).toBeVisible();
-    await expect(page.locator(`a[href="${route}"]:not([hreflang])`)).toHaveCount(2);
+    await expect(page.locator(`footer a[href="${route}"]:not([hreflang])`)).toBeVisible();
     await expect(page.locator(`footer a[href="${route}"][hreflang="${lang}"]`)).toHaveAttribute("aria-current", "page");
   }
 
@@ -195,7 +195,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   const response = await request.get("/", { headers: { "accept-language": "vi" } });
   expect(response.ok()).toBeTruthy();
   const html = await response.text();
-  expect((html.match(/aria-pressed=/g) ?? []).length).toBe(11);
+  expect(html).toContain("data-public-editor");
   expect((html.match(/<h1\b/g) ?? []).length).toBe(1);
   expect((html.match(/<main\b/g) ?? []).length).toBe(1);
   const escapedTitle = HOME_SEO_TITLE.replaceAll("&", "&amp;");
@@ -212,25 +212,18 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect(html).toContain('id="home-structured-data"');
   expect(html).toContain('"@type":"FAQPage"');
   for (const heading of [
-    "Trình tạo mã QR trực tuyến dễ sử dụng",
-    "Tạo mã QR cho mọi loại nội dung",
-    "Cách tạo mã QR miễn phí",
-    "Mã QR tĩnh và mã QR động khác nhau như thế nào?",
-    "Thiết kế mã QR theo thương hiệu của bạn",
-    "Những tính năng giúp bạn quản lý mã QR hiệu quả",
-    "Bảng giá hiện tại",
-    "Mã QR được sử dụng như thế nào?",
-    "Vì sao nên sử dụng mã QR?",
-    "Mẹo tạo mã QR dễ quét và an toàn",
-    "Tạo và quản lý mã QR an toàn",
-    "Câu hỏi thường gặp về tạo mã QR",
-    "Tạo mã QR của bạn ngay hôm nay",
+    "Cách Tạo Mã QR và Quét Mã QR Online: Công Cụ Miễn Phí",
+    "Hai công cụ tạo mã QR trong một: mã QR tùy chỉnh và mã QR hình ảnh",
+    "Khám phá ví dụ mã QR",
+    "Sẵn sàng để mở rộng",
+    "Vì sao chọn QR-STU để thiết kế mã QR, chia sẻ nội dung và quản lý chiến dịch",
+    "Tất cả loại mã QR được QR STUDIO hỗ trợ",
+    "Câu hỏi thường gặp về mã QR",
+    "Tạo mã QR tùy chỉnh theo thương hiệu của bạn",
   ]) {
     expect(html).toContain(heading);
   }
-  expect((html.match(/<ol\b/g) ?? []).length).toBe(3);
-  expect((html.match(/<table\b/g) ?? []).length).toBe(1);
-  expect((html.match(/<dl\b/g) ?? []).length).toBe(1);
+  expect(html).toContain("<details");
   expect(html).not.toContain("1.947");
   expect(html).not.toContain("99,94%");
   expect(html).not.toContain("/tao-ma-qr-cho-link/");
@@ -241,31 +234,15 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
 
   await page.goto("/");
   await expect(page).toHaveTitle(HOME_SEO_TITLE);
-  await expect(page.locator("h1")).toContainText("Tạo mã QR trực tuyến");
-  await expect(page.locator("main > section").first()).toContainText("Tạo mã QR cho URL, PDF và danh sách liên kết miễn phí;");
+  await expect(page.locator("h1")).toContainText("Tạo mã QR miễn phí với logo và thiết kế tùy chỉnh");
+  const hero = page.locator("h1").locator("..");
+  await expect(hero).toContainText("Tạo QR Code cho liên kết, WiFi, PDF");
   await expect(page.locator("#tao-qr")).toBeVisible();
   await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
   await expect(page.locator("#bang-gia")).toHaveCount(1);
   await expect(page.locator("#cau-hoi")).toHaveCount(1);
-  await expect(page.getByRole("radio", { name: "Theo tháng" })).toBeChecked();
-  await expect(page.locator("#pricing-monthly-panel")).toBeVisible();
-  await expect(page.locator("#pricing-yearly-panel")).toBeHidden();
-  await expect(page.locator("#pricing-monthly-panel")).toContainText("149.000đ");
-  await expect(page.locator("#pricing-monthly-panel")).toContainText("229.000đ");
-  await expect(page.locator("#pricing-monthly-panel")).not.toContainText("USD");
-  await expect(page.locator("#pricing-monthly-panel")).toContainText("Premium");
-  await expect(page.locator('label[for="pricing-yearly"]')).toContainText("(-34%)");
-  await page.locator('label[for="pricing-yearly"]').click();
-  await expect(page.locator("#pricing-yearly-panel")).toBeVisible();
-  await expect(page.locator("#pricing-monthly-panel")).toBeHidden();
-  await expect(page.locator("#pricing-yearly-panel")).toContainText("99.000đ");
-  await expect(page.locator("#pricing-yearly-panel")).toContainText("159.000đ");
-  await expect(page.locator("#pricing-yearly-panel")).not.toContainText("USD");
-  await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.188.000đ");
-  await expect(page.locator("#pricing-yearly-panel")).not.toContainText("1.908.000đ");
-
-  const heroBox = await page.locator("main > section").first().boundingBox();
+  const heroBox = await hero.boundingBox();
   const creatorBox = await page.locator("#tao-qr").boundingBox();
   expect(heroBox).not.toBeNull();
   expect(creatorBox).not.toBeNull();
@@ -284,23 +261,75 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
     const responsiveCreator = await page.locator("#tao-qr").boundingBox();
     expect(responsiveCreator).not.toBeNull();
     expect(responsiveCreator!.y).toBeLessThan(viewport.height);
+    expect(await page.locator("html").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   }
 
-  await page.getByRole("radio", { name: "Theo tháng" }).focus();
-  await expect(page.locator('label[for="pricing-monthly"]')).not.toHaveCSS("box-shadow", "none");
+  const spacedText = await page.locator("header, main, footer").evaluateAll((roots) =>
+    roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("*")))
+      .filter((element) => Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()))
+      .filter((element) => element.getClientRects().length > 0)
+      .filter((element) => !["normal", "0px"].includes(getComputedStyle(element).letterSpacing))
+      .map((element) => element.textContent?.slice(0, 80)),
+  );
+  expect(spacedText).toEqual([]);
+});
+
+test("homepage comparison, gallery and capabilities respond to input", async ({ page }) => {
+  await page.goto("/");
+  const comparison = page.locator('#qr-tinh-dong input[type="range"]');
+  await comparison.focus();
+  await comparison.press("ArrowRight");
+  await expect(comparison).toHaveValue("51");
+
+  const gallery = page.locator("#ung-dung");
+  await gallery.getByRole("button", { name: "Tạm dừng thư viện ảnh" }).click();
+  await expect(gallery.getByRole("button", { name: "Tiếp tục thư viện ảnh" })).toBeVisible();
+  await expect(gallery.locator("[data-paused]")).toHaveCount(1);
+
+  const formats = page.locator("#gioi-thieu").getByRole("button", { name: /định dạng xuất/i });
+  await formats.click();
+  await expect(formats).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#gioi-thieu [aria-live="polite"] strong')).toHaveText("5");
+  await expect(page.locator("#thiet-ke-qr")).toHaveCount(1);
+});
+
+test("homepage quick starts open the selected form in Vietnamese and English", async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const { route, width } of [{ route: "/", width: 1440 }, { route: "/en", width: 390 }]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(route);
+    const canonical = page.locator('link[rel="canonical"]');
+    const canonicalHref = await canonical.getAttribute("href");
+    expect(canonicalHref).toBeTruthy();
+
+    for (const type of ["url", "pdf", "links"]) {
+      const target = `${route}?type=${type}#tao-qr`;
+      await page.goto(target);
+      await expect(page).toHaveURL(new URL(target, page.url()).href);
+      await expect(page.getByTestId(`content-form-${type}`)).toBeVisible();
+      await expect(page.getByRole("tab", { name: route === "/" ? "Mã QR" : "QR code", exact: true }).first()).toHaveAttribute("aria-selected", "true");
+      await expect(canonical).toHaveAttribute("href", canonicalHref!);
+    }
+  }
+
+  for (const search of ["type=wifi", "type=url&type=links"]) {
+    await page.goto(`/?${search}#tao-qr`);
+    await expect(page.locator("#tao-qr button[aria-disabled=true]")).toHaveCount(8);
+    await expect(page.locator('[data-tool-tab][aria-selected=true]')).toHaveCount(1);
+  }
 });
 
 test("pricing table uses USD outside Vietnamese", async ({ page }) => {
-  await page.goto("/en");
+  await page.goto("/en/pricing");
 
-  const monthly = page.locator("#pricing-monthly-panel");
+  const monthly = page.locator("#marketing-pricing-monthly-panel");
   await expect(monthly).toContainText("$6.00");
   await expect(monthly).toContainText("$9.00");
   await expect(monthly).not.toContainText("149.000");
   await expect(monthly).not.toContainText("229.000");
 
-  await page.locator('label[for="pricing-yearly"]').click();
-  const yearly = page.locator("#pricing-yearly-panel");
+  await page.locator('label[for="marketing-pricing-yearly"]').click();
+  const yearly = page.locator("#marketing-pricing-yearly-panel");
   await expect(yearly).toContainText("$4.00");
   await expect(yearly).toContainText("$6.00");
   await expect(yearly).not.toContainText("99.000");
@@ -308,9 +337,9 @@ test("pricing table uses USD outside Vietnamese", async ({ page }) => {
 });
 
 test("homepage publishes factual product schema and a working social image", async ({ page, request }) => {
-  for (const [route, currency, prices, dynamicCopy, comparisonCopy, cta] of [
-    ["/", "VND", [PLANS.free.priceMonthly, PLANS.pro.priceMonthly, PLANS.premium.priceMonthly], "10 loại còn lại là QR động", "10 loại nội dung còn lại", "Chọn Pro"],
-    ["/en", "USD", [PLANS.free.priceUsdMonthly / 100, PLANS.pro.priceUsdMonthly / 100, PLANS.premium.priceUsdMonthly / 100], "the other 10 types are dynamic", "The other 10 content types", "Choose Pro"],
+  for (const [route, currency, prices] of [
+    ["/", "VND", [PLANS.free.priceMonthly, PLANS.pro.priceMonthly, PLANS.premium.priceMonthly]],
+    ["/en", "USD", [PLANS.free.priceUsdMonthly / 100, PLANS.pro.priceUsdMonthly / 100, PLANS.premium.priceUsdMonthly / 100]],
   ] as const) {
     await page.goto(route);
     const raw = await page.locator("#home-structured-data").textContent();
@@ -332,11 +361,8 @@ test("homepage publishes factual product schema and a working social image", asy
     expect(raw).not.toContain("Enterprise");
     expect(raw).not.toContain("custom domain");
 
-    const html = await page.content();
-    expect(html).toContain(dynamicCopy);
-    expect(html).toContain(comparisonCopy);
-    await expect(page.locator("#bang-gia")).toContainText(cta);
-    await expect(page.locator("#bang-gia")).not.toContainText("Enterprise");
+    await expect(page.locator("#gioi-thieu")).toContainText("11");
+    await expect(page.locator("#loai-ma-qr")).toContainText("Wi");
     expect(await page.locator('meta[property="og:image"]').evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute("content")),
     )).toEqual(["https://qr-stu.com/opengraph-image"]);
@@ -409,17 +435,15 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
 });
 
 test("guest wizard keeps a complete links draft before authentication", async ({ page }) => {
+  test.setTimeout(90_000);
   const uploadRequests: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/api/workspaces//files")) uploadRequests.push(request.url());
   });
 
   await page.goto("/");
-  await page
-    .locator("#tao-qr button")
-    .filter({ hasText: "Danh sách liên kết" })
-    .click();
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("button", { name: "XEM THÊM", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Danh sách liên kết", exact: true }).click();
 
   const form = page.getByTestId("content-form-links");
   await expect(form.getByLabel("URL liên kết 1")).toHaveValue("https://qr-stu.com");
@@ -447,10 +471,10 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   await form.getByRole("button", { name: "Thêm mạng xã hội" }).click();
   await form.getByLabel("URL social 1").fill("https://instagram.com/demo");
 
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("button", { name: "Phong cách", exact: true }).click();
   await page.locator('[data-frame-option="badge"]').click();
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
-  await page.getByTestId("confirm-step").locator("input").first().fill("Links draft");
+  await page.locator(".public-qr-name summary").click();
+  await page.getByLabel("Tên mã QR", { exact: true }).fill("Links draft");
   await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
 
   await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
@@ -459,10 +483,14 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   );
   expect(uploadRequests).toEqual([]);
 
+  await page.getByLabel("Tên mã QR", { exact: true }).fill("Links draft updated");
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toContain("Links draft updated");
+
   await page.reload();
   await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
-  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
-  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+  await page.locator(".public-qr-name summary").click();
+  await expect(page.getByLabel("Tên mã QR", { exact: true })).toHaveValue("Links draft updated");
   const restored = page.getByTestId("content-form-links");
   await expect(restored.locator("input").first()).toHaveValue("Link hub");
   await expect(restored.locator("textarea")).toHaveValue("Mô tả đầy đủ");
@@ -472,26 +500,24 @@ test("guest wizard keeps a complete links draft before authentication", async ({
 
 test("guest PDF can defer its upload until after authentication", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#tao-qr button").filter({ hasText: /^PDF/ }).click();
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("button", { name: "XEM THÊM", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "PDF", exact: true }).click();
   await expect(page.getByTestId("content-form-pdf")).toContainText("cần đăng nhập");
   await page.getByTestId("content-form-pdf").locator("input").first().fill("Tài liệu demo");
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
-  await page.getByTestId("confirm-step").locator("input").first().fill("PDF draft");
+  await page.locator(".public-qr-name summary").click();
+  await page.getByLabel("Tên mã QR", { exact: true }).fill("PDF draft");
   await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
   await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
 });
 
 test("switches back to the QR preview when design geometry changes", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#tao-qr button").filter({ hasText: "Trang web" }).click();
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("group", { name: "Nội dung liên kết" }).getByRole("button", { name: "URL WEBSITE", exact: true }).click();
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/preview");
   await expect(page.getByTestId("utm-builder")).toHaveCount(0);
-  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await page.getByRole("button", { name: "Phong cách", exact: true }).click();
 
-  const qrTab = page.getByRole("tab", { name: "Mã QR" });
+  const qrTab = page.locator(".public-qr-preview").getByRole("tab", { name: "Mã QR" });
   const scanTab = page.getByRole("tab", { name: "Sau khi quét" });
   for (const option of [
     page.getByRole("button", { name: "Chấm", exact: true }),

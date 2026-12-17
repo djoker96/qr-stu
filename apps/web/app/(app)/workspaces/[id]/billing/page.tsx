@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getMembership } from "@qr/workspace";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDb } from "@qr/db";
@@ -25,7 +25,7 @@ export default async function BillingPage({
   const db = getDb();
 
   const role = await getMembership(db, id, user.id);
-  if (!role) redirect("/workspaces");
+  if (!role || !checkPermission(role, "billing:read")) redirect("/workspaces");
 
   const billing = await loadBillingPanelData(id, locale);
 
