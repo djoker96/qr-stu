@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "Verifica tu correo en los ajustes de la cuenta y vuelve a abrir esta invitación.",
     "inviteError": "Hubo un problema al procesar la invitación. Inténtalo en unos minutos.",
     "verifyDescription": "Tu correo se ha verificado correctamente.",
+    "verifyPasswordSetup": "Para iniciar sesión con contraseña, establece una nueva después de verificar tu correo.",
     "verifyReturnDashboard": "Ir al panel",
     "verifyErrorDescription": "El enlace no es válido o tiene más de 24 horas. Inicia sesión para pedir otro.",
     "verifyBackLogin": "Volver a iniciar sesión"

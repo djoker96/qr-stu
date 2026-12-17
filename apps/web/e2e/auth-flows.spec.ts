@@ -76,7 +76,9 @@ test("email registration, verification, reset and logout work through real appli
   const verifyLink = await emailLink(email);
   await page.goto(verifyLink);
   await expect(page.getByRole("link", { name: "Về dashboard", exact: true })).toBeVisible();
-  expect((await context.cookies()).find((c) => c.name === "qr_session")?.value).toBe(current.value);
+  const verifiedSession = (await context.cookies()).find((c) => c.name === "qr_session");
+  expect(verifiedSession).toBeDefined();
+  expect(verifiedSession!.value).not.toBe(current.value);
   await page.getByRole("link", { name: "Về dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText("Email chưa được xác minh. Bạn có thể tiếp tục sử dụng và xác minh sau.")).toHaveCount(0);

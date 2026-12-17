@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "Vérifiez votre e-mail dans les paramètres du compte, puis ouvrez à nouveau cette invitation.",
     "inviteError": "Un problème est survenu lors du traitement de l’invitation. Réessayez dans quelques minutes.",
     "verifyDescription": "Votre adresse e-mail a été vérifiée.",
+    "verifyPasswordSetup": "Pour vous connecter avec un mot de passe, définissez-en un nouveau après avoir vérifié votre adresse e-mail.",
     "verifyReturnDashboard": "Accéder au tableau de bord",
     "verifyErrorDescription": "Le lien est invalide ou date de plus de 24 heures. Connectez-vous pour en demander un nouveau.",
     "verifyBackLogin": "Retour à la connexion"

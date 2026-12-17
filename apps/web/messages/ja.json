@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "アカウント設定でメールを確認してから、この招待をもう一度開いてください。",
     "inviteError": "招待の処理中に問題が発生しました。数分後に再試行してください。",
     "verifyDescription": "メールアドレスを確認しました。",
+    "verifyPasswordSetup": "パスワードでログインするには、メール認証後に新しいパスワードを設定してください。",
     "verifyReturnDashboard": "ダッシュボードへ",
     "verifyErrorDescription": "リンクが無効か、24時間以上経過しています。ログインして新しいリンクをリクエストしてください。",
     "verifyBackLogin": "ログインに戻る"

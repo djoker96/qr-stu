@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, gte, lt, sql, desc, inArray } from "drizzle-orm";
+import { and, count, countDistinct, eq, gte, lt, ne, sql, desc, inArray } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { listQr, toPublicQr, type PublicQr } from "@qr/qr-core";
 
@@ -30,6 +30,7 @@ export interface AnalyticsData {
 }
 
 const DAY_MS = 86400_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function startOfDay(d: Date) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -54,11 +55,11 @@ export async function getWorkspaceAnalytics(
     id: q.id, name: q.name, slug: q.slug, type: q.type,
   }));
 
-  const qrIds = qrFilter && qrFilter.length > 0
-    ? qrFilter
-    : qrs.map((q) => q.id);
+  const hasFilter = Boolean(qrFilter?.length);
+  const requestedIds = [...new Set((qrFilter ?? [])
+    .filter((id) => typeof id === "string" && UUID.test(id)).map((id) => id.toLowerCase()))];
 
-  if (qrIds.length === 0) {
+  if ((!hasFilter && qrs.length === 0) || (hasFilter && requestedIds.length === 0)) {
     return {
       qrs, stats: { totalScans: 0, uniqueScans: 0, last30: 0, prev30: 0, today: 0, avgPerDay: 0 },
       daily: [], weekly: [], monthly: [],
@@ -66,6 +67,13 @@ export async function getWorkspaceAnalytics(
       recent: [],
     };
   }
+
+  // Chip pagination is presentation only. Each scan query independently enforces
+  // workspace ownership, and a supplied filter can only narrow that selection.
+  const qrIds = db.select({ id: schema.qrCodes.id }).from(schema.qrCodes).where(and(
+    eq(schema.qrCodes.workspaceId, workspaceId),
+    hasFilter ? inArray(schema.qrCodes.id, requestedIds) : ne(schema.qrCodes.status, "archived"),
+  ));
 
   const today = startOfDay(now);
   // "30 ngày qua" = đúng 30 bucket ngày KẾT THÚC hôm nay, để tổng cột chart == stats.last30.

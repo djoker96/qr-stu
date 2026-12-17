@@ -219,6 +219,7 @@
     "inviteReasonVerificationRequired": "Verify your email in Account settings, then open this invitation again.",
     "inviteError": "There was a problem processing the invitation. Try again in a few minutes.",
     "verifyDescription": "Your email has been verified successfully.",
+    "verifyPasswordSetup": "To sign in with a password, set a new password after verifying your email.",
     "verifyReturnDashboard": "Go to dashboard",
     "verifyErrorDescription": "The verification link is invalid or older than 24 hours. Sign in to request a new one.",
     "verifyBackLogin": "Back to sign in"

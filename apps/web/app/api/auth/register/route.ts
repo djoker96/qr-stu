@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
-import { createSession, registerUser } from "@qr/auth";
+import { createRegistrationSession, registerUser } from "@qr/auth";
 import { getCaptcha, getEmailSender, requestContext } from "@/lib/auth/deps";
 import { acceptSession } from "@/lib/auth/complete";
 import { safeReturnTo } from "@/lib/auth/return-to";
@@ -19,13 +19,16 @@ export async function POST(req: Request) {
       email, password: body.password, captchaToken: body.captchaToken, remoteIp: ctx.ipAddress,
     }, { captcha: getCaptcha(), email: getEmailSender() });
     if (!result.ok) return NextResponse.json({ error: result.reason }, { status: 400 });
+    const session = result.createdUserId
+      ? await createRegistrationSession(getDb(), result.createdUserId, body.password, ctx)
+      : null;
+    if (session) await acceptSession(session, "email");
     if (result.createdUserId) {
-      await acceptSession(await createSession(getDb(), result.createdUserId, ctx), "email");
       if (!result.verificationEmailSent) console.error("Verification email delivery failed for a new account");
     }
     return NextResponse.json({
       ok: true,
-      next: result.createdUserId ? safeReturnTo(body.next) : "/login",
+      next: session ? safeReturnTo(body.next) : "/login",
     });
   } catch { return authUnavailable(); }
 }

@@ -126,7 +126,7 @@ d("register + email verify", () => {
     }
   });
 
-  test("verification keeps the matching browser session and revokes the user's other sessions", async () => {
+  test("first verification revokes every session and clears the unverified password", async () => {
     const email = new SpyEmail();
     const registered = await registerUser(
       db,
@@ -137,14 +137,13 @@ d("register + email verify", () => {
     const current = await createSession(db, registered.createdUserId);
     const other = await createSession(db, registered.createdUserId);
 
-    const result = await verifyEmail(db, email.verifications[0]!.raw, new Date(), {
-      userId: registered.createdUserId,
-      sessionId: current.sessionId,
-    });
+    const result = await verifyEmail(db, email.verifications[0]!.raw);
 
     expect(result.status).toBe("verified");
-    expect(await validateSession(db, current.token)).not.toBeNull();
+    expect(await validateSession(db, current.token)).toBeNull();
     expect(await validateSession(db, other.token)).toBeNull();
+    const [user] = await db.select().from(schema.users).where(eq(schema.users.id, registered.createdUserId));
+    expect(user!.passwordHash).toBeNull();
   });
 
   test("bad token → invalid", async () => {

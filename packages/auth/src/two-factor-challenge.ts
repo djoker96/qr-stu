@@ -8,6 +8,7 @@ export interface TwoFactorChallenge {
   expiresAt: number;
   method: string;
   scope?: "app" | "manager";
+  credentialBinding?: string;
 }
 
 function signature(body: string, secret: string): Buffer {
@@ -20,6 +21,7 @@ export function createTwoFactorChallenge(
   now: Date = new Date(),
   method = "password",
   scope: "app" | "manager" = "app",
+  credentialBinding?: string,
 ): string {
   const payload: TwoFactorChallenge = {
     userId,
@@ -27,6 +29,7 @@ export function createTwoFactorChallenge(
     expiresAt: now.getTime() + TWO_FACTOR_CHALLENGE_TTL_MS,
     method,
     scope,
+    ...(credentialBinding ? { credentialBinding } : {}),
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${body}.${signature(body, secret).toString("base64url")}`;
@@ -52,8 +55,10 @@ export function verifyTwoFactorChallenge(
       typeof parsed.nonce !== "string" || !parsed.nonce ||
       typeof parsed.expiresAt !== "number" || !Number.isSafeInteger(parsed.expiresAt) ||
       parsed.expiresAt <= now.getTime() ||
-      typeof parsed.method !== "string" || !["password", "oauth_google", "oauth_oidc", "magic_link"].includes(parsed.method) ||
-      (parsed.scope !== undefined && parsed.scope !== "app" && parsed.scope !== "manager")
+      typeof parsed.method !== "string" || !["password", "oauth_google", "oauth_oidc", "magic_link", "email_verification"].includes(parsed.method) ||
+      (parsed.scope !== undefined && parsed.scope !== "app" && parsed.scope !== "manager") ||
+      (parsed.credentialBinding !== undefined &&
+        (typeof parsed.credentialBinding !== "string" || !/^[0-9a-f]{64}$/.test(parsed.credentialBinding)))
     ) {
       return null;
     }

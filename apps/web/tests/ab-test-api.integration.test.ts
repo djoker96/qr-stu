@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { schema } from "@qr/db";
+import { eq } from "drizzle-orm";
 import { createSession } from "@qr/auth";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
@@ -15,7 +16,7 @@ mock.module("next/headers", () => ({
   }),
 }));
 
-const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
 const db = drizzle(sql, { schema });
 
 async function reachable() {
@@ -116,6 +117,61 @@ d("A/B test HTTP authorization", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  async function ownedTest() {
+    const [campaign] = await db.insert(schema.campaigns).values({
+      workspaceId: attackerWorkspaceId, name: "Owned campaign",
+    }).returning();
+    const [test] = await db.insert(schema.abTests).values({ campaignId: campaign!.id, name: "Owned test" }).returning();
+    return { campaign: campaign!, test: test! };
+  }
+
+  async function patch(body: unknown, campaignId: string, abTestId: string) {
+    return updateTest(new Request("http://localhost/api/ab-tests", {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }), { params: Promise.resolve({ id: attackerWorkspaceId, campaignId, abTestId }) });
+  }
+
+  test("protected fields are rejected without changing campaign, identity or winner", async () => {
+    const { campaign, test } = await ownedTest();
+    for (const extra of [
+      { campaignId: victimCampaignId }, { id: crypto.randomUUID() },
+      { winnerVariantId: crypto.randomUUID() }, { winningMetric: "scans" }, { createdAt: new Date().toISOString() },
+    ]) {
+      expect((await patch({ name: "Denied", ...extra }, campaign.id, test.id)).status).toBe(400);
+      const [stored] = await db.select().from(schema.abTests).where(eq(schema.abTests.id, test.id));
+      expect(stored).toEqual(test);
+    }
+  });
+
+  test("an allowed edit succeeds and a winner can only be selected through the explicit action", async () => {
+    const { campaign, test } = await ownedTest();
+    const response = await patch({ name: "Renamed", status: "active", startDate: "2026-07-01" }, campaign.id, test.id);
+    expect(response.status).toBe(200);
+    expect((await response.json()).test.name).toBe("Renamed");
+    const [variant] = await db.insert(schema.abTestVariants).values({
+      abTestId: test.id, name: "Own", destination: "https://example.com/own", weight: 100,
+    }).returning();
+    expect((await patch({ action: "declare_winner", variantId: variant!.id, metric: "clicks" }, campaign.id, test.id)).status).toBe(200);
+    const [stored] = await db.select().from(schema.abTests).where(eq(schema.abTests.id, test.id));
+    expect(stored!.winnerVariantId).toBe(variant!.id);
+    expect(stored!.winningMetric).toBe("clicks");
+  });
+
+  test("invalid bodies and action fallthrough cannot mutate the test", async () => {
+    const { campaign, test } = await ownedTest();
+    for (const body of [null, [], {}, { status: "invalid" }, { startDate: "invalid" },
+      { action: "other", name: "Denied" }, { action: "declare_winner" },
+      { action: "declare_winner", variantId: crypto.randomUUID(), campaignId: victimCampaignId }]) {
+      expect((await patch(body, campaign.id, test.id)).status).toBe(400);
+    }
+    const malformed = await updateTest(new Request("http://localhost/api/ab-tests", {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: "{",
+    }), { params: Promise.resolve({ id: attackerWorkspaceId, campaignId: campaign.id, abTestId: test.id }) });
+    expect(malformed.status).toBe(400);
+    const [stored] = await db.select().from(schema.abTests).where(eq(schema.abTests.id, test.id));
+    expect(stored).toEqual(test);
   });
 
 });
