@@ -74,7 +74,9 @@ test("barcode validates input, updates the packaging and downloads all six expor
       expect(contents.subarray(format === "png" ? 1 : 0, format === "png" ? 4 : signature.length).toString()).toBe(signature);
     }
   }
-  await tool.getByRole("button", { name: "EAN-13", exact: true }).click();
+  const ean13 = tool.getByRole("button", { name: "EAN-13", exact: true });
+  await ean13.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await ean13.click();
   await tool.getByLabel("Giá trị", { exact: true }).fill("4006381333932");
   await expect(tool.getByRole("alert")).toContainText("không hợp lệ");
   await expect(create).toBeDisabled();

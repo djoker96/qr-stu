@@ -188,10 +188,12 @@ test("tạo QR trên mobile trong dashboard và trên trang chủ", async ({ pag
 
     await expect(saveDraft).toBeDisabled();
     await url.fill("invalid-url");
+    await updatePreview.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await updatePreview.click();
     await expect(url).toHaveAttribute("aria-invalid", "true");
 
     await url.fill("https://example.com");
+    await updatePreview.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await updatePreview.click();
     await expect(url).not.toHaveAttribute("aria-invalid", "true");
     const preview = creator.locator("#preview-panel-qr").getByRole("img", { name: "Xem trước mã QR", exact: true });
