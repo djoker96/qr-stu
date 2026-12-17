@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -36,6 +36,19 @@ mock.module("@qr/auth", () => ({
     return profile;
   },
 }));
+
+const workspace = await import("@qr/workspace");
+const { recordAudit } = workspace;
+const pendingAudits: Promise<void>[] = [];
+mock.module("@qr/workspace", () => ({
+  ...workspace,
+  recordAudit: (...args: Parameters<typeof recordAudit>) => {
+    const pending = recordAudit(...args);
+    pendingAudits.push(pending);
+    return pending;
+  },
+}));
+
 const { PATCH } = await import("../app/api/workspaces/[id]/sso/[ssoId]/route.ts");
 const { GET: callback } = await import("../app/api/auth/sso/[providerId]/callback/route.ts");
 
@@ -98,6 +111,11 @@ beforeEach(async () => {
   ownerSession = (await auth.createSession(db, ownerId)).token;
   jar.set("qr_session", ownerSession);
   profile = { sub: "unlinked", email: "mailbox-owner@example.com", email_verified: true };
+});
+
+afterEach(async () => {
+  // The route returns before its real audit write finishes. Drain it before the next TRUNCATE.
+  await Promise.all(pendingAudits.splice(0));
 });
 
 afterAll(async () => { await sql.end(); });
