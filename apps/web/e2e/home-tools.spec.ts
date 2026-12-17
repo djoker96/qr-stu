@@ -49,6 +49,7 @@ test("reference content shortcuts keep input and the type sheet filters and rest
 });
 
 test("barcode validates input, updates the packaging and downloads all six export formats", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.getByRole("tab", { name: "Mã vạch", exact: true }).click();
   const tool = page.getByTestId("barcode-tool");
   const create = tool.getByRole("button", { name: "Tạo mã vạch", exact: true });

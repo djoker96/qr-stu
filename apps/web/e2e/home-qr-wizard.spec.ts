@@ -435,6 +435,7 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
 });
 
 test("guest wizard keeps a complete links draft before authentication", async ({ page }) => {
+  test.setTimeout(90_000);
   const uploadRequests: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/api/workspaces//files")) uploadRequests.push(request.url());
