@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import AreaChart, { indexFromRatio, niceTicks } from "./AreaChart.tsx";
+import AreaChart, { indexFromRatio, niceTicks, xLabelIndices } from "./AreaChart.tsx";
 
 describe("niceTicks", () => {
   test("bắt đầu từ 0, vạch trên cùng phủ hết max, mọi vạch là số nguyên", () => {
@@ -79,4 +79,20 @@ describe("render", () => {
     expect(html).toContain("Chưa có lượt quét nào");
     expect(html).not.toContain("<svg");
   });
+});
+
+test("date ticks retain endpoints and leave space on mobile across series lengths", () => {
+  for (const n of [1, 2, 7, 30, 365]) {
+    for (const width of [190, 230, 500, 1200]) {
+      const indices = xLabelIndices(n, width);
+      expect(indices[0]).toBe(0);
+      expect(indices.at(-1)).toBe(n - 1);
+      expect(new Set(indices).size).toBe(indices.length);
+      for (let i = 1; i < indices.length; i++) {
+        expect((indices[i]! - indices[i - 1]!) * width / (n - 1)).toBeGreaterThanOrEqual(60);
+      }
+    }
+  }
+  expect(xLabelIndices(0, 230)).toEqual([]);
+  expect(xLabelIndices(7, 230)).toEqual([0, 3, 6]);
 });

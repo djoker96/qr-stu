@@ -36,6 +36,14 @@ export function indexFromRatio(ratio: number, n: number, width = DEFAULT_WIDTH):
   return Math.min(n - 1, Math.max(0, Math.round(inner * (n - 1))));
 }
 
+/** Spread date labels across the available width, retaining both endpoints. */
+export function xLabelIndices(n: number, innerWidth: number): number[] {
+  if (n <= 0) return [];
+  if (n === 1) return [0];
+  const count = Math.min(n, 6, Math.max(2, Math.floor(innerWidth / 90) + 1));
+  return Array.from({ length: count }, (_, i) => Math.round(i * (n - 1) / (count - 1)));
+}
+
 function fmtDay(iso: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", timeZone: "UTC" }).format(
     new Date(`${iso}T00:00:00.000Z`),
@@ -84,11 +92,7 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
   const line = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(" ");
   const area = `${line} L${x(n - 1).toFixed(1)},${PAD.t + IH} L${x(0).toFixed(1)},${PAD.t + IH} Z`;
 
-  // ~6 nhãn ngày, luôn có điểm đầu + cuối
-  const labelStep = Math.max(1, Math.ceil(n / 6));
-  const xLabels = data
-    .map((d, i) => ({ d, i }))
-    .filter(({ i }) => i % labelStep === 0 || i === n - 1);
+  const xLabels = xLabelIndices(n, innerWidth).map((i) => ({ d: data[i]!, i }));
 
   // ponytail: chỉ vẽ marker khi thưa điểm; dày hơn thì chấm chồng nhau thành vệt.
   const showDots = n <= 45;

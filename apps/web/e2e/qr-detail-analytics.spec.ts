@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { createSession } from "@qr/auth";
 import { schema } from "@qr/db";
 import { createWorkspace } from "@qr/workspace";
+import { ANALYTICS_CONSENT } from "../lib/ga4";
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4100";
@@ -16,6 +17,7 @@ test.describe.configure({ mode: "serial" });
 let userId = "";
 let workspaceId = "";
 let qrId = "";
+let menuQrId = "";
 
 test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
@@ -42,6 +44,12 @@ test.beforeAll(async () => {
       utmCampaign: "launch-2026", utmTerm: "qr", utmContent: index % 2 ? "hero" : "footer",
       scannedAt: new Date(now - index * 3_600_000),
     })));
+    const [menu] = await db.insert(schema.qrCodes).values({
+      workspaceId: workspace.id, type: "dynamic", status: "active", name: "Menu E2E",
+      contentType: "menu", content: { restaurantName: "Quán mẫu", sections: [] }, slug: `menu-analytics-${Date.now()}`,
+    }).returning();
+    menuQrId = menu!.id;
+    await db.insert(schema.qrDestinations).values({ qrId: menuQrId, url: `${baseURL}/p/${menuQrId}` });
     userId = user!.id;
     workspaceId = workspace.id;
     qrId = qr!.id;
@@ -67,6 +75,7 @@ async function authenticate(context: BrowserContext) {
     await context.addCookies([
       { name: "qr_session", value: session.token, url: baseURL },
       { name: "NEXT_LOCALE", value: "vi", url: baseURL },
+      { name: ANALYTICS_CONSENT, value: "denied", url: baseURL },
     ]);
   } finally { await sql.end(); }
 }
@@ -90,6 +99,7 @@ test("hiển thị và lọc analytics QR trên desktop, mobile và bàn phím",
   await expect(heatCells).toHaveCount(168);
   await heatCells.first().focus();
   await expect(heatCells.first()).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Thứ 2, 0:00" })).toBeVisible();
 
   const period = page.getByLabel("Khoảng thời gian");
   await period.selectOption("custom");
@@ -101,4 +111,65 @@ test("hiển thị và lọc analytics QR trên desktop, mobile và bàn phím",
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText("Bản đồ nhiệt hoạt động", { exact: true }).first()).toBeVisible();
+});
+
+
+test("clipboard failure and rules loading failure expose recovery instead of success or empty state", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+  }));
+  await page.getByRole("button", { name: "Sao chép liên kết", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Không thể sao chép" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Short link", exact: true })).toHaveValue(/https?:\/\//);
+  await expect(page.getByRole("status").filter({ hasText: "Đã sao chép liên kết" })).toHaveCount(0);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: () => Promise.resolve() },
+  }));
+  await page.getByRole("button", { name: "Sao chép liên kết", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã sao chép liên kết" })).toHaveCount(1);
+  await expect(page.getByRole("alert").filter({ hasText: "Không thể sao chép" })).toHaveCount(0);
+
+  await page.route("**/rules", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.getByRole("tab", { name: "Redirect rules", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Không thể tải redirect rules" })).toBeVisible();
+  await expect(page.getByText("Chưa có redirect rules", { exact: true })).toHaveCount(0);
+  await page.unroute("**/rules");
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  await expect(page.getByText("Chưa có redirect rules", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Thêm rule", exact: true }).click();
+  const country = page.getByRole("button", { name: "VN", exact: true });
+  await country.click();
+  await expect(country).toHaveAttribute("aria-pressed", "true");
+  await country.click();
+  await expect(country).toHaveAttribute("aria-pressed", "false");
+});
+
+test("both QR edit dialogs fit short mobile viewports, trap focus and restore it on Escape", async ({ page }) => {
+  await authenticate(page.context());
+  await page.setViewportSize({ width: 375, height: 600 });
+  for (const [id, triggerName, saveName] of [[qrId, "Chỉnh sửa", "Lưu thay đổi"], [menuQrId, "Sửa nội dung", "Lưu nội dung"]]) {
+    await page.goto(`/workspaces/${workspaceId}/qr/${id}`);
+    const trigger = page.getByRole("button", { name: triggerName, exact: true });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(600);
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press("Shift+Tab");
+      await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+    }
+    const save = dialog.getByRole("button", { name: saveName, exact: true });
+    await save.scrollIntoViewIfNeeded();
+    expect((await save.boundingBox())!.y + (await save.boundingBox())!.height).toBeLessThanOrEqual(600);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
 });

@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, Lock, ScanLine } from "lucide-react";
+import { CalendarDays, Lock } from "lucide-react";
 import type { ReportPeriod } from "@/lib/report-export";
 import type { BreakdownRow, QrDetailData } from "@/lib/qr-detail";
 import { aggregateSeries, type ChartGranularity } from "@/lib/qr-detail-analytics";
 import AreaChart from "@/components/AreaChart";
-import { QrCodeRenderer } from "@/components/qr-code-renderer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,7 @@ function BreakdownCard({
     <Card className="relative min-h-72">
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
-        <div className="mt-2 flex gap-1 overflow-x-auto" role="tablist" aria-label={title}>
+        <div className="mt-2 flex flex-wrap gap-1" role="tablist" aria-label={title}>
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -93,6 +92,7 @@ function BreakdownCard({
 function Heatmap({ data, locked }: { data: QrDetailData["heatmap"]; locked: boolean }) {
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
+  const [selectedCell, setSelectedCell] = useState<{ day: number; hour: number } | null>(null);
   const labels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
   const values = new Map(data.map((item) => [`${item.day}-${item.hour}`, item.value]));
   const max = Math.max(1, ...data.map((item) => item.value));
@@ -113,13 +113,16 @@ function Heatmap({ data, locked }: { data: QrDetailData["heatmap"]; locked: bool
               {Array.from({ length: 24 }, (_, hour) => {
                 const value = values.get(`${day}-${hour}`) ?? 0;
                 const intensity = value ? 18 + Math.round(value / max * 82) : 5;
-                const labelText = `${label}, ${hour}:00 — ${value.toLocaleString(locale)} ${tx("lượt quét")}`;
+                const labelText = `${tx(label)}, ${hour}:00 — ${value.toLocaleString(locale)} ${tx("lượt quét")}`;
                 return (
                   <button
                     key={hour}
                     type="button"
                     title={labelText}
                     aria-label={labelText}
+                    aria-pressed={selectedCell?.day === day && selectedCell.hour === hour}
+                    onClick={() => setSelectedCell({ day, hour })}
+                    onFocus={() => setSelectedCell({ day, hour })}
                     className="h-7 rounded-sm border border-border/50 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     style={{ backgroundColor: `color-mix(in srgb, var(--chart-1) ${intensity}%, var(--secondary))` }}
                   />
@@ -136,6 +139,7 @@ function Heatmap({ data, locked }: { data: QrDetailData["heatmap"]; locked: bool
           </div>
         </div>
       </CardContent>
+      {!locked && <p role="status" className="min-h-5 px-4 pb-4 text-xs text-muted-foreground">{selectedCell && `${tx(labels[selectedCell.day]!)}, ${selectedCell.hour}:00 — ${(values.get(`${selectedCell.day}-${selectedCell.hour}`) ?? 0).toLocaleString(locale)} ${tx("lượt quét")}`}</p>}
       {locked && (
         <div className="absolute inset-0 grid place-items-center bg-card/75 text-center">
           <div><Lock className="mx-auto mb-2 h-5 w-5" /><p className="font-semibold">{tx("Bản đồ nhiệt hoạt động")}</p><p className="text-xs text-muted-foreground">{tx("Nâng lên gói Pro để mở tính năng này.")}</p></div>
@@ -147,14 +151,12 @@ function Heatmap({ data, locked }: { data: QrDetailData["heatmap"]; locked: bool
 
 export default function QrDetailAnalytics({
   data,
-  logoUrl,
   allowedPeriods,
   advancedAnalytics,
   from,
   to,
 }: {
   data: QrDetailData;
-  logoUrl?: string;
   allowedPeriods: readonly ReportPeriod[] | "all";
   advancedAnalytics: boolean;
   from?: string;
@@ -217,7 +219,7 @@ export default function QrDetailAnalytics({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><CardTitle>{tx("Số lượt quét mã QR")}</CardTitle><div className="mt-2 font-mono text-3xl font-semibold tabular-nums">{data.stats.totalScans.toLocaleString(locale)}</div></div>
             <div className="flex rounded-md border bg-secondary p-0.5">
-              {(["day", "week", "month"] as const).map((value) => <button key={value} type="button" onClick={() => setGranularity(value)} className={cn("rounded px-3 py-1.5 text-xs text-muted-foreground", granularity === value && "bg-card font-semibold text-foreground shadow-sm")}>{tx(value === "day" ? "Ngày" : value === "week" ? "Tuần" : "Tháng")}</button>)}
+              {(["day", "week", "month"] as const).map((value) => <button key={value} type="button" onClick={() => setGranularity(value)} aria-pressed={granularity === value} className={cn("rounded px-3 py-1.5 text-xs text-foreground/70", granularity === value && "bg-card font-semibold text-foreground shadow-sm")}>{tx(value === "day" ? "Ngày" : value === "week" ? "Tuần" : "Tháng")}</button>)}
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
@@ -229,14 +231,7 @@ export default function QrDetailAnalytics({
         <CardContent>{chart.length ? <AreaChart data={chart} locale={locale} /> : <div className="grid h-56 place-items-center text-sm text-muted-foreground">{tx("Chưa có lượt quét nào trong khoảng này")}</div>}</CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="min-h-72">
-          <CardHeader className="border-b"><CardTitle>{tx("Mã QR")}</CardTitle></CardHeader>
-          <CardContent className="flex flex-1 items-center gap-4">
-            <QrCodeRenderer data={data.qrData} design={data.qr.design} logoUrl={logoUrl} size={72} className="h-16 w-16 shrink-0" />
-            <div className="min-w-0 flex-1"><p className="truncate font-semibold">{data.qr.name}</p><p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground"><ScanLine className="h-3.5 w-3.5" />{data.stats.totalScans.toLocaleString(locale)} {tx("lượt quét")}</p></div>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2 [&>div:last-child]:lg:col-span-2">
         <BreakdownCard title={tx("Vị trí")} locked={!advancedAnalytics} tabs={[
           { key: "country", label: tx("Quốc gia"), rows: data.groups.country },
           { key: "region", label: tx("Khu vực"), rows: data.groups.region },
