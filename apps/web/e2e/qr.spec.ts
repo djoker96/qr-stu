@@ -76,11 +76,11 @@ test("workspace Free keeps a paid QR entry locked", async ({ page }) => {
 test("a public link draft produces a downloadable PNG in a Free workspace", async ({ page }) => {
   await page.goto("/?type=url#tao-qr");
   const destination = "https://example.com/thuc-don";
-  await page.getByRole("textbox", { name: "URL", exact: true }).fill(destination);
-  const next = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục", exact: true });
-  await next.click();
-  await next.click();
-  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  const creator = page.getByRole("region", { name: "Tạo mã QR mới", exact: true });
+  await creator.getByRole("textbox", { name: "URL", exact: true }).fill(destination);
+  await creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(creator.getByRole("status").filter({ hasText: "Bản nháp đã được giữ lại" })).toBeVisible();
+
   await page.goto(`/workspaces/${workspaceId}/qr/new?resumeQr=1`);
   await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
   const save = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith(`/api/workspaces/${workspaceId}/qr`));
