@@ -5,6 +5,14 @@ import { isLocale, type Locale } from "@/i18n/config";
  * Keep user/workspace/campaign names out of this map: those are user data.
  */
 const EN: Record<string, string> = {
+  "Sao chép liên kết": "Copy link",
+  "Đã sao chép liên kết": "Link copied",
+  "Không thể sao chép. Hãy chọn và sao chép liên kết.": "Could not copy. Select and copy the link manually.",
+  "Huỷ thay đổi": "Cancel changes",
+  "Không thể tải redirect rules. Vui lòng thử lại.": "Could not load redirect rules. Please try again.",
+  "Thử lại": "Retry",
+  "Chỉnh sửa rule": "Edit rule",
+  "Xoá rule": "Delete rule",
   "Chúc mừng! Thanh toán thành công.": "Congratulations! Payment successful.",
   "Gói dịch vụ của bạn đã được kích hoạt.": "Your plan has been activated.",
   "Hệ thống chưa thể xác nhận thanh toán. Vui lòng thử lại. Nếu tài khoản đã bị trừ tiền, vui lòng không chuyển lại và liên hệ admin:": "We could not confirm your payment. Please try again. If your account was charged, do not pay again; contact support:",
