@@ -17,12 +17,18 @@ import {
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { HomeContentTypes, PUBLIC_URL_DESTINATIONS } from "@/components/home-content-types";
+import { HomeQrImageDesign } from "@/components/home-qr-image-design";
 import {
   AppWindow,
   ArrowLeft,
   ArrowRight,
   Check,
   ClipboardCopy,
+  CornerDownLeft,
+  CircleHelp,
+  Clock3,
+  GitBranch,
   Download,
   Eye,
   FileText,
@@ -366,6 +372,18 @@ const DOT_STYLES: Array<{
   { value: "small-square", label: "Ô vuông nhỏ" },
 ];
 
+const PUBLIC_QR_TEMPLATES = DOT_STYLES.map((style, index) => ({
+  key: style.value,
+  design: {
+    dots: style.value,
+    foreground: ["#222222", "#8839ed", "#0d4164", "#980032", "#8b15cf", "#ee854c", "#006357", "#85003f", "#162c85", "#6c3f22", "#ee7400", "#154bdb", "#dd149e", "#185872"][index]!,
+    background: index === 5 ? "#222222" : index === 11 ? "#96e658" : index === 12 ? "#d8fff4" : index === 13 ? "#a4e7f1" : "#ffffff",
+    cornerSquare: index % 3 === 0 ? "extra-rounded" : index % 3 === 1 ? "square" : "dot",
+    cornerDot: index % 3 === 2 ? "dot" : "square",
+    gradient: undefined,
+  } satisfies Partial<QrDesign>,
+}));
+
 const FRAME_STYLES: Array<{
   value: NonNullable<QrDesign["frame"]>;
   label: string;
@@ -641,6 +659,7 @@ export function DesignStep({
   designLogo,
   onDesign,
   onLogo,
+  compact = false,
 }: {
   workspaceId: string;
   publicMode?: boolean;
@@ -648,11 +667,13 @@ export function DesignStep({
   designLogo?: UploadedAsset;
   onDesign: (patch: Partial<QrDesign>) => void;
   onLogo: (asset?: UploadedAsset) => void;
+  compact?: boolean;
 }) {
   const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
   const id = useId();
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
+  const t = useOptionalTranslations("App");
   const transparentBackground = design.background === TRANSPARENT_BACKGROUND;
   // Nhớ hex tại lúc bật "nền trong suốt" để tắt đi không làm mất màu đã chọn.
   const [lastBackground, setLastBackground] = useState(
@@ -660,6 +681,7 @@ export function DesignStep({
   );
   const [defaultLogoLoading, setDefaultLogoLoading] = useState<string | null>(null);
   const [defaultLogoError, setDefaultLogoError] = useState("");
+  const [designPanel, setDesignPanel] = useState(0);
 
   async function selectDefaultLogo(platform: string) {
     const filename = `${platform.toLowerCase()}.svg`;
@@ -683,7 +705,7 @@ export function DesignStep({
   }
 
   return (
-    <div className="grid gap-4" data-testid="design-step">
+    <div className="grid gap-4" data-testid="design-step" data-design-panel={compact ? designPanel : undefined}>
       <div className="mb-1 max-w-2xl">
         <Badge variant="outline" className="mb-3">
           {tx("Bước 3 · Thiết kế")}
@@ -695,7 +717,25 @@ export function DesignStep({
           {tx("Mọi lựa chọn ở đây được lưu và dùng lại nguyên vẹn ở trang chi tiết lẫn file tải xuống.")}
         </p>
       </div>
-      <section className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
+      {compact && (
+        <div className="public-design-tabs" role="group" aria-label={tx("Thiết kế")}>
+          {[tx("Thiết kế"), tx("Logo"), t("publicStyleTab")].map((label, index) => (
+            <button type="button" key={label} aria-pressed={designPanel === index} onClick={() => setDesignPanel(index)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {compact && <section data-design-section="templates" className="public-qr-templates">
+        <h3><LayoutTemplate className="size-4" aria-hidden="true" />{t("publicTemplatesTitle")}<button type="button" className="public-random-template" onClick={() => onDesign(PUBLIC_QR_TEMPLATES[Math.floor(Math.random() * PUBLIC_QR_TEMPLATES.length)]!.design)}><RefreshCw className="size-3" aria-hidden="true" />{t("publicRandomTemplate")}</button></h3>
+        <div>
+          {PUBLIC_QR_TEMPLATES.map((template, index) => (
+            <button type="button" key={template.key} aria-label={t("publicTemplateLabel", { number: index + 1 })} aria-pressed={design.dots === template.design.dots && design.foreground === template.design.foreground} onClick={() => onDesign(template.design)}>
+              <QrCodeRenderer data="https://qr-stu.com" design={template.design} size={108} />
+            </button>
+          ))}
+          <button type="button" aria-label={t("publicMoreStyles")} onClick={() => setDesignPanel(2)}><ArrowRight aria-hidden="true" /></button>
+        </div>
+      </section>}
+      <section data-design-section="colors" className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-primary" />
           <h3 className="text-sm font-semibold">{tx("Màu sắc")}</h3>
@@ -815,7 +855,7 @@ export function DesignStep({
         )}
       </section>
 
-      <section className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
+      <section data-design-section="patterns" className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
         <div>
           <h3 className="text-sm font-semibold">{tx("Pattern và mắt QR")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -906,7 +946,7 @@ export function DesignStep({
         </div>
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+      <section data-design-section="logo" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
         <div>
           <h3 className="text-sm font-semibold">{tx("Logo")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -1000,7 +1040,7 @@ export function DesignStep({
         )}
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+      <section data-design-section="frame" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
         <div>
           <h3 className="text-sm font-semibold">{tx("Khung CTA")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -1577,6 +1617,9 @@ function PreviewPanel({
   locked,
   onMode,
   locale,
+  compact = false,
+  imageMode = false,
+  backgroundImage,
 }: {
   type: QrContentType;
   name: string;
@@ -1590,6 +1633,9 @@ function PreviewPanel({
   locked?: boolean;
   onMode: (mode: PreviewMode) => void;
   locale: string;
+  compact?: boolean;
+  imageMode?: boolean;
+  backgroundImage?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const t = useOptionalTranslations("App");
@@ -1641,7 +1687,7 @@ function PreviewPanel({
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_10%,transparent)_1px,transparent_1px)] bg-size-[14px_14px] opacity-70"
       />
       <CardContent className="relative flex flex-col p-5">
-        <div className="flex items-start justify-between gap-3">
+        {!compact && <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               {t("wizardPreviewLive")}
@@ -1653,7 +1699,7 @@ function PreviewPanel({
           <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-secondary-foreground">
             {type === "wifi" ? t("wizardStatic") : t("wizardDynamic")}
           </span>
-        </div>
+        </div>}
 
         {locked && (
           <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-primary/8 px-2.5 py-1.5 text-[11px] font-medium text-foreground/80">
@@ -1665,7 +1711,7 @@ function PreviewPanel({
         <div
           role="tablist"
           aria-label={t("wizardPreviewMode")}
-          className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary/50 p-1"
+          className={cn("mt-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary/50 p-1", compact && "public-preview-tabs")}
         >
           {tabs.map((tab) => {
             const TabIcon = tab.icon;
@@ -1691,7 +1737,7 @@ function PreviewPanel({
                     : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                 )}
               >
-                <TabIcon className="size-3.5" /> {tab.label}
+                <TabIcon className="size-3.5" /> <span className={compact ? "sr-only" : undefined}>{tab.label}</span>
               </button>
             );
           })}
@@ -1708,22 +1754,22 @@ function PreviewPanel({
                 Khi trong suốt phải bỏ hẳn inline style — shorthand `background`
                 sẽ reset background-image và xoá ô caro của QrCodeRenderer. */}
             <div
-              className="grid place-items-center rounded-2xl p-5 shadow-md ring-1 ring-foreground/10"
+              className={cn("grid place-items-center rounded-2xl p-5 shadow-md ring-1 ring-foreground/10", imageMode && "public-image-qr")}
               style={
-                design.background === TRANSPARENT_BACKGROUND
+                imageMode && backgroundImage ? { backgroundColor: "#fff", backgroundImage: `linear-gradient(#ffffffc7, #ffffffc7), url(${JSON.stringify(backgroundImage)})`, backgroundSize: "cover", backgroundPosition: "center" } : design.background === TRANSPARENT_BACKGROUND
                   ? undefined
                   : { background: design.background }
               }
             >
-              <QrCodeRenderer
+              {imageMode && !backgroundImage ? <div className={cn("aspect-square w-full rounded-xl", CHECKERBOARD)} role="img" aria-label={t("publicImageBackground")} /> : <QrCodeRenderer
                 data={data}
-                design={design}
+                design={imageMode ? { ...design, background: TRANSPARENT_BACKGROUND } : design}
                 logoUrl={logoUrl}
-                size={300}
-                className="max-w-62"
-              />
+                size={compact ? 378 : 300}
+                className={compact ? "w-full" : "max-w-62"}
+              />}
             </div>
-            <div className="mt-3 flex items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5">
+            {!compact && <div className="mt-3 flex items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                   <Eye className="size-3.5 text-primary" />
@@ -1746,7 +1792,7 @@ function PreviewPanel({
                   <ClipboardCopy />
                 )}
               </Button>
-            </div>
+            </div>}
             <p aria-live="polite" className="sr-only">
               {copied ? t("wizardQrDataCopied") : ""}
             </p>
@@ -1778,9 +1824,9 @@ function PreviewPanel({
             />
           </div>
         )}
-        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+        {!compact && <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           {mode === "qr" ? t("wizardQrFileHint") : t("wizardScanHint")}
-        </p>
+        </p>}
       </CardContent>
     </Card>
   );
@@ -1791,11 +1837,13 @@ export default function QrWizard({
   tier = "free",
   publicMode = false,
   initialType,
+  inlinePublic = false,
 }: {
   workspaceId: string;
   tier?: Tier;
   publicMode?: boolean;
   initialType?: QrContentType;
+  inlinePublic?: boolean;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
@@ -1810,6 +1858,8 @@ export default function QrWizard({
       initial.type = initialType;
       if (initialType === "url") initial.contents.url.url = "";
     }
+    if (publicMode && inlinePublic) { initial.name = qrTypeCopy(t, initial.type, "Label"); initial.contents.url.url = ""; }
+    if (publicMode && inlinePublic) initial.design = { ...initial.design, dots: "extra-rounded", cornerSquare: "extra-rounded", cornerDot: "square", foreground: "#222222" };
     return initial;
   });
   const [designLogo, setDesignLogo] = useState<UploadedAsset>();
@@ -1819,7 +1869,7 @@ export default function QrWizard({
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
   const lockedEntry = initialType && !canStart ? initialType : null;
-  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry));
+  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry) || (publicMode && inlinePublic));
   const [previewMode, setPreviewMode] = useState<PreviewMode>(lockedEntry ? "scan" : "qr");
   const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
   const [appOrigin, setAppOrigin] = useState("");
@@ -1837,6 +1887,9 @@ export default function QrWizard({
     useState<QrDownloadFormat | null>(null);
   const [pendingDraft, setPendingDraft] = useState<WizardState | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
+  const [publicDestination, setPublicDestination] = useState("url");
+  const [publicStyle, setPublicStyle] = useState<"custom" | "image">("custom");
+  const [publicBackgroundImage, setPublicBackgroundImage] = useState("");
   const tx = (value: string) => dashboardText(locale, value);
 
   useEffect(() => {
@@ -1871,14 +1924,17 @@ export default function QrWizard({
     setAuthRequired(false);
   }
 
-  const updateState = (patch: Partial<WizardState>) =>
+  const updateState = (patch: Partial<WizardState>) => {
+    if (publicMode && inlinePublic) setAuthRequired(false);
     setState((current) => ({ ...current, ...patch }));
+  };
   const updateAdvanced = (patch: Partial<WizardAdvanced>) =>
     setState((current) => ({
       ...current,
       advanced: { ...current.advanced, ...patch },
     }));
   const updateDesign = (patch: Partial<QrDesign>) => {
+    if (publicMode && inlinePublic) setAuthRequired(false);
     if ("dots" in patch || "cornerSquare" in patch || "cornerDot" in patch)
       setPreviewMode("qr");
     setState((current) => ({
@@ -1887,6 +1943,7 @@ export default function QrWizard({
     }));
   };
   const updateContents = (contents: WizardContents) => {
+    if (publicMode && inlinePublic) setAuthRequired(false);
     setErrors([]);
     setState((current) => ({ ...current, contents }));
   };
@@ -1914,7 +1971,7 @@ export default function QrWizard({
   function selectType(type: QrContentType) {
     if (created) toolStarted.current = false;
     trackToolStart(type);
-    updateState({ type });
+    updateState({ type, ...(publicMode && inlinePublic ? { name: qrTypeCopy(t, type, "Label") } : {}) });
     setLockedPeek(null);
     setCreated(null);
     setCreatedModalOpen(false);
@@ -2136,6 +2193,127 @@ export default function QrWizard({
       )}
     </>
   );
+
+  if (publicMode && inlinePublic) {
+    function updatePublicPreview() {
+      const nextErrors = validateWizardContent(state.type, state.contents);
+      setErrors(nextErrors.map((error) => tx(error)));
+      if (!nextErrors.length) { setPreviewMode("qr"); setPreviewOpen(true); }
+    }
+    async function exportPublicImage() {
+      if (state.type !== "url") { void submit(); return; }
+      const nextErrors = validateWizardContent(state.type, state.contents);
+      if (nextErrors.length) { setErrors(nextErrors.map((error) => tx(error))); return; }
+      try {
+        if (!publicBackgroundImage) { setErrors([t("publicImageRequired")]); return; }
+        setSubmitting(true);
+        const { downloadImageQr } = await import("@/lib/download-image-qr");
+        await downloadImageQr(getPreviewQrData(state.type, state.contents, appOrigin), state.design, publicBackgroundImage);
+        setErrors([]);
+      } catch { setErrors([t("publicImageExportError")]); }
+      finally { setSubmitting(false); }
+    }
+    return (
+      <div ref={wizardRef} data-public-editor className="public-qr-editor">
+        <h2 id="home-qr-heading" className="sr-only">{t("wizardTitle")}</h2>
+        {pendingDraft && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted p-4">
+            <p className="flex-1 text-sm">{t("wizardDraftFound")}</p>
+            <Button type="button" size="sm" onClick={restoreDraft}>{t("wizardRestore")}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { clearQrDraft(); setPendingDraft(null); }}>{t("wizardSkip")}</Button>
+          </div>
+        )}
+        <div className="public-qr-fields">
+          <section className="public-qr-block">
+            <h3 className="public-qr-heading"><span>1</span>{t("publicContentHeading", { type: state.type === "url" ? PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.name ?? qrTypeCopy(t, state.type, "Label") : qrTypeCopy(t, state.type, "Label") })}</h3>
+            <HomeContentTypes active={state.type === "url" ? publicDestination : state.type} choices={QR_TYPES.map(({ id }) => ({ id, label: qrTypeCopy(t, id, "Label"), logo: ({ url: "link", links: "linktree", bio: "vcard", landing: "link", app: "app-store-play-store", social: "instagram" } as Record<string, string>)[id] ?? id, locked: allowed !== "all" && !allowed.includes(id) }))} onSelect={(id) => {
+              if (PUBLIC_URL_DESTINATIONS.some((item) => item.id === id)) { setPublicDestination(id); selectType("url"); }
+              else { const type = id as QrContentType; if (allowed !== "all" && !allowed.includes(type)) peekLockedType(type); else selectType(type); }
+            }} />
+            {lockedPeek && <UpgradeCallout workspaceId="" publicMode>{t("wizardLockedType", { type: qrTypeCopy(t, lockedPeek, "Label") })}</UpgradeCallout>}
+            <div className="public-content-form">
+              <ContentForm type={state.type} contents={state.contents} workspaceId="" publicMode
+                urlPlaceholder={PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.placeholder}
+                urlError={state.type === "url" ? errors[0] : undefined} onChange={updateContents} />
+              {state.type === "url" && <button className="public-url-refresh" type="button" aria-label={t("publicUpdatePreview")} onClick={updatePublicPreview}><CornerDownLeft size={19} /></button>}
+            </div>
+            {state.type === "url" && (
+              <div className="public-qr-tools">
+                {[
+                  ["UTM", "/guides/qr-code-campaign-utm", Share2],
+                  [tx("Hết hạn"), "/guides/qr-code-expiration", Clock3],
+                  [tx("Mật khẩu"), "/guides/password-protected-qr-code", Lock],
+                  [tx("Đích đến"), "/guides/change-qr-code-destination", GitBranch],
+                ].map(([label, href, Icon]) => { const ToolIcon = Icon as typeof Share2; return (
+                  <Link key={href as string} href={locale === "vi" ? href as string : `/en${href}`}><ToolIcon className="size-3" aria-hidden="true" />{label as string}</Link>
+                ); })}
+              </div>
+            )}
+          </section>
+          <section className="public-qr-block">
+            <h3 className="public-qr-heading"><span>2</span>{t("publicStyleHeading")}</h3>
+            <div className="public-qr-style-grid public-qr-style-grid-two">
+              {([
+                { mode: "custom", label: t("publicStyleCustom"), body: t("publicStyleCustomBody") },
+                { mode: "image", label: t("publicStyleImage"), body: t("publicStyleImageBody") },
+              ] as const).map((style, styleIndex) => (
+                <button type="button" key={style.mode} aria-pressed={publicStyle === style.mode} onClick={() => { setPublicStyle(style.mode); setPreviewMode("qr"); }}>
+                  <div className="public-style-illustration" aria-hidden="true">
+                    {[
+                      ["website-url-pink-heart-web-template.webp", "website-url-orange-globe-circular-template.webp", "website-url-blue-green-globe-template.webp"],
+                      ["image-qr-code-cartoon-desk.webp", "image-qr-code-sunflower-portrait.webp", "image-qr-code-blue-panther.webp"],
+                    ][styleIndex]!.map((name, index) => (
+                      <Image key={name} src={`/marketing/reference/${name}`} alt="" width={100} height={100} className={`public-style-layer-${index}`} />
+                    ))}
+                  </div>
+                  <span>{style.label}<small>{style.body}</small></span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section id="thiet-ke-qr" className="public-qr-block">
+            <h3 className="public-qr-heading"><span>3</span>{t("publicDesignHeading")}</h3>
+            {publicStyle === "custom" ? <DesignStep workspaceId="" publicMode design={state.design} designLogo={designLogo} compact
+              onDesign={updateDesign} onLogo={setDesignLogo} /> : <HomeQrImageDesign image={publicBackgroundImage} onImage={setPublicBackgroundImage} />}
+          </section>
+          <details className="public-qr-name">
+            <summary>{tx("Tên mã QR")}</summary>
+            <div className="mt-3 grid gap-2">
+              <Label htmlFor="public-qr-name">{tx("Tên mã QR")}</Label>
+              <Input id="public-qr-name" value={state.name} onChange={(event) => updateState({ name: event.target.value })} />
+            </div>
+          </details>
+        </div>
+        <aside className="public-qr-preview" data-minimized={!previewOpen || undefined}>
+          <button type="button" className="public-preview-toggle" onClick={() => setPreviewOpen(!previewOpen)} aria-label={previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}>
+            {previewOpen ? <X className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+          <div className="public-preview-heading"><span>4</span><div><h3>{t("publicPreviewTitle")}</h3><p>{t("publicPreviewBody")}</p></div></div>
+          <PreviewPanel type={previewType} name={state.name} data={deferredData} design={deferredDesign}
+            logoUrl={designLogo?.url} created={false} mode={previewMode} scanPreview={scanPreview}
+            locked={Boolean(lockedPeek)} onMode={setPreviewMode} locale={locale} compact imageMode={publicStyle === "image"} backgroundImage={publicBackgroundImage} />
+          <div className="public-qr-readiness" aria-label={t("publicPreviewLabel")}><p>{t("publicPreviewReadiness")}</p><div><CircleHelp size={20} /><span><i /></span></div></div>
+          <p className="public-export-formats">PNG · JPG · PDF · SVG · EPS</p>
+          {errors.length > 0 && <div ref={errorRef} tabIndex={-1} role="alert" data-testid="wizard-errors" className="mt-4 rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
+            {errors.map((error) => <p key={error}>{error}</p>)}
+          </div>}
+          <Button type="button" className="mt-3 min-h-11 w-full rounded-full" disabled={authRequired || submitting || (state.type === "url" && !state.contents.url.url.trim())} onClick={() => { trackToolStart(state.type); if (publicStyle === "image") void exportPublicImage(); else void submit(); }}>
+            <Download aria-hidden="true" />{publicStyle === "image" && state.type === "url" ? t("publicCreateDownload") : authRequired ? t("wizardDraftSaved") : t("wizardSaveLogin")}
+          </Button>
+          <a className="public-analytics-link" href={locale === "vi" ? "/qr-code-analytics" : "/en/qr-code-analytics"}>{tx("Xem phân tích")}</a>
+          {authRequired && (
+            <div role="status" className="mt-4 rounded-xl border bg-muted p-4">
+              <p className="text-sm font-semibold">{t("wizardAuthDraft")}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={appHref(`/register?next=${PUBLIC_AUTH_NEXT}`, true)} className={buttonVariants({ size: "sm" })}>{t("wizardRegister")}</Link>
+                <Link href={appHref(`/login?next=${PUBLIC_AUTH_NEXT}`, true)} className={buttonVariants({ variant: "outline", size: "sm" })}>{t("wizardLogin")}</Link>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -20,7 +20,7 @@ const OPTIONS: { value: Choice; labelKey: "themeLight" | "themeDark" | "themeSys
   { value: "system", labelKey: "themeSystem", icon: MonitorCog },
 ];
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ showCurrentAppearance = false }: { showCurrentAppearance?: boolean } = {}) {
   const t = useOptionalTranslations("App");
   const [choice, setChoice] = useState<Choice | null>(null);
 
@@ -67,7 +67,7 @@ export default function ThemeToggle() {
         aria-label={t("themeChoose")}
         disabled={choice === null}
       >
-        <Active />
+        {showCurrentAppearance ? <><Sun className="dark:hidden" /><Moon className="hidden dark:block" /></> : <Active />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8}>
         {OPTIONS.map((o) => (

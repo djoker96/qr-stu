@@ -1,0 +1,268 @@
+.header,
+.footer {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.header *,
+.footer * {
+  letter-spacing: normal !important;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 68px;
+  background: color-mix(in srgb, var(--muted) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.headerInner {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  max-width: 1240px;
+  height: 100%;
+  margin: auto;
+  padding-inline: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 40px;
+  align-items: center;
+}
+
+.brand img {
+  width: 132px;
+  height: auto;
+}
+
+.mobileLogo {
+  display: none;
+}
+
+.headerControls {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-self: end;
+}
+
+.headerControls > button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.header nav button[data-popup-open] {
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+.header nav button[data-popup-open] > svg {
+  transform: rotate(180deg);
+}
+
+.account {
+  grid-column: 4;
+  grid-row: 1;
+  display: inline-flex;
+  min-height: 41px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 17px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: 0 2px 3px #0001;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.footer {
+  min-height: 480px;
+  border-top: 1px solid #242426;
+  background: #0c0c0d;
+  color: #bcbcbf;
+}
+
+.footerInner {
+  display: flex;
+  min-height: 480px;
+  flex-direction: column;
+  max-width: 1320px;
+  margin: auto;
+  padding: 40px 28px 24px;
+}
+
+.footerGrid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 56px;
+}
+
+.footerBrand > img {
+  width: 132px;
+  height: auto;
+  margin-bottom: 20px;
+}
+
+.footerBrand p {
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.socials {
+  display: flex;
+  gap: 23px;
+  margin-top: 28px;
+  align-items: center;
+}
+
+.socials a {
+  display: grid;
+  min-width: 16px;
+  min-height: 24px;
+  place-items: center;
+}
+
+.socials img {
+  width: 15px;
+  height: 15px;
+}
+
+.footerLanguage {
+  margin-top: 20px;
+}
+
+.footerLanguage > button {
+  min-width: 145px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #272729;
+  color: #fff;
+  border-color: #3b3b3e;
+  box-shadow: none;
+}
+
+.footerNav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 44px;
+}
+
+.footerNav p {
+  margin-bottom: 16px;
+  color: #e0e0e3;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+
+.footerNav a {
+  display: block;
+  min-height: 33px;
+  padding-block: 5px;
+  font-size: 13px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.footer a:hover {
+  color: #fff;
+}
+
+.footerBottom {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 48px;
+  font-size: 12px;
+  line-height: 22px;
+}
+
+@media (max-width: 1279px) {
+  .headerInner {
+    grid-template-columns: 1fr auto auto auto;
+    padding-inline: 16px;
+  }
+
+  .brand .desktopLogo {
+    display: none;
+  }
+
+  .brand .mobileLogo {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  .account {
+    grid-column: 2;
+    min-height: 36px;
+    padding: 6px 13px;
+  }
+
+  .headerControls {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .headerInner > button {
+    grid-column: 4;
+  }
+
+  .footerGrid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  .footerNav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
+@media (max-width: 767px) {
+  .footerInner {
+    padding-inline: 20px;
+  }
+
+  .footerBottom {
+    padding-top: 36px;
+  }
+}
+
+@media (max-width: 639px) {
+  .footerNav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .headerInner {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .account {
+    display: none;
+  }
+
+  .headerControls {
+    grid-column: 2;
+  }
+
+  .headerControls > a {
+    display: none;
+  }
+
+  .headerInner > button {
+    grid-column: 3;
+  }
+}

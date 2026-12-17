@@ -1,5 +1,17 @@
 {
   "Common": {
+    "rightsReserved": "All rights reserved.",
+    "navTemplates": "Templates",
+    "navTools": "Tools",
+    "navCompany": "Company",
+    "navLegal": "Legal",
+    "myAccount": "My account",
+    "navProducts": "Products",
+    "navResources": "Resources",
+    "navAccount": "Account",
+    "navGuides": "Guides",
+    "navDynamicQr": "Dynamic QR",
+    "siteSummary": "Create, manage and track QR codes for your content.",
     "language": "Language",
     "chooseLanguage": "Choose language",
     "searchLanguage": "Search languages…",
@@ -27,6 +39,40 @@
     "analyticsConsentDecline": "Decline"
   },
   "Home": {
+    "comparisonTitle": "Design a QR code in your own style",
+    "comparisonBody": "Add a logo and choose colors, patterns, eyes and frames to create a QR code that fits your brand. Explore the before-and-after examples, then start with your own URL, PDF or link list. Dynamic QR codes let you update destinations and track scans after publishing.",
+    "galleryTitle": "Explore QR code examples",
+    "galleryBody": "Explore examples of custom and artistic QR codes. Colors, logos and shapes offer many ways to present a QR code. Find a style you like and start designing a QR code for your own content.",
+    "galleryCta": "Explore more QR code examples",
+    "scaleTitle": "Ready to scale",
+    "scaleBody": "Start with QR codes for websites, PDFs and link lists. Expand to more content types, export formats and campaign management tools as your needs grow.",
+    "pauseGallery": "Pause image gallery",
+    "playGallery": "Resume image gallery",
+    "beforeLabel": "Before",
+    "afterLabel": "After",
+    "compareImages": "Drag to compare the before and after designs",
+    "faqBasics": "Understanding QR codes",
+    "faqCreate": "Create and customize QR codes",
+    "faqPrivacy": "Analytics, security and privacy",
+    "qrExamples": "QR design examples",
+    "capabilityFormats": "Export formats",
+    "capabilityTypes": "QR content types",
+    "capabilityFree": "QR types on Free",
+    "heroDescription": "Create QR codes for links, PDFs, link lists and more. Add your logo, choose colors and patterns, preview your design, then sign in to save and download.",
+    "quickStart": "Choose your content to start",
+    "pdfExampleTitle": "Replace a PDF after printing",
+    "pdfExampleBody": "Update a catalogue or price list while keeping the QR code you already printed.",
+    "pdfExampleImage": "Two sample PDFs showing a file replacement in QR STUDIO.",
+    "pdfExampleLink": "Explore PDF QR codes",
+    "menuExampleTitle": "Update your menu",
+    "menuExampleBody": "Change dishes and prices online. Guests can scan the same code at the table to see the updated menu.",
+    "menuExampleImage": "QR STUDIO editor showing menu items, prices and categories.",
+    "menuExampleLink": "Explore Menu QR codes",
+    "analyticsExampleTitle": "Track scans",
+    "analyticsExampleBody": "Review scans over time, by device and by country to see how a campaign performs.",
+    "analyticsExampleImage": "QR STUDIO scan trends chart and device report.",
+    "analyticsExampleLink": "Explore QR Analytics",
+    "utmExampleGuide": "UTM guide",
     "badge": "Create and customize QR codes online",
     "title": "Create QR codes online for free",
     "description": "Create QR codes for URLs, PDFs and link lists for free; or choose Wi‑Fi, contact cards, menus, apps and more with the right plan. Customize colors, logos and frames, preview online, then sign up to save and download.",
@@ -41,7 +87,7 @@
     "introBody": "QR STUDIO helps marketers, shop owners and small businesses create QR codes online for the content they need to share. Choose a content type, preview it in your browser and sign in to save the code, design and destination in your workspace.",
     "introContentCount": "11 content types",
     "introContentBody": "From URLs and PDFs to menus, apps and social.",
-    "introStepsCount": "4 clear steps",
+    "introStepsCount": "3 clear steps",
     "introStepsBody": "Choose, enter, design, check.",
     "introPreviewCount": "Live preview",
     "introPreviewBody": "Scan before you publish.",
@@ -53,7 +99,7 @@
     "openTool": "Open creator",
     "processEyebrow": "How it works",
     "processTitle": "How to create a QR code for free",
-    "processBody": "Four short steps to create, check and save a QR code ready to use.",
+    "processBody": "Three steps to create, check and save a QR code ready to use.",
     "compareEyebrow": "Choose with confidence",
     "compareTitle": "What is the difference between static and dynamic QR codes?",
     "compareBody": "The content type determines how the code works after you publish it.",
@@ -115,7 +161,69 @@
     "planEnterpriseBlurb": "Tailored to your scale and requirements.",
     "planEnterpriseCta": "Contact us",
     "analyticsAdvancedShort": "Scan statistics by country and city",
-    "planBullet": {"workspaces":"{count, number} workspace(s)","workspacesUnlimited":"Unlimited workspaces","qr":"{count, number} QR codes (static or dynamic)","qrUnlimited":"Unlimited QR codes","campaigns":"{count, number} campaign(s)","campaignsUnlimited":"Unlimited campaigns","scans":"{count, number} scans/month","scansUnlimited":"Unlimited scans","seats":"{count, number} member(s)","seatsUnlimited":"Unlimited members","allContentTypes":"All 11 QR types","freeContentTypes":"3 QR types: Website, PDF, Link list","allExports":"All formats and sizes","limitedExports":"{formats}, up to {size, number}px","allAnalytics":"Analytics for all periods","recentAnalytics":"Analytics for the last 7 days","bulkCreate":"Bulk creation from CSV","reportExport":"PDF / Excel / CSV report exports","whiteLabel":"Custom branding and domain","integrations":"Integrations, API and webhooks","enterpriseSupport":"SSO / SAML, SLA and dedicated support"}
+    "planBullet": {
+      "workspaces": "{count, number} workspace(s)",
+      "workspacesUnlimited": "Unlimited workspaces",
+      "qr": "{count, number} QR codes (static or dynamic)",
+      "qrUnlimited": "Unlimited QR codes",
+      "campaigns": "{count, number} campaign(s)",
+      "campaignsUnlimited": "Unlimited campaigns",
+      "scans": "{count, number} scans/month",
+      "scansUnlimited": "Unlimited scans",
+      "seats": "{count, number} member(s)",
+      "seatsUnlimited": "Unlimited members",
+      "allContentTypes": "All 11 QR types",
+      "freeContentTypes": "3 QR types: Website, PDF, Link list",
+      "allExports": "All formats and sizes",
+      "limitedExports": "{formats}, up to {size, number}px",
+      "allAnalytics": "Analytics for all periods",
+      "recentAnalytics": "Analytics for the last 7 days",
+      "bulkCreate": "Bulk creation from CSV",
+      "reportExport": "PDF / Excel / CSV report exports",
+      "whiteLabel": "Custom branding and domain",
+      "integrations": "Integrations, API and webhooks",
+      "enterpriseSupport": "SSO / SAML, SLA and dedicated support"
+    },
+    "featureCards": [
+      {
+        "title": "Free to get started",
+        "body": "Create QR codes for website URLs, PDFs and link lists with Free. Choose colors, dots and eyes, and preview in your browser. Sign in to save to your workspace and download PNG or JPEG within your plan limits."
+      },
+      {
+        "title": "Design QR codes your way",
+        "body": "Choose dot and eye styles, colors and frames for a recognizable QR code. Add your brand logo, keep a clear quiet zone and preview every change. Test your code before sharing or printing."
+      },
+      {
+        "title": "Static and dynamic QR codes",
+        "body": "Static QR codes encode a destination directly. Dynamic QR codes use a link so you can update content after printing and track scans in your workspace."
+      },
+      {
+        "title": "Customize for your brand",
+        "body": "Match your brand with logos, colors, dots and eyes. Keep the same design across business cards, menus, documents and packaging."
+      },
+      {
+        "title": "Image QR codes with your background",
+        "body": "Choose a background from the library or upload your own. Preview your image QR code and download a PNG in your browser. Test scanning at the size you plan to use."
+      },
+      {
+        "title": "A gallery of design examples",
+        "body": "Explore QR code examples for websites, WiFi, contact cards, social media and more. Choose a style, then customize your colors, logo and code."
+      },
+      {
+        "title": "Protect dynamic QR codes",
+        "body": "Set passwords, expiration dates or scan limits using the features in your plan. Check the status and destination before sharing."
+      },
+      {
+        "title": "11 QR content types",
+        "body": "Create QR codes for URLs, WiFi, PDFs, contact cards, menus, apps and image galleries. Each content type has its own form and preview."
+      },
+      {
+        "title": "Create QR codes in bulk",
+        "body": "Import up to 200 URLs at a time from a CSV and apply a shared design. Available with Pro and above for products, documents and campaigns."
+      }
+    ],
+    "ctaStaticDynamic": "Static and dynamic QR codes",
+    "ctaFormats": "PNG · JPG · SVG · PDF · EPS"
   },
   "Auth": {
     "captchaUnavailable": "Security verification could not load. Please try again later.",
@@ -258,6 +366,12 @@
     "home": "Home"
   },
   "App": {
+    "publicPreviewTitle": "Preview your QR code",
+    "publicPreviewBody": "Review and save your QR code design",
+    "publicStyleClassic": "Classic QR",
+    "publicStyleRounded": "Rounded QR",
+    "publicStyleColor": "Color QR",
+    "publicDesignHeading": "Design your QR code",
     "navWork": "Work",
     "navOverview": "Overview",
     "navQr": "QR codes",
@@ -435,16 +549,369 @@
     "qrTypeSocialDescription": "Images and multiple social networks",
     "homeCatalog": {
       "introLong": "Turn URLs, documents, contact details, Wi‑Fi and more into scannable codes. Start with URLs, PDFs or link lists on Free, then add contact cards, menus, landing pages, apps, social and other QR types as you grow. Preview every step before saving. The interface works on desktop and mobile without installation; signed-in users can save designs to a workspace and export the formats their plan supports.",
-      "qrTypes": [{"key":"url","label":"Website","description":"Send people to an HTTP/HTTPS URL and change the destination after printing.","mode":"dynamic","tier":"free"},{"key":"pdf","label":"PDF","description":"Share documents, catalogs, price lists or brochures on mobile.","mode":"dynamic","tier":"free"},{"key":"links","label":"Link list","description":"Bring websites, blogs and social channels together in one bio link.","mode":"dynamic","tier":"free"},{"key":"bio","label":"BIO & VCard","description":"Share personal and contact details.","mode":"dynamic","tier":"pro"},{"key":"landing","label":"Landing page","description":"Build a page with widgets, images, video, maps and buttons.","mode":"dynamic","tier":"pro"},{"key":"gallery","label":"Images","description":"Share up to 10 images for products, portfolios or events.","mode":"dynamic","tier":"pro"},{"key":"menu","label":"Menu","description":"Show dishes, prices, groups, opening hours and contact details.","mode":"dynamic","tier":"pro"},{"key":"app","label":"App","description":"Route scanners to the App Store, Google Play or Amazon by device.","mode":"dynamic","tier":"pro"},{"key":"coupon","label":"Coupon","description":"Create an offer with a code, expiry, terms and call to action.","mode":"dynamic","tier":"pro"},{"key":"wifi","label":"Wi‑Fi","description":"Store the SSID, security type and password directly in the code.","mode":"static","tier":"pro"},{"key":"social","label":"Social","description":"Combine multiple social accounts and an intro image in one page.","mode":"dynamic","tier":"pro"}],
-      "steps": [{"title":"Choose a QR type","body":"Pick a website, PDF, link list, Wi‑Fi or another content type."},{"title":"Enter content","body":"Add a URL, upload a document or enter what scanners should see."},{"title":"Customize the design","body":"Choose colors, eyes, frames, calls to action and a logo for your brand."},{"title":"Check and download","body":"Preview and scan it, then sign up to save and export the right format."}],
-      "customization": [{"title":"Add a logo","body":"Place a logo in the center while keeping enough contrast for reliable scanning."},{"title":"Change colors and eyes","body":"Choose background, code, dot and outer-eye styles without losing scanability."},{"title":"Frame and call to action","body":"Add a frame with a message such as “Scan to view menu” or “Scan to visit website”."},{"title":"Format for the job","body":"Free exports PNG/JPEG up to 512px; Pro adds SVG, PDF, EPS and larger sizes."}],
-      "features": [{"title":"Change a dynamic QR destination","body":"Update the URL behind a website QR without printing the code again.","span":true},{"title":"Track scans","body":"See total scans, unique scans and trends over time."},{"title":"Understand devices and countries","body":"Reports show device, operating system, browser and country."},{"title":"Manage many QR codes","body":"Search, filter, sort, folder, tag and manage status in your dashboard.","span":true},{"title":"Create in bulk from CSV","body":"Pro imports up to 200 URLs at a time with one shared design."},{"title":"Protect dynamic QR codes","body":"Enable passwords, expiry dates and scan limits for dynamic codes."}],
-      "industries": [{"title":"Restaurants and cafés","body":"Contactless menus, guest Wi‑Fi, contact details and seasonal offers."},{"title":"Retail and ecommerce","body":"Product links, coupons, instructions and post-packaging landing pages."},{"title":"Marketing and advertising","body":"Connect posters, banners, flyers and packaging to measurable pages."},{"title":"Education","body":"Share PDFs, galleries, videos, learning materials and class links."},{"title":"Events","body":"Link to schedules, maps, speakers or an event check-in page."},{"title":"Real estate","body":"Send viewers to property galleries, tours, agent details and contact forms."}],
-      "benefits": ["Share information without making people retype a URL.","Connect printed material to online content on modern devices.","Reduce data entry for Wi‑Fi, business cards, menus and documents.","Update dynamic destinations without reprinting materials.","Measure campaign performance with scan data.","Match QR colors, logos and frames to your brand.","Export PNG/JPEG for digital and SVG/PDF/EPS for print.","Start with Free without installing software or adding a card."],
-      "tips": ["Keep clear contrast between the QR code and its background.","Leave quiet space around the code and never cover finder patterns.","Do not stretch the square or change its proportions.","Do not make the code smaller than the real scanning distance allows.","Avoid busy or reflective backgrounds.","Test with several phones before printing or publishing.","Use SVG, PDF or EPS for large-format printing.","Place a call to action beside the code so people know what to do."],
-      "trustSignals": [{"title":"Preview before saving","body":"Check the code and destination before signing up or downloading."},{"title":"No added watermark","body":"Exports follow your design without a QR-Stu watermark."},{"title":"Clear privacy policy","body":"See how QR-Stu handles account and scan data.","href":"privacy"},{"title":"Transparent terms and pricing","body":"Dynamic QR lifetimes, plans and limits are published before use.","href":"terms"}],
-      "faq": [{"q":"What is a QR code?","a":"A QR code is a square image that a phone camera can scan to open a URL or show encoded content."},{"q":"How do I create a free QR code?","a":"Choose a URL, PDF or link list, enter content, customize, preview and sign up to save and download."},{"q":"What does Free include?","a":"Free includes Website, PDF and Link list QR types, plus PNG/JPEG up to 512px."},{"q":"Do QR codes expire?","a":"Wi‑Fi is static because its data is inside the code. Dynamic codes use a redirect service and can have an expiry date."},{"q":"Can I change a link after creating a QR code?","a":"Yes, for dynamic Website QR codes. The image stays the same while the destination can change in the workspace."},{"q":"Can I add a logo?","a":"Yes. Sign in, upload a logo, place it in the center and test contrast before publishing."},{"q":"Should I download PNG or SVG?","a":"PNG or JPEG suits websites and social media; SVG, PDF or EPS is better for large print."},{"q":"How large should a QR code be?","a":"Size depends on scanning distance, material and environment. Keep quiet space and test at the real distance."},{"q":"Can I track QR scans?","a":"Dynamic QR codes provide scan statistics by time, device, operating system, browser and country."},{"q":"Can I create QR codes in bulk?","a":"Yes. CSV bulk creation is available on Pro and supports up to 200 URLs per import."},{"q":"How do I test a QR code?","a":"Use the preview, then scan it with several phones and verify the destination before printing."},{"q":"Is QR data secure?","a":"QR-Stu offers password protection and operating limits for dynamic codes. See the privacy policy for processing details."}],
-      "comparison": {"rows":[{"label":"Available types","staticValue":"Wi‑Fi","dynamicValue":"The other 10 content types"},{"label":"Change destination after creation","staticValue":"No","dynamicValue":"Yes for Website QR"},{"label":"Track scans","staticValue":"No","dynamicValue":"Yes, by plan and time"},{"label":"Depends on a redirect service","staticValue":"No","dynamicValue":"Yes"},{"label":"Best for","staticValue":"Wi‑Fi and fixed data","dynamicValue":"Websites, campaigns and hosted content"}],"staticTitle":"Choose static when data stays fixed","staticBody":"Static Wi‑Fi QR stores network details in the image and does not need internet or a redirect service.","dynamicTitle":"Choose dynamic when you need control","dynamicBody":"Dynamic QR is useful when you need to change a website URL, track scans, add a password or set limits."}
-    }
+      "qrTypes": [
+        {
+          "key": "url",
+          "label": "Website",
+          "description": "Send people to an HTTP/HTTPS URL and change the destination after printing.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "pdf",
+          "label": "PDF",
+          "description": "Share documents, catalogs, price lists or brochures on mobile.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "links",
+          "label": "Link list",
+          "description": "Bring websites, blogs and social channels together in one bio link.",
+          "mode": "dynamic",
+          "tier": "free"
+        },
+        {
+          "key": "bio",
+          "label": "BIO & VCard",
+          "description": "Share personal and contact details.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "landing",
+          "label": "Landing page",
+          "description": "Build a page with widgets, images, video, maps and buttons.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "gallery",
+          "label": "Images",
+          "description": "Share up to 10 images for products, portfolios or events.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "menu",
+          "label": "Menu",
+          "description": "Show dishes, prices, groups, opening hours and contact details.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "app",
+          "label": "App",
+          "description": "Route scanners to the App Store, Google Play or Amazon by device.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "coupon",
+          "label": "Coupon",
+          "description": "Create an offer with a code, expiry, terms and call to action.",
+          "mode": "dynamic",
+          "tier": "pro"
+        },
+        {
+          "key": "wifi",
+          "label": "Wi‑Fi",
+          "description": "Store the SSID, security type and password directly in the code.",
+          "mode": "static",
+          "tier": "pro"
+        },
+        {
+          "key": "social",
+          "label": "Social",
+          "description": "Combine multiple social accounts and an intro image in one page.",
+          "mode": "dynamic",
+          "tier": "pro"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Choose a QR type",
+          "body": "Pick a website, PDF, link list, Wi‑Fi or another content type."
+        },
+        {
+          "title": "Enter content",
+          "body": "Add a URL, upload a document or enter what scanners should see."
+        },
+        {
+          "title": "Customize the design",
+          "body": "Choose colors, eyes, frames, calls to action and a logo for your brand."
+        },
+        {
+          "title": "Check and download",
+          "body": "Preview and scan it, then sign up to save and export the right format."
+        }
+      ],
+      "customization": [
+        {
+          "title": "Add a logo",
+          "body": "Place a logo in the center while keeping enough contrast for reliable scanning."
+        },
+        {
+          "title": "Change colors and eyes",
+          "body": "Choose background, code, dot and outer-eye styles without losing scanability."
+        },
+        {
+          "title": "Frame and call to action",
+          "body": "Add a frame with a message such as “Scan to view menu” or “Scan to visit website”."
+        },
+        {
+          "title": "Format for the job",
+          "body": "Free exports PNG/JPEG up to 512px; Pro adds SVG, PDF, EPS and larger sizes."
+        }
+      ],
+      "features": [
+        {
+          "title": "Change a dynamic QR destination",
+          "body": "Update the URL behind a website QR without printing the code again.",
+          "span": true
+        },
+        {
+          "title": "Track scans",
+          "body": "See total scans, unique scans and trends over time."
+        },
+        {
+          "title": "Understand devices and countries",
+          "body": "Reports show device, operating system, browser and country."
+        },
+        {
+          "title": "Manage many QR codes",
+          "body": "Search, filter, sort, folder, tag and manage status in your dashboard.",
+          "span": true
+        },
+        {
+          "title": "Create in bulk from CSV",
+          "body": "Pro imports up to 200 URLs at a time with one shared design."
+        },
+        {
+          "title": "Protect dynamic QR codes",
+          "body": "Enable passwords, expiry dates and scan limits for dynamic codes."
+        }
+      ],
+      "industries": [
+        {
+          "title": "Restaurants and cafés",
+          "body": "Contactless menus, guest Wi‑Fi, contact details and seasonal offers."
+        },
+        {
+          "title": "Retail and ecommerce",
+          "body": "Product links, coupons, instructions and post-packaging landing pages."
+        },
+        {
+          "title": "Marketing and advertising",
+          "body": "Connect posters, banners, flyers and packaging to measurable pages."
+        },
+        {
+          "title": "Education",
+          "body": "Share PDFs, galleries, videos, learning materials and class links."
+        },
+        {
+          "title": "Events",
+          "body": "Link to schedules, maps, speakers or an event check-in page."
+        },
+        {
+          "title": "Real estate",
+          "body": "Send viewers to property galleries, tours, agent details and contact forms."
+        }
+      ],
+      "benefits": [
+        "Share information without making people retype a URL.",
+        "Connect printed material to online content on modern devices.",
+        "Reduce data entry for Wi‑Fi, business cards, menus and documents.",
+        "Update dynamic destinations without reprinting materials.",
+        "Measure campaign performance with scan data.",
+        "Match QR colors, logos and frames to your brand.",
+        "Export PNG/JPEG for digital and SVG/PDF/EPS for print.",
+        "Start with Free without installing software or adding a card."
+      ],
+      "tips": [
+        "Keep clear contrast between the QR code and its background.",
+        "Leave quiet space around the code and never cover finder patterns.",
+        "Do not stretch the square or change its proportions.",
+        "Do not make the code smaller than the real scanning distance allows.",
+        "Avoid busy or reflective backgrounds.",
+        "Test with several phones before printing or publishing.",
+        "Use SVG, PDF or EPS for large-format printing.",
+        "Place a call to action beside the code so people know what to do."
+      ],
+      "trustSignals": [
+        {
+          "title": "Preview before saving",
+          "body": "Check the code and destination before signing up or downloading."
+        },
+        {
+          "title": "No added watermark",
+          "body": "Exports follow your design without a QR-Stu watermark."
+        },
+        {
+          "title": "Clear privacy policy",
+          "body": "See how QR-Stu handles account and scan data.",
+          "href": "privacy"
+        },
+        {
+          "title": "Transparent terms and pricing",
+          "body": "Dynamic QR lifetimes, plans and limits are published before use.",
+          "href": "terms"
+        }
+      ],
+      "faq": [
+        {
+          "q": "What is a QR code?",
+          "a": "A QR code is a square image that a phone camera can scan to open a URL or show encoded content."
+        },
+        {
+          "q": "Who invented the QR code?",
+          "a": "Masahiro Hara and his team at Denso Wave developed the QR code in Japan in 1994 to track parts in automotive manufacturing."
+        },
+        {
+          "q": "How is a QR code different from a barcode?",
+          "a": "QR codes store data horizontally and vertically and can be read from different angles. One-dimensional barcodes store information in parallel lines and are commonly used on product labels."
+        },
+        {
+          "q": "What does Free include?",
+          "a": "Free includes Website, PDF and Link list QR types, plus PNG/JPEG up to 512px."
+        },
+        {
+          "q": "How do I scan a QR code on a phone?",
+          "a": "Open the Camera app, keep the entire QR code in view and tap the notification. If it is not recognized, check the lighting, focus and clear space around the code."
+        },
+        {
+          "q": "Do QR codes expire?",
+          "a": "Wi‑Fi is static because its data is inside the code. Dynamic codes use a redirect service and can have an expiry date."
+        },
+        {
+          "q": "Does scanning a QR code need an internet connection?",
+          "a": "A phone can read the data encoded in a QR image locally. Internet access is needed to open a website, download a PDF or access online content after scanning."
+        },
+        {
+          "q": "How do I test a QR code?",
+          "a": "Use the preview, then scan it with several phones and verify the destination before printing."
+        },
+        {
+          "q": "Why can I scan a code but not open its content?",
+          "a": "The QR image and its destination are separate. Check the URL, sharing permissions and website availability. A destination that requires sign-in can still require sign-in when opened from a QR code."
+        },
+        {
+          "q": "How do I create a free QR code?",
+          "a": "Choose a URL, PDF or link list, enter content, customize, preview and sign up to save and download."
+        },
+        {
+          "q": "Can I change a link after creating a QR code?",
+          "a": "Yes, for dynamic Website QR codes. The image stays the same while the destination can change in the workspace."
+        },
+        {
+          "q": "Can I add a logo?",
+          "a": "Yes. Sign in, upload a logo, place it in the center and test contrast before publishing."
+        },
+        {
+          "q": "Should I download PNG or SVG?",
+          "a": "PNG or JPEG suits websites and social media; SVG, PDF or EPS is better for large print."
+        },
+        {
+          "q": "How large should a QR code be?",
+          "a": "Size depends on scanning distance, material and environment. Keep quiet space and test at the real distance."
+        },
+        {
+          "q": "Can I create QR codes in bulk?",
+          "a": "Yes. CSV bulk creation is available on Pro and supports up to 200 URLs per import."
+        },
+        {
+          "q": "Can I replace a PDF after printing its QR code?",
+          "a": "For a PDF QR saved in a workspace, update the document from the QR detail page. Review the preview and test a scan after replacing a file to confirm the new content."
+        },
+        {
+          "q": "How do I update a QR menu?",
+          "a": "Open the Menu code in your workspace, edit categories, dishes or prices and save. Guests can scan the existing QR code to view the updated menu."
+        },
+        {
+          "q": "Can I track QR scans?",
+          "a": "Dynamic QR codes provide scan statistics by time, device, operating system, browser and country."
+        },
+        {
+          "q": "Can I identify who scanned a QR code?",
+          "a": "Scan reports show aggregate information. A QR code does not identify an individual by itself. If the destination includes a form, information submitted through that form is handled by that service."
+        },
+        {
+          "q": "Can I use UTM parameters with a QR code?",
+          "a": "Yes. Add UTM parameters to the destination URL to distinguish sources, channels and campaigns. The Website QR form in your workspace includes a UTM builder for these parameters."
+        },
+        {
+          "q": "Do reports distinguish devices and countries?",
+          "a": "Analytics shows breakdowns by device, operating system, browser and country when data is available. Select a date range to review campaign trends."
+        },
+        {
+          "q": "How can I control access to a shared document?",
+          "a": "Check sharing permissions on the document service and the QR protection options available on your plan. Open the destination in a signed-out session before publishing the code on printed material."
+        },
+        {
+          "q": "Is QR data secure?",
+          "a": "QR-Stu offers password protection and operating limits for dynamic codes. See the privacy policy for processing details."
+        }
+      ],
+      "comparison": {
+        "rows": [
+          {
+            "label": "Available types",
+            "staticValue": "Wi‑Fi",
+            "dynamicValue": "The other 10 content types"
+          },
+          {
+            "label": "Change destination after creation",
+            "staticValue": "No",
+            "dynamicValue": "Yes for Website QR"
+          },
+          {
+            "label": "Track scans",
+            "staticValue": "No",
+            "dynamicValue": "Yes, by plan and time"
+          },
+          {
+            "label": "Depends on a redirect service",
+            "staticValue": "No",
+            "dynamicValue": "Yes"
+          },
+          {
+            "label": "Best for",
+            "staticValue": "Wi‑Fi and fixed data",
+            "dynamicValue": "Websites, campaigns and hosted content"
+          }
+        ],
+        "staticTitle": "Choose static when data stays fixed",
+        "staticBody": "Static Wi‑Fi QR stores network details in the image and does not need internet or a redirect service.",
+        "dynamicTitle": "Choose dynamic when you need control",
+        "dynamicBody": "Dynamic QR is useful when you need to change a website URL, track scans, add a password or set limits."
+      }
+    },
+    "publicStyleTab": "Style",
+    "publicTemplatesTitle": "Templates",
+    "publicTemplateLabel": "Template {number}",
+    "publicContentHeading": "Create a QR code for {type}",
+    "publicStyleHeading": "Choose your QR code style",
+    "publicMoreStyles": "Customize style",
+    "publicStyleCustom": "Custom QR code",
+    "publicStyleCustomBody": "Design it your way",
+    "publicStyleImage": "Image QR code",
+    "publicStyleImageBody": "With a background image",
+    "publicImageBackground": "QR background image",
+    "publicImageRequired": "Choose a background image before downloading.",
+    "publicImageExportError": "Check the URL and background image, then try again.",
+    "publicCreateDownload": "Create & download QR code",
+    "publicRandomTemplate": "Surprise me",
+    "publicUpdatePreview": "Update preview",
+    "publicPreviewReadiness": "Ready to test scan",
+    "publicPreviewLabel": "QR code preview"
+  },
+  "HomeTools": {
+    "qr": "QR code",
+    "smartlink": "Smart links",
+    "barcode": "Barcode",
+    "toolTabs": "Creation tools",
+    "freePledge": "FREE · NO WATERMARK",
+    "smartlinkPledge": "UPDATABLE · TRACKABLE",
+    "draft": "Draft"
   }
 }
