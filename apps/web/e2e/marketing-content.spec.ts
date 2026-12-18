@@ -219,7 +219,7 @@ test("blog hubs curate 29 articles and body links render localized crawlable anc
     await page.goto(`${prefix}/blog/qr-code-size-guide`);
     await expect(page.locator(`section p a[href="${prefix}/guides/print-qr-code"]`)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.getByRole("button", { name: prefix ? "Choose language" : "Chọn ngôn ngữ", exact: true }).click();
+    await page.locator("header").getByRole("button", { name: prefix ? "Choose language" : "Chọn ngôn ngữ", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /English/ })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -229,7 +229,7 @@ test("blog hubs curate 29 articles and body links render localized crawlable anc
 test("Vietnamese-only articles offer only their published language", async ({ page }) => {
   for (const slug of ["google-review-qr-code"]) {
     await page.goto(`/guides/${slug}`);
-    await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
+    await page.locator("header").getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /English/ })).toHaveCount(0);
   }
