@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import Link from "next/link";
 import Image from "next/image";
@@ -77,7 +77,6 @@ export function MarketingNavigation({
   groups,
   links,
   mobileLinks = [],
-  controls,
 }: {
   label: string;
   openLabel: string;
@@ -85,7 +84,6 @@ export function MarketingNavigation({
   groups: NavigationGroup[];
   links: NavigationLink[];
   mobileLinks?: NavigationLink[];
-  controls: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -147,9 +145,6 @@ export function MarketingNavigation({
             {[...links, ...mobileLinks].map((link) => <Link key={link.href} href={link.href} className={mobileLink} onClick={() => setOpen(false)}>{link.label}</Link>)}
           </nav>
         )}
-        <div className="flex flex-wrap items-center gap-2 max-xl:mt-3 max-xl:border-t max-xl:pt-4 xl:flex-nowrap">
-          {controls}
-        </div>
       </div>
     </>
   );

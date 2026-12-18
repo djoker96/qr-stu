@@ -165,7 +165,11 @@ test("About publishes factual Vietnamese and English content with policy links",
 test("language switcher shows flags and filters names without accents", async ({ page }) => {
   await page.goto("/");
 
-  const trigger = page.getByRole("button", { name: "Chọn ngôn ngữ" }).first();
+  const header = page.locator("header");
+  await expect(header.getByRole("link", { name: "API", exact: true })).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "Affiliate", exact: true })).toHaveCount(0);
+  await expect(header.locator('img[src*="github-mark"]')).toHaveCount(0);
+  const trigger = header.getByRole("button", { name: "Chọn ngôn ngữ", exact: true });
   await expect(trigger.locator("img")).toHaveAttribute("src", /\/flag\/VN\.svg/);
   await trigger.click();
 

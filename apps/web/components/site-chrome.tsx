@@ -124,7 +124,7 @@ export async function SiteHeader() {
     ],
     moreLink: { label: vi ? "Khám phá tất cả ví dụ" : "Explore all examples", href: `${homeHref}#ung-dung` },
   };
-  const controls = <div className={styles.headerControls}><ThemeToggle showCurrentAppearance /><Link href="/docs/api.md" aria-label="API"><Image src="/marketing/reference/github-mark.svg" alt="" width={18} height={18} /></Link></div>;
+  const controls = <div className={styles.headerControls}><ThemeToggle showCurrentAppearance /><LanguageSwitcher compact /></div>;
 
   return (
     <header className={styles.header}>
@@ -137,9 +137,8 @@ export async function SiteHeader() {
           openLabel={app("openMenu")}
           closeLabel={t("close")}
           groups={[creator, features, templates]}
-          links={[{ label: "API", href: "/docs/api.md" }, { label: "Affiliate", href: "mailto:contact@qr-stu.com?subject=Affiliate" }]}
+          links={[]}
           mobileLinks={[signIn]}
-          controls={<LanguageSwitcher compact />}
         />
         {controls}
         <Link
