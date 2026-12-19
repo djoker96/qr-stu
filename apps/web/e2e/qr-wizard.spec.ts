@@ -179,12 +179,12 @@ test("tạo QR trên mobile trong dashboard và trên trang chủ", async ({ pag
     await expect(navigation.or(updatePreview)).toBeVisible();
 
     if (await navigation.isVisible()) {
-      await checkStepWizard("Lưu và đăng nhập");
+      await checkStepWizard("Tiếp tục");
       return;
     }
 
     const url = creator.getByRole("textbox", { name: "URL", exact: true });
-    const saveDraft = creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true });
+    const saveDraft = creator.getByRole("button", { name: "Tiếp tục", exact: true });
 
     await expect(saveDraft).toBeDisabled();
     await url.fill("invalid-url");

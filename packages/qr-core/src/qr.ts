@@ -56,15 +56,18 @@ interface AccountQrQuota {
   qrTotal: number;
 }
 
-async function accountQrQuota(db: Db, workspaceId: string): Promise<AccountQrQuota> {
+async function accountQrQuota(db: Db, workspaceId: string, lock = false): Promise<AccountQrQuota> {
   const ownerId = await ownerOfWorkspace(db, workspaceId);
   if (!ownerId) return { tier: "free", limits: getLimits("free"), qrTotal: 0 };
+  if (lock) await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`qr-quota:${ownerId}`}, 0))`);
   const tier = await accountTier(db, ownerId);
   return { tier, limits: getLimits(tier), qrTotal: await accountQrCount(db, ownerId) };
 }
 
 // Ném lỗi nếu tạo thêm QR sẽ vượt hạn mức — không phân biệt QR tĩnh/động.
-function assertQrQuota(q: AccountQrQuota): void {
+export async function assertQrCapacity(tx: Db, workspaceId: string, contentType?: string) {
+  const q = await accountQrQuota(tx, workspaceId, true);
+  assertContentType(q, contentType);
   if (!canCreateQr(q.qrTotal, q.limits)) {
     throw new QuotaExceededError(q.limits.qrLimit);
   }
@@ -100,26 +103,26 @@ export interface CreateStaticInput {
 
 // Static QR: encode nội dung cố định, status=draft, không slug.
 export async function createStatic(db: Db, input: CreateStaticInput): Promise<QrRow> {
-  const quota = await accountQrQuota(db, input.workspaceId);
-  assertContentType(quota, input.contentType);
-  assertQrQuota(quota);
-  encodeContent(input.contentType, input.content); // validate (throw nếu sai)
-  const [qr] = await db
-    .insert(schema.qrCodes)
-    .values({
-      workspaceId: input.workspaceId,
-      type: "static",
-      status: "draft",
-      name: input.name,
-      description: input.description ?? null,
-      contentType: input.contentType,
-      content: input.content,
-      tags: input.tags ?? [],
-      design: input.design ?? {},
-      folderId: input.folderId ?? null,
-    })
-    .returning();
-  return qr!;
+  return db.transaction(async (tx) => {
+    await assertQrCapacity(tx, input.workspaceId, input.contentType);
+    encodeContent(input.contentType, input.content);
+    const [qr] = await tx
+      .insert(schema.qrCodes)
+      .values({
+        workspaceId: input.workspaceId,
+        type: "static",
+        status: "draft",
+        name: input.name,
+        description: input.description ?? null,
+        contentType: input.contentType,
+        content: input.content,
+        tags: input.tags ?? [],
+        design: input.design ?? {},
+        folderId: input.folderId ?? null,
+      })
+      .returning();
+    return qr!;
+  });
 }
 
 export interface CreateDynamicInput {
@@ -145,11 +148,8 @@ export async function createDynamic(
   cache: CacheSync,
   input: CreateDynamicInput,
 ): Promise<QrRow> {
-  assertContentType(await accountQrQuota(db, input.workspaceId), input.contentType);
-
   return db.transaction(async (tx) => {
-    // Đếm lại trong transaction để tránh race khi tạo song song.
-    assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId));
+    await assertQrCapacity(tx, input.workspaceId, input.contentType);
     const slug = await ensureUniqueSlug(tx as unknown as Db);
     const pw = input.password ? await hashQrPassword(input.password) : null;
 
@@ -340,22 +340,16 @@ export async function duplicateQr(
 ): Promise<QrRow> {
   const src = await getQr(db, workspaceId, qrId);
   if (src.type === "static") {
-    const [qr] = await db
-      .insert(schema.qrCodes)
-      .values({
-        workspaceId,
-        type: "static",
-        status: "draft",
-        name: `${src.name} (copy)`,
-        description: src.description,
-        contentType: src.contentType,
-        content: src.content,
-        tags: src.tags,
-        design: src.design,
-        folderId: src.folderId,
-      })
-      .returning();
-    return qr!;
+    return createStatic(db, {
+      workspaceId,
+      name: `${src.name} (copy)`,
+      description: src.description ?? undefined,
+      contentType: src.contentType ?? "url",
+      content: src.content,
+      tags: src.tags,
+      design: src.design,
+      folderId: src.folderId ?? undefined,
+    });
   }
   // dynamic → reuse createDynamic (slug mới, status active, KV put)
   const [current] = await db

@@ -1,4 +1,25 @@
 {
+  "ProTrial": {
+    "feature": "Dùng thử 14 ngày",
+    "offer": "Dùng thử Pro 14 ngày",
+    "start": "Bắt đầu dùng thử miễn phí",
+    "later": "Để sau",
+    "title": "Trải nghiệm Pro miễn phí trong 14 ngày",
+    "benefits": "Tạo đến 50 mã QR, dùng mọi loại nội dung, tải mọi định dạng và xem phân tích nâng cao.",
+    "policy": "Mỗi tài khoản được dùng thử một lần. Không cần thẻ, không tự động gia hạn. Hết 14 ngày, bạn về gói Free nếu chưa mua gói. Các mã đang hoạt động vẫn quét được.",
+    "label": "Pro · Dùng thử",
+    "days": "Còn {days} ngày",
+    "ends": "Hết hạn lúc {date}",
+    "buy": "Nâng cấp Pro",
+    "ended": "Dùng thử Pro đã hết hạn",
+    "expired": "Dùng thử Pro đã hết hạn. Bạn đã trở về gói Free. Các mã đang hoạt động vẫn quét được. Khi có từ 3 mã trở lên, bạn cần lưu trữ bớt mã hoặc nâng cấp để tạo thêm.",
+    "error": "Chưa thể kích hoạt. Vui lòng kiểm tra trạng thái gói và thử lại.",
+    "seven": "Còn 7 ngày dùng thử Pro. Hãy thử tạo hàng loạt và xem phân tích nâng cao.",
+    "three": "Còn 3 ngày dùng thử Pro. Gói Free giới hạn 3 mã QR và 7 ngày thống kê.",
+    "one": "Còn 1 ngày dùng thử Pro. Nâng cấp để tiếp tục sử dụng đầy đủ tính năng.",
+    "started": "Bạn đã kích hoạt Pro miễn phí trong 14 ngày.",
+    "verify": "Xác minh email để dùng thử Pro"
+  },
   "Common": {
     "rightsReserved": "Bảo lưu mọi quyền.",
     "navTemplates": "Mẫu",

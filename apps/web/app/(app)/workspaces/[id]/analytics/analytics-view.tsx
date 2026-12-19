@@ -6,6 +6,7 @@ import {
   QrCode, TrendingUp, TrendingDown, Users, ScanLine, CalendarDays, Clock,
   Smartphone, Monitor, Globe, Download, RefreshCw, ChevronDown, ChevronUp, Lock,
 } from "lucide-react";
+import { TrialBadge, TrialFeatureButton, useTrialFeature } from "@/components/ProTrial";
 import { cn } from "@/lib/utils";
 import { niceTicks } from "@/components/AreaChart";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -593,13 +594,15 @@ function PlanLocked({
   if (!locked) return <>{children}</>;
   return (
     <div className="relative">
-      <div aria-hidden className="pointer-events-none select-none opacity-35 blur-[3px]">
+      <div inert aria-hidden className="pointer-events-none select-none opacity-35 blur-[3px]">
         {children}
       </div>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] bg-card/70 p-4 text-center">
         <Lock className="h-5 w-5 text-muted-foreground" />
         <p className="text-[13px] font-semibold">{title}</p>
-        <p className="text-[12px] text-muted-foreground">{dashboardText(locale, "Nâng lên gói Pro để mở tính năng này.")}</p>
+        <TrialFeatureButton fallback={
+          <p className="text-[12px] text-muted-foreground">{dashboardText(locale, "Nâng lên gói Pro để mở tính năng này.")}</p>
+        } />
       </div>
     </div>
   );
@@ -629,6 +632,7 @@ export default function AnalyticsView({
   const [gran, setGran] = useState<Gran>("day");
   const [geoTab, setGeoTab] = useState<"country" | "city">("country");
   const [showAllRecent, setShowAllRecent] = useState(false);
+  const trial = useTrialFeature();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -698,26 +702,20 @@ export default function AnalyticsView({
             <RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} />
             {isPending ? tx("Đang tải...") : tx("Làm mới")}
           </button>
-          <button
-            type="button"
-            disabled={exporting || !canExportReport}
-            onClick={() => exportReport("csv")}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? tx("Xuất CSV") : tx("Nâng lên Pro để xuất báo cáo")}
-          >
-            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {exporting ? tx("Đang xuất...") : "CSV"}
-          </button>
-          <button
-            type="button"
-            disabled={exporting || !canExportReport}
-            onClick={() => exportReport("excel")}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? tx("Xuất Excel") : tx("Nâng lên Pro để xuất báo cáo")}
-          >
-            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {exporting ? tx("Đang xuất...") : "Excel"}
-          </button>
+          {(["csv", "excel"] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              disabled={exporting || (!canExportReport && !trial)}
+              onClick={() => canExportReport ? exportReport(format) : trial?.open(() => void exportReport(format))}
+              className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 py-1 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
+              title={canExportReport ? tx(format === "csv" ? "Xuất CSV" : "Xuất Excel") : trial?.label ?? tx("Nâng lên Pro để xuất báo cáo")}
+            >
+              {canExportReport || trial ? <Download className="size-3.5" /> : <Lock className="size-3.5" />}
+              {exporting ? tx("Đang xuất...") : format === "csv" ? "CSV" : "Excel"}
+              {!canExportReport && <TrialBadge />}
+            </button>
+          ))}
         </div>
       </div>
 

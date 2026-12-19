@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
 import { billingReminderFor, GRACE_PERIOD_MS } from "@qr/billing-core";
+import { sendTrialNotices } from "@/lib/pro-trial";
 import { getEmailSender } from "@/lib/auth/deps";
 
 export const runtime = "nodejs";
@@ -81,5 +82,6 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ sent, expired, total: rows.length });
+  const trialSent = await sendTrialNotices(db, sender, now);
+  return NextResponse.json({ sent, trialSent, expired, total: rows.length });
 }

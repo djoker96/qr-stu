@@ -1,4 +1,25 @@
 {
+  "ProTrial": {
+    "feature": "Essai de 14 jours",
+    "offer": "Essayer Pro pendant 14 jours",
+    "start": "Démarrer l’essai gratuit",
+    "later": "Plus tard",
+    "title": "Essai gratuit de Pro pendant 14 jours",
+    "benefits": "Créez jusqu’à 50 codes QR avec tous les contenus, tous les formats et les statistiques avancées.",
+    "policy": "Un essai par compte, sans carte ni renouvellement automatique. Sans achat, vous repassez à Free après 14 jours. Les codes actifs restent utilisables.",
+    "label": "Pro · Essai",
+    "days": "{days, plural, one {# jour restant} other {# jours restants}}",
+    "ends": "Fin le {date}",
+    "buy": "Passer à Pro",
+    "ended": "Votre essai Pro a expiré",
+    "expired": "Votre essai Pro a expiré. De retour sur Free, vos codes actifs fonctionnent toujours. À partir de 3 codes, archivez-en ou changez de formule pour en créer.",
+    "error": "Activation impossible. Vérifiez votre formule et réessayez.",
+    "seven": "Encore 7 jours d’essai Pro. Découvrez la création en lot et les statistiques avancées.",
+    "three": "Encore 3 jours d’essai Pro. Free inclut 3 codes QR et 7 jours de statistiques.",
+    "one": "Dernier jour d’essai Pro. Passez à Pro pour garder toutes les fonctions.",
+    "started": "Votre essai gratuit Pro de 14 jours a commencé.",
+    "verify": "Vérifier mon e-mail pour essayer Pro"
+  },
   "Common": {
     "rightsReserved": "All rights reserved.",
     "navTemplates": "Modèles",

@@ -65,6 +65,29 @@ afterAll(async () => {
 });
 
 d("qr core create/get/list/update/duplicate (Task 6)", () => {
+  test("Pro trial expiry preserves the 50 live codes but prevents static copies and restores", async () => {
+    await db.delete(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, wsB));
+    await db.update(schema.users).set({
+      proTrialStartedAt: new Date(Date.now() - 10000), proTrialEndsAt: new Date(Date.now() + 60000),
+    }).where(eq(schema.users.id, owner));
+    const cache = new SpyCache();
+    const input = { workspaceId: wsA, name: "one", contentType: "url", content: { url: "https://example.org" } };
+    const copy = await createStatic(db, input);
+    await setStatus(db, cache, wsA, copy.id, "archived");
+    const live = await createDynamic(db, cache, { workspaceId: wsB, name: "live", destination: input.content.url });
+    await db.insert(schema.qrCodes).values(Array.from({ length: 49 }, () => ({
+      ...input, type: "static" as const, status: "active" as const,
+    })));
+    await expect(createStatic(db, input)).rejects.toThrow(QuotaExceededError);
+    await db.update(schema.users).set({ proTrialEndsAt: new Date(Date.now() - 1000) }).where(eq(schema.users.id, owner));
+    expect((await getQr(db, wsB, live.id)).status).toBe("active");
+    expect(cache.puts[0]?.qr.destination).toBe(input.content.url);
+    await expect(duplicateQr(db, cache, wsA, copy.id)).rejects.toThrow(QuotaExceededError);
+    await expect(setStatus(db, cache, wsA, copy.id, "active")).rejects.toThrow(QuotaExceededError);
+    expect((await getQr(db, wsA, copy.id)).status).toBe("archived");
+    expect(await db.select().from(schema.qrCodes)).toHaveLength(51);
+  });
+
   test("createStatic encode + draft, no slug", async () => {
     const qr = await createStatic(db, { workspaceId: wsA, name: "WiFi nhà", contentType: "wifi", content: { ssid: "Net", auth: "WPA", password: "p" } });
     expect(qr.type).toBe("static");

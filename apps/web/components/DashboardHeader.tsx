@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Calendar, Download, ChevronDown, Lock } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { TrialBadge, useTrialFeature } from "./ProTrial";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useOptionalLocale } from "@/lib/intl-client";
@@ -55,6 +56,8 @@ export default function DashboardHeader({
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
+  const trial = useTrialFeature();
+  const [reportOpen, setReportOpen] = useState(false);
   const [showPeriodMenu, setShowPeriodMenu] = useState(false);
   const defaults = defaultCustomDates();
   const [showCustom, setShowCustom] = useState(period === "custom");
@@ -110,8 +113,9 @@ export default function DashboardHeader({
           {greeting}, {userName} 👋
         </h1>
       </div>
-      <div className="ml-auto flex gap-2.5">
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2.5">
         <DropdownMenu
+          modal={false}
           open={showPeriodMenu}
           onOpenChange={(open) => {
             setShowPeriodMenu(open);
@@ -123,18 +127,24 @@ export default function DashboardHeader({
             <span>{selectedPeriod}</span>
             <ChevronDown className={cn("size-3.5 transition-transform", showPeriodMenu && "rotate-180")} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))]">
             {periods.map((p) => {
               const locked = !periodAllowed(p.value);
               return (
                 <DropdownMenuItem
                   key={p.value}
-                  disabled={locked}
-                  closeOnClick={p.value !== "custom"}
-                  title={locked ? tx("Nâng gói để mở khoảng thời gian này") : undefined}
+                  disabled={locked && !trial}
+                  closeOnClick={locked || p.value !== "custom"}
+                  title={locked ? trial?.label ?? tx("Nâng gói để mở khoảng thời gian này") : undefined}
                   onClick={() => {
-                    if (p.value === "custom") setShowCustom(true);
-                    else applyPeriod(p.value);
+                    function selectPeriod() {
+                      if (p.value === "custom") {
+                        setShowPeriodMenu(true);
+                        setShowCustom(true);
+                      } else applyPeriod(p.value);
+                    }
+                    if (locked) trial?.open(selectPeriod);
+                    else selectPeriod();
                   }}
                   className={cn(
                     "min-h-9 justify-between px-3",
@@ -142,7 +152,7 @@ export default function DashboardHeader({
                   )}
                 >
                   <span>{tx(p.label)}</span>
-                  {locked && <Lock className="size-3.5" />}
+                  {locked && (trial ? <TrialBadge /> : <Lock className="size-3.5" />)}
                 </DropdownMenuItem>
               );
             })}
@@ -191,15 +201,18 @@ export default function DashboardHeader({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <DropdownMenu>
+        <DropdownMenu open={reportOpen && canExportReport} onOpenChange={(open) => {
+          if (open && !canExportReport) trial?.open(() => setReportOpen(true));
+          else setReportOpen(open);
+        }}>
           <DropdownMenuTrigger
             className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-3" })}
-            disabled={exporting !== null || !canExportReport}
-            title={canExportReport ? undefined : tx("Nâng lên Pro để xuất báo cáo")}
+            disabled={exporting !== null || (!canExportReport && !trial)}
+            title={canExportReport ? undefined : trial?.label ?? tx("Nâng lên Pro để xuất báo cáo")}
           >
-            {canExportReport ? <Download className="size-4" /> : <Lock className="size-4" />}
+            {canExportReport || trial ? <Download className="size-4" /> : <Lock className="size-4" />}
             <span>{exporting ? tx("Đang xuất…") : tx("Báo cáo")}</span>
-            <ChevronDown className="size-3.5" />
+            {!canExportReport && trial ? <TrialBadge /> : <ChevronDown className="size-3.5" />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => exportReport("pdf")} disabled={exporting !== null} className="min-h-9">

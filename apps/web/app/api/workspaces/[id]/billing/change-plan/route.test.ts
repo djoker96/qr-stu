@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
+const { lapsedForCheckout } = await import("@qr/billing-core");
+
 const mockGetCurrentUser = mock(() => Promise.resolve({
   id: "user-1",
   country: "US" as string | null,
@@ -35,6 +37,7 @@ mock.module("@qr/db", () => ({
   schema: { subscriptions: { workspaceId: "workspace_id" } },
 }));
 mock.module("@qr/billing-core", () => ({
+  lapsedForCheckout,
   previewPlanChange: mockPreviewPlanChange,
   priceForCurrency: (tier: string, cycle: string, currency: string) =>
     tier === "pro" && cycle === "monthly" && currency === "USD" ? 600 : 0,

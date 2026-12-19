@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { checkRateLimit, rateLimitKey } from "@qr/auth";
 import { getDb, schema, type Db } from "@qr/db";
 import {
+  lapsedForCheckout,
   lockCheckoutWorkspace,
   prepareCheckout,
   NotCheckoutableError,
@@ -82,9 +83,10 @@ export async function POST(req: Request): Promise<Response> {
     const db = getDb();
     const createCheckoutResponse = async (checkoutDb: Db): Promise<Response> => {
       const quoteTime = new Date();
-      const currentSubscription = await checkoutDb.query.subscriptions.findFirst({
+      const stored = await checkoutDb.query.subscriptions.findFirst({
         where: eq(schema.subscriptions.workspaceId, workspaceId),
       });
+      const currentSubscription = stored && !lapsedForCheckout(stored, quoteTime) ? stored : undefined;
       if (currentSubscription && currentSubscription.status !== "active") {
         return NextResponse.json({ error: "subscription_not_active" }, { status: 400 });
       }

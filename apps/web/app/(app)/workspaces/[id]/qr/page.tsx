@@ -9,6 +9,7 @@ import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { TrialFeatureButton } from "@/components/ProTrial";
 import QrListClient, { CreateFolderButton } from "./list-client";
 
 export const runtime = "nodejs";
@@ -67,30 +68,30 @@ export default async function QrListPage({
 
   return (
     <div className="flex w-full max-w-275 flex-col gap-5 p-6">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[23px] font-semibold tracking-tight">{t("navQr")}</h1>
           <p className="text-sm text-muted-foreground">{t("qrManage")}</p>
         </div>
         {canWrite && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CreateFolderButton workspaceId={id} />
-            {canBulk || canReadBilling ? (
-              <Link
-                href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
-                title={canBulk ? undefined : t("upgradeToCreate")}
-                className={cn(
-                  buttonVariants({ size: "sm", variant: "outline" }),
-                  !canBulk && "opacity-60",
-                )}
-              >
-                {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                {t("bulkCreate")}
+            {canBulk ? (
+              <Link href={`/workspaces/${id}/qr/bulk`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                <Layers className="size-4" /> {t("bulkCreate")}
               </Link>
+            ) : canReadBilling ? (
+              <TrialFeatureButton href={`/workspaces/${id}/qr/bulk`} fallback={
+                <Link href={`/workspaces/${id}/billing`} title={t("upgradeToCreate")}
+                  className={cn(buttonVariants({ size: "sm", variant: "outline" }), "opacity-60")}>
+                  <Lock className="size-4" /> {t("bulkCreate")}
+                </Link>
+              }>
+                <Layers className="size-4" /> {t("bulkCreate")}
+              </TrialFeatureButton>
             ) : (
               <Button variant="outline" size="sm" disabled>
-                <Lock className="h-4 w-4" />
-                {t("bulkCreate")}
+                <Lock className="size-4" /> {t("bulkCreate")}
               </Button>
             )}
             <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>

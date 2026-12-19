@@ -1,4 +1,25 @@
 {
+  "ProTrial": {
+    "feature": "Try for 14 days",
+    "offer": "Try Pro for 14 days",
+    "start": "Start free trial",
+    "later": "Maybe later",
+    "title": "Try Pro free for 14 days",
+    "benefits": "Create up to 50 QR codes, use every content type, download all formats and explore advanced analytics.",
+    "policy": "One trial per account. No card or automatic renewal. Unless you upgrade, you return to Free after 14 days. Active QR codes keep working.",
+    "label": "Pro · Free trial",
+    "days": "{days, plural, one {# day left} other {# days left}}",
+    "ends": "Ends {date}",
+    "buy": "Upgrade to Pro",
+    "ended": "Your Pro trial has ended",
+    "expired": "Your Pro trial has ended. You’re back on Free. Active codes keep working. If you have 3 or more codes, archive some or upgrade to create more.",
+    "error": "Unable to start your trial. Check your plan and try again.",
+    "seven": "7 days left to try Pro. Explore bulk creation and advanced analytics.",
+    "three": "3 days left to try Pro. Free includes 3 QR codes and 7 days of analytics.",
+    "one": "1 day left to try Pro. Upgrade to keep all features.",
+    "started": "Your free 14-day Pro trial has started.",
+    "verify": "Verify email to try Pro"
+  },
   "Common": {
     "rightsReserved": "All rights reserved.",
     "navTemplates": "Templates",

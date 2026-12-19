@@ -15,7 +15,8 @@ import {
 import { getDb } from "@qr/db";
 import { getLocale, getTranslations } from "next-intl/server";
 import { checkPermission, listForUser } from "@qr/workspace";
-import { accountTier, getLimits } from "@qr/billing-core";
+import { TrialInfo } from "@/components/ProTrial";
+import { workspaceAccountTier, getLimits } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { getDashboardData } from "@/lib/dashboard.ts";
 import { isReportPeriod, periodToDates, type ReportPeriod } from "@/lib/report-export";
@@ -115,7 +116,7 @@ export default async function DashboardPage({
     redirect(canReadBilling ? `/workspaces/${active.id}/billing` : "/workspaces");
   }
 
-  const tier = await accountTier(db, user.id);
+  const tier = await workspaceAccountTier(db, active.id);
   const limits = getLimits(tier);
   const allowedPeriods = limits.analyticsPeriods;
   const defaultPeriod: ReportPeriod = allowedPeriods === "all" ? "30" : (allowedPeriods[0] ?? "7");
@@ -179,6 +180,8 @@ export default async function DashboardPage({
         allowedPeriods={allowedPeriods}
         canExportReport={limits.features.report_export}
       />
+
+      <div className="empty:hidden"><TrialInfo /></div>
 
       {/* stats */}
       <div className="grid grid-cols-4 gap-4 max-[1080px]:grid-cols-2">

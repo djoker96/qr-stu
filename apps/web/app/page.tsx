@@ -8,7 +8,7 @@ import { ChevronDown, Download, QrCode } from "lucide-react";
 import { PLANS, currencyForLocale } from "@/lib/plan-copy";
 import { marketingOrigin, marketingUrl } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { HomeQrCreator } from "@/components/home-qr-creator";
+import { AccountQrCreator } from "@/components/account-qr-creator";
 import { MarketingRibbon } from "@/components/marketing-ribbon";
 import { HomeCapabilities, HomeGallery, HomeImageComparison } from "@/components/home-showcase";
 import { PublicGuidesWebMcp } from "@/components/public-guides-webmcp";
@@ -242,7 +242,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           <p>{t("heroDescription")}</p>
         </section>
 
-        <HomeQrCreator inline initialType={initialType} />
+        <AccountQrCreator inline initialType={initialType} />
         </div>
 
         <section className={styles.platforms} aria-label={t("typesEyebrow")}>

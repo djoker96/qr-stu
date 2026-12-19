@@ -120,6 +120,13 @@
       "when": 1790294400000,
       "tag": "0016_manager_sessions_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0017_pro_trial",
+      "breakpoints": true
     }
   ]
 }
