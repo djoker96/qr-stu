@@ -1,7 +1,7 @@
 import { Users, LayoutGrid, QrCode, ScanLine, TrendingUp } from "lucide-react";
 import { getDb } from "@qr/db";
 import { requireAdmin } from "@/lib/admin-guard.ts";
-import { getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans } from "@/lib/admin-data.ts";
+import { getTrialStats, getSystemStats, getSubscriptionsByTier, getTopWorkspacesByScans } from "@/lib/admin-data.ts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLANS, type Tier } from "@/lib/plan-copy";
@@ -67,11 +67,12 @@ export default async function AdminPage() {
   await requireAdmin();
   const db = getDb();
   const filters = parseRevenueFilters(new URLSearchParams())!;
-  const [stats, tierData, topWs, revenue] = await Promise.all([
+  const [stats, tierData, topWs, revenue, trials] = await Promise.all([
     getSystemStats(db),
     getSubscriptionsByTier(db),
     getTopWorkspacesByScans(db),
     getRevenueSummary(db, filters),
+    getTrialStats(db),
   ]);
 
   return (
@@ -94,6 +95,25 @@ export default async function AdminPage() {
         <StatCard label="Mã QR" value={fmt(stats.totalQrCodes)} sub="Từ trước đến nay" icon={QrCode} />
         <StatCard label="Lượt quét" value={fmt(stats.totalScans)} sub={`+${fmt(stats.newScans30d)} trong 30 ngày`} icon={ScanLine} />
       </div>
+      {(trials.started > 0 || process.env.PRO_TRIAL_ENABLED === "true") && (
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Dùng thử Pro 14 ngày</CardTitle></CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+              {[
+                ["Đã kích hoạt", fmt(trials.started)], ["Đang dùng thử", fmt(trials.active)],
+                ["Hết hạn", fmt(trials.expired)], ["Đã mua gói", fmt(trials.converted)],
+                ["Tỷ lệ mua gói", trials.conversionRate.toLocaleString("vi-VN") + "%"],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      )}
       <div className="grid grid-cols-[1fr_1.8fr] gap-4 max-[1080px]:grid-cols-1">
         <Card>
           <CardHeader><CardTitle className="text-sm">Gói đang hoạt động theo cấp</CardTitle></CardHeader>

@@ -1,4 +1,25 @@
 {
+  "ProTrial": {
+    "feature": "Prueba de 14 días",
+    "offer": "Probar Pro 14 días",
+    "start": "Iniciar prueba gratuita",
+    "later": "Más tarde",
+    "title": "Prueba Pro gratis durante 14 días",
+    "benefits": "Crea hasta 50 códigos QR con todos los contenidos, formatos de descarga y análisis avanzados.",
+    "policy": "Una prueba por cuenta, sin tarjeta ni renovación automática. Si no compras un plan, vuelves a Free a los 14 días. Tus códigos activos siguen funcionando.",
+    "label": "Pro · Prueba",
+    "days": "{days, plural, one {Queda # día} other {Quedan # días}}",
+    "ends": "Finaliza el {date}",
+    "buy": "Mejorar a Pro",
+    "ended": "Tu prueba Pro ha terminado",
+    "expired": "Tu prueba Pro ha terminado. Vuelves a Free y tus códigos activos siguen funcionando. Si tienes 3 o más, archiva algunos o mejora tu plan para crear más.",
+    "error": "No se pudo activar la prueba. Revisa tu plan e inténtalo de nuevo.",
+    "seven": "Quedan 7 días de prueba Pro. Prueba la creación masiva y los análisis avanzados.",
+    "three": "Quedan 3 días de prueba Pro. Free incluye 3 códigos QR y 7 días de estadísticas.",
+    "one": "Queda 1 día de prueba Pro. Mejora tu plan para conservar todas las funciones.",
+    "started": "Ha comenzado tu prueba gratuita de Pro de 14 días.",
+    "verify": "Verifica tu correo para probar Pro"
+  },
   "Common": {
     "rightsReserved": "All rights reserved.",
     "navTemplates": "Plantillas",

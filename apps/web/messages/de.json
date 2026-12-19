@@ -1,4 +1,25 @@
 {
+  "ProTrial": {
+    "feature": "14 Tage testen",
+    "offer": "Pro 14 Tage testen",
+    "start": "Kostenlos testen",
+    "later": "Später",
+    "title": "Pro 14 Tage kostenlos testen",
+    "benefits": "Erstelle bis zu 50 QR-Codes mit allen Inhaltstypen, Downloadformaten und erweiterten Analysen.",
+    "policy": "Ein Test pro Konto. Keine Karte und keine automatische Verlängerung. Ohne Kauf gilt nach 14 Tagen wieder Free. Aktive Codes bleiben nutzbar.",
+    "label": "Pro · Testphase",
+    "days": "{days, plural, one {Noch # Tag} other {Noch # Tage}}",
+    "ends": "Ende am {date}",
+    "buy": "Auf Pro upgraden",
+    "ended": "Deine Pro-Testphase ist vorbei",
+    "expired": "Deine Pro-Testphase ist vorbei. Du nutzt wieder Free. Aktive Codes funktionieren weiter. Ab 3 Codes kannst du nach Archivierung oder Upgrade weitere erstellen.",
+    "error": "Aktivierung fehlgeschlagen. Prüfe deinen Tarif und versuche es erneut.",
+    "seven": "Noch 7 Tage Pro. Teste die Massenerstellung und die erweiterten Analysen.",
+    "three": "Noch 3 Tage Pro. Free bietet 3 QR-Codes und 7 Tage Statistik.",
+    "one": "Noch 1 Tag Pro. Mit einem Upgrade behältst du alle Funktionen.",
+    "started": "Deine kostenlose 14-tägige Pro-Testphase hat begonnen.",
+    "verify": "E-Mail bestätigen und Pro testen"
+  },
   "Common": {
     "rightsReserved": "All rights reserved.",
     "navTemplates": "Vorlagen",

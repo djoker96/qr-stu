@@ -241,7 +241,12 @@ test("pricing reads the published plans and supports keyboard billing selection"
   await expect(monthly).toContainText("Free");
   await expect(monthly).toContainText("149.000đ");
   await expect(monthly).toContainText("229.000đ");
-  await expect(monthly).not.toContainText(/Enterprise|trial/i);
+  await expect(monthly).not.toContainText(/Enterprise/i);
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await expect(monthly.getByRole("link", { name: "Dùng thử Pro 14 ngày" })).toHaveAttribute("href", /\/dashboard$/);
+  } else {
+    await expect(monthly).not.toContainText(/Dùng thử Pro|trial/i);
+  }
   await page.locator("#marketing-pricing-yearly").focus();
   await page.keyboard.press("Space");
   await expect(page.locator("#marketing-pricing-yearly-panel")).toBeVisible();
@@ -250,6 +255,9 @@ test("pricing reads the published plans and supports keyboard billing selection"
   await page.goto("/en/pricing");
   await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("$6");
   await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("$9");
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("Try Pro for 14 days");
+  }
 });
 
 test("structured data parses and matches the visible page types", async ({ page }) => {

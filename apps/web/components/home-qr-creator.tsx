@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import { useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Barcode, CheckCircle2, Link2, QrCode, RotateCcw } from "lucide-react";
+import type { Tier } from "@/lib/plan-copy";
 import styles from "@/app/home.module.css";
 
 const BarcodeTool = dynamic(() => import("./home-barcode-tool"), { ssr: false, loading: () => <div className={styles.toolLoading} role="status">…</div> });
 const SmartlinkTool = dynamic(() => import("./home-smartlink-tool"), { loading: () => <div className={styles.toolLoading} role="status">…</div> });
 
 /** Public entry point: show the complete wizard while keeping guest safeguards. */
-export function HomeQrCreator({ initialType, inline = false }: { initialType?: "url" | "pdf" | "links"; inline?: boolean }) {
+export function HomeQrCreator({ initialType, inline = false, tier }: { tier?: Tier; initialType?: "url" | "pdf" | "links"; inline?: boolean }) {
   const t = useTranslations("HomeTools");
   const [active, setActive] = useState(0);
   const [visited, setVisited] = useState([true, false, false]);
@@ -27,7 +28,7 @@ export function HomeQrCreator({ initialType, inline = false }: { initialType?: "
     activate(next);
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-tool-tab="${next}"]`)?.focus();
   }
-  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier="free" publicMode initialType={initialType} inlinePublic={inline} />;
+  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} />;
   if (!inline) return <section id="tao-qr" aria-labelledby="home-qr-heading" className="overflow-hidden rounded-3xl border bg-card shadow-xl">{wizard}</section>;
   return (
     <div className={styles.creator} data-active-tool={active} data-markdown-exclude>

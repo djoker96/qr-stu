@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { getPublicRoute } from "@/i18n/config";
 import { workspaceQrType } from "./qr-entry";
-import { MARKETING_CONTENT, PUBLISHED_MARKETING_PATHS } from "./marketing-content";
+import { getMarketingContent, MARKETING_CONTENT, PUBLISHED_MARKETING_PATHS } from "./marketing-content";
 import { QR_STUDIO_GUIDES } from "./qr-studio-guides";
 import { BUSINESS_QR_GUIDES } from "./business-qr-guides";
 import { CHANNEL_DOCUMENT_GUIDES } from "./channel-document-guides";
@@ -10,6 +10,26 @@ import { BLOG_TOPIC_GROUPS, QR_BLOG_CONTENT } from "./qr-blog-content";
 import { QR_PRINT_GUIDES } from "./qr-print-guides";
 
 describe("marketing content registry", () => {
+  test("trial offers and FAQ follow the rollout flag in both published languages", () => {
+    const saved = process.env.PRO_TRIAL_ENABLED;
+    try {
+      for (const locale of ["vi", "en"] as const) {
+        process.env.PRO_TRIAL_ENABLED = "true";
+        const page = getMarketingContent("/pricing", locale);
+        if (page?.kind !== "pricing") throw new Error("Pricing missing");
+        expect(page.trialCta).toContain("14");
+        expect(page.faq.some(item => item.answer.includes("14"))).toBe(true);
+        process.env.PRO_TRIAL_ENABLED = "false";
+        const disabled = getMarketingContent("/pricing", locale);
+        if (disabled?.kind !== "pricing") throw new Error("Pricing missing");
+        expect(disabled.trialCta).toBeUndefined();
+      }
+    } finally {
+      if (saved === undefined) delete process.env.PRO_TRIAL_ENABLED;
+      else process.env.PRO_TRIAL_ENABLED = saved;
+    }
+  });
+
   test("publishes only the languages with complete content for each route", () => {
     expect(PUBLISHED_MARKETING_PATHS).toHaveLength(54);
     expect(new Set(PUBLISHED_MARKETING_PATHS).size).toBe(54);

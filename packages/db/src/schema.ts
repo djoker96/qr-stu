@@ -56,11 +56,21 @@ export const users = pgTable("users", {
   locale: text("locale"),
   status: userStatus("status").notNull().default("active"),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  proTrialStartedAt: timestamp("pro_trial_started_at", { withTimezone: true }),
+  proTrialEndsAt: timestamp("pro_trial_ends_at", { withTimezone: true }),
+  proTrialConvertedAt: timestamp("pro_trial_converted_at", { withTimezone: true }),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   isAdmin: boolean("is_admin").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const proTrialEvents = pgTable("pro_trial_events", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("pro_trial_event_uq").on(t.userId, t.kind)]);
 
 // ---------- Auth (8A) ----------
 export const userSessions = pgTable(

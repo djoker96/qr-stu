@@ -68,6 +68,15 @@ afterAll(async () => {
 });
 
 d("invite + accept (Task 5)", () => {
+  test("a pending invitation cannot add a seat after downgrade to Free", async () => {
+    const email = new SpyInviteEmail();
+    await inviteMember(db, wsId, owner, bobEmail, "editor", { email });
+    await setTier("free");
+    expect((await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail)).status).toBe("seat_limit");
+    await setTier("pro");
+    expect((await acceptInvite(db, email.sent[0]!.raw, bob, bobEmail)).status).toBe("ok");
+  });
+
   test("không cho user ngoài workspace tạo lời mời", async () => {
     const [outsider] = await db
       .insert(schema.users)

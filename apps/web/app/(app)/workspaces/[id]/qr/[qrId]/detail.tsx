@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { TrialBadge, useTrialFeature, useTrialDownload } from "@/components/ProTrial";
 import { Dialog } from "@base-ui/react/dialog";
 import { useRouter } from "next/navigation";
 import {
@@ -130,7 +131,8 @@ export function DownloadRow({
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
-  // Hiện đủ mọi option; cái ngoài gói khoá lại kèm nhãn PRO thay vì ẩn đi.
+  const trial = useTrialFeature();
+  const trialDownload = useTrialDownload(download);
   const formats = downloadFormatOptions(tier);
   const sizes = downloadSizeOptions(tier);
   const [loading, setLoading] = useState<QrDownloadFormat | null>(null);
@@ -159,28 +161,29 @@ export function DownloadRow({
       <p className="mb-2 text-[12px] font-medium text-muted-foreground">
         {tx("Kích thước")}
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={cn("grid grid-cols-2 gap-2", trial && "auto-rows-fr")}>
         {sizes.map((option) => {
           const selected = !option.locked && size === option.value;
           return (
             <button
               key={option.value}
               type="button"
-              onClick={() => !option.locked && setSize(option.value)}
-              aria-disabled={option.locked}
-              title={option.locked ? tx("Cần gói Pro trở lên") : undefined}
+              onClick={() => option.locked ? trial?.open(() => setSize(option.value)) : setSize(option.value)}
+              aria-disabled={option.locked && !trial}
+              title={option.locked ? trial?.label ?? tx("Cần gói Pro trở lên") : undefined}
               className={cn(
                 "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border text-xs font-medium transition-colors",
-                option.locked && LOCKED_CLASS,
+                trial && "h-auto min-h-10",
+                option.locked && (trial ? "flex-col py-1.5" : LOCKED_CLASS),
                 selected
                   ? "border-primary bg-primary/10 text-primary-contrast"
                   : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
               )}
               aria-pressed={selected}
             >
-              {option.locked && <Lock className="h-2.5 w-2.5" />}
+              {option.locked && !trial && <Lock className="h-2.5 w-2.5" />}
               {option.label}
-              {option.locked && <ProTag />}
+              {option.locked && (trial ? <TrialBadge /> : <ProTag />)}
             </button>
           );
         })}
@@ -188,27 +191,25 @@ export function DownloadRow({
       <p className="mb-2 mt-3 text-[12px] font-medium text-muted-foreground">
         {tx("Định dạng")}
       </p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={cn("grid gap-2", trial ? "grid-cols-2" : "grid-cols-3")}>
         {formats.map((format) => (
           <button
             key={format.value}
             type="button"
-            onClick={() => !format.locked && void download(format.value)}
-            aria-disabled={format.locked}
-            title={format.locked ? tx("Cần gói Pro trở lên") : undefined}
+            onClick={() => format.locked ? trialDownload(format.value) : void download(format.value)}
+            aria-disabled={format.locked && !trial}
+            title={format.locked ? trial?.label ?? tx("Cần gói Pro trở lên") : undefined}
             disabled={!format.locked && loading !== null}
             className={cn(
               "flex h-8 items-center justify-center gap-1 rounded-[var(--radius)] border border-border bg-card text-[12px] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground disabled:cursor-wait disabled:opacity-50",
-              format.locked && LOCKED_CLASS,
+              trial && "h-auto min-h-10",
+              format.locked && (trial ? "flex-col py-1.5" : LOCKED_CLASS),
             )}
           >
-            {format.locked ? (
-              <Lock className="h-2.5 w-2.5" />
-            ) : (
-              <Download className="h-3 w-3" />
-            )}
+            {format.locked && !trial && <Lock className="size-2.5" />}
+            {!format.locked && <Download className="size-3" />}
             {format.label}
-            {format.locked && <ProTag />}
+            {format.locked && (trial ? <TrialBadge /> : <ProTag />)}
           </button>
         ))}
       </div>

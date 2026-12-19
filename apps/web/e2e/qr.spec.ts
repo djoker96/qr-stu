@@ -68,13 +68,22 @@ test.beforeEach(async ({ context }) => {
 test("workspace Free keeps a paid QR entry locked", async ({ page }) => {
   await page.goto(`/workspaces/${workspaceId}/qr/new?type=wifi`);
   await expect(page.getByTestId("content-form-wifi")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Wi.Fi/i }).first()).toHaveAttribute("aria-disabled", "true");
+  const wifi = page.getByRole("button", { name: /Wi.Fi/i }).first();
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await expect(wifi).toContainText("Dùng thử 14 ngày");
+    await wifi.click();
+    await page.getByRole("dialog", { name: /Trải nghiệm Pro/ }).getByText("Để sau").click();
+    await expect(page.getByTestId("content-form-wifi")).toHaveCount(0);
+  } else {
+    await expect(wifi).toHaveAttribute("aria-disabled", "true");
+  }
   await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục" }).click();
   await expect(page.getByTestId("content-form-url")).toBeVisible();
 });
 
 test("a public link draft produces a downloadable PNG in a Free workspace", async ({ page }) => {
   await page.goto("/?type=url#tao-qr");
+  await page.getByRole("button", { name: "Từ chối", exact: true }).click();
   const destination = "https://example.com/thuc-don";
   const creator = page.getByRole("region", { name: "Tạo mã QR mới", exact: true });
   const navigation = creator.getByTestId("wizard-navigation");
@@ -87,18 +96,24 @@ test("a public link draft produces a downloadable PNG in a Free workspace", asyn
     await next.click();
     await next.click();
   }
-  await creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
-  await expect(creator.getByRole("status").filter({ hasText: "Bản nháp đã được giữ lại" })).toBeVisible();
-
-  await page.goto(`/workspaces/${workspaceId}/qr/new?resumeQr=1`);
+  await creator.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await expect(page).toHaveURL(baseURL + "/workspaces?resumeQr=1");
+  await page.getByRole("main").getByRole("link", { name: /QR Detail E2E/ }).click();
+  await expect(page).toHaveURL(baseURL + `/workspaces/${workspaceId}/qr/new?resumeQr=1`);
   await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
   const save = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith(`/api/workspaces/${workspaceId}/qr`));
   await page.getByRole("button", { name: "Tạo mã QR", exact: true }).click();
   const response = await save;
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON().content.url).toBe(destination);
+  const modal = page.getByTestId("qr-created-modal");
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await modal.getByRole("button", { name: /SVG.*Dùng thử 14 ngày/ }).click();
+    await page.getByRole("dialog", { name: /Trải nghiệm Pro/ }).getByText("Để sau").click();
+    await expect(modal.getByRole("button", { name: /2048.*Dùng thử 14 ngày/ })).toBeEnabled();
+  }
   const downloading = page.waitForEvent("download");
-  await page.getByTestId("qr-created-modal").getByRole("button", { name: "PNG", exact: true }).click();
+  await modal.getByRole("button", { name: "PNG", exact: true }).click();
   const download = await downloading;
   const png = await readFile((await download.path())!);
   expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");

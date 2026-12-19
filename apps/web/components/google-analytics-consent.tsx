@@ -19,10 +19,12 @@ export default function GoogleAnalyticsConsent({
   nonce,
   privacyHref,
   inline = false,
+  trialEvent,
 }: {
   nonce?: string;
   privacyHref: string;
   inline?: boolean;
+  trialEvent?: { name: "pro_trial_expired" | "pro_trial_converted"; at: number };
 }) {
   const t = useOptionalTranslations("Common");
   const pathname = usePathname();
@@ -80,6 +82,12 @@ export default function GoogleAnalyticsConsent({
       trackFunnelEvent({ name: "sign_up", params: { method } });
     }
   }, [app, consent, domain, pathname, site]);
+
+  useEffect(() => {
+    if (ready && consent === "granted" && trialEvent) {
+      trackFunnelEvent({ name: trialEvent.name, params: {} }, String(trialEvent.at));
+    }
+  }, [ready, consent, trialEvent]);
 
   function saveConsent(value: Consent) {
     setAnalyticsCookie(ANALYTICS_CONSENT, value, 180 * 24 * 60 * 60, domain);

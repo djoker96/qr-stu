@@ -1,5 +1,7 @@
 "use client";
 
+import { TrialFeatureButton, useTrialFeature } from "@/components/ProTrial";
+
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, Lock } from "lucide-react";
@@ -82,7 +84,7 @@ function BreakdownCard({
       </CardContent>
       {locked && (
         <div className="absolute inset-0 grid place-items-center bg-card/80 text-center">
-          <div><Lock className="mx-auto mb-2 h-5 w-5" /><p className="font-semibold">{title}</p><p className="text-xs text-muted-foreground">{tx("Nâng lên gói Pro để mở tính năng này.")}</p></div>
+          <div><Lock className="mx-auto mb-2 h-5 w-5" /><p className="font-semibold">{title}</p><TrialFeatureButton className="mt-2" fallback={<p className="text-xs text-muted-foreground">{tx("Nâng lên gói Pro để mở tính năng này.")}</p>} /></div>
         </div>
       )}
     </Card>
@@ -142,7 +144,7 @@ function Heatmap({ data, locked }: { data: QrDetailData["heatmap"]; locked: bool
       {!locked && <p role="status" className="min-h-5 px-4 pb-4 text-xs text-muted-foreground">{selectedCell && `${tx(labels[selectedCell.day]!)}, ${selectedCell.hour}:00 — ${(values.get(`${selectedCell.day}-${selectedCell.hour}`) ?? 0).toLocaleString(locale)} ${tx("lượt quét")}`}</p>}
       {locked && (
         <div className="absolute inset-0 grid place-items-center bg-card/75 text-center">
-          <div><Lock className="mx-auto mb-2 h-5 w-5" /><p className="font-semibold">{tx("Bản đồ nhiệt hoạt động")}</p><p className="text-xs text-muted-foreground">{tx("Nâng lên gói Pro để mở tính năng này.")}</p></div>
+          <div><Lock className="mx-auto mb-2 h-5 w-5" /><p className="font-semibold">{tx("Bản đồ nhiệt hoạt động")}</p><TrialFeatureButton className="mt-2" fallback={<p className="text-xs text-muted-foreground">{tx("Nâng lên gói Pro để mở tính năng này.")}</p>} /></div>
         </div>
       )}
     </Card>
@@ -166,6 +168,7 @@ export default function QrDetailAnalytics({
   const tx = (value: string) => dashboardText(locale, value);
   const router = useRouter();
   const pathname = usePathname();
+  const trial = useTrialFeature();
   const [pending, startTransition] = useTransition();
   const [granularity, setGranularity] = useState<ChartGranularity>("day");
   const [filterPeriod, setFilterPeriod] = useState<ReportPeriod>(data.period);
@@ -196,12 +199,16 @@ export default function QrDetailAnalytics({
             value={filterPeriod}
             onChange={(event) => {
               const period = event.target.value as ReportPeriod;
-              setFilterPeriod(period);
-              if (period !== "custom") applyPeriod(period);
+              function selectPeriod() {
+                setFilterPeriod(period);
+                if (period !== "custom") applyPeriod(period);
+              }
+              if (!allowed(period)) trial?.open(selectPeriod);
+              else selectPeriod();
             }}
             className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
           >
-            {PERIODS.map((item) => <option key={item.value} value={item.value} disabled={!allowed(item.value)}>{tx(item.label)}{!allowed(item.value) ? " · Pro" : ""}</option>)}
+            {PERIODS.map((item) => <option key={item.value} value={item.value} disabled={!allowed(item.value) && !trial}>{tx(item.label)}{!allowed(item.value) ? " · " + (trial?.label ?? "Pro") : ""}</option>)}
           </select>
         </label>
         {filterPeriod === "custom" && (

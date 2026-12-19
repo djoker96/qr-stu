@@ -20,7 +20,7 @@ import {
 } from "@/lib/marketing-content";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { HomeQrCreator } from "@/components/home-qr-creator";
+import { AccountQrCreator } from "@/components/account-qr-creator";
 
 function localizedHref(locale: ContentLocale, href: string): string {
   if (href.startsWith("/workspaces?createQr=")) return appHref(href);
@@ -154,7 +154,7 @@ export function LandingPage({ page, locale }: { page: LandingPageContent; locale
       <PageHero page={page} locale={locale} />
       {page.creatorType && (
         <div className="mx-auto max-w-7xl px-4 py-8" data-markdown-exclude>
-          <HomeQrCreator initialType={page.creatorType} />
+          <AccountQrCreator initialType={page.creatorType} />
         </div>
       )}
       <section aria-label={locale === "vi" ? "Điểm chính" : "Key points"} className="mx-auto grid max-w-7xl gap-px border-x bg-border sm:grid-cols-3">
@@ -312,7 +312,7 @@ export function PricingPage({ page, locale }: { page: PricingPageContent; locale
                       <ul className="mt-7 grid gap-3 text-sm">
                         {pricingBullets(tier, locale).map((bullet) => <li key={bullet} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-primary-contrast" aria-hidden="true" /><span>{bullet}</span></li>)}
                       </ul>
-                      <Link href={appHref(localizeMarketingHref(locale, "/register"))} className={cn(buttonVariants({ variant: tier === "pro" ? "default" : "outline", size: "lg" }), "mt-8 w-full")}>{page.choose} {page.planNames[tier]}</Link>
+                      <Link href={tier === "pro" && page.trialCta ? appHref("/dashboard") : appHref(localizeMarketingHref(locale, "/register"))} className={cn(buttonVariants({ variant: tier === "pro" ? "default" : "outline", size: "lg" }), "mt-8 w-full")}>{tier === "pro" && page.trialCta ? page.trialCta : `${page.choose} ${page.planNames[tier]}`}</Link>
                     </article>
                   );
                 })}

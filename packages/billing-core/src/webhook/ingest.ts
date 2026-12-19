@@ -6,6 +6,7 @@ import { priceForCurrency, type Currency } from "../payment/currency.ts";
 import { nextPeriodEnd, type BillingCycle } from "../plans.ts";
 import { createInvoice } from "../invoice/generate.ts";
 import { lockCheckoutWorkspace } from "../payment/checkout.ts";
+import { lapsedForCheckout } from "../subscription/state-machine.ts";
 import { quoteCheckout } from "../subscription/quote.ts";
 
 export type IngestResult =
@@ -314,7 +315,8 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
         .where(eq(schema.paymentSessions.id, session.id));
     }
 
-    const changesPlan = Boolean(
+    const restart = !!(session && current && lapsedForCheckout(current, occurredAt));
+    const changesPlan = restart || Boolean(
       session && current &&
       (current.planTier !== planTier || asCycle(current.billingCycle) !== billingCycle),
     );
@@ -324,7 +326,7 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
       ? existingPeriodEnd
       : occurredAt;
     const periodEnd = providerPeriodEnd ?? nextPeriodEnd(billingCycle, periodBase);
-    const providerChanged = Boolean(current && current.paymentProvider && current.paymentProvider !== event.gateway);
+    const providerChanged = restart || Boolean(current && current.paymentProvider && current.paymentProvider !== event.gateway);
     const values = {
       planTier,
       billingCycle,
@@ -370,6 +372,21 @@ export async function ingestWebhook(db: Db, event: WebhookEvent): Promise<Ingest
     // Keep invoice creation in the same transaction. If it fails, the payment
     // and webhook log roll back so the provider can safely retry the event.
     await createInvoice(tx, paymentId, {}, occurredAt);
+
+    if (planTier !== "free" && event.amount > 0) {
+      const { users, workspaces } = schema;
+      // Wait for a concurrent startProTrial before deciding whether this payment converts it.
+      const [owner] = await tx.select({
+        id: users.id, start: users.proTrialStartedAt, end: users.proTrialEndsAt, converted: users.proTrialConvertedAt,
+      }).from(users).innerJoin(workspaces, eq(users.id, workspaces.ownerId))
+        .where(eq(workspaces.id, workspaceId)).for("update", { of: users });
+      if (owner?.start && owner.start <= occurredAt && owner.end && owner.end > occurredAt && !owner.converted) {
+        await tx.update(users).set({ proTrialConvertedAt: occurredAt }).where(eq(users.id, owner.id));
+        await tx.insert(schema.proTrialEvents).values({
+          userId: owner.id, kind: "pro_trial_converted", occurredAt,
+        });
+      }
+    }
 
     if (session?.couponId && session.discountAmount > 0) {
       await tx.insert(schema.couponUses).values({

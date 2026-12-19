@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { TrialInfo, TrialOffer } from "@/components/ProTrial";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
@@ -163,6 +164,7 @@ export interface BillingPanelProps {
   countryOptions?: BillingCountryOption[];
   view?: "full" | "settings";
   tier: Tier;
+  trialActive?: boolean;
   planName: string;
   billingCycle: "monthly" | "yearly";
   currentPrice: string;
@@ -269,7 +271,7 @@ function PlanCard({
   onSelect,
 }: {
   tier: Tier;
-  currentTier: Tier;
+  currentTier: Tier | null;
   currentCycle: "monthly" | "yearly";
   cycle: "monthly" | "yearly";
   prices: PlanPrice;
@@ -288,7 +290,7 @@ function PlanCard({
   const isComingSoon = plan.comingSoon === true;
   const isContactOnly = plan.priceMonthly < 0;
   const isFree = plan.priceMonthly === 0;
-  const isDowngrade = !isCurrent && !isContactOnly &&
+  const isDowngrade = currentTier !== null && !isCurrent && !isContactOnly &&
     PLAN_TIERS.indexOf(tier) < PLAN_TIERS.indexOf(currentTier);
   const displayMonthly = currency === "USD" ? prices.usdMonthly : prices.monthly;
   const displayYearlyMonthly = currency === "USD" ? prices.usdMonthlyEquivYearly : prices.monthlyEquivYearly;
@@ -373,9 +375,9 @@ function PlanCard({
           </div>
         ))}
       </div>
-      {isCurrent ? (
+      {isCurrent || (isFree && currentTier === null) ? (
         <Button variant="outline" size="sm" className="w-full justify-center" disabled>
-          {tx("Gói hiện tại")}
+          {isCurrent ? tx("Gói hiện tại") : plan.name}
         </Button>
       ) : isCurrentTier && currentCycle === "yearly" && cycle === "monthly" ? (
         <Button variant="outline" size="sm" className="w-full justify-center" disabled>
@@ -411,6 +413,7 @@ export default function BillingPanel({
   countryOptions = [],
   view = "full",
   tier,
+  trialActive,
   planName,
   billingCycle,
   currentPrice,
@@ -793,11 +796,14 @@ export default function BillingPanel({
 
   const renewalDateStr = renewsAt ? fmtDate(renewsAt, locale) : null;
   const isActive = subStatus === "active";
-  const isFree = tier === "free";
+  const isFree = tier === "free" || trialActive;
+  const trialText = useOptionalTranslations("ProTrial");
+  const displayPlan = trialActive ? trialText("label") : planName;
 
   return (
     <div className="flex flex-col gap-5">
 
+      {trialActive && <TrialInfo />}
       {/* ── page header ── */}
       {view === "full" && <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
@@ -987,7 +993,7 @@ export default function BillingPanel({
 
           <div className="flex items-center gap-2.5 text-[26px] font-bold tracking-tight leading-none">
             {TIER_ICONS[tier]}
-            {planName}
+            {displayPlan}
           </div>
 
           <div className="mt-3.5 font-mono text-[30px] font-semibold tracking-tight leading-none">
@@ -1025,10 +1031,11 @@ export default function BillingPanel({
                 {tx("Liên hệ Sales")}
               </Button>
             )}
+            {isFree && <TrialOffer />}
             {isFree ? (
-              <Button size="sm" onClick={() => changePlan("pro")}>
+              <Button variant={trialActive ? "default" : "outline"} size="sm" onClick={() => changePlan("pro")}>
                 <ArrowUpCircle className="size-4" />
-                {tx("Nâng cấp ngay")}
+                {trialActive ? trialText("buy") : tx("Nâng cấp ngay")}
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={() => changePlan("free")}>
@@ -1116,7 +1123,7 @@ export default function BillingPanel({
             <PlanCard
               key={t}
               tier={t}
-              currentTier={tier}
+              currentTier={trialActive ? null : tier}
               currentCycle={billingCycle}
               cycle={cycle}
               prices={planPrices[t]}
@@ -1270,7 +1277,7 @@ export default function BillingPanel({
                   <dl className="mt-4 grid gap-2.5 text-[12.5px]">
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">{tx("Đăng ký hiện tại")}</dt>
-                      <dd className="text-right font-medium">{planName} · {billingCycle === "yearly" ? tx("Hàng năm") : tx("Hàng tháng")}{renewalDateStr ? ` · ${tx("đến {date}", { date: renewalDateStr })}` : ""}</dd>
+                      <dd className="text-right font-medium">{displayPlan}{!trialActive && (billingCycle === "yearly" ? " · " + tx("Hàng năm") : " · " + tx("Hàng tháng") )}{renewalDateStr ? ` · ${tx("đến {date}", { date: renewalDateStr })}` : ""}</dd>
                     </div>
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">{tx("Đăng ký sau thay đổi")}</dt>

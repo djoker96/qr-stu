@@ -16,6 +16,8 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { TrialBadge, TrialOffer, useTrialDownload, useTrialFeature } from "@/components/ProTrial";
 import Image from "next/image";
 import { HomeContentTypes, PUBLIC_URL_DESTINATIONS } from "@/components/home-content-types";
 import { HomeQrImageDesign } from "@/components/home-qr-image-design";
@@ -109,7 +111,8 @@ const STEPS: Array<{ step: Step; label: string; description: string }> = [
   { step: 4, label: "Xác nhận", description: "Lưu và xuất file" },
 ];
 
-const PUBLIC_AUTH_NEXT = encodeURIComponent("/workspaces?resumeQr=1");
+const RESUME_QR = "/workspaces?resumeQr=1";
+const PUBLIC_AUTH_NEXT = encodeURIComponent(RESUME_QR);
 
 const QR_TYPES: Array<{
   id: QrContentType;
@@ -241,6 +244,7 @@ const QR_MODE_FACTS: Array<{
 
 /** Callout "cái này thuộc gói Pro" — bước 1 (loại QR) và bước 4 (size/định dạng) dùng chung. */
 function UpgradeCallout({
+  onActivated,
   workspaceId,
   publicMode = false,
   children,
@@ -248,6 +252,7 @@ function UpgradeCallout({
   workspaceId: string;
   publicMode?: boolean;
   children: ReactNode;
+  onActivated?: () => void;
 }) {
   const t = useOptionalTranslations("App");
   return (
@@ -257,6 +262,7 @@ function UpgradeCallout({
     >
       <Lock className="size-4 shrink-0 text-primary" />
       <span className="text-sm">{children}</span>
+      {!publicMode && <TrialOffer onActivated={onActivated} />}
       <Link
         href={publicMode ? appHref(`/register?next=${PUBLIC_AUTH_NEXT}`, true) : `/workspaces/${workspaceId}/billing`}
         className={cn(buttonVariants({ size: "sm" }), "ml-auto")}
@@ -498,6 +504,7 @@ function TypeSelector({
   allowedTypes,
   lockedPeek,
   onLockedPeek,
+  onTrialType,
 }: {
   value: QrContentType;
   onChange: (type: QrContentType) => void;
@@ -508,8 +515,10 @@ function TypeSelector({
   /** Loại ngoài gói đang được xem thử — state nằm ở wizard vì panel xem trước cũng dùng. */
   lockedPeek: QrContentType | null;
   onLockedPeek: (type: QrContentType) => void;
+  onTrialType: (type: QrContentType) => void;
 }) {
   const t = useOptionalTranslations("App");
+  const trial = useTrialFeature();
   const isLocked = (id: QrContentType) => allowedTypes !== "all" && !allowedTypes.includes(id);
   const peeked = lockedPeek ? QR_TYPES.find((t) => t.id === lockedPeek) : null;
 
@@ -531,6 +540,7 @@ function TypeSelector({
         aria-labelledby="qr-type-heading"
         className={cn(
           "grid gap-3 sm:grid-cols-2",
+          !publicMode && "min-[360px]:grid-cols-2",
           publicMode ? "xl:grid-cols-3" : "xl:grid-cols-4",
         )}
       >
@@ -538,22 +548,27 @@ function TypeSelector({
           const Icon = item.icon;
           const selected = value === item.id;
           const locked = isLocked(item.id);
+          const offered = locked && trial;
           return (
             <button
               key={item.id}
               type="button"
               aria-pressed={selected}
-              aria-disabled={locked}
+              aria-disabled={locked && !offered}
               title={
-                locked
+                offered ? trial.label : locked
                   ? t("wizardLockedType", { type: qrTypeCopy(t, item.id, "Label") })
                   : undefined
               }
-              onClick={() => (locked ? onLockedPeek(item.id) : onChange(item.id))}
+              onClick={() => {
+                if (offered) return trial.open(() => onTrialType(item.id));
+                if (locked) onLockedPeek(item.id);
+                else onChange(item.id);
+              }}
               className={cn(
                 "relative min-h-32 rounded-2xl border p-4 transition duration-200 hover:bg-[color-mix(in_oklab,var(--primary)_7%,transparent)] active:bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
-                publicMode ? "text-left" : "text-center",
-                locked
+                publicMode ? "text-left" : "px-2 text-center",
+                locked && !offered
                   ? "border-dashed opacity-60 hover:border-primary/40"
                   : "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md",
                 selected
@@ -564,7 +579,8 @@ function TypeSelector({
             >
               <span
                 className={cn(
-                  "relative mb-4 grid size-10 place-items-center rounded-xl",
+                  "relative grid size-10 place-items-center rounded-xl",
+                  offered ? "mb-2" : "mb-4",
                   !publicMode && "mx-auto",
                   selected
                     ? "bg-primary text-primary-foreground"
@@ -575,7 +591,7 @@ function TypeSelector({
               </span>
               <span
                 className={cn(
-                  "relative flex items-center gap-2 text-sm font-semibold",
+                  "relative flex flex-wrap items-center gap-1.5 text-sm font-semibold",
                   !publicMode && "justify-center",
                 )}
               >
@@ -585,12 +601,13 @@ function TypeSelector({
                     {t("wizardStatic")}
                   </Badge>
                 )}
-                {locked && (
+                {locked && !offered && (
                   <Badge variant="outline" className="h-5 px-1.5 text-[9px]">
                     {t("wizardPro")}
                   </Badge>
                 )}
               </span>
+              {offered && <TrialBadge className="mt-1.5" />}
               {publicMode && (
                 <span className="relative mt-1.5 block text-xs leading-relaxed text-muted-foreground">
                   {qrTypeCopy(t, item.id, "Description")}
@@ -599,7 +616,7 @@ function TypeSelector({
               {selected && (
                 <Check className="absolute right-3 top-3 size-4 text-primary" />
               )}
-              {locked && (
+              {locked && !offered && (
                 <Lock className="absolute right-3 top-3 size-4 text-muted-foreground" />
               )}
             </button>
@@ -607,7 +624,7 @@ function TypeSelector({
         })}
       </div>
       {peeked && (
-        <UpgradeCallout workspaceId={workspaceId} publicMode={publicMode}>
+        <UpgradeCallout workspaceId={workspaceId} publicMode={publicMode} onActivated={() => onTrialType(peeked.id)}>
           <strong>{qrTypeCopy(t, peeked.id, "Label")}</strong> — {qrTypeCopy(t, peeked.id, "Description")}. {t("wizardLocked")}
         </UpgradeCallout>
       )}
@@ -1369,6 +1386,8 @@ function ExportSection({
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
+  const trial = useTrialFeature();
+  const trialDownload = useTrialDownload(onDownload);
   const exportFormats = downloadFormatOptions(tier);
   const exportSizes = downloadSizeOptions(tier);
   const exportLimited =
@@ -1402,8 +1421,9 @@ function ExportSection({
                 key={option.value}
                 type="button"
                 aria-pressed={selected}
-                aria-disabled={option.locked}
+                aria-disabled={option.locked && !trial}
                 onClick={() => {
+                  if (option.locked && trial) return trial.open(() => onExportSize(option.value));
                   if (option.locked)
                     return setLockedPeek(`${tx("Kích thước")} ${option.label}`);
                   setLockedPeek(null);
@@ -1411,7 +1431,9 @@ function ExportSection({
                 }}
                 className={cn(
                   "flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition",
-                  option.locked
+                  trial && "h-auto min-h-10",
+                  option.locked && trial && "flex-col gap-1 py-1.5",
+                  option.locked && !trial
                     ? "cursor-not-allowed border-dashed text-muted-foreground opacity-60 hover:border-primary/40"
                     : "hover:border-ring hover:text-foreground",
                   selected
@@ -1419,9 +1441,9 @@ function ExportSection({
                     : "border-border bg-card text-muted-foreground",
                 )}
               >
-                {option.locked && <Lock className="size-3" />}
+                {option.locked && !trial && <Lock className="size-3" />}
                 {option.label}
-                {option.locked && <ProBadge />}
+                {option.locked && (trial ? <TrialBadge /> : <ProBadge />)}
               </button>
             );
           })}
@@ -1442,28 +1464,26 @@ function ExportSection({
               variant="outline"
               className={cn(
                 "justify-center gap-1.5",
-                format.locked &&
+                trial && "h-auto min-h-10",
+                format.locked && trial && "flex-col gap-1 px-1 py-1.5",
+                format.locked && !trial &&
                   "cursor-not-allowed border-dashed text-muted-foreground opacity-60",
               )}
-              aria-disabled={format.locked}
+              aria-disabled={format.locked && !trial}
               // Option bị khoá vẫn bấm được để hiện lý do; chỉ option hợp lệ mới bị chặn bởi trạng thái tải.
               disabled={!format.locked && (!created || downloadLoading !== null)}
               onClick={() => {
+                if (format.locked && trial) return created ? trialDownload(format.value) : trial.open();
                 if (format.locked)
                   return setLockedPeek(`${tx("Định dạng")} ${format.label}`);
                 setLockedPeek(null);
                 onDownload(format.value);
               }}
             >
-              {format.locked ? (
-                <Lock className="size-3.5" />
-              ) : downloadLoading === format.value ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Download />
-              )}
+              {format.locked && !trial && <Lock className="size-3.5" />}
+              {!format.locked && (downloadLoading === format.value ? <Loader2 className="animate-spin" /> : <Download />)}
               {format.label}
-              {format.locked && <ProBadge />}
+              {format.locked && (trial ? <TrialBadge /> : <ProBadge />)}
             </Button>
           ))}
         </div>
@@ -1836,19 +1856,23 @@ export default function QrWizard({
   workspaceId,
   tier = "free",
   publicMode = false,
+  signedIn = false,
   initialType,
   inlinePublic = false,
 }: {
   workspaceId: string;
   tier?: Tier;
   publicMode?: boolean;
+  signedIn?: boolean;
   initialType?: QrContentType;
   inlinePublic?: boolean;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
   const limits = PLANS[tier];
+  const router = useRouter();
   const allowed = limits.qrContentTypes;
+  const trial = useTrialFeature();
   const canStart = initialType && (allowed === "all" || allowed.includes(initialType));
   const [step, setStep] = useState<Step>(canStart ? 2 : 1);
   const [maxStep, setMaxStep] = useState<Step>(step);
@@ -1871,7 +1895,8 @@ export default function QrWizard({
   const lockedEntry = initialType && !canStart ? initialType : null;
   const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry) || (publicMode && inlinePublic));
   const [previewMode, setPreviewMode] = useState<PreviewMode>(lockedEntry ? "scan" : "qr");
-  const [lockedPeek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
+  const [peek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
+  const lockedPeek = peek && allowed !== "all" && !allowed.includes(peek) ? peek : null;
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const wizardRef = useRef<HTMLDivElement>(null);
@@ -1887,6 +1912,7 @@ export default function QrWizard({
     useState<QrDownloadFormat | null>(null);
   const [pendingDraft, setPendingDraft] = useState<WizardState | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
+  const saveLabel = signedIn ? t("wizardContinue") : t("wizardSaveLogin");
   const [publicDestination, setPublicDestination] = useState("url");
   const [publicStyle, setPublicStyle] = useState<"custom" | "image">("custom");
   const [publicBackgroundImage, setPublicBackgroundImage] = useState("");
@@ -2070,6 +2096,7 @@ export default function QrWizard({
         setErrors([tx("Không thể lưu bản nháp trên thiết bị này. Hãy bật bộ nhớ trình duyệt rồi thử lại.")]);
         return;
       }
+      if (signedIn) return router.push(RESUME_QR);
       setAuthRequired(true);
       setErrors([]);
       return;
@@ -2184,7 +2211,7 @@ export default function QrWizard({
           disabled={submitting || authRequired}
         >
           {submitting ? <Loader2 className="animate-spin" /> : <Check />}
-          {submitting ? t("wizardCreating") : authRequired ? t("wizardDraftSaved") : publicMode ? t("wizardSaveLogin") : t("wizardCreate")}
+          {submitting ? t("wizardCreating") : authRequired ? t("wizardDraftSaved") : publicMode ? saveLabel : t("wizardCreate")}
         </Button>
       ) : (
         <span className="text-xs font-medium text-success">
@@ -2228,7 +2255,12 @@ export default function QrWizard({
             <h3 className="public-qr-heading"><span>1</span>{t("publicContentHeading", { type: state.type === "url" ? PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.name ?? qrTypeCopy(t, state.type, "Label") : qrTypeCopy(t, state.type, "Label") })}</h3>
             <HomeContentTypes active={state.type === "url" ? publicDestination : state.type} choices={QR_TYPES.map(({ id }) => ({ id, label: qrTypeCopy(t, id, "Label"), logo: ({ url: "link", links: "linktree", bio: "vcard", landing: "link", app: "app-store-play-store", social: "instagram" } as Record<string, string>)[id] ?? id, locked: allowed !== "all" && !allowed.includes(id) }))} onSelect={(id) => {
               if (PUBLIC_URL_DESTINATIONS.some((item) => item.id === id)) { setPublicDestination(id); selectType("url"); }
-              else { const type = id as QrContentType; if (allowed !== "all" && !allowed.includes(type)) peekLockedType(type); else selectType(type); }
+              else {
+                const type = id as QrContentType;
+                if (allowed === "all" || allowed.includes(type)) selectType(type);
+                else if (trial) trial.open(() => selectType(type));
+                else peekLockedType(type);
+              }
             }} />
             {lockedPeek && <UpgradeCallout workspaceId="" publicMode>{t("wizardLockedType", { type: qrTypeCopy(t, lockedPeek, "Label") })}</UpgradeCallout>}
             <div className="public-content-form">
@@ -2298,7 +2330,7 @@ export default function QrWizard({
             {errors.map((error) => <p key={error}>{error}</p>)}
           </div>}
           <Button type="button" className="mt-3 min-h-11 w-full rounded-full" disabled={authRequired || submitting || (state.type === "url" && !state.contents.url.url.trim())} onClick={() => { trackToolStart(state.type); if (publicStyle === "image") void exportPublicImage(); else void submit(); }}>
-            <Download aria-hidden="true" />{publicStyle === "image" && state.type === "url" ? t("publicCreateDownload") : authRequired ? t("wizardDraftSaved") : t("wizardSaveLogin")}
+            <Download aria-hidden="true" />{publicStyle === "image" && state.type === "url" ? t("publicCreateDownload") : authRequired ? t("wizardDraftSaved") : saveLabel}
           </Button>
           <a className="public-analytics-link" href={locale === "vi" ? "/qr-code-analytics" : "/en/qr-code-analytics"}>{tx("Xem phân tích")}</a>
           {authRequired && (
@@ -2400,6 +2432,11 @@ export default function QrWizard({
               allowedTypes={limits.qrContentTypes}
               lockedPeek={lockedPeek}
               onLockedPeek={peekLockedType}
+              onTrialType={(type) => {
+                selectType(type);
+                setMaxStep((current) => Math.max(2, current) as Step);
+                setStep(2);
+              }}
             />
           )}
           {step === 2 && (

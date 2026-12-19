@@ -69,6 +69,7 @@ export type GuidesIndexContent = BasePage & Readonly<{
 
 export type PricingPageContent = BasePage & Readonly<{
   kind: "pricing";
+  trialCta?: string;
   monthly: string;
   yearly: string;
   perMonth: string;
@@ -103,6 +104,8 @@ function blogGroups(locale: ContentLocale): GuidesIndexContent["groups"] {
   }));
 }
 
+const trialQuestion = { vi: "Có gói dùng thử Pro không?", en: "Is there a Pro trial?" };
+
 export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
   "/pricing": {
     vi: {
@@ -121,7 +124,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       },
       faq: [
         { question: "Tạo QR cho Drive, Google Form hoặc link cửa hàng cần gói nào?", answer: "Các liên kết HTTP/HTTPS dùng loại Trang web, được hỗ trợ trên Free trong hạn mức hiện tại. Google và Zalo vẫn áp dụng quyền truy cập của dịch vụ đích. Xem số mã, lượt quét và định dạng xuất trong bảng trước khi chọn gói." },
-        { question: "Có gói dùng thử Pro không?", answer: "QR STUDIO hiện công bố gói Free để bắt đầu. Trang này không hứa thời gian dùng thử Pro." },
+        { question: trialQuestion.vi, answer: "QR STUDIO hiện công bố gói Free để bắt đầu. Trang này không hứa thời gian dùng thử Pro." },
         { question: "Gói Free có QR động không?", answer: "Có. Free hỗ trợ nội dung Website, PDF và Danh sách liên kết, với hạn mức mã và lượt quét hiển thị trong bảng giá." },
         { question: "Giá theo năm được hiển thị thế nào?", answer: "Mức theo năm được trình bày dưới dạng chi phí trung bình mỗi tháng và được thanh toán theo chu kỳ năm." },
         { question: "Có thể đổi gói sau không?", answer: "Có thể mở trang Billing trong workspace để chọn gói đang được cung cấp cho tài khoản." },
@@ -143,7 +146,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       },
       faq: [
         { question: "Which plan works for Drive or Google Forms links?", answer: "HTTP/HTTPS links use Website, which is supported on Free within its current limits. The destination service still controls access. Check the table for code and scan quotas and download formats before choosing a plan." },
-        { question: "Is there a Pro trial?", answer: "QR STUDIO currently publishes a Free plan to get started. This page does not promise a Pro trial period." },
+        { question: trialQuestion.en, answer: "QR STUDIO currently publishes a Free plan to get started. This page does not promise a Pro trial period." },
         { question: "Does Free include dynamic QR codes?", answer: "Yes. Free supports Website, PDF and Link list content, subject to the QR and scan limits shown above." },
         { question: "How is yearly pricing shown?", answer: "Yearly pricing is shown as the average monthly cost and is billed on a yearly cycle." },
         { question: "Can I change plans later?", answer: "You can open Billing in your workspace and select a plan currently available to your account." },
@@ -593,7 +596,18 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
 export const PUBLISHED_MARKETING_PATHS = Object.keys(MARKETING_CONTENT);
 
 export function getMarketingContent(pathname: string, locale: ContentLocale): MarketingPageContent | null {
-  return MARKETING_CONTENT[pathname]?.[locale] ?? null;
+  const page = MARKETING_CONTENT[pathname]?.[locale];
+  if (page?.kind !== "pricing" || process.env.PRO_TRIAL_ENABLED !== "true") return page ?? null;
+  const vi = locale === "vi";
+  const trial = vi
+    ? "Tài khoản Free mới và hiện có được dùng thử Pro một lần. Sau khi xác minh email, bấm Dùng thử Pro trên bảng điều khiển để bắt đầu 14 ngày miễn phí. Không cần thẻ và không tự động gia hạn. Khi trở về Free, các mã đang hoạt động vẫn quét được. Bạn chỉ tạo thêm khi có dưới 3 mã chưa lưu trữ."
+    : "New and existing Free accounts can try Pro once. Verify your email, then start your 14-day free trial on the dashboard. No card or automatic renewal. Active codes keep working when you return to Free. Create more when you have fewer than 3 unarchived codes.";
+  return {
+    ...page,
+    trialCta: vi ? "Dùng thử Pro 14 ngày" : "Try Pro for 14 days",
+    faq: page.faq.map(item => item.question === trialQuestion[locale]
+      ? { ...item, answer: trial } : item),
+  };
 }
 
 export function localizeMarketingHref(locale: ContentLocale, href: string): string {

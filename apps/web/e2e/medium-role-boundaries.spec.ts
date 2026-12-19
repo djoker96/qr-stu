@@ -287,7 +287,11 @@ test("QR bulk action respects billing permission and plan entitlement", async ({
     for (const role of ["owner", "admin"] as const) {
       await asRole(context, role);
       await page.goto(`${base}/qr`);
-      await expect(bulkLink).toHaveAttribute("href", `${base}/billing`);
+      if (role === "owner" && process.env.PRO_TRIAL_ENABLED === "true") {
+        await expect(main.getByRole("button", { name: /Tạo hàng loạt.*Dùng thử 14 ngày/ })).toBeEnabled();
+      } else {
+        await expect(bulkLink).toHaveAttribute("href", `${base}/billing`);
+      }
     }
   } finally {
     await db.update(schema.subscriptions).set({ planTier: "pro" }).where(subscription);
