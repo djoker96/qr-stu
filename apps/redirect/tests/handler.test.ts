@@ -247,9 +247,10 @@ describe("redirect hot path (Task 5)", () => {
       },
     });
     const upgraded = await hashQrPassword("secret");
-    env.fetcher = (async (input: string | URL | Request) => String(input).includes("/api/internal/qr/")
-      ? Response.json({ passwordHash: upgraded.hash, passwordSalt: upgraded.salt })
-      : new Response(null, { status: 404 })) as typeof fetch;
+    env.fetcher = (async (_input: string | URL | Request, init?: RequestInit) =>
+      JSON.parse(String(init?.body)).password === "secret"
+        ? Response.json({ passwordHash: upgraded.hash, passwordSalt: upgraded.salt })
+        : Response.json({ error: "incorrect_password" }, { status: 401 })) as typeof fetch;
 
     expect((await handler.fetch(req("protected", {
       method: "POST",
@@ -263,9 +264,9 @@ describe("redirect hot path (Task 5)", () => {
     expect(accepted.headers.get("location")).toBe(new URL("https://main.vn").href);
   });
 
-  test("Worker accepts the versioned PBKDF2 hash format", async () => {
+  test("versioned QR passwords are verified by the origin, never by the cached hash alone", async () => {
     const password = await hashQrPassword("secret");
-    const { env, ctx } = setup({
+    const { env, ctx, sent, flush } = setup({
       protected: {
         qrId: "q-protected",
         destination: "https://main.vn",
@@ -274,15 +275,34 @@ describe("redirect hot path (Task 5)", () => {
         passwordHash: password.hash,
       },
     });
+    const submit = () => handler.fetch(req("protected", { method: "POST", password: "secret" }), env, ctx);
+    let reply = () => Response.json({ error: "incorrect_password" }, { status: 401 });
+    env.fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      expect(input).toBe("http://origin/api/internal/qr/protected");
+      expect(init?.method).toBe("POST");
+      expect(init?.redirect).toBe("manual");
+      expect(new Headers(init?.headers).get("x-internal-secret")).toBe(env.INTERNAL_SECRET);
+      expect(JSON.parse(String(init?.body))).toEqual({ password: "secret" });
+      return reply();
+    }) as typeof fetch;
+    expect((await submit()).status).toBe(401);
+    reply = () => { throw new Error("origin unavailable"); };
+    expect((await submit()).status).toBe(503);
+    reply = () => Response.json({});
+    expect((await submit()).status).toBe(503);
+    await flush();
+    expect(sent).toHaveLength(0);
 
-    const response = await handler.fetch(req("protected", { method: "POST", password: "secret" }), env, ctx);
-
+    reply = () => Response.json({ passwordHash: password.hash, passwordSalt: password.salt });
+    const response = await submit();
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(new URL("https://main.vn").href);
+    expect(response.headers.get("location")).toBe("https://main.vn/");
+    await flush();
+    expect(sent).toHaveLength(1);
   });
 
   test("protected QR password POST returns 429 when the slug limiter blocks it", async () => {
-    const { env, ctx } = setup({
+    const { env, ctx, originCalls } = setup({
       protected: {
         qrId: "q-protected",
         destination: "https://main.vn",
@@ -305,6 +325,7 @@ describe("redirect hot path (Task 5)", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("900");
     expect(attempts).toBe(1);
+    expect(originCalls()).toBe(0);
   });
 
   test("password attempt limiter caps both one IP and a slug-wide distributed attack", async () => {

@@ -2,11 +2,10 @@
 import { getCachedQr, getDailySalt, putQr, type CacheEnv, type CachedRule } from "./cache.ts";
 import { isBot } from "./bot.ts";
 import { visitorHash, ymdUtc } from "./visitor.ts";
-import { expiredPage, type BrandParams } from "./status-page.ts";
+import { expiredPage, passwordRedirectPage, type BrandParams } from "./status-page.ts";
 import { parseUa } from "./ua.ts";
 import { lookupDomain } from "./domain.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
-import { isLegacyQrPasswordHash, verifyQrPassword } from "@qr/qr-core/password-hash";
 import {
   parsePreferredLanguage,
   utmFromDestination,
@@ -131,7 +130,8 @@ export default {
       return expiredPage(reason, brand);
     }
 
-    if (qr.passwordHash && qr.passwordSalt && !isHostedDestination(qr.destination, qr.qrId)) {
+    const requiresPassword = qr.passwordHash && qr.passwordSalt && !isHostedDestination(qr.destination, qr.qrId);
+    if (requiresPassword) {
       if (req.method !== "POST") return passwordPage();
       let attempt: Response;
       try {
@@ -151,27 +151,26 @@ export default {
       const encoded = await req.text();
       if (encoded.length > 4096) return passwordPage("Mật khẩu không hợp lệ");
       const password = new URLSearchParams(encoded).get("password") ?? "";
-      if (!await verifyQrPassword(password, qr.passwordHash, qr.passwordSalt)) {
-        return passwordPage("Mật khẩu không đúng");
-      }
-      if (isLegacyQrPasswordHash(qr.passwordHash)) {
-        try {
-          const upgraded = await (env.fetcher ?? fetch)(`${env.ORIGIN_BASE_URL}/api/internal/qr/${encodeURIComponent(slug)}`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-internal-secret": env.INTERNAL_SECRET,
-            },
-            body: JSON.stringify({ password }),
-          });
-          if (!upgraded.ok) return passwordPage("Tạm thời không thể xác minh mật khẩu", upgraded.status === 401 ? 401 : 503);
-          const value = await upgraded.json() as { passwordHash?: string; passwordSalt?: string };
-          if (!value.passwordHash || !value.passwordSalt) return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
-          qr.passwordHash = value.passwordHash;
-          qr.passwordSalt = value.passwordSalt;
-        } catch {
-          return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
-        }
+      if (!password || password.length > 2_000) return passwordPage("Mật khẩu không hợp lệ");
+      // The origin supports the full PBKDF2 work factor and upgrades legacy hashes.
+      try {
+        const verified = await (env.fetcher ?? fetch)(`${env.ORIGIN_BASE_URL}/api/internal/qr/${encodeURIComponent(slug)}`, {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "content-type": "application/json",
+            "x-internal-secret": env.INTERNAL_SECRET,
+          },
+          body: JSON.stringify({ password }),
+        });
+        if (verified.status === 401) return passwordPage("Mật khẩu không đúng");
+        if (!verified.ok) return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
+        const value = await verified.json() as { passwordHash?: string; passwordSalt?: string };
+        if (!value.passwordHash || !value.passwordSalt) return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
+        qr.passwordHash = value.passwordHash;
+        qr.passwordSalt = value.passwordSalt;
+      } catch {
+        return passwordPage("Tạm thời không thể xác minh mật khẩu", 503);
       }
     }
 
@@ -218,6 +217,9 @@ export default {
       })(),
     );
 
+    if (requiresPassword && req.headers.get("accept")?.includes("text/html")) {
+      return passwordRedirectPage(destination);
+    }
     return Response.redirect(destination, 302);
   },
 

@@ -20,7 +20,7 @@ export function expiredPage(reason: Reason = "expired", brand?: BrandParams | nu
   const color = brand?.brandColor && /^#[0-9a-f]{6}$/i.test(brand.brandColor)
     ? brand.brandColor
     : "#2563eb";
-  const logoUrl = safeImageUrl(brand?.brandLogo);
+  const logoUrl = safeWebUrl(brand?.brandLogo, ["https:"]);
   const logoHtml = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="max-height:40px;margin-bottom:16px"/>`
     : `<div class="logo">${escapeHtml(brand?.brandName ?? "QR-stu.com")}</div>`;
@@ -45,6 +45,25 @@ box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{color:#6
   });
 }
 
+// A direct cross-origin redirect after POST is blocked by form-action 'self'.
+export function passwordRedirectPage(destination: string): Response {
+  const target = safeWebUrl(destination, ["https:", "http:"]);
+  if (!target) {
+    return new Response("Đường dẫn không hợp lệ", { status: 400 });
+  }
+  const href = escapeHtml(target);
+  return new Response(`<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url=${href}"><title>Đang chuyển hướng</title></head>
+<body><a href="${href}" rel="noreferrer">Tiếp tục</a></body></html>`, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  });
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -54,11 +73,11 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function safeImageUrl(value: string | null | undefined): string | null {
+function safeWebUrl(value: string | null | undefined, protocols: string[]): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
+    return protocols.includes(url.protocol) ? url.href : null;
   } catch {
     return null;
   }
