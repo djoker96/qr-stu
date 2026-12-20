@@ -67,7 +67,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     return NextResponse.json({ error: "incorrect_password" }, { status: 401 });
   }
   if (!isLegacyQrPasswordHash(qr.passwordHash)) {
-    await refreshQrCache(db, getQrCache(), qr.workspaceId, qr.id);
     return NextResponse.json({ passwordHash: qr.passwordHash, passwordSalt: qr.passwordSalt });
   }
 

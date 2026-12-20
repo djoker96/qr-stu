@@ -3,6 +3,8 @@ import postgres from "postgres";
 import { captureAnalytics } from "./ga4-test-helper";
 import { createHash, randomBytes } from "node:crypto";
 import { generateTOTP, hashPassword } from "@qr/auth";
+import { createLocalStorage, hashQrPassword, qrAccessCookieName } from "@qr/qr-core";
+import { readFile } from "node:fs/promises";
 
 const site = "https://site.qr.test:4443";
 const app = "https://dashboard.qr.test:4443";
@@ -13,6 +15,12 @@ test.skip(!enabled, "Requires domain E2E build and test database");
 const userId = crypto.randomUUID();
 const workspaceId = crypto.randomUUID();
 const qrId = crypto.randomUUID();
+const pdfId = crypto.randomUUID();
+const linkId = crypto.randomUUID();
+const fileId = crypto.randomUUID();
+const scanPassword = "QR + mở khóa & test";
+const storage = createLocalStorage();
+let pdfKey: string;
 const token = randomBytes(32).toString("hex");
 const managerId = crypto.randomUUID();
 const managedUserId = crypto.randomUUID();
@@ -32,9 +40,23 @@ test.beforeAll(async () => {
   await sql`insert into workspace_members (workspace_id, user_id, role) values (${workspaceId}, ${userId}, 'owner')`;
   await sql`insert into qr_codes (id, workspace_id, name, type, slug, status, content_type, content) values (${qrId}, ${workspaceId}, 'Domain links', 'dynamic', ${qrId}, 'active', 'links', ${sql.json({ title: "Scan domain content", links: [{ label: "Example", url: "https://example.com" }] })})`;
   await sql`insert into qr_destinations (qr_id, url, is_current) values (${qrId}, ${`${scan}/p/${qrId}`}, true)`;
+  const { hash, salt } = await hashQrPassword(scanPassword);
+  await sql`insert into qr_codes (id, workspace_id, name, type, slug, status, content_type, content, password_hash, password_salt)
+    values (${linkId}, ${workspaceId}, 'Protected URL', 'dynamic', ${linkId}, 'active', 'url',
+      ${sql.json({ url: site })}, ${hash}, ${salt})`;
+  await sql`insert into qr_destinations (qr_id, url, is_current) values (${linkId}, ${site}, true)`;
+  const pdf = await storage.upload(workspaceId, await readFile("public/downloads/qr-stu-sample-document.pdf"), "scan.pdf", "application/pdf");
+  pdfKey = pdf.storageKey;
+  await sql`insert into files (id, workspace_id, original_name, mime_type, size_bytes, storage_key)
+    values (${fileId}, ${workspaceId}, ${pdf.originalName}, ${pdf.mimeType}, ${pdf.sizeBytes}, ${pdfKey})`;
+  await sql`insert into qr_codes (id, workspace_id, name, type, slug, status, content_type, content, password_hash, password_salt)
+    values (${pdfId}, ${workspaceId}, 'Protected PDF', 'dynamic', ${pdfId}, 'active', 'pdf',
+      ${sql.json({ title: "Protected PDF", fileId })}, ${hash}, ${salt})`;
+  await sql`insert into qr_destinations (qr_id, url, is_current) values (${pdfId}, ${`${scan}/p/${pdfId}`}, true)`;
   await sql.end();
 });
 test.afterAll(async () => {
+  if (pdfKey) await storage.delete(pdfKey);
   const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
   await sql`delete from workspaces where id = ${workspaceId}`;
   await sql`delete from audit_logs where actor_user_id = ${managerId}`;
@@ -101,6 +123,43 @@ test("scan slug reaches hosted content on scan, with assets and no dashboard acc
   expect((await page.goto(`${scan}/api/auth/login`))?.status()).toBe(404);
   await page.goto(`${site}/p/${qrId}`);
   await expect(page).toHaveURL(`${scan}/p/${qrId}`);
+});
+
+test("protected URL checks the submitted password against the origin", async ({ page }) => {
+  expect((await page.goto(`${scan}/${linkId}`))?.status()).toBe(401);
+  await page.locator('input[name="password"]').fill("wrong");
+  await page.locator('button[type="submit"]').click();
+  await expect(page.getByText("Mật khẩu không đúng")).toBeVisible();
+  await page.locator('input[name="password"]').fill(scanPassword);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(`${site}/`);
+});
+
+test("protected PDF unlocks only on the scan host and downloads the original file", async ({ page, context }) => {
+  const url = `${scan}/p/${pdfId}`;
+  const file = `${scan}/api/public/qr/${pdfId}/files/${fileId}`;
+  expect((await page.goto(file))?.status()).toBe(401);
+  expect((await page.goto(`${scan}/${pdfId}`))?.status()).toBe(401);
+  const submit = async (password: string) => {
+    await page.locator('input[name="password"]').fill(password);
+    const response = page.waitForResponse(r => r.url() === url && r.request().method() === "POST");
+    await page.locator('button[type="submit"]').click();
+    return response;
+  };
+  expect((await submit("wrong")).status()).toBe(401);
+  expect((await context.cookies()).some(c => c.name === qrAccessCookieName(pdfId))).toBe(false);
+  const response = await submit(scanPassword);
+  expect(response.status()).toBe(303);
+  expect(response.headers()).toMatchObject({ location: url, "cache-control": "private, no-store" });
+  const cookies = (await context.cookies()).filter(c => c.name === qrAccessCookieName(pdfId));
+  expect(cookies).toMatchObject([{ domain: "scan.qr.test", httpOnly: true, sameSite: "Lax" }]);
+  const open = page.locator("[data-pdf-open]");
+  await expect(open).toBeVisible();
+  await expect.poll(() => open.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const download = page.waitForEvent("download");
+  await open.click();
+  const saved = await (await download).path();
+  expect(await readFile(saved)).toEqual(await readFile("public/downloads/qr-stu-sample-document.pdf"));
 });
 
 test("new visitor reaches localized login and legal pages stay on site", async ({ page }) => {

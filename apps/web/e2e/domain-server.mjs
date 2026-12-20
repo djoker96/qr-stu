@@ -41,6 +41,10 @@ const server = createServer({ key: readFileSync(join(dir, "key.pem")), cert: rea
         cache.delete(key);
       } },
       SCAN_QUEUE: { send: async () => {} },
+      PASSWORD_LIMITER: {
+        idFromName: name => name,
+        get: () => ({ fetch: async () => new Response(null, { status: 204 }) }),
+      },
       ORIGIN_BASE_URL: "https://site.qr.test:4443",
       INTERNAL_SECRET: process.env.INTERNAL_SECRET,
       fetcher: (input, init) => forward(input instanceof Request ? input : new Request(input, init))

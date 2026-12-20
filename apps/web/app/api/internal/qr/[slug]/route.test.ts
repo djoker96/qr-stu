@@ -67,6 +67,17 @@ describe("POST /api/internal/qr/[slug] password migration", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
+  test("verifies current passwords without rewriting the QR or its scan count in KV", async () => {
+    qr = { ...qr, passwordHash: NEW_HASH, passwordSalt: NEW_SALT };
+    const ctx = { params: Promise.resolve({ slug: "slug-1" }) };
+    expect((await POST(request("internal-test-secret", "wrong"), ctx)).status).toBe(401);
+    const response = await POST(request("internal-test-secret", "secret"), ctx);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ passwordHash: NEW_HASH, passwordSalt: NEW_SALT });
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockRefreshQrCache).not.toHaveBeenCalled();
+  });
+
   test("upgrades a verified legacy hash and refreshes the edge cache", async () => {
     const response = await POST(request("internal-test-secret", "secret"), { params: Promise.resolve({ slug: "slug-1" }) });
 
