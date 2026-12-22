@@ -61,6 +61,34 @@ test("auth pages load no Google Analytics without a choice", async ({ page }) =>
   expect(analytics.scriptRequests).toEqual([]);
 });
 
+test("accepting consent hides the prompt and floating icon after reload", async ({ page, context }) => {
+  await captureAnalytics(page);
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Cho phép", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Cho phép phân tích truy cập" });
+  const preferences = page.getByRole("button", { name: "Tùy chọn phân tích", exact: true });
+  await expect(dialog).toHaveCount(0);
+  await expect(preferences).toHaveText("Tùy chọn phân tích");
+  await expect(preferences).not.toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect((await context.cookies()).find((cookie) => cookie.name === CONSENT_COOKIE)?.value).toBe("granted");
+  await expect(page.locator(GA_SCRIPT)).toHaveCount(1);
+
+  await page.reload();
+  await expect(preferences).toHaveText("Tùy chọn phân tích");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(GA_SCRIPT)).toHaveCount(1);
+
+  await preferences.scrollIntoViewIfNeeded();
+  await preferences.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("switch", { name: "Phân tích", exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(preferences).toBeFocused();
+});
+
 test("cookie announcements preserve the password-reset success notification", async ({ page }) => {
   await page.route("**/api/auth/reset/confirm", (route) => route.fulfill({
     contentType: "application/json",
@@ -110,8 +138,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === CONSENT_COOKIE)?.value).toBe("granted");
       await expect.poll(() => analytics.hits.map((hit) => hit.name)).toEqual(["page_view"]);
       const reopen = page.getByRole("button", { name: "Tùy chọn phân tích", exact: true });
-      await expect(reopen).toBeFocused();
       await expect(dialog).toHaveCount(0);
+      await expect(reopen).toHaveText("Tùy chọn phân tích");
+      await reopen.scrollIntoViewIfNeeded();
+      await reopen.focus();
       await expect(reopen).toBeInViewport();
       await page.keyboard.press("Space");
       await expect(optional).toBeChecked();
