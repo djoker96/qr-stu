@@ -135,7 +135,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
           <CookieIcon />
         </button>
       )}
-      <span role="status" className={styles.live}>{saving ? t("cookieChoicesSaved") : ""}</span>
+      <span aria-live="polite" aria-atomic="true" className={styles.live}>{saving ? t("cookieChoicesSaved") : ""}</span>
     </div>
   );
 }
