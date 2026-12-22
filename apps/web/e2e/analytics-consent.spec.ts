@@ -60,6 +60,17 @@ test("auth pages load no Google Analytics without a choice", async ({ page }) =>
   expect(analytics.scriptRequests).toEqual([]);
 });
 
+test("cookie announcements preserve the password-reset success notification", async ({ page }) => {
+  await page.route("**/api/auth/reset/confirm", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ status: "ok" }),
+  }));
+  await page.goto("/reset?token=synthetic-reset-token");
+  await page.getByLabel("Mật khẩu mới", { exact: true }).fill("Changed-password1!");
+  await page.getByRole("button", { name: "Đổi mật khẩu", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Đã đổi mật khẩu");
+});
+
 for (const theme of ["light", "dark"] as const) {
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     test(`cookie preferences: ${theme}, motion ${reducedMotion}`, async ({ page, context }) => {
