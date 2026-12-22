@@ -85,7 +85,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
   return (
     <div className={styles.u225} data-inline={inline || undefined} data-phase={saving ? "saving" : visible ? "open" : "closed"}>
       {visible ? (
-        <aside
+        <div
           id={`${id}-banner`}
           role="dialog"
           aria-labelledby={`${id}-title`}
@@ -129,7 +129,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
             <button type="button" className={styles.secondary} onClick={() => save("denied")}>{t("analyticsConsentDecline")}</button>
             <button type="button" className={styles.accept} onClick={() => save("granted")}>{t("analyticsConsentAccept")}</button>
           </div>
-        </aside>
+        </div>
       ) : (
         <button ref={fabRef} type="button" className={styles.fab} aria-label={t("analyticsConsentSettings")} title={t("analyticsConsentSettings")} onClick={settings}>
           <CookieIcon />

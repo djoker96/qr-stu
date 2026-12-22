@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { captureAnalytics } from "./ga4-test-helper";
 
 const CONSENT_COOKIE = "qr_analytics_consent_v2";
@@ -82,6 +83,7 @@ for (const theme of ["light", "dark"] as const) {
 
       const dialog = page.getByRole("dialog", { name: "Cho phép phân tích truy cập" });
       await expect(dialog).toBeVisible();
+      expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
       await expect(dialog.getByRole("switch")).toHaveCount(0);
       await expect(dialog.getByRole("link", { name: "Chính sách bảo mật" })).toHaveAttribute("href", /\/privacy$/);
       await expect(dialog).toHaveCSS("font-family", await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily));
@@ -102,6 +104,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(analytics.hits).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       await dialog.screenshot({ path: `/tmp/qr-stu-cookie-${theme}-${reducedMotion}-settings.png`, animations: "disabled" });
+      expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
 
       await dialog.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
       await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === CONSENT_COOKIE)?.value).toBe("granted");
