@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ANALYTICS_CONSENT, ANALYTICS_SIGNUP, GA4_ID, analyticsDomain, analyticsPage, analyticsReferrer } from "@/lib/ga4";
 import { analyticsAllowed, analyticsCookie, setAnalyticsCookie, trackFunnelEvent } from "@/lib/ga4-client";
-import { buttonVariants } from "@/components/ui/button";
-import { useOptionalTranslations } from "@/lib/intl-client";
+import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 
 type Consent = "granted" | "denied";
 
@@ -26,11 +24,9 @@ export default function GoogleAnalyticsConsent({
   inline?: boolean;
   trialEvent?: { name: "pro_trial_expired" | "pro_trial_converted"; at: number };
 }) {
-  const t = useOptionalTranslations("Common");
   const pathname = usePathname();
   const [consent, setConsent] = useState<Consent | null | undefined>(undefined);
   const [ready, setReady] = useState(false);
-  const [editing, setEditing] = useState(false);
   const lastPage = useRef<string | null>(null);
   const app = process.env.NEXT_PUBLIC_APP_URL ?? locationOrigin();
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? app;
@@ -116,7 +112,6 @@ export default function GoogleAnalyticsConsent({
       window[`ga-disable-${GA4_ID}`] = false;
     }
     setConsent(value);
-    setEditing(false);
   }
 
   if (consent === undefined) return null;
@@ -126,46 +121,7 @@ export default function GoogleAnalyticsConsent({
       {ready && consent === "granted" && (
         <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`} strategy="afterInteractive" nonce={nonce} referrerPolicy="no-referrer" />
       )}
-      {consent !== null && !editing && (
-        <button type="button" className="text-left text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={() => setEditing(true)}>
-          {t("analyticsConsentSettings")}
-        </button>
-      )}
-      {(consent === null || editing) && (
-        <aside
-          role="region"
-          aria-label={t("analyticsConsentTitle")}
-          className={`mx-auto max-w-2xl rounded-xl border bg-card/95 p-4 sm:p-5 ${inline ? "" : "fixed inset-x-3 bottom-3 z-50 shadow-lg backdrop-blur sm:inset-x-6"}`}
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">{t("analyticsConsentTitle")}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                {t("analyticsConsentBody")} {" "}
-                <Link href={privacyHref} className="underline underline-offset-4">
-                  {t("privacy")}
-                </Link>
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <button
-                type="button"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                onClick={() => saveConsent("denied")}
-              >
-                {t("analyticsConsentDecline")}
-              </button>
-              <button
-                type="button"
-                className={buttonVariants({ size: "sm" })}
-                onClick={() => saveConsent("granted")}
-              >
-                {t("analyticsConsentAccept")}
-              </button>
-            </div>
-          </div>
-        </aside>
-      )}
+      <CookieConsentBanner consent={consent} onSave={saveConsent} privacyHref={privacyHref} inline={inline} />
     </>
   );
 }

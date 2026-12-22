@@ -206,7 +206,7 @@ test("preserves consent from an acquired visitor through signup and the first sa
     await wizard.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
     await wizard.getByRole("link", { name: "Đăng ký miễn phí" }).click();
     await expect(page).toHaveURL(new RegExp(`^${app}/register`));
-    await expect(page.getByRole("region", { name: "Cho phép phân tích truy cập" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Cho phép phân tích truy cập" })).toHaveCount(0);
     expect((await context.cookies()).find((c) => c.name === "qr_analytics_consent_v2")?.domain).toBe(".qr.test");
     await expect.poll(() => analytics.hits.some((hit) => hit.params.page_location === `${app}/register` && hit.params.page_referrer === "")).toBe(true);
 
