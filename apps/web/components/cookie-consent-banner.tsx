@@ -78,8 +78,22 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
     if (saving) return;
     // Persist the choice immediately; the bite animation only delays dismissal.
     onSave(value);
-    restoreFocus.current = true;
+    // Accepting the initial prompt must not move focus down to the footer.
+    restoreFocus.current = value === "denied" || consent === "granted";
     setPhase("saving");
+  }
+
+  if (!visible && consent === "granted") {
+    return (
+      <button
+        ref={fabRef}
+        type="button"
+        onClick={settings}
+        className="text-left text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t("analyticsConsentSettings")}
+      </button>
+    );
   }
 
   return (
