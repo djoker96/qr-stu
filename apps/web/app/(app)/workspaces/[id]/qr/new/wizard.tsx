@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { TrialBadge, TrialOffer, useTrialDownload, useTrialFeature } from "@/components/ProTrial";
 import Image from "next/image";
 import { HomeContentTypes, PUBLIC_URL_DESTINATIONS } from "@/components/home-content-types";
+import { CLASSIC_QR_STYLE, HomeQrTemplates } from "@/components/home-qr-templates";
 import { HomeQrImageDesign } from "@/components/home-qr-image-design";
 import {
   AppWindow,
@@ -378,18 +379,6 @@ const DOT_STYLES: Array<{
   { value: "small-square", label: "Ô vuông nhỏ" },
 ];
 
-const PUBLIC_QR_TEMPLATES = DOT_STYLES.map((style, index) => ({
-  key: style.value,
-  design: {
-    dots: style.value,
-    foreground: ["#222222", "#8839ed", "#0d4164", "#980032", "#8b15cf", "#ee854c", "#006357", "#85003f", "#162c85", "#6c3f22", "#ee7400", "#154bdb", "#dd149e", "#185872"][index]!,
-    background: index === 5 ? "#222222" : index === 11 ? "#96e658" : index === 12 ? "#d8fff4" : index === 13 ? "#a4e7f1" : "#ffffff",
-    cornerSquare: index % 3 === 0 ? "extra-rounded" : index % 3 === 1 ? "square" : "dot",
-    cornerDot: index % 3 === 2 ? "dot" : "square",
-    gradient: undefined,
-  } satisfies Partial<QrDesign>,
-}));
-
 const FRAME_STYLES: Array<{
   value: NonNullable<QrDesign["frame"]>;
   label: string;
@@ -741,17 +730,7 @@ export function DesignStep({
           ))}
         </div>
       )}
-      {compact && <section data-design-section="templates" className="public-qr-templates">
-        <h3><LayoutTemplate className="size-4" aria-hidden="true" />{t("publicTemplatesTitle")}<button type="button" className="public-random-template" onClick={() => onDesign(PUBLIC_QR_TEMPLATES[Math.floor(Math.random() * PUBLIC_QR_TEMPLATES.length)]!.design)}><RefreshCw className="size-3" aria-hidden="true" />{t("publicRandomTemplate")}</button></h3>
-        <div>
-          {PUBLIC_QR_TEMPLATES.map((template, index) => (
-            <button type="button" key={template.key} aria-label={t("publicTemplateLabel", { number: index + 1 })} aria-pressed={design.dots === template.design.dots && design.foreground === template.design.foreground} onClick={() => onDesign(template.design)}>
-              <QrCodeRenderer data="https://qr-stu.com" design={template.design} size={108} />
-            </button>
-          ))}
-          <button type="button" aria-label={t("publicMoreStyles")} onClick={() => setDesignPanel(2)}><ArrowRight aria-hidden="true" /></button>
-        </div>
-      </section>}
+      {compact && <HomeQrTemplates design={design} onDesign={onDesign} onCustomize={() => setDesignPanel(2)} />}
       <section data-design-section="colors" className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-primary" />
@@ -1785,7 +1764,7 @@ function PreviewPanel({
                 data={data}
                 design={imageMode ? { ...design, background: TRANSPARENT_BACKGROUND } : design}
                 logoUrl={logoUrl}
-                size={compact ? 378 : 300}
+                size={compact ? "auto" : 300}
                 className={compact ? "w-full" : "max-w-62"}
               />}
             </div>
@@ -1882,8 +1861,11 @@ export default function QrWizard({
       initial.type = initialType;
       if (initialType === "url") initial.contents.url.url = "";
     }
-    if (publicMode && inlinePublic) { initial.name = qrTypeCopy(t, initial.type, "Label"); initial.contents.url.url = ""; }
-    if (publicMode && inlinePublic) initial.design = { ...initial.design, dots: "extra-rounded", cornerSquare: "extra-rounded", cornerDot: "square", foreground: "#222222" };
+    if (publicMode && inlinePublic) {
+      initial.name = qrTypeCopy(t, initial.type, "Label");
+      initial.contents.url.url = "";
+      initial.design = { ...initial.design, ...CLASSIC_QR_STYLE };
+    }
     return initial;
   });
   const [designLogo, setDesignLogo] = useState<UploadedAsset>();
@@ -2308,19 +2290,21 @@ export default function QrWizard({
             {publicStyle === "custom" ? <DesignStep workspaceId="" publicMode design={state.design} designLogo={designLogo} compact
               onDesign={updateDesign} onLogo={setDesignLogo} /> : <HomeQrImageDesign image={publicBackgroundImage} onImage={setPublicBackgroundImage} />}
           </section>
-          <details className="public-qr-name">
-            <summary>{tx("Tên mã QR")}</summary>
-            <div className="mt-3 grid gap-2">
-              <Label htmlFor="public-qr-name">{tx("Tên mã QR")}</Label>
+          <section id="dat-ten-qr" className="public-qr-block scroll-mt-24">
+            <h3 className="public-qr-heading">
+              <span>4</span>
+              <label htmlFor="public-qr-name">{tx("Tên mã QR")}</label>
+            </h3>
+            <div className="public-content-form">
               <Input id="public-qr-name" value={state.name} onChange={(event) => updateState({ name: event.target.value })} />
             </div>
-          </details>
+          </section>
         </div>
         <aside className="public-qr-preview" data-minimized={!previewOpen || undefined}>
           <button type="button" className="public-preview-toggle" onClick={() => setPreviewOpen(!previewOpen)} aria-label={previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}>
             {previewOpen ? <X className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
           </button>
-          <div className="public-preview-heading"><span>4</span><div><h3>{t("publicPreviewTitle")}</h3><p>{t("publicPreviewBody")}</p></div></div>
+          <div className="public-preview-heading"><span>5</span><div><h3>{t("publicPreviewTitle")}</h3><p>{t("publicPreviewBody")}</p></div></div>
           <PreviewPanel type={previewType} name={state.name} data={deferredData} design={deferredDesign}
             logoUrl={designLogo?.url} created={false} mode={previewMode} scanPreview={scanPreview}
             locked={Boolean(lockedPeek)} onMode={setPreviewMode} locale={locale} compact imageMode={publicStyle === "image"} backgroundImage={publicBackgroundImage} />

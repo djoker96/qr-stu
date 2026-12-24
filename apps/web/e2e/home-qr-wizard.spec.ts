@@ -242,6 +242,9 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   const hero = page.locator("h1").locator("..");
   await expect(hero).toContainText("Tạo QR Code cho liên kết, WiFi, PDF");
   await expect(page.locator("#tao-qr")).toBeVisible();
+  const qrEditor = page.locator("[data-public-editor]");
+  await expect(qrEditor.locator(".public-qr-heading > span")).toHaveText(["1", "2", "3", "4"]);
+  await expect(qrEditor.locator(".public-preview-heading > span")).toHaveText("5");
   await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
   await expect(page.locator("#bang-gia")).toHaveCount(1);
@@ -262,6 +265,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   ]) {
     await page.setViewportSize(viewport);
     await page.reload();
+    await expect(page.locator("#dat-ten-qr").getByRole("textbox", { name: "Tên mã QR" })).toBeVisible();
     const responsiveCreator = await page.locator("#tao-qr").boundingBox();
     expect(responsiveCreator).not.toBeNull();
     expect(responsiveCreator!.y).toBeLessThan(viewport.height);
@@ -477,7 +481,6 @@ test("guest wizard keeps a complete links draft before authentication", async ({
 
   await page.getByRole("button", { name: "Phong cách", exact: true }).click();
   await page.locator('[data-frame-option="badge"]').click();
-  await page.locator(".public-qr-name summary").click();
   await page.getByLabel("Tên mã QR", { exact: true }).fill("Links draft");
   await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
 
@@ -493,7 +496,6 @@ test("guest wizard keeps a complete links draft before authentication", async ({
 
   await page.reload();
   await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
-  await page.locator(".public-qr-name summary").click();
   await expect(page.getByLabel("Tên mã QR", { exact: true })).toHaveValue("Links draft updated");
   const restored = page.getByTestId("content-form-links");
   await expect(restored.locator("input").first()).toHaveValue("Link hub");
@@ -508,7 +510,6 @@ test("guest PDF can defer its upload until after authentication", async ({ page 
   await page.getByRole("dialog").getByRole("button", { name: "PDF", exact: true }).click();
   await expect(page.getByTestId("content-form-pdf")).toContainText("cần đăng nhập");
   await page.getByTestId("content-form-pdf").locator("input").first().fill("Tài liệu demo");
-  await page.locator(".public-qr-name summary").click();
   await page.getByLabel("Tên mã QR", { exact: true }).fill("PDF draft");
   await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
   await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
