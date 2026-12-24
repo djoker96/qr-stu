@@ -4,9 +4,15 @@ import { useState } from "react";
 import Image from "next/image";
 import { ImageIcon, UploadCloud } from "lucide-react";
 import { useLocale } from "next-intl";
+import { BackgroundOpacity } from "./qr-background-picker";
 import styles from "./home-tools.module.css";
 
-export function HomeQrImageDesign({ image, onImage }: { image: string; onImage: (image: string) => void }) {
+export function HomeQrImageDesign({ image, onImage, opacity, onOpacity }: {
+  image: string;
+  onImage: (image: string) => void;
+  opacity: number;
+  onOpacity: (value: number) => void;
+}) {
   const vi = useLocale() === "vi";
   const [error, setError] = useState("");
   const choices = ["marble", "swirl", "grass", "water", "brick", "leaves", "ocean", "sand"];
@@ -41,6 +47,7 @@ export function HomeQrImageDesign({ image, onImage }: { image: string; onImage: 
         }}>{emoji}</button>)}
       </div>
     </div>
+    {image && <BackgroundOpacity value={opacity} onChange={onOpacity} />}
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </div>;
 }

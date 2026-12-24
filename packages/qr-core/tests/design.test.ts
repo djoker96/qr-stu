@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ContentValidationError } from "../src/content.ts";
-import { validateQrDesign } from "../src/design.ts";
+import { QR_BACKGROUND_TEMPLATES, readQrBackground, validateQrDesign } from "../src/design.ts";
 
 function design(patch: Record<string, unknown>) {
   return { version: 1, foreground: "#17202a", background: "#ffffff", ...patch };
@@ -38,6 +38,33 @@ describe("validateQrDesign — nền trong suốt", () => {
     expect(() => validateQrDesign(design({ foreground: "#abc" }))).toThrow(
       ContentValidationError,
     );
+  });
+});
+
+describe("validateQrDesign — ảnh nền", () => {
+  test("giữ được độ mờ 0–100% cho từng mẫu và mặc định hiện rõ", () => {
+    expect(new Set(QR_BACKGROUND_TEMPLATES).size).toBe(14);
+    for (const backgroundTemplate of QR_BACKGROUND_TEMPLATES) {
+      expect(readQrBackground({ backgroundTemplate })).toEqual({ backgroundTemplate, backgroundOpacity: 100 });
+      for (const backgroundOpacity of [0, 37, 100]) {
+        const choice = { backgroundTemplate, backgroundOpacity };
+        expect(() => validateQrDesign(design(choice))).not.toThrow();
+        expect(readQrBackground(design(choice))).toEqual(choice);
+      }
+    }
+    expect(readQrBackground(design({}))).toEqual({});
+  });
+
+  test("chỉ nhận tên mẫu hợp lệ và phần trăm nguyên", () => {
+    for (const backgroundTemplate of ["../jade", "https://example.com/koi.webp", "data:image/png;base64,AAA", "unknown", null]) {
+      expect(() => validateQrDesign(design({ backgroundTemplate }))).toThrow(ContentValidationError);
+      expect(readQrBackground({ backgroundTemplate, backgroundOpacity: 50 })).toEqual({});
+    }
+    for (const backgroundOpacity of [-1, 101, NaN, Infinity, 0.5, "90", null]) {
+      const value = design({ backgroundTemplate: "koi", backgroundOpacity });
+      expect(() => validateQrDesign(value)).toThrow(ContentValidationError);
+      expect(readQrBackground(value).backgroundOpacity).toBe(100);
+    }
   });
 });
 

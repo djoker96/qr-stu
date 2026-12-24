@@ -324,6 +324,37 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   });
 });
 
+test("lưu nền 3D và độ mờ trong workspace rồi tải SVG độc lập từ trang chi tiết", async ({ page }) => {
+  await openWizard(page);
+  await next(page);
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/koi");
+  await next(page);
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  await backgrounds.getByRole("button", { name: "Nền Cá Koi" }).click();
+  await backgrounds.getByRole("slider", { name: "Độ mờ nền" }).fill("62");
+  await expect(page.locator('[data-qr-background="koi"] image')).toHaveAttribute("opacity", "0.62");
+  await next(page);
+  await page.getByTestId("confirm-step").locator("input").first().fill("Koi E2E");
+  const response = page.waitForResponse((r) =>
+    r.request().method() === "POST" && r.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
+  );
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+  const created = await response;
+  expect(created.ok()).toBeTruthy();
+  expect(created.request().postDataJSON().design).toMatchObject({ backgroundTemplate: "koi", backgroundOpacity: 62 });
+  await page.getByTestId("qr-created-modal").getByRole("link", { name: "Mở trang chi tiết" }).click();
+  await expect(page).toHaveURL(new RegExp(`/qr/${(await created.json()).id}$`));
+  await page.reload();
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Tải QR xuống" });
+  await expect(card.locator('[data-qr-background="koi"] image')).toHaveAttribute("opacity", "0.62");
+  const event = page.waitForEvent("download");
+  await card.getByRole("button", { name: "SVG", exact: true }).click();
+  const svg = await readFile((await (await event).path())!, "utf8");
+  expect(svg).toContain('data-qr-background="koi"');
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).not.toContain("/marketing/home/gallery/");
+});
+
 test("hiển thị khung, pattern và shape mắt trong trong preview SVG", async ({ page }) => {
   await openWizard(page);
   await next(page);

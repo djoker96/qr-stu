@@ -55,6 +55,77 @@ test("QR templates update the preview, shuffle to a different style and keep the
   await expect(input).toHaveValue("https://example.com/kept");
 });
 
+test("the 14 gallery backgrounds keep the selected QR style, opacity and URL in the draft", async ({ page }) => {
+  const url = "https://example.com/my-glass-qr";
+  const input = page.getByTestId("content-form-url").getByRole("textbox");
+  await input.fill(url);
+  await page.locator('[data-design-section="templates"]').getByRole("button", { name: /Anh đào/ }).click();
+  const section = page.locator('[data-design-section="backgrounds"]');
+  const choices = section.locator("button[aria-pressed]");
+  const preview = page.locator("#preview-panel-qr [data-qr-renderer][data-status=ready]");
+  const layer = preview.locator("[data-qr-background]");
+  await expect(choices).toHaveCount(14);
+  for (const id of ["amber", "amethyst", "aurora", "bamboo", "citrus", "cobalt", "cosmos", "jade", "koi", "onyx", "orchid", "reef", "rose", "sakura"]) {
+    const tile = choices.filter({ has: page.locator(`img[src*="${id}.webp"]`) });
+    await tile.click();
+    await expect(tile).toHaveAttribute("aria-pressed", "true");
+    await expect(layer).toHaveAttribute("data-qr-background", id);
+  }
+  const slider = section.getByRole("slider", { name: "Độ mờ nền" });
+  await expect(slider).toHaveValue("100");
+  await slider.press("Home");
+  await expect(layer.locator("image")).toHaveAttribute("opacity", "0");
+  await expect(preview.locator("linearGradient").first()).toBeAttached();
+  await slider.fill("46");
+  await section.getByRole("button", { name: "Nền Cá Koi" }).click();
+  await expect(layer.locator("image")).toHaveAttribute("opacity", "0.46");
+  await expect(input).toHaveValue(url);
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:home-wizard:v1")!));
+  expect(draft.state.design).toMatchObject({ backgroundTemplate: "koi", backgroundOpacity: 46, cornerDot: "heart" });
+  expect(draft.state.contents.url.url).toBe(url);
+  await section.getByRole("button", { name: "Bỏ nền" }).click();
+  await expect(slider).toHaveCount(0);
+  await expect(layer).toHaveCount(0);
+  await expect(preview.locator("linearGradient").first()).toBeAttached();
+});
+
+test("keyboard adjustment of the background keeps focus while the cookie banner closes", async ({ page }) => {
+  const panel = page.locator('[data-design-section="backgrounds"]');
+  await panel.getByRole("button", { name: "Nền Cá Koi" }).click();
+  const slider = panel.getByRole("slider", { name: "Độ mờ nền" });
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("button", { name: "Tùy chọn phân tích", exact: true })).toBeVisible();
+  await expect(slider).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("98");
+});
+
+test("image QR exports a glass template and switches back to local background opacity", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("content-form-url").getByRole("textbox").fill(`https://example.com/${"a".repeat(410)}`);
+  await page.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
+  await page.getByRole("button", { name: "Nền Hổ phách", exact: true }).click();
+  const slider = page.getByRole("slider", { name: "Độ mờ nền" });
+  await slider.fill("65");
+  await expect(page.locator('#preview-panel-qr [data-qr-background="amber"] image')).toHaveAttribute("opacity", "0.65");
+  const qrModule = page.locator('#preview-panel-qr clipPath[id*="dot"] path').first();
+  expect(await qrModule.evaluate((path) => (path as SVGPathElement).getBBox().width)).toBeGreaterThan(0);
+  const event = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tạo & tải mã QR", exact: true }).click();
+  const file = await event;
+  const png = await readFile((await file.path())!);
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(1200);
+  await page.getByRole("button", { name: "Ảnh nền marble", exact: true }).click();
+  await expect(page.locator("[data-qr-background]")).toHaveCount(0);
+  await expect(slider).toHaveValue("22");
+  await slider.fill("73");
+  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /0\.27.*background-marble/);
+});
+
 test("reference content shortcuts keep input and the type sheet filters and restores focus", async ({ page }) => {
   const shortcuts = page.getByRole("group", { name: "Nội dung liên kết" });
   const input = page.getByTestId("content-form-url").getByRole("textbox");

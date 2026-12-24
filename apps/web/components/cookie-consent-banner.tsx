@@ -58,7 +58,8 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
   useEffect(() => {
     if (phase === "closed" && restoreFocus.current) {
       restoreFocus.current = false;
-      fabRef.current?.focus({ preventScroll: true });
+      // The user may already be editing the QR while the banner fades out.
+      if (document.activeElement === document.body) fabRef.current?.focus({ preventScroll: true });
     }
     if (phase !== "saving") return;
     const timer = window.setTimeout(() => {

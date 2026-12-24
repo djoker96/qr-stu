@@ -8,6 +8,7 @@ import {
   useDeferredValue,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ComponentType,
@@ -22,6 +23,8 @@ import Image from "next/image";
 import { HomeContentTypes, PUBLIC_URL_DESTINATIONS } from "@/components/home-content-types";
 import { CLASSIC_QR_STYLE, HomeQrTemplates } from "@/components/home-qr-templates";
 import { HomeQrImageDesign } from "@/components/home-qr-image-design";
+import { QrBackgroundPicker } from "@/components/qr-background-picker";
+import { DEFAULT_PHOTO_OPACITY } from "@/lib/qr-backgrounds";
 import {
   AppWindow,
   ArrowLeft,
@@ -724,12 +727,13 @@ export function DesignStep({
         </p>
       </div>
       {compact && (
-        <div className="public-design-tabs" role="group" aria-label={tx("Thiết kế")}>
-          {[tx("Thiết kế"), tx("Logo"), t("publicStyleTab")].map((label, index) => (
+        <div className="public-design-tabs" role="group" aria-label={t("wizardStepDesign")}>
+          {[t("wizardStepDesign"), tx("Logo"), t("publicStyleTab")].map((label, index) => (
             <button type="button" key={label} aria-pressed={designPanel === index} onClick={() => setDesignPanel(index)}>{label}</button>
           ))}
         </div>
       )}
+      <QrBackgroundPicker design={design} onDesign={onDesign} />
       {compact && <HomeQrTemplates design={design} onDesign={onDesign} onCustomize={() => setDesignPanel(2)} />}
       <section data-design-section="colors" className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
         <div className="flex items-center gap-2">
@@ -1619,6 +1623,7 @@ function PreviewPanel({
   compact = false,
   imageMode = false,
   backgroundImage,
+  imageOpacity = DEFAULT_PHOTO_OPACITY,
 }: {
   type: QrContentType;
   name: string;
@@ -1635,9 +1640,11 @@ function PreviewPanel({
   compact?: boolean;
   imageMode?: boolean;
   backgroundImage?: string;
+  imageOpacity?: number;
 }) {
   const [copied, setCopied] = useState(false);
   const t = useOptionalTranslations("App");
+  const previewDesign = useMemo(() => imageMode ? { ...design, background: TRANSPARENT_BACKGROUND } : design, [design, imageMode]);
 
   async function copyData() {
     try {
@@ -1755,14 +1762,19 @@ function PreviewPanel({
             <div
               className={cn("grid place-items-center rounded-2xl p-5 shadow-md ring-1 ring-foreground/10", imageMode && "public-image-qr")}
               style={
-                imageMode && backgroundImage ? { backgroundColor: "#fff", backgroundImage: `linear-gradient(#ffffffc7, #ffffffc7), url(${JSON.stringify(backgroundImage)})`, backgroundSize: "cover", backgroundPosition: "center" } : design.background === TRANSPARENT_BACKGROUND
+                design.backgroundTemplate ? { padding: 0, overflow: "hidden" }
+                : imageMode && backgroundImage ? {
+                  backgroundColor: "#fff",
+                  backgroundImage: `linear-gradient(rgb(255 255 255 / ${100 - imageOpacity}%) 0 100%), url(${JSON.stringify(backgroundImage)})`,
+                  backgroundSize: "cover", backgroundPosition: "center",
+                } : design.background === TRANSPARENT_BACKGROUND
                   ? undefined
                   : { background: design.background }
               }
             >
               {imageMode && !backgroundImage ? <div className={cn("aspect-square w-full rounded-xl", CHECKERBOARD)} role="img" aria-label={t("publicImageBackground")} /> : <QrCodeRenderer
                 data={data}
-                design={imageMode ? { ...design, background: TRANSPARENT_BACKGROUND } : design}
+                design={previewDesign}
                 logoUrl={logoUrl}
                 size={compact ? "auto" : 300}
                 className={compact ? "w-full" : "max-w-62"}
@@ -1898,6 +1910,7 @@ export default function QrWizard({
   const [publicDestination, setPublicDestination] = useState("url");
   const [publicStyle, setPublicStyle] = useState<"custom" | "image">("custom");
   const [publicBackgroundImage, setPublicBackgroundImage] = useState("");
+  const [imageOpacity, setImageOpacity] = useState(DEFAULT_PHOTO_OPACITY);
   const tx = (value: string) => dashboardText(locale, value);
 
   useEffect(() => {
@@ -1923,6 +1936,7 @@ export default function QrWizard({
 
   function restoreDraft() {
     if (!pendingDraft) return;
+    if (pendingDraft.design.backgroundTemplate) setPublicBackgroundImage("");
     setState(pendingDraft);
     toolStarted.current = true;
     setPendingDraft(null);
@@ -1943,7 +1957,8 @@ export default function QrWizard({
     }));
   const updateDesign = (patch: Partial<QrDesign>) => {
     if (publicMode && inlinePublic) setAuthRequired(false);
-    if ("dots" in patch || "cornerSquare" in patch || "cornerDot" in patch)
+    if (patch.backgroundTemplate) setPublicBackgroundImage("");
+    if ("dots" in patch || "cornerSquare" in patch || "cornerDot" in patch || "backgroundTemplate" in patch || "backgroundOpacity" in patch)
       setPreviewMode("qr");
     setState((current) => ({
       ...current,
@@ -2214,10 +2229,10 @@ export default function QrWizard({
       const nextErrors = validateWizardContent(state.type, state.contents);
       if (nextErrors.length) { setErrors(nextErrors.map((error) => tx(error))); return; }
       try {
-        if (!publicBackgroundImage) { setErrors([t("publicImageRequired")]); return; }
+        if (!publicBackgroundImage && !state.design.backgroundTemplate) { setErrors([t("publicImageRequired")]); return; }
         setSubmitting(true);
         const { downloadImageQr } = await import("@/lib/download-image-qr");
-        await downloadImageQr(getPreviewQrData(state.type, state.contents, appOrigin), state.design, publicBackgroundImage);
+        await downloadImageQr(getPreviewQrData(state.type, state.contents, appOrigin), state.design, publicBackgroundImage, imageOpacity, designLogo?.url);
         setErrors([]);
       } catch { setErrors([t("publicImageExportError")]); }
       finally { setSubmitting(false); }
@@ -2281,7 +2296,20 @@ export default function QrWizard({
           <section id="thiet-ke-qr" className="public-qr-block">
             <h3 className="public-qr-heading"><span>3</span>{t("publicDesignHeading")}</h3>
             {publicStyle === "custom" ? <DesignStep workspaceId="" publicMode design={state.design} designLogo={designLogo} compact
-              onDesign={updateDesign} onLogo={setDesignLogo} /> : <HomeQrImageDesign image={publicBackgroundImage} onImage={setPublicBackgroundImage} />}
+              onDesign={updateDesign} onLogo={setDesignLogo} /> : (
+              <div className="grid gap-4 lg:ms-[50px] lg:me-5">
+                <QrBackgroundPicker design={state.design} onDesign={updateDesign} />
+                <HomeQrImageDesign
+                  image={publicBackgroundImage}
+                  onImage={(image) => {
+                    updateDesign({ backgroundTemplate: undefined, backgroundOpacity: undefined });
+                    setPublicBackgroundImage(image);
+                  }}
+                  opacity={imageOpacity}
+                  onOpacity={setImageOpacity}
+                />
+              </div>
+            )}
           </section>
           <section id="dat-ten-qr" className="public-qr-block scroll-mt-24">
             <h3 className="public-qr-heading">
@@ -2300,7 +2328,8 @@ export default function QrWizard({
           <div className="public-preview-heading"><span>5</span><div><h3>{t("publicPreviewTitle")}</h3><p>{t("publicPreviewBody")}</p></div></div>
           <PreviewPanel type={previewType} name={state.name} data={deferredData} design={deferredDesign}
             logoUrl={designLogo?.url} created={false} mode={previewMode} scanPreview={scanPreview}
-            locked={Boolean(lockedPeek)} onMode={setPreviewMode} locale={locale} compact imageMode={publicStyle === "image"} backgroundImage={publicBackgroundImage} />
+            locked={Boolean(lockedPeek)} onMode={setPreviewMode} locale={locale} compact imageMode={publicStyle === "image" && !deferredDesign.backgroundTemplate}
+            backgroundImage={publicBackgroundImage} imageOpacity={imageOpacity} />
           <div className="public-qr-readiness" aria-label={t("publicPreviewLabel")}><p>{t("publicPreviewReadiness")}</p><div><CircleHelp size={20} /><span><i /></span></div></div>
           <p className="public-export-formats">PNG · JPG · PDF · SVG · EPS</p>
           {errors.length > 0 && <div ref={errorRef} tabIndex={-1} role="alert" data-testid="wizard-errors" className="mt-4 rounded-xl border border-destructive/40 p-3 text-sm text-destructive">

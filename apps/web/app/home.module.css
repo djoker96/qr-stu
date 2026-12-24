@@ -1560,9 +1560,9 @@
   box-shadow: 0 2px 2px #0001;
 }
 
-.creator :global([data-design-panel="0"]) > section:not([data-design-section="templates"]),
+.creator :global([data-design-panel="0"]) > section:not([data-design-section="templates"], [data-design-section="backgrounds"]),
 .creator :global([data-design-panel="1"]) > section:not([data-design-section="logo"]),
-.creator :global([data-design-panel="2"]) > :is([data-design-section="templates"], [data-design-section="logo"]) {
+.creator :global([data-design-panel="2"]) > :is([data-design-section="templates"], [data-design-section="backgrounds"], [data-design-section="logo"]) {
   display: none;
 }
 
@@ -1718,6 +1718,23 @@
 @container (width < 440px) {
   .templateGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .templateHeader { margin-inline: 0; }
+}
+
+.backgroundGrid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.backgroundGrid > button { border-radius: 12px; }
+.backgroundGrid img { width: 100%; height: auto; border-radius: inherit; }
+.templates[data-design-section="backgrounds"] .templateHeader { min-height: 36px; }
+.backgroundOpacity { margin-top: 18px; font-size: .875rem; font-weight: 500; }
+.backgroundOpacity > div { display: flex; justify-content: space-between; }
+.backgroundOpacity input { display: block; background: transparent; }
+
+@container (width < 390px) {
+  .backgroundGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .backgroundGrid > button { border-radius: 9px; }
+}
+
+@container (width < 260px) {
+  .backgroundGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @container (width < 480px) {

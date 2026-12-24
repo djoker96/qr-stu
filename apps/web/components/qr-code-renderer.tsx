@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { QrDesign } from "@qr/qr-core";
+import { readQrBackground, type QrDesign } from "@qr/qr-core/design";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { IMAGE_QR_SIZE } from "@/lib/qr-backgrounds";
 import {
   TRANSPARENT_BACKGROUND,
   createStyledQrRenderer,
@@ -34,8 +35,12 @@ export function QrCodeRenderer({
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const containerRef = useRef<HTMLDivElement>(null);
+  const artwork = useRef<{ key: string; image: SVGImageElement } | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
-  const renderSize = size === "auto" ? panelWidth : size;
+  const width = size === "auto" ? panelWidth : size;
+  // Below 340px the inset panel can round dense modules (up to 177 across)
+  // down to zero. Keep larger previews on their native grid to avoid seams.
+  const renderSize = design?.backgroundTemplate && width > 0 && width < 340 ? IMAGE_QR_SIZE : width;
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -54,17 +59,30 @@ export function QrCodeRenderer({
 
   useEffect(() => {
     if (!renderSize) return;
+    // A slider drag only changes the artwork. Keep the QR paths and logo mounted.
+    const key = design?.backgroundTemplate
+      ? JSON.stringify([data, renderSize, logoUrl, { ...design, backgroundOpacity: undefined }])
+      : null;
+    if (key && artwork.current?.key === key) {
+      const { backgroundOpacity = 100 } = readQrBackground(design ?? {});
+      artwork.current.image.setAttribute("opacity", String(backgroundOpacity / 100));
+      return;
+    }
+    artwork.current = null;
     let cancelled = false;
     const container = containerRef.current;
     setStatus("loading");
 
-    void createStyledQrRenderer({ data, design, logoUrl, size: renderSize })
+    void createStyledQrRenderer({ data, design, logoUrl, size: renderSize, target: "preview" })
       .then(async (renderer) => {
         if (cancelled || !container) return;
         container.replaceChildren();
         renderer.append(container);
         await renderer.getRawData("svg");
-        if (!cancelled) setStatus("ready");
+        if (cancelled) return;
+        const image = key && container.querySelector<SVGImageElement>("[data-qr-background] > image");
+        if (key && image) artwork.current = { key, image };
+        setStatus("ready");
       })
       .catch(() => {
         if (!cancelled) setStatus("error");
@@ -72,7 +90,6 @@ export function QrCodeRenderer({
 
     return () => {
       cancelled = true;
-      container?.replaceChildren();
     };
   }, [data, design, logoUrl, renderSize]);
 
