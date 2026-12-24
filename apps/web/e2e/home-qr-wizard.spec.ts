@@ -255,14 +255,17 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   expect(creatorBox).not.toBeNull();
   expect(creatorBox!.y).toBeGreaterThan(heroBox!.y + heroBox!.height - 1);
   expect(creatorBox!.y).toBeLessThan(page.viewportSize()!.height);
+});
 
-  for (const viewport of [
-    { width: 320, height: 800 },
-    { width: 390, height: 844 },
-    { width: 768, height: 900 },
-    { width: 1024, height: 900 },
-    { width: 1440, height: 900 },
-  ]) {
+for (const viewport of [
+  { width: 320, height: 800 },
+  { width: 390, height: 844 },
+  { width: 768, height: 900 },
+  { width: 1024, height: 900 },
+  { width: 1440, height: 900 },
+]) {
+  test(`homepage wizard fits the ${viewport.width}px viewport after reload`, async ({ page }) => {
+    await page.goto("/");
     await page.setViewportSize(viewport);
     await page.reload();
     await expect(page.locator("#dat-ten-qr").getByRole("textbox", { name: "Tên mã QR" })).toBeVisible();
@@ -270,17 +273,17 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
     expect(responsiveCreator).not.toBeNull();
     expect(responsiveCreator!.y).toBeLessThan(viewport.height);
     expect(await page.locator("html").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-  }
 
-  const spacedText = await page.locator("header, main, footer").evaluateAll((roots) =>
-    roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("*")))
-      .filter((element) => Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()))
-      .filter((element) => element.getClientRects().length > 0)
-      .filter((element) => !["normal", "0px"].includes(getComputedStyle(element).letterSpacing))
-      .map((element) => element.textContent?.slice(0, 80)),
-  );
-  expect(spacedText).toEqual([]);
-});
+    const spacedText = await page.locator("header, main, footer").evaluateAll((roots) =>
+      roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("*")))
+        .filter((element) => Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()))
+        .filter((element) => element.getClientRects().length > 0)
+        .filter((element) => !["normal", "0px"].includes(getComputedStyle(element).letterSpacing))
+        .map((element) => element.textContent?.slice(0, 80)),
+    );
+    expect(spacedText).toEqual([]);
+  });
+}
 
 test("homepage comparison, gallery and capabilities respond to input", async ({ page }) => {
   await page.goto("/");
