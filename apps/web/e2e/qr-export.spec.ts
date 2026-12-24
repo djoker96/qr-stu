@@ -57,6 +57,8 @@ async function openHarness(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: bundle });
     } else if (pathname === "/fonts/NotoSans-Bold.ttf") {
       await route.fulfill({ contentType: "font/ttf", body: readFileSync(join(webRoot, "public", pathname)) });
+    } else if (pathname === "/marketing/home/gallery/aurora.webp") {
+      await route.fulfill({ contentType: "image/webp", body: readFileSync(join(webRoot, "public", pathname)) });
     } else if (pathname === "/logo-css.svg" || pathname === "/logo-inline.svg") {
       await route.fulfill({ contentType: "image/svg+xml", body: pathname === "/logo-css.svg" ? cssLogo : inlineLogo });
     } else if (pathname === "/logo-opacity.svg") {
@@ -300,6 +302,26 @@ test("PDF and EPS convert the same styled SVG, retaining logo, gradient, frame a
     expect(structure.gradients).toBeGreaterThan(0);
     expect(structure.ctaPaths).toBeGreaterThan(0);
   }
+});
+
+test("template opacity changes only the embedded background and flattens it for EPS", async ({ page }) => {
+  const design = { background: "transparent", backgroundTemplate: "aurora", backgroundOpacity: 37 };
+  const svg = (await download(page, { ...args, design })).bytes.toString();
+  expect(svg).toContain('data-qr-background="aurora"');
+  expect(svg).toMatch(/<image [^>]*opacity="0\.37"/);
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).not.toContain("/marketing/home/gallery/");
+  const hidden = (await download(page, { ...args, design: { ...design, backgroundOpacity: 0 } })).bytes.toString();
+  expect(hidden).not.toContain("<image");
+  expect(await canonicalSvg(page, svg.replace(/<image\b[^>]*\/>/, ""))).toBe(await canonicalSvg(page, hidden));
+  let epsSource = "";
+  await page.route(endpoint, async (route) => {
+    epsSource = route.request().postDataJSON().svg;
+    await route.fulfill({ contentType: "application/postscript", body: "%!PS-Adobe-3.0 EPSF-3.0" });
+  });
+  await download(page, { ...args, design, format: "eps" });
+  expect(epsSource).toMatch(/<image [^>]*opacity="1"/);
+  expect(epsSource).toContain("data:image/jpeg;base64,");
 });
 
 test("logo CSS id colors survive namespacing and element selectors cannot recolor QR modules", async ({ page }) => {

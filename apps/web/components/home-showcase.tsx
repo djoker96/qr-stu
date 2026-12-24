@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronsLeftRight, Pause, Play } from "lucide-react";
+import { QR_BACKGROUND_TEMPLATES } from "@qr/qr-core/design";
+import { QR_BACKGROUNDS, qrBackgroundName, qrBackgroundUrl } from "@/lib/qr-backgrounds";
 import styles from "@/app/home.module.css";
 
 export function HomeImageComparison({ beforeLabel, afterLabel, label }: { beforeLabel: string; afterLabel: string; label: string }) {
@@ -23,11 +25,7 @@ export function HomeImageComparison({ beforeLabel, afterLabel, label }: { before
 }
 
 // The three vector codes point to https://qr-stu.com and stay sharp over the glass artwork.
-const GALLERY_SAMPLES = Object.entries({
-  Jade: "aqua", Orchid: "iris", Amber: "ink", Koi: "aqua", Cobalt: "ink",
-  Sakura: "iris", Onyx: "ink", Citrus: "aqua", Rose: "iris", Cosmos: "ink",
-  Amethyst: "iris", Reef: "aqua", Aurora: "ink", Bamboo: "aqua",
-});
+const GALLERY_SAMPLES = [...QR_BACKGROUND_TEMPLATES, ...QR_BACKGROUND_TEMPLATES];
 
 export function HomeGallery({ exampleLabel, pauseLabel, playLabel }: { exampleLabel: string; pauseLabel: string; playLabel: string }) {
   const [paused, setPaused] = useState(false);
@@ -44,10 +42,10 @@ export function HomeGallery({ exampleLabel, pauseLabel, playLabel }: { exampleLa
   return (
     <div ref={gallery} className={styles.gallery}>
       <div className={styles.galleryTrack} data-paused={paused || !visible || undefined}>
-        {[...GALLERY_SAMPLES, ...GALLERY_SAMPLES].map(([name, code], index) => (
-          <div key={`${name}-${index}`} className={styles.galleryImage} aria-hidden={index >= GALLERY_SAMPLES.length || undefined}>
-            <Image src={`/marketing/home/gallery/${name.toLowerCase()}.webp`} alt={index < GALLERY_SAMPLES.length ? `${exampleLabel} ${name}` : ""} width={230} height={230} sizes="230px" />
-            <Image src={`/marketing/home/gallery/${code}.svg`} alt="" width={164} height={164} className={styles.galleryCode} />
+        {GALLERY_SAMPLES.map((id, index) => (
+          <div key={`${id}-${index}`} className={styles.galleryImage} aria-hidden={index >= QR_BACKGROUND_TEMPLATES.length || undefined}>
+            <Image src={qrBackgroundUrl(id)} alt={index < QR_BACKGROUND_TEMPLATES.length ? `${exampleLabel} ${qrBackgroundName(id, "en")}` : ""} width={230} height={230} sizes="230px" />
+            <Image src={`/marketing/home/gallery/${QR_BACKGROUNDS[id].code}.svg`} alt="" width={164} height={164} className={styles.galleryCode} />
           </div>
         ))}
       </div>

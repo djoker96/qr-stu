@@ -88,7 +88,7 @@
 .authNotice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); font-size: 12px; line-height: 20px; }
 .authNotice p { flex: 1; min-width: 200px; }
 .authNotice a { text-decoration: underline; }
-.imageDesign { margin: 0 20px 0 50px; padding: 20px; border: 1px solid var(--border); border-radius: 15px; background: radial-gradient(var(--border) .7px, transparent .7px) 0 0 / 8px 8px, linear-gradient(var(--muted),var(--background)); }
+.imageDesign { padding: 20px; border: 1px solid var(--border); border-radius: 15px; background: radial-gradient(var(--border) .7px, transparent .7px) 0 0 / 8px 8px, linear-gradient(var(--muted),var(--background)); }
 .imageDesign h4 { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 600; }
 .imageDesignGrid { display: grid; grid-template-columns: 40% minmax(0,1fr); gap: 12px; }
 .imageDesign .upload { min-height: 225px; padding: 18px; font-size: 12px; }
@@ -99,7 +99,6 @@
 @media (max-width:1023px) {
   .tool { min-height: 720px; }
   .fields, .barcodeTypes, .destinationTypes, .destinationTools { margin-inline: 0; }
-  .imageDesign { margin-inline: 0; }
   .preview { min-height: 0; }
   .previewLabel, .previewChoices, .quality, .exportFormat, .emptyNote { display: none; }
   .packageStage { height: 130px; margin: 12px 0 -5px; }

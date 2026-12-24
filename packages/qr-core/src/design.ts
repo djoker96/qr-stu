@@ -42,10 +42,20 @@ const QR_FRAME_STYLES = [
 ] as const;
 export type QrFrameStyle = (typeof QR_FRAME_STYLES)[number];
 
+// Store a known artwork ID, never a URL or an uploaded image in the QR design.
+export const QR_BACKGROUND_TEMPLATES = [
+  "jade", "orchid", "amber", "koi", "cobalt", "sakura", "onyx",
+  "citrus", "rose", "cosmos", "amethyst", "reef", "aurora", "bamboo",
+] as const;
+export type QrBackgroundTemplate = (typeof QR_BACKGROUND_TEMPLATES)[number];
+
 export interface QrDesign {
   version: 1;
   foreground: string;
   background: string;
+  backgroundTemplate?: QrBackgroundTemplate;
+  /** Artwork opacity in percent. The QR ink and its quiet zone stay opaque. */
+  backgroundOpacity?: number;
   dots?: QrDotStyle;
   cornerSquare?: QrCornerSquareStyle;
   cornerDot?: QrCornerDotStyle;
@@ -62,6 +72,17 @@ export interface QrDesign {
 }
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+function isOpacity(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+/** Drafts and existing records may predate validation. Ignore unsupported artwork. */
+export function readQrBackground(design: Record<string, unknown> | QrDesign): Pick<QrDesign, "backgroundTemplate" | "backgroundOpacity"> {
+  const backgroundTemplate = QR_BACKGROUND_TEMPLATES.find((id) => id === design.backgroundTemplate);
+  if (!backgroundTemplate) return {};
+  return { backgroundTemplate, backgroundOpacity: isOpacity(design.backgroundOpacity) ? design.backgroundOpacity : 100 };
+}
 
 /** Sentinel cho nền trong suốt, lưu thẳng trong design.background. */
 export const TRANSPARENT_BACKGROUND = "transparent";
@@ -87,6 +108,10 @@ export function validateQrDesign(value: Record<string, unknown>): asserts value 
   if (value.version !== 1) throw new ContentValidationError("design.version phải bằng 1");
   color(value.foreground, "design.foreground");
   color(value.background, "design.background", true);
+  enumValue(value.backgroundTemplate, "design.backgroundTemplate", QR_BACKGROUND_TEMPLATES);
+  if (value.backgroundOpacity !== undefined && !isOpacity(value.backgroundOpacity)) {
+    throw new ContentValidationError("design.backgroundOpacity phải là số nguyên từ 0 đến 100");
+  }
   enumValue(value.dots, "design.dots", [
     "square",
     "rounded",

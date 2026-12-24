@@ -3,6 +3,15 @@ import { createInitialWizardState } from "./wizard-model";
 import { draftWizardState } from "./wizard-draft";
 
 describe("draftWizardState", () => {
+  test("restores template opacity including zero without trusting arbitrary image sources", () => {
+    const state = createInitialWizardState();
+    const restored = (backgroundTemplate: string, backgroundOpacity: number) =>
+      draftWizardState({ ...state, design: { ...state.design, backgroundTemplate, backgroundOpacity } })?.design;
+    expect(restored("sakura", 0)).toMatchObject({ backgroundTemplate: "sakura", backgroundOpacity: 0 });
+    expect(restored("cobalt", 57)).toMatchObject({ backgroundTemplate: "cobalt", backgroundOpacity: 57 });
+    expect(restored("https://example.com/koi.png", 100)?.backgroundTemplate).toBeUndefined();
+  });
+
   test("restores a valid draft but strips stored secrets", () => {
     const value = createInitialWizardState();
     value.type = "url";

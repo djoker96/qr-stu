@@ -1,4 +1,4 @@
-import type { QrDesign } from "@qr/qr-core";
+import { readQrBackground, type QrDesign } from "@qr/qr-core/design";
 import {
   createInitialWizardState,
   validateWizardContent,
@@ -57,7 +57,7 @@ export function draftWizardState(value: Record<string, unknown>, allowedTypes: r
   state.contents.wifi.anonymousIdentity = "";
 
   if (isRecord(value.design)) {
-    state.design = merge(state.design, value.design) as QrDesign;
+    state.design = { ...merge(state.design, value.design) as QrDesign, ...readQrBackground(value.design) };
     if (isRecord(value.design.gradient)) {
       const gradient = merge({ type: "linear", color: "#0f766e", rotation: 45 }, value.design.gradient);
       if (isRecord(gradient)) state.design.gradient = gradient as QrDesign["gradient"];

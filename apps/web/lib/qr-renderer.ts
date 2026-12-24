@@ -1,8 +1,9 @@
-import type { QrCornerDotStyle, QrCornerSquareStyle, QrDesign, QrDotStyle, QrFrameStyle } from "@qr/qr-core";
+import { readQrBackground, type QrBackgroundTemplate, type QrCornerDotStyle, type QrCornerSquareStyle, type QrDesign, type QrDotStyle, type QrFrameStyle } from "@qr/qr-core/design";
 import { allowsValue, PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
 import type { Font } from "fontkit";
 import { rejectUnsafeSvg } from "./svg-upload.ts";
+import { qrBackgroundUrl } from "./qr-backgrounds.ts";
 
 export type QrDownloadFormat =
   | "png"
@@ -208,6 +209,7 @@ export function normalizeQrDesign(
   const design = value ?? {};
   return {
     ...DEFAULT_QR_DESIGN,
+    ...readQrBackground(design),
     version: 1,
     foreground:
       typeof design.foreground === "string"
@@ -490,6 +492,10 @@ function inlineSvgLogoExtension(
   };
 }
 
+// Match the gallery's 72% inset panel, leaving space between the art and the code.
+const BACKGROUND_PANEL = 0.72;
+const BACKGROUND_INSET = (1 - BACKGROUND_PANEL) / 2;
+
 function qrOptions(
   data: string,
   design: QrDesign,
@@ -508,11 +514,12 @@ function qrOptions(
     : undefined;
   const colorOptions = gradient ? { gradient } : { color: design.foreground };
 
+  const margin = ((design.margin ?? 8) / 300) * size;
   return {
     type: "svg",
     width: size,
     height: size,
-    margin: ((design.margin ?? 8) / 300) * size,
+    margin: design.backgroundTemplate ? size * (BACKGROUND_INSET + 0.04) + margin * BACKGROUND_PANEL : margin,
     data: data.trim() || "https://example.com",
     image: logo?.image,
     qrOptions: { errorCorrectionLevel: "H" },
@@ -542,7 +549,7 @@ function qrOptions(
       ...colorOptions,
     },
     backgroundOptions: {
-      color: qrPaperColor(design.background, design.foreground, design.frame),
+      color: design.backgroundTemplate ? TRANSPARENT_BACKGROUND : qrPaperColor(design.background, design.foreground, design.frame),
     },
   };
 }
@@ -558,6 +565,59 @@ function svgElement(
   for (const [key, value] of Object.entries(attributes))
     element.setAttribute(key, value);
   return element;
+}
+
+// Embed an opaque JPEG for offline SVGs and print converters. Flattening only
+// the artwork keeps the QR paths vector even in EPS, which has no alpha support.
+async function embedBackground(src: string, opacity: number, paper: string) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("canvas_context_unavailable");
+  context.fillStyle = paper;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalAlpha = opacity;
+  context.drawImage(image, 0, 0);
+  return canvas.toDataURL("image/jpeg", 0.97);
+}
+
+type RenderTarget = "preview" | "export" | "eps";
+
+async function backgroundExtension(
+  id: QrBackgroundTemplate,
+  design: QrDesign,
+  size: number,
+  target: RenderTarget,
+): Promise<ExtensionFunction> {
+  const preview = target === "preview";
+  const paper = qrPaperColor(design.background, design.foreground, design.frame);
+  const transparent = paper === TRANSPARENT_BACKGROUND;
+  const opacity = (design.backgroundOpacity ?? 100) / 100;
+  const src = qrBackgroundUrl(id);
+  const keepAlpha = transparent && target !== "eps";
+  const href = preview || !opacity ? src : await embedBackground(src, keepAlpha ? 1 : opacity, transparent ? "#ffffff" : paper);
+  return (svg) => {
+    const doc = svg.ownerDocument;
+    const bounds = { width: String(size), height: String(size) };
+    const layer = svgElement(doc, "g", { "data-qr-background": id });
+    if (!transparent) layer.append(svgElement(doc, "rect", { ...bounds, fill: paper }));
+    if (opacity || preview) {
+      const image = svgElement(doc, "image", { ...bounds, opacity: String(preview || keepAlpha ? opacity : 1) });
+      image.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+      layer.append(image);
+    }
+    const inset = svgNumber(size * BACKGROUND_INSET);
+    const side = svgNumber(size * BACKGROUND_PANEL);
+    layer.append(svgElement(doc, "rect", {
+      x: inset, y: inset, width: side, height: side, rx: svgNumber(size * 0.07),
+      fill: transparent ? contrastText(design.foreground) : paper,
+    }));
+    svg.prepend(layer);
+  };
 }
 
 function cornerSquareExtension(style: QrCornerSquareStyle): ExtensionFunction {
@@ -1004,11 +1064,13 @@ export async function createStyledQrRenderer({
   design: designValue,
   size = 300,
   logoUrl,
+  target = "export",
 }: {
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
   size?: number;
   logoUrl?: string;
+  target?: RenderTarget;
 }): Promise<QrRendererInstance> {
   const design = normalizeQrDesign(designValue);
   // Logo lỗi/404 throw ở đây thay vì để qr-code-styling treo vĩnh viễn (loadImage()
@@ -1030,6 +1092,8 @@ export async function createStyledQrRenderer({
     extensions.push(
       inlineSvgLogoExtension(logo.svgSource, `qrl${logoSequence++}-`),
     );
+  if (design.backgroundTemplate)
+    extensions.push(await backgroundExtension(design.backgroundTemplate, design, size, target));
   if (design.frame && design.frame !== "none") {
     extensions.push(frameExtension(design, size));
     extensions.push(outlineCaptionExtension(await loadCaptionFont()));
@@ -1168,6 +1232,7 @@ export async function downloadStyledQr({
     design,
     logoUrl,
     size,
+    target: format === "eps" ? "eps" : "export",
   });
   const raw = await renderer.getRawData("svg");
   if (!(raw instanceof Blob)) throw new Error("qr_svg_unavailable");
