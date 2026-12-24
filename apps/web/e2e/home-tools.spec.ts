@@ -25,6 +25,36 @@ test("tool tabs preserve the QR draft and support keyboard navigation", async ({
   await expect(page.getByTestId("smartlink-tool").getByLabel("URL", { exact: true })).toHaveValue("https://example.com/smart-link");
 });
 
+test("QR templates update the preview, shuffle to a different style and keep the link", async ({ page }) => {
+  const input = page.getByTestId("content-form-url").getByRole("textbox");
+  await input.fill("https://example.com/kept");
+  const gallery = page.locator('[data-design-section="templates"]');
+  const cards = gallery.locator("button[aria-pressed]");
+  const selected = gallery.locator("button[aria-pressed=true]");
+  const preview = page.locator("#preview-panel-qr [data-qr-renderer][data-status=ready] svg");
+  await expect(cards).toHaveCount(14);
+  await expect(cards.first()).toHaveAttribute("aria-pressed", "true");
+
+  const cherry = gallery.getByRole("button", { name: /Anh đào/ });
+  await cherry.click();
+  await expect(selected).toHaveAccessibleName(/Anh đào/);
+  const color = await cherry.locator("linearGradient stop").last().getAttribute("stop-color");
+  await expect(preview.locator("linearGradient stop").last()).toHaveAttribute("stop-color", color!);
+  await gallery.getByRole("button", { name: "Gợi ý bất ngờ" }).click();
+  await expect(cherry).toHaveAttribute("aria-pressed", "false");
+  await expect(selected).toHaveCount(1);
+  await cards.first().click();
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("linearGradient")).toHaveCount(0);
+
+  await gallery.getByRole("button", { name: "Tùy chỉnh phong cách" }).click();
+  await page.getByRole("button", { name: "Chấm", exact: true }).click();
+  await page.getByRole("button", { name: "Thiết kế", exact: true }).click();
+  await expect(gallery).toBeVisible();
+  await expect(selected).toHaveCount(0);
+  await expect(input).toHaveValue("https://example.com/kept");
+});
+
 test("reference content shortcuts keep input and the type sheet filters and restores focus", async ({ page }) => {
   const shortcuts = page.getByRole("group", { name: "Nội dung liên kết" });
   const input = page.getByTestId("content-form-url").getByRole("textbox");

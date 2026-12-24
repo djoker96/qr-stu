@@ -28,22 +28,37 @@ export function QrCodeRenderer({
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
   logoUrl?: string;
-  size?: number;
+  size?: number | "auto";
   className?: string;
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [panelWidth, setPanelWidth] = useState(0);
+  const renderSize = size === "auto" ? panelWidth : size;
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
 
+  // Render the fluid homepage preview on its pixel grid. Rescaling an SVG
+  // with adjacent clip paths otherwise leaves fine seams between QR modules.
   useEffect(() => {
+    if (size !== "auto" || !containerRef.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry?.contentRect.width ?? 0);
+      if (width > 0) setPanelWidth(width);
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [size]);
+
+  useEffect(() => {
+    if (!renderSize) return;
     let cancelled = false;
     const container = containerRef.current;
     setStatus("loading");
 
-    void createStyledQrRenderer({ data, design, logoUrl, size })
+    void createStyledQrRenderer({ data, design, logoUrl, size: renderSize })
       .then(async (renderer) => {
         if (cancelled || !container) return;
         container.replaceChildren();
@@ -59,7 +74,7 @@ export function QrCodeRenderer({
       cancelled = true;
       container?.replaceChildren();
     };
-  }, [data, design, logoUrl, size]);
+  }, [data, design, logoUrl, renderSize]);
 
   const transparentBackground = design?.background === TRANSPARENT_BACKGROUND;
 
