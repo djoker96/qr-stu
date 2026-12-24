@@ -21,6 +21,13 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AccountQrCreator } from "@/components/account-qr-creator";
+import { MarketingCover } from "@/components/marketing-cover";
+
+type MarketingPageProps<T> = {
+  page: T;
+  locale: ContentLocale;
+  pathname: string;
+};
 
 function localizedHref(locale: ContentLocale, href: string): string {
   if (href.startsWith("/workspaces?createQr=")) return appHref(href);
@@ -40,20 +47,11 @@ function ActionLink({ link, locale, secondary = false }: { link: MarketingLink; 
   );
 }
 
-function PageHero({
-  page,
-  locale,
-}: {
-  page: LandingPageContent | GuidePageContent;
-  locale: ContentLocale;
-}) {
+function PageHero({ page, locale, pathname }: MarketingPageProps<LandingPageContent | GuidePageContent | GuidesIndexContent>) {
   return (
     <section className="border-b bg-muted/25">
-      <div className={cn(
-        "mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:items-center lg:py-24",
-        page.image ? "lg:grid-cols-[0.92fr_1.08fr]" : "lg:grid-cols-[0.78fr_1.22fr]",
-      )}>
-        <div className={page.image ? "" : "lg:col-start-2"}>
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-6 py-16 lg:grid-cols-[0.92fr_1.08fr] lg:items-center lg:py-24">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-contrast">{page.eyebrow}</p>
           <h1 className="mt-4 text-4xl font-semibold leading-[1.06] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
             {page.title}
@@ -71,18 +69,18 @@ function PageHero({
             </div>
           )}
         </div>
-        {page.image && (
-          <figure className="overflow-hidden rounded-2xl border bg-card shadow-[0_24px_70px_-38px_color-mix(in_oklab,var(--primary)_45%,transparent)]">
-            <Image src={page.image} alt={page.imageAlt ?? ""} width={1440} height={960} className="h-auto w-full" priority />
-            {page.imageCaption && <figcaption className="border-t px-4 py-3 text-xs leading-5 text-muted-foreground">{page.imageCaption}</figcaption>}
-          </figure>
-        )}
+        <MarketingCover pathname={pathname} />
       </div>
     </section>
   );
 }
 
-function ContentSection({ section, index, locale }: { section: MarketingSection; index: number; locale: ContentLocale }) {
+function ContentSection({ section, index, locale, example }: {
+  section: MarketingSection;
+  index: number;
+  locale: ContentLocale;
+  example?: LandingPageContent | GuidePageContent;
+}) {
   return (
     <section id={section.id ?? `section-${index + 1}`} className="scroll-mt-24 border-t py-10 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
       <h2 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">{section.title}</h2>
@@ -129,6 +127,12 @@ function ContentSection({ section, index, locale }: { section: MarketingSection;
           </table>
         </div>
       )}
+      {example?.image && (
+        <figure className="mt-8 overflow-hidden rounded-2xl border bg-card">
+          <Image src={example.image} alt={example.imageAlt ?? ""} width={1440} height={960} sizes="(min-width: 1024px) 976px, calc(100vw - 48px)" className="h-auto w-full" />
+          {example.imageCaption && <figcaption className="border-t px-4 py-3 text-xs leading-5 text-muted-foreground">{example.imageCaption}</figcaption>}
+        </figure>
+      )}
     </section>
   );
 }
@@ -148,10 +152,10 @@ function RelatedLinks({ links, locale }: { links: readonly MarketingLink[]; loca
   );
 }
 
-export function LandingPage({ page, locale }: { page: LandingPageContent; locale: ContentLocale }) {
+export function LandingPage({ page, locale, pathname }: MarketingPageProps<LandingPageContent>) {
   return (
     <>
-      <PageHero page={page} locale={locale} />
+      <PageHero page={page} locale={locale} pathname={pathname} />
       {page.creatorType && (
         <div className="mx-auto max-w-7xl px-4 py-8" data-markdown-exclude>
           <AccountQrCreator initialType={page.creatorType} />
@@ -167,7 +171,7 @@ export function LandingPage({ page, locale }: { page: LandingPageContent; locale
         ))}
       </section>
       <div className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
-        {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} />)}
+        {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} example={index === 0 ? page : undefined} />)}
         <section className="border-t py-10">
           <h2 className="text-2xl font-semibold tracking-tight">{locale === "vi" ? "Câu hỏi thường gặp" : "Frequently asked questions"}</h2>
           <div className="mt-6 divide-y border-y">
@@ -185,10 +189,10 @@ export function LandingPage({ page, locale }: { page: LandingPageContent; locale
   );
 }
 
-export function GuidePage({ page, locale }: { page: GuidePageContent; locale: ContentLocale }) {
+export function GuidePage({ page, locale, pathname }: MarketingPageProps<GuidePageContent>) {
   return (
     <article>
-      <PageHero page={page} locale={locale} />
+      <PageHero page={page} locale={locale} pathname={pathname} />
       <div className="mx-auto grid max-w-7xl gap-12 px-6 py-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:py-24">
         <aside className="self-start lg:sticky lg:top-24">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{locale === "vi" ? "Trong bài" : "In this guide"}</p>
@@ -197,7 +201,7 @@ export function GuidePage({ page, locale }: { page: GuidePageContent; locale: Co
           </nav>
         </aside>
         <div className="min-w-0">
-          {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} />)}
+          {page.sections.map((section, index) => <ContentSection key={section.title} section={section} index={index} locale={locale} example={index === 0 ? page : undefined} />)}
           <section className="border-t py-10">
             <h2 className="text-xl font-semibold">{locale === "vi" ? "Nguồn tham khảo" : "Sources"}</h2>
             <ul className="mt-4 grid gap-2 text-sm">
@@ -211,20 +215,11 @@ export function GuidePage({ page, locale }: { page: GuidePageContent; locale: Co
   );
 }
 
-export function GuidesIndexPage({ page, locale }: { page: GuidesIndexContent; locale: ContentLocale }) {
+export function GuidesIndexPage({ page, locale, pathname }: MarketingPageProps<GuidesIndexContent>) {
   const icons = [QrCode, FileText, ScanLine];
   return (
     <>
-      <section className="border-b bg-muted/25">
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-[0.75fr_1.25fr] lg:py-24">
-          <div className="lg:col-start-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-contrast">{page.eyebrow}</p>
-            <h1 className="mt-4 text-4xl font-semibold leading-[1.06] tracking-[-0.04em] sm:text-6xl">{page.title}</h1>
-            <p className="mt-6 max-w-[65ch] text-lg leading-8 text-muted-foreground">{page.lead}</p>
-            <div className="mt-8 flex flex-wrap gap-3"><ActionLink link={page.primaryCta} locale={locale} />{page.secondaryCta && <ActionLink link={page.secondaryCta} locale={locale} secondary />}</div>
-          </div>
-        </div>
-      </section>
+      <PageHero page={page} locale={locale} pathname={pathname} />
       <div className="mx-auto max-w-7xl px-6 py-16 sm:py-24">
         <div className="grid gap-14">
           {page.groups.map((group, index) => {
@@ -279,17 +274,18 @@ function pricingBullets(tier: Tier, locale: ContentLocale): string[] {
   ];
 }
 
-export function PricingPage({ page, locale }: { page: PricingPageContent; locale: ContentLocale }) {
+export function PricingPage({ page, locale, pathname }: MarketingPageProps<PricingPageContent>) {
   return (
     <>
       <section className="border-b bg-muted/25">
         <div className="mx-auto max-w-7xl px-6 py-16 sm:py-24">
-          <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr]">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-contrast">{page.eyebrow}</p>
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.28fr_0.72fr]">
             <div>
-              <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.04em] sm:text-6xl">{page.title}</h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-contrast">{page.eyebrow}</p>
+              <h1 className="mt-4 text-4xl font-semibold leading-[1.06] tracking-[-0.04em] sm:text-6xl">{page.title}</h1>
               <p className="mt-6 max-w-[65ch] text-lg leading-8 text-muted-foreground">{page.lead}</p>
             </div>
+            <MarketingCover pathname={pathname} sizes="(min-width: 1280px) 432px, (min-width: 1024px) calc(36vw - 29px), calc(100vw - 48px)" />
           </div>
           <div className="group/pricing mt-12">
             <div className="flex w-fit rounded-lg border bg-card p-1">

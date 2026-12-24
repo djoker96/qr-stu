@@ -90,26 +90,13 @@ const QUICK_QR_TYPES = [
 
 const PARTNER_LOGOS = ["evian-logo", "canon-logo", "supercell-logo", "viettel-text-logo", "kelloggs-logo", "samsung-logo", "bitis-shoe-logo", "trung-nguyen-legend-logo", "vinamilk-symbol-logo", "ikea-oval-logo", "vingroup-bird-logo", "vinfast-v-logo"];
 
-const STEP_IMAGES = [
-  "woman-choosing-qr-code-content-types.webp",
-  "artist-customizing-qr-code-design-tools.webp",
-  "qr-code-scan-analytics-dashboard.webp",
-];
+const STEP_IMAGES = ["choose", "design", "download"];
 const FEATURE_IMAGES = [
-  "qr-code-free-infinity-palm-icon.webp",
-  "artist-customizing-qr-code-design-tools.webp",
-  "qr-code-timer-digital-background.webp",
-  "custom-shaped-qr-codes-mcdo-starbucks-redbull-chanel.webp",
-  "all-design-custom-ai-generated-qr-codes.webp",
-  "creative-branded-qr-code-examples-amazon-google-appstore.webp",
-  "locked-folder-qr-code-portrait-japan-style-starbucks.webp",
-  "qr-code-type-icons-url-email-phone.webp",
-  "robot-api-qr-code-integration.webp",
+  "free", "customize", "dynamic",
+  "branding", "photo", "examples",
+  "security", "formats", "bulk",
 ];
-const TYPE_IMAGES: Record<string, string> = {
-  url: "link", pdf: "pdf", links: "link", bio: "vcard", landing: "link",
-  gallery: "instagram", menu: "menu", app: "link", coupon: "link", wifi: "wifi", social: "instagram",
-};
+const CARD_SIZES = "(min-width: 1200px) 376px, (min-width: 768px) calc((100vw - 74px) / 3), calc(100vw - 40px)";
 
 const PLATFORM_CARDS = [
   { key: "facebook", label: "Facebook", guide: "/guides/facebook-page-qr-code" },
@@ -149,13 +136,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     description: locale === "vi"
       ? `Tạo mã QR từ liên kết ${platform.label} để chia sẻ nội dung của bạn. Thêm logo, tùy chỉnh màu sắc và quản lý đích đến trong QR STUDIO.`
       : `Create a QR code for your ${platform.label} link to share your content. Add a logo, customize colors and manage the destination in QR STUDIO.`,
-    image: platform.key,
     href: "guide" in platform ? localizedPublicPath(locale, platform.guide) : `${homeHref}?type=url#tao-qr`,
   }));
   const featureCards = t.raw("featureCards") as Array<{ title: string; body: string }>;
   const contentCards = catalog.qrTypes.map((type) => ({
     ...type,
-    image: TYPE_IMAGES[type.key] ?? "link",
     href: QUICK_QR_TYPES.some(({ type: key }) => key === type.key)
       ? `${homeHref}?type=${type.key}#tao-qr`
       : locale === "vi" ? VI_TYPE_LINKS[type.key] ?? "#tao-qr" : "#tao-qr",
@@ -258,7 +243,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
             {[catalog.steps[0]!, catalog.steps[2]!, catalog.steps[3]!].map((item, index) => (
               <li key={item.title} className={styles.stepCard}>
                 <span className={styles.stepNumber}>0{index + 1}</span>
-                <div className={styles.stepArt}><Image src={`/marketing/reference/${STEP_IMAGES[index]}`} alt={item.title} width={600} height={450} sizes="(min-width: 768px) 30vw, 90vw" /></div>
+                <div className={styles.stepArt}><Image src={`/marketing/home/steps/${STEP_IMAGES[index]}.webp`} alt={item.title} width={880} height={660} sizes="(min-width: 1200px) 316px, (min-width: 768px) calc(33.33vw - 84px), calc(100vw - 83px)" /></div>
                 <div className={styles.stepCopy}><h3>{item.title}</h3><p>{item.body}</p></div>
               </li>
             ))}
@@ -274,7 +259,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         <section id="ung-dung" className={`${styles.section} ${styles.gallerySection}`}>
           <SectionHeading title={t("galleryTitle")} body={t("galleryBody")} />
           <HomeGallery
-            images={["Facebook", "Tiger", "MrBeast", "Launch-Liftoff", "Instagram", "Snowy-Temples-Harmony", "Instagram-Profil", "Minecraft", "DaftPunk", "Iron-Man-Unleashed", "Spotify", "Cheerleader-Shine", "Hyperrealism-Woman", "Biological-Complexity"].map((name) => ({ src: `/marketing/reference/${name}.png`, alt: `${t("qrExamples")} ${name.replaceAll("-", " ")}` }))}
+            exampleLabel={t("qrExamples")}
             pauseLabel={t("pauseGallery")} playLabel={t("playGallery")}
           />
           <a href="#thiet-ke-qr" className={styles.action}>{t("galleryCta")}</a>
@@ -294,7 +279,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           <div className={styles.featureGrid}>
             {featureCards.map((item, index) => (
               <article key={item.title}>
-                <Image src={`/marketing/reference/${FEATURE_IMAGES[index]}`} alt={item.title} width={700} height={500} sizes="(min-width: 768px) 30vw, 90vw" />
+                <Image src={`/marketing/home/features/${FEATURE_IMAGES[index]}.webp`} alt={item.title} width={880} height={660} sizes={CARD_SIZES} />
                 <div><h3>{item.title}</h3><p>{item.body}</p></div>
               </article>
             ))}
@@ -315,7 +300,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           <div className={styles.typeGrid}>
             {qrCards.map((type) => (
               <article key={type.key}>
-                <Image src={`/marketing/reference/${type.image}-qr-code-generator-card.webp`} alt={`QR ${type.label}`} width={600} height={450} sizes="(min-width: 768px) 30vw, 90vw" />
+                <Image src={`/marketing/home/types/${type.key}.webp`} alt={`QR ${type.label}`} width={880} height={660} sizes={CARD_SIZES} />
                 <div><h3>QR {type.label}</h3><p>{type.description}</p>
                   <a href={type.href} className={styles.action}>{t("createQr")}</a>
                 </div>

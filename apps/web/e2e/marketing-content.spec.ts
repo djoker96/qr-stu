@@ -57,6 +57,11 @@ test("marketing URLs expose SSR content and only published locale metadata", asy
       expect(html).toContain('hrefLang="vi"');
       expect(html.includes('hrefLang="en"'), route).toBe(locales.includes("en"));
       expect(html).toContain('hrefLang="x-default"');
+      const document = parse(html);
+      const cover = `/marketing/covers${pathname}.webp`;
+      const image = document.querySelector('main img[src*="covers"]')?.getAttribute("src") ?? "";
+      expect(decodeURIComponent(image), route).toContain(cover);
+      expect(document.querySelector('meta[property="og:image"]')?.getAttribute("content"), route).toBe(`https://qr-stu.com${cover}`);
       const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
@@ -187,6 +192,8 @@ test("illustrated guides expose matching schema, working images and localized li
       const graph = await page.locator('#marketing-structured-data').textContent();
       const article = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "Article");
       expect(article).toMatchObject({ headline: content.title, inLanguage: locale, datePublished: content.publishedAt, author: { name: "QR STUDIO" }, publisher: { name: "QR STUDIO" } });
+      expect(article.image).toBe(`https://qr-stu.com/marketing/covers${pathname}.webp`);
+      await expect(page.locator("main figure img")).toHaveAttribute("alt", content.imageAlt!);
       const breadcrumb = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "BreadcrumbList");
       expect(breadcrumb.itemListElement[1].item).toBe(`https://qr-stu.com${prefix}${pathname.startsWith("/blog/") ? "/blog" : "/guides"}`);
       expect((await request.get(content.image!)).status()).toBe(200);

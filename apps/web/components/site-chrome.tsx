@@ -106,8 +106,8 @@ export async function SiteHeader() {
       { label: vi ? "Nhóm và thương hiệu" : "Teams and branding", icon: "profile", links: [{ label: home("designTitle"), href: `${homeHref}#thiet-ke-qr` }, signIn, resources.links[0]!] },
     ],
     cards: [
-      { label: vi ? "Thiết kế mã QR tùy chỉnh" : "Custom QR code design", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/reference/custom-qr-code-nav.webp" },
-      { label: t("navDynamicQr"), href: products.links[0]!.href, image: "/marketing/reference/qr-code-art-nav.webp" },
+      { label: vi ? "Thiết kế mã QR tùy chỉnh" : "Custom QR code design", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/home/nav/design-tools.webp" },
+      { label: t("navDynamicQr"), href: products.links[0]!.href, image: "/marketing/home/nav/dynamic-link.webp" },
     ],
     aside: { label: "API", href: "/docs/api.md", body: vi ? "Khám phá tài liệu API của QR STUDIO" : "Explore QR STUDIO API documentation" },
     moreLink: { label: vi ? "Chọn loại mã QR" : "Choose a QR code type", href: `${homeHref}#loai-ma-qr` },
@@ -118,9 +118,9 @@ export async function SiteHeader() {
     links: [{ label: home("designTitle"), href: `${homeHref}#thiet-ke-qr` }, ...resources.links],
     presentation: "templates" as const,
     cards: [
-      { label: vi ? "Tất cả thiết kế mã QR" : "All QR code designs", href: `${homeHref}#ung-dung`, image: "/marketing/reference/all-design-custom-ai-generated-qr-codes.webp" },
-      { label: vi ? "Mã QR hình dạng tùy chỉnh" : "Custom QR code shapes", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/reference/custom-shape-qr-codes-colorful-designs.webp" },
-      { label: vi ? "Ý tưởng mã QR nghệ thuật" : "Artistic QR code inspiration", href: `${homeHref}#ung-dung`, image: "/marketing/reference/artistic-ai-qr-codes-owl-geisha-blocks.webp" },
+      { label: vi ? "Tất cả thiết kế mã QR" : "All QR code designs", href: `${homeHref}#ung-dung`, image: "/marketing/home/nav/collection.webp" },
+      { label: vi ? "Mã QR hình dạng tùy chỉnh" : "Custom QR code shapes", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/home/nav/shapes.webp" },
+      { label: vi ? "Ý tưởng mã QR nghệ thuật" : "Artistic QR code inspiration", href: `${homeHref}#ung-dung`, image: "/marketing/home/nav/imagination.webp" },
     ],
     moreLink: { label: vi ? "Khám phá tất cả ví dụ" : "Explore all examples", href: `${homeHref}#ung-dung` },
   };

@@ -50,6 +50,12 @@ describe("marketing content registry", () => {
     }
   });
 
+  test("ships a local cover for every published marketing page", () => {
+    for (const pathname of [...PUBLISHED_MARKETING_PATHS, "/about", "/privacy", "/terms"]) {
+      expect(existsSync(new URL(`../public/marketing/covers${pathname}.webp`, import.meta.url)), pathname).toBe(true);
+    }
+  });
+
   test("links only to published marketing content or existing product routes", () => {
     const allowedProductPaths = new Set(["/", "/register", "/downloads/qr-stu-sample-document.pdf", "/downloads/qr-stu-bulk-sample.csv"]);
     for (const localized of Object.values(MARKETING_CONTENT)) {
