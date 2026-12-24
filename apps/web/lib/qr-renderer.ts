@@ -597,7 +597,8 @@ async function backgroundExtension(
   const paper = qrPaperColor(design.background, design.foreground, design.frame);
   const transparent = paper === TRANSPARENT_BACKGROUND;
   const opacity = (design.backgroundOpacity ?? 100) / 100;
-  const src = qrBackgroundUrl(id);
+  // Raw SVG and canvas URLs bypass Next's image versioning. Skip cached 552px thumbnails.
+  const src = `${qrBackgroundUrl(id)}?v=1254`;
   const keepAlpha = transparent && target !== "eps";
   const href = preview || !opacity ? src : await embedBackground(src, keepAlpha ? 1 : opacity, transparent ? "#ffffff" : paper);
   return (svg) => {
