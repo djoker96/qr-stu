@@ -2268,18 +2268,11 @@ export default function QrWizard({
             <h3 className="public-qr-heading"><span>2</span>{t("publicStyleHeading")}</h3>
             <div className="public-qr-style-grid public-qr-style-grid-two">
               {([
-                { mode: "custom", label: t("publicStyleCustom"), body: t("publicStyleCustomBody") },
-                { mode: "image", label: t("publicStyleImage"), body: t("publicStyleImageBody") },
-              ] as const).map((style, styleIndex) => (
+                { mode: "custom", label: t("publicStyleCustom"), body: t("publicStyleCustomBody"), image: "custom.webp", height: 275 },
+                { mode: "image", label: t("publicStyleImage"), body: t("publicStyleImageBody"), image: "art.webp", height: 256 },
+              ] as const).map((style) => (
                 <button type="button" key={style.mode} aria-pressed={publicStyle === style.mode} onClick={() => { setPublicStyle(style.mode); setPreviewMode("qr"); }}>
-                  <div className="public-style-illustration" aria-hidden="true">
-                    {[
-                      ["website-url-pink-heart-web-template.webp", "website-url-orange-globe-circular-template.webp", "website-url-blue-green-globe-template.webp"],
-                      ["image-qr-code-cartoon-desk.webp", "image-qr-code-sunflower-portrait.webp", "image-qr-code-blue-panther.webp"],
-                    ][styleIndex]!.map((name, index) => (
-                      <Image key={name} src={`/marketing/reference/${name}`} alt="" width={100} height={100} className={`public-style-layer-${index}`} />
-                    ))}
-                  </div>
+                  <Image className="public-style-illustration" src={`/marketing/home/picker/${style.image}`} alt="" width={768} height={style.height} sizes="(max-width: 1023px) 160px, 264px" />
                   <span>{style.label}<small>{style.body}</small></span>
                 </button>
               ))}

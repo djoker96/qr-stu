@@ -420,7 +420,7 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 8px 8px 0 0;
-  mask-image: linear-gradient(#000 52%,#000c 72%,transparent 100%);
+  mask-image: linear-gradient(#000 80%, transparent 100%);
 }
 
 .stepCard > .stepCopy {
@@ -470,12 +470,17 @@
   background: var(--muted);
 }
 
-.featureGrid img {
+.featureGrid img,
+.typeGrid img {
   width: 100%;
-  height: 245px;
+  height: auto;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
-  border: 1px solid var(--border);
   border-radius: 24px;
+}
+
+.featureGrid img {
+  border: 1px solid var(--border);
 }
 
 .featureGrid article > div {
@@ -486,12 +491,6 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 20px;
-}
-
-.typeGrid img {
-  width: 100%;
-  height: 215px;
-  object-fit: cover;
 }
 
 .typeGrid article > div {
@@ -985,12 +984,6 @@
   line-height: 24px;
 }
 
-.featureGrid img,
-.typeGrid img {
-  height: 282px;
-  border-radius: 24px;
-}
-
 .featureGrid article,
 .typeGrid article {
   display: flex;
@@ -1042,7 +1035,10 @@
 
 .imageComparison {
   position: relative;
-  height: 496px;
+  width: 100%;
+  aspect-ratio: 1816 / 866;
+  min-height: 220px;
+  max-height: 496px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -1140,6 +1136,7 @@
 }
 
 .galleryImage {
+  position: relative;
   width: 230px;
   height: 230px;
   flex-shrink: 0;
@@ -1148,10 +1145,13 @@
   border-radius: 16px;
 }
 
-.galleryImage img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.galleryCode {
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+  border-radius: 14%;
+  background: #ffffffe6;
 }
 
 .gallery > button {
@@ -1469,16 +1469,6 @@
     height: 160px;
   }
 
-  .imageComparison {
-    height: 320px;
-  }
-
-  .featureGrid img,
-  .typeGrid img {
-    height: auto;
-    aspect-ratio: 4 / 3;
-  }
-
   .capabilities {
     grid-template-columns: minmax(0, 1fr);
     min-height: auto;
@@ -1536,40 +1526,16 @@
 }
 
 .creator :global(.public-style-illustration) {
-  position: relative;
-  height: 80px;
-  margin: 5px 0 15px;
+  width: 100%;
+  height: 88px;
+  margin: 0 auto 12px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 5px #1b24501a);
 }
 
 .creator :global(.public-qr-block:nth-child(2)) > :global(.public-qr-heading),
 .creator :global(.public-qr-block:nth-child(3)) > :global(.public-qr-heading) {
   margin-bottom: 10px;
-}
-
-.creator :global(.public-style-illustration) img {
-  position: absolute;
-  top: 10px;
-  width: 90px;
-  height: 90px;
-  object-fit: cover;
-  border: 1px solid #ddd;
-  border-radius: 10px;
-  box-shadow: 0 3px 5px #0002;
-}
-
-.creator :global(.public-style-layer-0) {
-  left: 0;
-  transform: rotate(-6deg) scale(.85);
-}
-
-.creator :global(.public-style-layer-1) {
-  z-index: 2;
-  left: calc(50% - 45px);
-}
-
-.creator :global(.public-style-layer-2) {
-  right: 0;
-  transform: rotate(6deg) scale(.85);
 }
 
 .creator :global(.public-design-tabs) {
@@ -1773,21 +1739,10 @@
   .templates { padding: 14px; }
 
   .creator :global(.public-style-illustration) {
-    width: 100%;
     max-width: 160px;
     height: 56px;
     justify-self: center;
     margin: 0;
-  }
-
-  .creator :global(.public-style-illustration) img {
-    top: 0;
-    width: 58px;
-    height: 58px;
-  }
-
-  .creator :global(.public-style-layer-1) {
-    left: calc(50% - 29px);
   }
 }
 .creator :global(.public-qr-type) {

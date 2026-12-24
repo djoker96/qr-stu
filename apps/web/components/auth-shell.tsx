@@ -68,29 +68,10 @@ function LoginVisual() {
         <p className="mt-4 max-w-[43ch] text-[15px] leading-relaxed text-[#bbd8cb] xl:text-base">{t("heroBody")}</p>
       </div>
 
-      <div aria-hidden="true" className="relative isolate mx-auto my-auto grid w-full max-w-[33rem] grid-cols-[1fr_1.1fr] items-center px-3 py-12 xl:px-6 xl:py-16">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_37%_50%,#61e4a92e,transparent_57%)]" />
-
-        <div className={cn("relative -mt-8 rounded-2xl border border-[#98eac878] bg-[#123d30] p-3 shadow-[0_20px_64px_#041a1480] xl:p-4", styles.qrCard)}>
-          <div ref={scanRef} className={cn("relative overflow-hidden rounded-lg", styles.scanPreview)}>
-            <Image src="/marketing/login-qr.png" alt="" width={264} height={264} className="aspect-square w-full bg-[#effbf4]" unoptimized />
-          </div>
-          <div className="mt-3 flex items-center gap-2 text-xs font-medium text-[#e1f5ea] xl:text-sm">
-            <Link2 className="size-4 shrink-0 text-[#8ce7ba]" />
-            {home("tableDynamic")}
-          </div>
-        </div>
-
-        <div className={cn("relative -ml-2 mt-12 rounded-2xl border border-[#8dddbf45] bg-[#102f27] p-3 shadow-[0_24px_56px_#041a1480] xl:p-4", styles.chartCard)}>
-          <p className="flex items-center gap-2 text-xs font-medium text-[#e1f5ea] xl:text-sm">
-            <BarChart3 className="size-4 shrink-0 text-[#8ce7ba]" />
-            {app("scansOverTime")}
-          </p>
-          <div className={cn("mt-4 flex h-20 items-end gap-1.5 border-b border-[#8dddbf45] bg-[linear-gradient(to_top,#8dddbf28_1px,transparent_1px)] bg-size-[100%_25%] px-1 xl:h-28 xl:gap-2", styles.chartBars)}>
-            {["h-[24%]", "h-[38%]", "h-[32%]", "h-[53%]", "h-[62%]", "h-[49%]", "h-[78%]", "h-[94%]"].map((height) => (
-              <span key={height} className={cn("flex-1 rounded-t-sm bg-linear-to-t from-[#22825c] to-[#88e8b7]", height)} />
-            ))}
-          </div>
+      <div aria-hidden="true" className={cn("relative mx-auto my-auto w-full max-w-xl", styles.qrCard)}>
+        <Image src="/marketing/covers/auth/login.webp" alt="" width={1200} height={800} sizes="(min-width: 1280px) 576px, 44vw" className="h-auto w-full" />
+        <div ref={scanRef} className={styles.scanPreview}>
+          <Image src="/marketing/login-qr.png" alt="" width={264} height={264} className="aspect-square w-full" unoptimized />
         </div>
       </div>
 
@@ -123,19 +104,13 @@ export function AuthShell({ children, footer, login = false }: { children: React
         data-testid="auth-visual"
         className="relative hidden overflow-hidden rounded-xl border bg-secondary p-10 lg:flex lg:flex-col"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[repeating-conic-gradient(color-mix(in_oklab,var(--foreground)_7%,transparent)_0%_25%,transparent_0%_50%)] bg-size-[24px_24px]"
-        />
         <Link href={localizedPath(locale, "/")} className="relative flex w-fit items-center gap-2.5">
           <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto dark:hidden" priority />
           <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto hidden dark:block" priority />
         </Link>
 
-        <div className="relative my-auto max-w-md">
-          <div className="mb-8 grid size-24 place-items-center rounded-xl border bg-background text-primary shadow-sm">
-            <QrCode className="size-14" strokeWidth={1.5} />
-          </div>
+        <div className="relative mx-auto my-auto w-full max-w-xl py-6">
+          <Image src="/marketing/covers/auth/register.webp" alt="" width={1080} height={720} sizes="(min-width: 1280px) 576px, 48vw" className="mb-6 h-auto w-full" />
           <p className="text-[13px] font-medium text-muted-foreground">{t("tagline")}</p>
           <h2 className="mt-2 text-4xl font-semibold tracking-tight">{t("heroTitle")}</h2>
           <p className="mt-4 max-w-sm text-[15px] leading-6 text-muted-foreground">

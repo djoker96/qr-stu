@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { PLANS } from "@/lib/plan-copy";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { marketingCoverImage } from "@/components/marketing-cover";
 import { GuidePage, GuidesIndexPage, LandingPage, PricingPage } from "@/components/marketing-pages";
 import {
   getMarketingContent,
@@ -35,6 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const canonical = localizeMarketingHref(locale, pathname);
   const pageTitle = page.seoTitle ?? page.title;
   const title = /QR STUDIO/i.test(pageTitle) ? pageTitle : `${pageTitle} | QR STUDIO`;
+  const cover = marketingCoverImage(pathname, page.title);
   return {
     title: { absolute: title },
     description: page.description,
@@ -46,11 +48,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description: page.description,
       url: canonical,
-      images: page.kind !== "pricing" && page.kind !== "guides" && page.image
-        ? [{ url: marketingUrl(page.image), width: 1440, height: 960, alt: page.imageAlt ?? "QR STUDIO" }]
-        : [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
+      images: [cover],
     },
-    twitter: { card: "summary_large_image", title, description: page.description },
+    twitter: { card: "summary_large_image", title, description: page.description, images: [cover.url] },
   };
 }
 
@@ -80,7 +80,7 @@ function articleSchema(page: GuidePageContent, pathname: string, locale: Content
       author: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/about") },
       editor: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/about") },
       publisher: { "@type": "Organization", name: "QR STUDIO", url: marketingUrl("/") },
-      ...(page.image ? { image: marketingUrl(page.image) } : {}),
+      image: marketingCoverImage(pathname, page.title).url,
     },
     {
       "@type": "BreadcrumbList",
@@ -133,10 +133,10 @@ export default async function MarketingContentPage({ params }: PageProps) {
     <div className="min-h-[100dvh] bg-background text-foreground">
       <SiteHeader />
       <main id="content">
-        {page.kind === "landing" && <LandingPage page={page} locale={locale} />}
-        {page.kind === "guide" && <GuidePage page={page} locale={locale} />}
-        {page.kind === "guides" && <GuidesIndexPage page={page} locale={locale} />}
-        {page.kind === "pricing" && <PricingPage page={page} locale={locale} />}
+        {page.kind === "landing" && <LandingPage page={page} locale={locale} pathname={pathname} />}
+        {page.kind === "guide" && <GuidePage page={page} locale={locale} pathname={pathname} />}
+        {page.kind === "guides" && <GuidesIndexPage page={page} locale={locale} pathname={pathname} />}
+        {page.kind === "pricing" && <PricingPage page={page} locale={locale} pathname={pathname} />}
       </main>
       <SiteFooter />
       <script

@@ -10,9 +10,9 @@ export function HomeImageComparison({ beforeLabel, afterLabel, label }: { before
 
   return (
     <div className={styles.imageComparison}>
-      <Image src="/marketing/reference/creative-qr-codes-dinosaur-monkey-instagram-wechat.webp" alt={afterLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
+      <Image src="/marketing/home/comparison/after.webp" alt={afterLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
       <div className={styles.beforeImage} style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
-        <Image src="/marketing/reference/black-and-white-qr-code-scam-hacker-phishing.webp" alt={beforeLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
+        <Image src="/marketing/home/comparison/before.webp" alt={beforeLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
       </div>
       <div className={styles.comparisonHandle} style={{ left: `${position}%` }} aria-hidden="true"><ChevronsLeftRight /></div>
       <span className={styles.beforeLabel}>{beforeLabel}</span>
@@ -22,7 +22,14 @@ export function HomeImageComparison({ beforeLabel, afterLabel, label }: { before
   );
 }
 
-export function HomeGallery({ images, pauseLabel, playLabel }: { images: Array<{ src: string; alt: string }>; pauseLabel: string; playLabel: string }) {
+// The three vector codes point to https://qr-stu.com and stay sharp over the glass artwork.
+const GALLERY_SAMPLES = Object.entries({
+  Jade: "aqua", Orchid: "iris", Amber: "ink", Koi: "aqua", Cobalt: "ink",
+  Sakura: "iris", Onyx: "ink", Citrus: "aqua", Rose: "iris", Cosmos: "ink",
+  Amethyst: "iris", Reef: "aqua", Aurora: "ink", Bamboo: "aqua",
+});
+
+export function HomeGallery({ exampleLabel, pauseLabel, playLabel }: { exampleLabel: string; pauseLabel: string; playLabel: string }) {
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const gallery = useRef<HTMLDivElement>(null);
@@ -37,9 +44,10 @@ export function HomeGallery({ images, pauseLabel, playLabel }: { images: Array<{
   return (
     <div ref={gallery} className={styles.gallery}>
       <div className={styles.galleryTrack} data-paused={paused || !visible || undefined}>
-        {[...images, ...images].map((image, index) => (
-          <div key={`${image.src}-${index}`} className={styles.galleryImage} aria-hidden={index >= images.length || undefined}>
-            <Image src={image.src} alt={index < images.length ? image.alt : ""} width={230} height={230} sizes="230px" />
+        {[...GALLERY_SAMPLES, ...GALLERY_SAMPLES].map(([name, code], index) => (
+          <div key={`${name}-${index}`} className={styles.galleryImage} aria-hidden={index >= GALLERY_SAMPLES.length || undefined}>
+            <Image src={`/marketing/home/gallery/${name.toLowerCase()}.webp`} alt={index < GALLERY_SAMPLES.length ? `${exampleLabel} ${name}` : ""} width={230} height={230} sizes="230px" />
+            <Image src={`/marketing/home/gallery/${code}.svg`} alt="" width={164} height={164} className={styles.galleryCode} />
           </div>
         ))}
       </div>
