@@ -281,4 +281,5 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **API của xAI là `https://api.grok.com/v1`** (`docs.x.ai` chuyển hướng sang `docs.grok.com`). Khi hỏi một model, xAI có thể trả `id` khác tên đã hỏi, nên `checkConnection` chỉ xét `object === "model"`.
 - **Dùng đúng Bun 1.4.4** (`packageManager`): bản 1.3.x viết lại toàn bộ `bun.lock` và âm thầm nâng `axe-core`, làm đỏ `e2e/home-tools.spec.ts`.
 - **`next dev` tự sửa `apps/web/AGENTS.md`** (`#` thành `##`): chạy `git checkout -- apps/web/AGENTS.md` trước khi commit.
+- **Đừng gỡ cờ `--disable-updater-scheduler` trong hai file cấu hình Playwright.** Trên macOS, Chrome mở quá 19 giây có thể sinh `GoogleUpdater --wake-all` giữ stdout/stderr. Playwright đợi mãi, worker bị buộc dừng sau 300 giây và lần chạy báo lỗi dù mọi test đã đạt. CI Linux không bị.
 - **Xuất PDF/EPS cần Inkscape** trên máy chạy server. Thiếu thì API trả `qr_export_converter_unavailable` và `e2e/qr-wizard.spec.ts` hỏng ở bước tải EPS.

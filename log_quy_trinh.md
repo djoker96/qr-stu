@@ -1324,6 +1324,8 @@ H chỉ hơn rõ khi mã bị che 16–20%. Độ giống ảnh gốc tăng từ
 
 **DB:** migration `0018_qr_art` (bảng `qr_art_settings`, `qr_art_providers`, `qr_art_jobs`).
 
+**Cấu hình test:** `playwright.config.ts` và `playwright.domains.config.ts` thêm cờ `--disable-updater-scheduler`. Trên macOS, Chrome mở quá 19 giây chọn ngẫu nhiên một phiên bản GoogleUpdater đã cài để chạy `--wake-all`. Tiến trình đó giữ stdout/stderr của Chrome nên Playwright không thoát, bị buộc dừng sau 300 giây và báo lỗi dù test đã đạt. Đo bằng Chrome trống, không có mã dự án: 4/8 lần bị khi chưa có cờ, 0/16 khi có. `qr-art.spec.ts`: 7/20 lần còn 0/12.
+
 ### Verification
 - ✅ Toàn bộ test: 164 file, **1.083 pass, 9 skip, 0 fail** (skip: cần Inkscape hoặc cờ handoff). Lint 0 lỗi (14 cảnh báo cũ), typecheck 9/9 gói sạch, `bun run build` đạt.
 - ✅ E2E: `qr-art` 3/3, `home-tools` 10/10, nhiều tên miền 9/9, `home-qr-wizard` 23/23, `marketing-content` 15/15, cookie + agent-discovery 14/14, `qr` + `dashboard` + `product-content-updates` + `theme` 10/10, `qr-export` 8 pass 1 skip.
