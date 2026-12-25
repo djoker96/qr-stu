@@ -1,6 +1,6 @@
 # HANDOVER — QR-stu.com (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-07-26. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-12-25. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -98,6 +98,7 @@ Env: copy `.env.example` → `.env`, điền `DATABASE_URL`, gateway creds khi c
 | **Phase 4: SLA Tools** | ✅ Health endpoint `GET /api/health`, `service_incidents` table, quota alerts (>80/90/100%), admin SLA dashboard |
 | **Phase 4: QR Moderation** | ✅ `qr_flags` table, `taken_down` status, admin queue (dismiss/take down), status page |
 | **Phase 4: Custom Integrations** | ✅ `integration_connections` table, Discord/Slack/Zapier webhooks, Google Sheets OAuth, `dispatchIntegrationEvent` |
+| **Mã QR nghệ thuật** (trang chủ, trong "Mã QR hình ảnh") | ✅ 14 mẫu + ảnh tải lên, 6 phong cách, xử lý trên máy; AI tuỳ chọn với 4 nhà cung cấp, cấu hình ở Manager `/admin/ai`. Còn chờ: khoá AI thật, thử trên điện thoại thật và bản in |
 
 ### Tổng quan test toàn repo (06-2027)
 ```
@@ -123,6 +124,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
+
+### Đã xong (2026-12-25)
+
+1. **Mã QR nghệ thuật** (`702b8f6`) — tab mới cạnh "Mẫu nền 3D" ở trang chủ: ảnh đan vào chi tiết mã mà vẫn quét được. Bộ mã hoá ở `apps/web/lib/qr-art/` (giải thích + số đo: `docs/qr-art-gallery.md`). Dùng mức sửa lỗi **Q đến version 6 rồi M**, không phải H như kế hoạch, vì ô to quét xa tốt hơn; H chỉ hơn rõ khi mã bị che 16–20%. Chi tiết + nợ: `log_quy_trinh.md`.
 
 ### Đã xong (2026-07-26)
 
@@ -154,9 +159,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 1. **Tạo lại tài khoản demo** — DB dev bị test rác làm hỏng (5 user rác, 6 ws rỗng, 0 QR/scan/campaign). `TRUNCATE users, workspaces CASCADE` + chạy lại 2 seed. Kết quả: 2 user (`datjoker96@gmail.com` login được / `an.nguyen@demo.local` collaborator), 1 ws `9chum Demo` (business), 1 QR `9chum-tet26` **5235 scans**, 1 campaign `Tet 2026`. Số scan random mỗi lần reseed — đừng hardcode trong test.
 
 ### Ngay (không cần creds)
-- (trống — chờ creds/hạ tầng)
+- **Mã QR nghệ thuật:** quét thử bằng iPhone + Android thật và một bản in, vì mới đo trên ảnh chụp mô phỏng.
 
 ### Khi có creds / hạ tầng
+- **AI cho Mã QR nghệ thuật:** đặt `QR_ART_MASTER_KEY` trong `/opt/qrstu/.env`, nhập khoá ở `/admin/ai` rồi tạo thử 1 ảnh với mỗi nhà cung cấp (mới test bằng máy chủ giả lập).
 7. **Billing adapters** — thay StubAdapter → CP4 security-auditor audit → CP5 `/ship`.
 8. **Redirect deploy CF** — KV/Queue/CacheSync REST → đo p95 → `/ship`.
 9. **CP5 `/ship` full** — ResendEmailSender, Turnstile, Google OAuth, Redis thật.
@@ -271,3 +277,8 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **Upload SVG bị kiểm ở ingest** (`apps/web/lib/svg-upload.ts`, gọi từ `POST /api/workspaces/[id]/files` và `PATCH .../files/[fileId]`, **cả nhánh multipart lẫn JSON+base64**): reject chứ không strip, 7 pattern (`<script>`, `<foreignObject>`, thẻ nhúng, `<!ENTITY>`, `on*=`, `javascript:`, tham chiếu ra ngoài), cap 512KB, và **chuẩn hoá `mimeType`** sau khi sniff (trước đây tin verbatim `file.type` do client khai). **Cố ý KHÔNG có allowlist MIME toàn cục** — route này còn phục vụ 10 field `image/*` + 1 field PDF, thêm allowlist là gãy các loại QR khác. `image/svg+xml` vẫn **KHÔNG** nằm trong `SAFE_INLINE_TYPES` của `lib/file-response.ts` — đừng thêm, route `api/public/qr/[qrId]/files/[fileId]` không cần auth.
 - **Khung "Sau khi quét" (`components/qr-scan-preview.tsx`) là vỏ máy mô phỏng, KHÔNG theo theme app.** Vỏ máy tối cố định + chrome (`bg-zinc-100`) sáng cố định vì trang bên trong iframe luôn nền sáng; thứ duy nhất ăn theo theme là ranh giới tách vỏ máy khỏi `Card` (`ring-foreground/12` + shadow `color-mix` với `--foreground`) — đổi sang `dark:` cho chrome là gãy ảo giác thiết bị. Thanh địa chỉ dựng từ prop `data` (chuỗi trong QR) qua `browserAddress()`, chỉ nhận `http/https`; loại `wifi` cố ý **không** có thanh địa chỉ vì quét Wi‑Fi không mở trình duyệt. Giờ trên status bar là hằng `MOCK_CLOCK` — dùng `Date` thật sẽ lệch hydration. Vạch home phải nằm ở **dải riêng** dưới iframe, đừng `absolute` đè lên trang (nội dung mô phỏng cao hơn khung nên vạch sẽ cắt ngang chữ). Giữ `data-testid="scan-preview-frame"` + `sandbox="allow-same-origin"`: `e2e/qr-wizard.spec.ts` bám cả hai, và `frame.locator(".url")` bám vào doc trong `lib/qr-scan-preview.ts`.
 - **`lib/qr-scan-preview.ts` là doc preview-only, KHÔNG phải trang public.** `websiteRedirectDocument` (loại `url`) + `outcomeDocument` (thực tế chỉ còn `wifi`) chỉ có `buildQrScanPreviewDocument` dùng — sửa thoải mái cho khung xem trước. Trang public thật là `packages/qr-core/src/hosted-page.ts` (8 loại hosted), **đừng sửa nó để preview đỡ trống**. Cả hai doc cố ý **không canh giữa `100vh`**: khung preview cao ~470px (`min(52dvh,470px)`) chứ không phải màn hình thật, canh giữa là thẻ nội dung tràn khỏi đáy (đã dính đúng lỗi đó với thẻ mạng Wi‑Fi). Doc Wi‑Fi hiện cao 439px — thêm hàng vào `.network-card` thì phải đo lại, và nhớ `<p>` có margin `1em` mặc định (`.secret` phải set `margin` tay). `<p class="url">` ở doc redirect là **hợp đồng với e2e** (`frame.locator(".url")`), đừng đổi tên class. Font dùng stack hệ thống, không dùng `"Inter"` — srcDoc không nạp @font-face nào nên khai Inter chỉ là khai suông.
+- **Mã QR nghệ thuật (`apps/web/lib/qr-art/`):** migration **`0018_qr_art`** được `deploy/release.sh` tự chạy khi phát hành (DB dev: `bun run db:migrate`). AI chỉ bật khi có `QR_ART_MASTER_KEY` (64 ký tự hex, giống nhau trên mọi máy chủ) và `REDIS_URL`; đổi khoá này thì phải nhập lại mọi khoá API ở `/admin/ai`. Sửa `matrix.ts`/`render.ts` xong phải chạy `bun test ./lib/qr-art` trong `apps/web`. Thứ tự thử lại trong `ATTEMPTS` (đổi cỡ lưới trước) là cố ý: jsQR đếm sai số ô ở vài version trên khung 1200 px.
+- **API của xAI là `https://api.grok.com/v1`** (`docs.x.ai` chuyển hướng sang `docs.grok.com`). Khi hỏi một model, xAI có thể trả `id` khác tên đã hỏi, nên `checkConnection` chỉ xét `object === "model"`.
+- **Dùng đúng Bun 1.4.4** (`packageManager`): bản 1.3.x viết lại toàn bộ `bun.lock` và âm thầm nâng `axe-core`, làm đỏ `e2e/home-tools.spec.ts`.
+- **`next dev` tự sửa `apps/web/AGENTS.md`** (`#` thành `##`): chạy `git checkout -- apps/web/AGENTS.md` trước khi commit.
+- **Xuất PDF/EPS cần Inkscape** trên máy chạy server. Thiếu thì API trả `qr_export_converter_unavailable` và `e2e/qr-wizard.spec.ts` hỏng ở bước tải EPS.
