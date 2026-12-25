@@ -542,6 +542,47 @@ test("guest wizard keeps a complete links draft before authentication", async ({
   await expect(restored.getByLabel("URL social 1")).toHaveValue("https://instagram.com/demo");
 });
 
+test("step 4 suggests a name per QR type, respects manual edits and resumes automatic naming", async ({ page }) => {
+  test.setTimeout(60_000);
+  const clickTypeButton = async (label: string) => {
+    const button = page.getByRole("button", { name: label, exact: true });
+    // Scrolling back from step 4 can put the type selector behind the sticky header.
+    await button.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await button.click();
+  };
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // The server-rendered inputs are visible before the wizard handles edits.
+  await page.locator('#preview-panel-qr [data-qr-renderer][data-status="ready"]').waitFor();
+  const name = page.getByLabel("Tên mã QR", { exact: true });
+  const url = page.getByTestId("content-form-url").getByRole("textbox");
+  await url.fill("https://qr-stu.com");
+  await expect(name).toHaveValue("QR-web-qr-stu");
+  await name.fill("Trang chủ của tôi");
+  await url.fill("https://www.example.com/offer?utm_source=print");
+  await expect(name).toHaveValue("Trang chủ của tôi");
+
+  await clickTypeButton("XEM THÊM");
+  await page.getByRole("dialog").getByRole("button", { name: "PDF", exact: true }).click();
+  const title = page.getByTestId("content-form-pdf").locator("input").first();
+  await title.fill("Tài liệu 2026");
+  await expect(name).toHaveValue("PDF-tai-lieu-2026");
+  await title.fill("Đề án 2027");
+  await expect(name).toHaveValue("PDF-de-an-2027");
+
+  await clickTypeButton("URL WEBSITE");
+  await expect(name).toHaveValue("Trang chủ của tôi");
+  await name.clear();
+  await name.blur();
+  await expect(name).toHaveValue("QR-web-example");
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
+  await expect(name).toHaveValue("QR-web-example");
+  await url.fill("https://qr-stu.com");
+  await expect(name).toHaveValue("QR-web-qr-stu");
+});
+
 test("guest PDF can defer its upload until after authentication", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "XEM THÊM", exact: true }).click();

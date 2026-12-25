@@ -92,6 +92,7 @@ import { DotsSwatch, EyeSwatch, FrameSwatch } from "./design-swatches";
 import { buildPreviewContent, type PreviewContent } from "./preview-content";
 import { clearQrDraft, readQrDraft, saveQrDraft } from "@/lib/qr-draft";
 import { draftWizardState } from "./wizard-draft";
+import { suggestQrName } from "./wizard-name";
 import {
   buildContentPayload,
   BIO_SOCIAL_PLATFORMS,
@@ -1871,19 +1872,25 @@ export default function QrWizard({
   const canStart = initialType && (allowed === "all" || allowed.includes(initialType));
   const [step, setStep] = useState<Step>(canStart ? 2 : 1);
   const [maxStep, setMaxStep] = useState<Step>(step);
-  const [state, setState] = useState(() => {
+  const [form, setForm] = useState(() => {
     const initial = createInitialWizardState();
     if (canStart) {
       initial.type = initialType;
       if (initialType === "url") initial.contents.url.url = "";
     }
     if (publicMode && inlinePublic) {
-      initial.name = qrTypeCopy(t, initial.type, "Label");
       initial.contents.url.url = "";
       initial.design = { ...initial.design, ...CLASSIC_QR_STYLE };
     }
     return initial;
   });
+  const [customNames, setCustomNames] = useState<Partial<Record<QrContentType, string>>>({});
+  const suggestedName = publicMode && inlinePublic
+    ? suggestQrName(form.type, form.contents) || qrTypeCopy(t, form.type, "Label")
+    : "";
+  const state = publicMode && inlinePublic
+    ? { ...form, name: customNames[form.type] ?? suggestedName }
+    : form;
   const [designLogo, setDesignLogo] = useState<UploadedAsset>();
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>(
     [],
@@ -1942,7 +1949,12 @@ export default function QrWizard({
   function restoreDraft() {
     if (!pendingDraft) return;
     if (pendingDraft.design.backgroundTemplate) setPublicBackgroundImage("");
-    setState(pendingDraft);
+    if (publicMode && inlinePublic) {
+      const { type, name, contents } = pendingDraft;
+      const suggestion = suggestQrName(type, contents) || qrTypeCopy(t, type, "Label");
+      setCustomNames(name && name !== suggestion ? { [type]: name } : {});
+    }
+    setForm(pendingDraft);
     toolStarted.current = true;
     setPendingDraft(null);
     setStep(4);
@@ -1953,10 +1965,10 @@ export default function QrWizard({
 
   const updateState = (patch: Partial<WizardState>) => {
     if (publicMode && inlinePublic) setAuthRequired(false);
-    setState((current) => ({ ...current, ...patch }));
+    setForm((current) => ({ ...current, ...patch }));
   };
   const updateAdvanced = (patch: Partial<WizardAdvanced>) =>
-    setState((current) => ({
+    setForm((current) => ({
       ...current,
       advanced: { ...current.advanced, ...patch },
     }));
@@ -1965,7 +1977,7 @@ export default function QrWizard({
     if (patch.backgroundTemplate) setPublicBackgroundImage("");
     if ("dots" in patch || "cornerSquare" in patch || "cornerDot" in patch || "backgroundTemplate" in patch || "backgroundOpacity" in patch)
       setPreviewMode("qr");
-    setState((current) => ({
+    setForm((current) => ({
       ...current,
       design: { ...current.design, ...patch },
     }));
@@ -1973,7 +1985,7 @@ export default function QrWizard({
   const updateContents = (contents: WizardContents) => {
     if (publicMode && inlinePublic) setAuthRequired(false);
     setErrors([]);
-    setState((current) => ({ ...current, contents }));
+    setForm((current) => ({ ...current, contents }));
   };
 
   // Loại ngoài gói chỉ đổi khung xem trước, không ghi vào state.type nên
@@ -1999,7 +2011,7 @@ export default function QrWizard({
   function selectType(type: QrContentType) {
     if (created) toolStarted.current = false;
     trackToolStart(type);
-    updateState({ type, ...(publicMode && inlinePublic ? { name: qrTypeCopy(t, type, "Label") } : {}) });
+    updateState({ type });
     setLockedPeek(null);
     setCreated(null);
     setCreatedModalOpen(false);
@@ -2332,7 +2344,19 @@ export default function QrWizard({
               <label htmlFor="public-qr-name">{tx("Tên mã QR")}</label>
             </h3>
             <div className="public-content-form">
-              <Input id="public-qr-name" value={state.name} onChange={(event) => updateState({ name: event.target.value })} />
+              <Input
+                id="public-qr-name"
+                value={state.name}
+                placeholder={suggestedName}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  setAuthRequired(false);
+                  setCustomNames((names) => ({ ...names, [state.type]: name }));
+                }}
+                onBlur={() => {
+                  if (!state.name.trim()) setCustomNames((names) => ({ ...names, [state.type]: undefined }));
+                }}
+              />
             </div>
           </section>
         </div>
