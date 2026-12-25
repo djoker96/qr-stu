@@ -446,7 +446,8 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
 });
 
 test("homepage guests can edit every Pro QR type immediately and resume a safe draft", async ({ page }) => {
-  test.setTimeout(60_000);
+  // Opening all eight editors can take a minute on CI before the draft round trip.
+  test.setTimeout(120_000);
   await page.goto("/");
   await page.getByRole("button", { name: "Từ chối", exact: true }).click();
   const wizard = page.locator("#tao-qr");
