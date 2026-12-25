@@ -152,3 +152,13 @@ test("Markdown negotiation is restricted to published marketing pages on the sit
   expect(dashboard.headers.get("x-middleware-rewrite")).toBe("https://dashboard.qr-stu.com/dashboard");
   expect((await request("https://scan.qr-stu.com/p/example", agent)).headers.get("x-middleware-rewrite")).toBeNull();
 });
+
+test("only the art endpoint accepts same-site POSTs from the marketing origin", async () => {
+  const init = { method: "POST", headers: { origin: "https://qr-stu.com", "sec-fetch-site": "same-site" } };
+  const app = "https://dashboard.qr-stu.com";
+  expect((await request(app + "/api/qr-art", init)).status).toBe(200);
+  expect((await request(app + "/api/qr-art/other", init)).status).toBe(403);
+  expect((await request(app + "/api/admin/ai", init)).status).toBe(403);
+  expect((await request("https://qr-stu.com/api/qr-art", init)).status).toBe(404);
+  expect((await request(app + "/api/qr-art", { ...init, headers: { origin: "https://another.qr-stu.com" } })).status).toBe(403);
+});

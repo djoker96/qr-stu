@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import jsQR from "jsqr";
 import { test, expect } from "@playwright/test";
 import postgres from "postgres";
 import { captureAnalytics } from "./ga4-test-helper";
@@ -252,6 +254,86 @@ test("preserves consent from an acquired visitor through signup and the first sa
     await sql`delete from audit_logs where actor_user_id in (select id from users where email = ${email})`;
     await sql`delete from workspaces where owner_id in (select id from users where email = ${email})`;
     await sql`delete from users where email = ${email}`;
+    await sql.end();
+  }
+});
+
+test("art QR keeps the photo through login, uses the manager key once and reuses the verified image", async ({ page, context }) => {
+  const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
+  const account = crypto.randomUUID();
+  const email = `art-${account}@e2e.test`;
+  const password = randomBytes(20).toString("hex");
+  const target = "https://example.org/private?campaign=test#url";
+  const apiKey = "qr-art-e2e-only";
+  let cleanConfig = false;
+  try {
+    const providers = await sql`select id from qr_art_providers`;
+    const [settings] = await sql`select default_provider from qr_art_settings where id = 1`;
+    test.skip(providers.length > 0 || settings?.default_provider != null, "Requires an unconfigured test database");
+    cleanConfig = true;
+    await sql`insert into users (id, email, password_hash, email_verified_at)
+      values (${account}, ${email}, ${await hashPassword(password)}, now())`;
+    await page.goto(`${manager}/admin/ai`);
+    await expect(page).toHaveURL(`${manager}/login`);
+    await page.getByLabel("Email").fill(managerEmail);
+    await page.getByLabel("Mật khẩu").fill(managerPassword);
+    await page.getByRole("button", { name: "Tiếp tục" }).click();
+    await page.getByLabel("Mã xác thực hai lớp").fill(generateTOTP(managerTotpSecret));
+    await page.getByRole("button", { name: "Xác nhận" }).click();
+    await page.getByRole("link", { name: "Cấu hình AI" }).click();
+    const provider = page.locator("section").filter({ has: page.getByRole("heading", { name: "GPT Image" }) });
+    await provider.getByLabel("Khóa API").fill(apiKey);
+    await provider.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+    await expect(provider.getByRole("status")).toContainText("Khóa hợp lệ", { timeout: 16000 });
+    await provider.getByLabel("Bật cho website").check();
+    await provider.getByRole("button", { name: "Lưu cấu hình" }).click();
+    await expect(provider.getByRole("status")).toContainText("Đã lưu");
+    await expect(provider.getByLabel("Khóa API")).toHaveValue("");
+    expect(await page.evaluate(() => fetch("/api/admin/ai").then((res) => res.text()))).not.toContain(apiKey);
+
+    let posted = 0;
+    page.on("request", (r) => { if (r.url() === `${app}/api/qr-art` && r.method() === "POST") posted++; });
+    await page.goto(site);
+    await page.getByRole("button", { name: "Từ chối", exact: true }).click();
+    const url = page.getByTestId("content-form-url").getByRole("textbox");
+    await url.fill(target);
+    await page.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
+    await page.getByRole("tab", { name: "Mã QR nghệ thuật" }).click();
+    await page.locator('[data-art-editor] input[type="file"]').setInputFiles("public/marketing/home/qr-art/tiger.webp");
+    await page.getByRole("slider", { name: "Thu phóng" }).fill("125");
+    await page.getByRole("button", { name: "Dùng AI" }).click();
+    const loginTab = context.waitForEvent("page");
+    await page.getByRole("link", { name: "Đăng nhập để dùng AI" }).click();
+    const login = await loginTab;
+    await login.locator("#email").fill(email);
+    await login.locator("#pw").fill(password);
+    await login.locator('form button[type="submit"]').click();
+    await expect.poll(async () => (await context.cookies(app)).some((cookie) => cookie.name === "qr_session")).toBe(true);
+    await page.bringToFront();
+    await expect(page.getByText("Còn 3/3 lượt dùng thử")).toBeVisible();
+    await expect(url).toHaveValue(target);
+    await expect(page.getByRole("slider", { name: "Thu phóng" })).toHaveValue("125");
+    await expect(page.getByLabel("Mô hình AI")).toHaveValue("openai");
+    expect(posted).toBe(0);
+    await page.getByRole("button", { name: /Tạo mã QR nghệ thuật/ }).click();
+    await expect(page.getByText("Mã QR đã được kiểm tra", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Còn 2/3 lượt dùng thử")).toBeVisible();
+    await url.fill(target + "2");
+    await page.getByRole("slider", { name: "Mức độ hòa trộn" }).fill("70");
+    await expect(page.getByText("Mã QR đã được kiểm tra", { exact: true })).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Tạo & tải mã QR", exact: true }).click();
+    const png = await sharp(await readFile(await (await download).path())).ensureAlpha().raw().toBuffer();
+    expect(jsQR(new Uint8ClampedArray(png), 1200, 1200)?.data).toBe(target + "2");
+    expect(posted).toBe(1);
+    expect(await sql`select status from qr_art_jobs where user_id = ${account}`).toMatchObject([{ status: "success" }]);
+  } finally {
+    if (cleanConfig) {
+      await sql`delete from qr_art_providers where id = 'openai'`;
+      await sql`update qr_art_settings set default_provider = null where default_provider = 'openai'`;
+    }
+    await sql`delete from workspaces where owner_id = ${account}`;
+    await sql`delete from users where id = ${account}`;
     await sql.end();
   }
 });

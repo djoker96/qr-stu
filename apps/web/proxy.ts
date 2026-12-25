@@ -194,6 +194,7 @@ export async function proxy(request: NextRequest) {
     const origin = request.headers.get("origin");
     const fetchSite = request.headers.get("sec-fetch-site");
     const allowedOrigins = new Set([requestOrigin(request)]);
+    if (onApp && pathname === "/api/qr-art" && request.method === "POST") allowedOrigins.add(siteOrigin());
     for (const configured of split ? [] : [process.env.PUBLIC_APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
       if (!configured) continue;
       try {

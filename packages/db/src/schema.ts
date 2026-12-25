@@ -815,3 +815,31 @@ export const abTestVariants = pgTable(
   },
   (t) => [index("ab_test_variant_test_idx").on(t.abTestId)],
 );
+
+// QR artwork. Keep URLs and source/result images out of the usage ledger.
+export const qrArtSettings = pgTable("qr_art_settings", {
+  id: integer("id").primaryKey().default(1),
+  defaultProvider: text("default_provider"),
+  enterpriseLimit: integer("enterprise_limit").notNull().default(50),
+});
+
+export const qrArtProviders = pgTable("qr_art_providers", {
+  id: text("id").primaryKey(),
+  credential: text("credential").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  dailyLimit: integer("daily_limit").notNull().default(100),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+});
+
+export const qrArtJobs = pgTable("qr_art_jobs", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  period: text("period").notNull(),
+  status: text("status").$type<"pending" | "success" | "failed">().notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => [
+  index("qr_art_user_period_idx").on(t.userId, t.period),
+  index("qr_art_provider_time_idx").on(t.provider, t.createdAt),
+]);

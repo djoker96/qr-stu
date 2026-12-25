@@ -812,6 +812,21 @@
   .creator :global(.public-qr-preview:not([data-minimized]):has(> [role=status]:not([data-barcode-status]))) {
     width: min(340px,calc(100vw - 24px));
   }
+  /* Keep the photo cropper, style controls and upload target unobstructed. */
+  .creator :global(.public-qr-preview[data-art-active]) {
+    position: static;
+    z-index: auto;
+    width: min(100%, 26.25rem);
+    align-self: center;
+    max-height: none;
+    padding: 1rem;
+    box-shadow: none;
+  }
+  .creator :global(.public-qr-preview[data-art-active]) :global(.public-preview-toggle) { display: none; }
+  .creator :global(.public-qr-preview[data-art-active]) > button:not(.public-preview-toggle) {
+    min-height: 44px;
+    font-size: .875rem;
+  }
 }
 
 .creator {
