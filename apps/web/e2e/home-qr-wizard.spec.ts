@@ -447,6 +447,7 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
 
 test("homepage guests can edit every Pro QR type immediately and resume a safe draft", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Từ chối", exact: true }).click();
   const wizard = page.locator("#tao-qr");
   const more = wizard.getByRole("button", { name: "XEM THÊM" });
   const picker = wizard.getByRole("dialog");
