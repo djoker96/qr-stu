@@ -152,6 +152,55 @@ test("verified SePay payment replaces trial access once and survives the trial d
   }
 });
 
+test("a guest Pro draft survives login and waits for verification and explicit activation", async ({ page, context, baseURL }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Từ chối", exact: true }).click();
+  const home = page.locator("#tao-qr");
+  await home.getByRole("button", { name: "XEM THÊM" }).click();
+  await home.getByRole("button", { name: /Wi.Fi.*Dùng thử 14 ngày/ }).click();
+  const wifi = home.getByTestId("content-form-wifi");
+  await wifi.getByRole("textbox").first().fill("Guest trial");
+  await wifi.getByRole("combobox").selectOption("nopass");
+  await home.getByRole("button", { name: "Lưu và đăng nhập" }).click();
+  await expect(home.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const saved = await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"));
+
+  const sql = postgres(url);
+  const db = drizzle(sql, { schema });
+  const [user] = await db.insert(schema.users).values({ email: `${crypto.randomUUID()}@e2e.test`, locale: "vi" }).returning();
+  const id = user!.id;
+  try {
+    const ws = await createWorkspace(db, "Guest trial draft", id);
+    const session = await createSession(db, id);
+    await context.addCookies([{ name: "qr_session", value: session.token, url: baseURL! }]);
+    await page.goto(`/workspaces/${ws.id}/qr/new?resumeQr=1`);
+    const draft = page.getByRole("status").filter({ hasText: "Tìm thấy bản nháp từ trang chủ" });
+    await expect(draft.getByRole("link", { name: "Xác minh email để dùng thử Pro" })).toBeVisible();
+    await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, id));
+    await page.reload();
+    await draft.getByRole("button", { name: "Dùng thử Pro 14 ngày" }).click();
+    expect((await db.query.users.findFirst({ where: eq(schema.users.id, id) }))?.proTrialStartedAt).toBeNull();
+    await page.getByRole("dialog").getByText("Bắt đầu dùng thử miễn phí").click();
+    await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Mã QR đã được tạo thành công" })).toBeVisible();
+    expect(await db.query.qrCodes.findFirst({ where: eq(schema.qrCodes.workspaceId, ws.id) }))
+      .toMatchObject({ contentType: "wifi", content: { ssid: "Guest trial" } });
+
+    await db.update(schema.users).set({
+      proTrialStartedAt: new Date(Date.now() - 15 * 86400000), proTrialEndsAt: new Date(Date.now() - 1),
+    }).where(eq(schema.users.id, id));
+    await page.evaluate(value => localStorage.setItem("qrstudio:home-wizard:v1", value!), saved);
+    await page.goto(`/workspaces/${ws.id}/qr/new?resumeQr=1`);
+    await expect(draft.getByRole("link", { name: "Nâng cấp gói" })).toHaveAttribute("href", `/workspaces/${ws.id}/billing`);
+    await expect(draft.getByRole("button", { name: /Khôi phục|Dùng thử/ })).toHaveCount(0);
+  } finally {
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, id));
+    await db.delete(schema.workspaces).where(eq(schema.workspaces.ownerId, id));
+    await db.delete(schema.users).where(eq(schema.users.id, id));
+    await sql.end();
+  }
+});
+
 test("Free trial labels unlock the selected Pro feature without losing the user's choice", async ({ page, context, baseURL }) => {
   const sql = postgres(url);
   const db = drizzle(sql, { schema });
@@ -172,6 +221,12 @@ test("Free trial labels unlock the selected Pro feature without losing the user'
     const more = page.getByRole("group", { name: "Nội dung liên kết" }).getByRole("button", { name: "XEM THÊM" });
     await more.click();
     await page.getByRole("dialog").getByRole("button", { name: /Wi.Fi.*Dùng thử 14 ngày/ }).click();
+    const preview = page.getByTestId("content-form-wifi");
+    await expect(preview).toBeVisible();
+    await expect(dialog).not.toBeVisible();
+    await preview.getByRole("textbox").first().fill("Test preview");
+    await preview.getByRole("combobox").selectOption("nopass");
+    await page.locator("#tao-qr").getByRole("button", { name: "Tiếp tục" }).click();
     await dialog.getByText("Để sau").click();
     await page.goto("/dashboard");
     await main.getByRole("button", { name: /7 ngày qua/ }).click();

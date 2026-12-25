@@ -12,7 +12,7 @@ const BarcodeTool = dynamic(() => import("./home-barcode-tool"), { ssr: false, l
 const SmartlinkTool = dynamic(() => import("./home-smartlink-tool"), { loading: () => <div className={styles.toolLoading} role="status">…</div> });
 
 /** Public entry point: show the complete wizard while keeping guest safeguards. */
-export function HomeQrCreator({ initialType, inline = false, tier }: { tier?: Tier; initialType?: "url" | "pdf" | "links"; inline?: boolean }) {
+export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLabel }: { tier?: Tier; initialType?: "url" | "pdf" | "links"; inline?: boolean; guestTrialLabel?: string }) {
   const t = useTranslations("HomeTools");
   const [active, setActive] = useState(0);
   const [visited, setVisited] = useState([true, false, false]);
@@ -28,7 +28,7 @@ export function HomeQrCreator({ initialType, inline = false, tier }: { tier?: Ti
     activate(next);
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-tool-tab="${next}"]`)?.focus();
   }
-  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} />;
+  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} guestTrialLabel={guestTrialLabel} />;
   if (!inline) return <section id="tao-qr" aria-labelledby="home-qr-heading" className="overflow-hidden rounded-3xl border bg-card shadow-xl">{wizard}</section>;
   return (
     <div className={styles.creator} data-active-tool={active} data-markdown-exclude>

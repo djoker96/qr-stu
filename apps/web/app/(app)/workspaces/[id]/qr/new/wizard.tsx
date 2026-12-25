@@ -1850,6 +1850,7 @@ export default function QrWizard({
   signedIn = false,
   initialType,
   inlinePublic = false,
+  guestTrialLabel,
 }: {
   workspaceId: string;
   tier?: Tier;
@@ -1857,6 +1858,7 @@ export default function QrWizard({
   signedIn?: boolean;
   initialType?: QrContentType;
   inlinePublic?: boolean;
+  guestTrialLabel?: string;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
@@ -1864,6 +1866,8 @@ export default function QrWizard({
   const router = useRouter();
   const allowed = limits.qrContentTypes;
   const trial = useTrialFeature();
+  // Keep the homepage draft visible. Workspace access is checked before restoring it.
+  const draftTypes = publicMode && !inlinePublic ? allowed : "all";
   const canStart = initialType && (allowed === "all" || allowed.includes(initialType));
   const [step, setStep] = useState<Step>(canStart ? 2 : 1);
   const [maxStep, setMaxStep] = useState<Step>(step);
@@ -1905,6 +1909,7 @@ export default function QrWizard({
   const [downloadLoading, setDownloadLoading] =
     useState<QrDownloadFormat | null>(null);
   const [pendingDraft, setPendingDraft] = useState<WizardState | null>(null);
+  const draftNeedsPro = !publicMode && pendingDraft && allowed !== "all" && !allowed.includes(pendingDraft.type);
   const [authRequired, setAuthRequired] = useState(false);
   const saveLabel = signedIn ? t("wizardContinue") : t("wizardSaveLogin");
   const [publicDestination, setPublicDestination] = useState("url");
@@ -1922,8 +1927,8 @@ export default function QrWizard({
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
-    const draft = draftWizardState(readQrDraft() ?? {}, limits.qrContentTypes);
-    if (draft) setPendingDraft(draft);
+    const draft = draftWizardState(readQrDraft() ?? {}, draftTypes);
+    setPendingDraft(draft);
     if (workspaceId) {
       void fetch(`/api/workspaces/${workspaceId}/folders`)
         .then((response) => (response.ok ? response.json() : null))
@@ -1932,7 +1937,7 @@ export default function QrWizard({
         })
         .catch(() => {});
     }
-  }, [limits.qrContentTypes, workspaceId]);
+  }, [draftTypes, workspaceId]);
 
   function restoreDraft() {
     if (!pendingDraft) return;
@@ -2093,7 +2098,12 @@ export default function QrWizard({
         setErrors([tx("Không thể lưu bản nháp trên thiết bị này. Hãy bật bộ nhớ trình duyệt rồi thử lại.")]);
         return;
       }
-      if (signedIn) return router.push(RESUME_QR);
+      if (signedIn) {
+        if (inlinePublic && trial && allowed !== "all" && !allowed.includes(state.type)) {
+          return trial.open(() => router.push(RESUME_QR));
+        }
+        return router.push(RESUME_QR);
+      }
       setAuthRequired(true);
       setErrors([]);
       return;
@@ -2250,16 +2260,21 @@ export default function QrWizard({
         <div className="public-qr-fields">
           <section className="public-qr-block">
             <h3 className="public-qr-heading"><span>1</span>{t("publicContentHeading", { type: state.type === "url" ? PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.name ?? qrTypeCopy(t, state.type, "Label") : qrTypeCopy(t, state.type, "Label") })}</h3>
-            <HomeContentTypes active={state.type === "url" ? publicDestination : state.type} choices={QR_TYPES.map(({ id }) => ({ id, label: qrTypeCopy(t, id, "Label"), logo: ({ url: "link", links: "linktree", bio: "vcard", landing: "link", app: "app-store-play-store", social: "instagram" } as Record<string, string>)[id] ?? id, locked: allowed !== "all" && !allowed.includes(id) }))} onSelect={(id) => {
-              if (PUBLIC_URL_DESTINATIONS.some((item) => item.id === id)) { setPublicDestination(id); selectType("url"); }
-              else {
-                const type = id as QrContentType;
-                if (allowed === "all" || allowed.includes(type)) selectType(type);
-                else if (trial) trial.open(() => selectType(type));
-                else peekLockedType(type);
-              }
-            }} />
-            {lockedPeek && <UpgradeCallout workspaceId="" publicMode>{t("wizardLockedType", { type: qrTypeCopy(t, lockedPeek, "Label") })}</UpgradeCallout>}
+            <HomeContentTypes
+              active={state.type === "url" ? publicDestination : state.type}
+              choices={QR_TYPES.map(({ id }) => ({
+                id,
+                label: qrTypeCopy(t, id, "Label"),
+                logo: ({ url: "link", links: "linktree", bio: "vcard", landing: "link", app: "app-store-play-store", social: "instagram" } as Record<string, string>)[id] ?? id,
+                trialLabel: allowed !== "all" && !allowed.includes(id) ? trial?.label ?? guestTrialLabel : undefined,
+              }))}
+              onSelect={(id) => {
+                if (PUBLIC_URL_DESTINATIONS.some((item) => item.id === id)) {
+                  setPublicDestination(id);
+                  selectType("url");
+                } else selectType(id as QrContentType);
+              }}
+            />
             <div className="public-content-form">
               <ContentForm type={state.type} contents={state.contents} workspaceId="" publicMode
                 urlPlaceholder={PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.placeholder}
@@ -2387,9 +2402,15 @@ export default function QrWizard({
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">{t("wizardDraftFound")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{t("wizardDraftBody")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{draftNeedsPro
+              ? t("wizardLockedType", { type: qrTypeCopy(t, pendingDraft.type, "Label") })
+              : t("wizardDraftBody")}</p>
           </div>
-          <Button type="button" size="sm" onClick={restoreDraft}>{t("wizardRestore")}</Button>
+          {draftNeedsPro
+            ? <TrialOffer onActivated={restoreDraft} fallback={
+                <Link href={`/workspaces/${workspaceId}/billing`} className={buttonVariants({ size: "sm" })}>{t("upgradePlan")}</Link>
+              } />
+            : <Button type="button" size="sm" onClick={restoreDraft}>{t("wizardRestore")}</Button>}
           <Button type="button" variant="ghost" size="sm" onClick={() => { clearQrDraft(); setPendingDraft(null); }}>{t("wizardSkip")}</Button>
         </div>
       )}
