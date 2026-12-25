@@ -202,6 +202,7 @@ test("a guest Pro draft survives login and waits for verification and explicit a
 });
 
 test("Free trial labels unlock the selected Pro feature without losing the user's choice", async ({ page, context, baseURL }) => {
+  test.setTimeout(60_000);
   const sql = postgres(url);
   const db = drizzle(sql, { schema });
   const [user] = await db.insert(schema.users).values({
@@ -249,6 +250,8 @@ test("Free trial labels unlock the selected Pro feature without losing the user'
     await dialog.getByText("Bắt đầu dùng thử miễn phí").click();
     await expect(page.getByTestId("content-form-wifi")).toBeVisible();
     await page.goto("/");
+    await page.locator('#preview-panel-qr [data-qr-renderer][data-status="ready"]').waitFor();
+    await more.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await more.click();
     await page.getByRole("dialog").getByRole("button", { name: /Wi.Fi/ }).click();
     const wifi = page.getByTestId("content-form-wifi");

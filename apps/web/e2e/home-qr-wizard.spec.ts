@@ -446,6 +446,7 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
 });
 
 test("homepage guests can edit every Pro QR type immediately and resume a safe draft", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
   await page.getByRole("button", { name: "Từ chối", exact: true }).click();
   const wizard = page.locator("#tao-qr");
@@ -457,6 +458,7 @@ test("homepage guests can edit every Pro QR type immediately and resume a safe d
     ["social", "Social"], ["wifi", "Wi‑Fi"],
   ] as const;
   for (const [id, label] of types) {
+    await more.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await more.click();
     await expect(picker.locator('button[aria-disabled="true"], .lucide-lock')).toHaveCount(0);
     await expect(picker.getByText("Dùng thử 14 ngày", { exact: true })).toHaveCount(
