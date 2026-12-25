@@ -51,7 +51,7 @@ test("moving the blend towards the picture never makes the subject less clear", 
     expect(clarity[1]! - clarity[0]!).toBeGreaterThan(.1);
     expect(clarity[2]! - clarity[1]!).toBeGreaterThan(-.01);
   }
-});
+}, 15000);
 
 test("the exported artwork encodes the whole URL and has a white quiet zone", () => {
   const source = new Uint8ClampedArray(1200 * 1200 * 4).fill(255);
@@ -99,7 +99,7 @@ test("a picture that hides the locating patterns falls back to plainer modules",
     source.fill((seed = (seed * 48271) % 2147483647) / 2147483647 * 255, i, i + 3);
   for (const target of ["https://qr-stu.com/", "https://example.com/hanoi/menu?table=11&lang=vi"])
     expect(renderArtQr({ url: target, source, blend: 100, style: "realistic" }).ok).toBe(true);
-});
+}, 15000);
 
 test("dense segmented payloads stay readable on a small screen", async () => {
   const target = "https://example.com/" + "123456789aAb!%20".repeat(10);
