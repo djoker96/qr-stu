@@ -245,7 +245,7 @@ test("homepage SSR renders the full public wizard without duplicate landmarks", 
   const qrEditor = page.locator("[data-public-editor]");
   await expect(qrEditor.locator(".public-qr-heading > span")).toHaveText(["1", "2", "3", "4"]);
   await expect(qrEditor.locator(".public-preview-heading > span")).toHaveText("5");
-  await expect(page.locator('#tao-qr button[aria-disabled="true"]')).toHaveCount(8);
+  await expect(page.locator('#tao-qr dialog button[aria-disabled="true"]')).toHaveCount(0);
   await expect(page.locator("#tinh-nang")).toHaveCount(1);
   await expect(page.locator("#bang-gia")).toHaveCount(1);
   await expect(page.locator("#cau-hoi")).toHaveCount(1);
@@ -325,7 +325,7 @@ test("homepage quick starts open the selected form in Vietnamese and English", a
 
   for (const search of ["type=wifi", "type=url&type=links"]) {
     await page.goto(`/?${search}#tao-qr`);
-    await expect(page.locator("#tao-qr button[aria-disabled=true]")).toHaveCount(8);
+    await expect(page.locator("#tao-qr dialog button[aria-disabled=true]")).toHaveCount(0);
     await expect(page.locator('[data-tool-tab][aria-selected=true]')).toHaveCount(1);
   }
 });
@@ -443,6 +443,44 @@ test("homepage passes the automated accessibility scan", async ({ page }) => {
   const results = await new AxeBuilder({ page }).analyze();
 
   expect(results.violations).toEqual([]);
+});
+
+test("homepage guests can edit every Pro QR type immediately and resume a safe draft", async ({ page }) => {
+  // Opening all eight editors can take a minute on CI before the draft round trip.
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Từ chối", exact: true }).click();
+  const wizard = page.locator("#tao-qr");
+  const more = wizard.getByRole("button", { name: "XEM THÊM" });
+  const picker = wizard.getByRole("dialog");
+  const types = [
+    ["bio", "BIO & VCard"], ["landing", "Landing page"], ["gallery", "Hình ảnh"],
+    ["menu", "Thực đơn"], ["app", "Ứng dụng"], ["coupon", "Phiếu giảm giá"],
+    ["social", "Social"], ["wifi", "Wi‑Fi"],
+  ] as const;
+  for (const [id, label] of types) {
+    await more.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await more.click();
+    await expect(picker.locator('button[aria-disabled="true"], .lucide-lock')).toHaveCount(0);
+    await expect(picker.getByText("Dùng thử 14 ngày", { exact: true })).toHaveCount(
+      process.env.PRO_TRIAL_ENABLED === "true" ? 8 : 0,
+    );
+    await picker.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+    await expect(page.getByTestId(`content-form-${id}`)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  const wifi = page.getByTestId("content-form-wifi");
+  await wifi.getByRole("textbox").first().fill("Guest network");
+  await wifi.locator('input[type="password"]').fill("temporary-wifi-secret");
+  await wizard.getByRole("button", { name: "Lưu và đăng nhập" }).click();
+  await expect(wizard.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"));
+  expect(draft).not.toContain("temporary-wifi-secret");
+  expect(JSON.parse(draft!).state.type).toBe("wifi");
+  await page.reload();
+  await wizard.getByRole("button", { name: "Khôi phục" }).click();
+  await expect(wifi.getByRole("textbox").first()).toHaveValue("Guest network");
+  await expect(wifi.locator('input[type="password"]')).toHaveValue("");
 });
 
 test("guest wizard keeps a complete links draft before authentication", async ({ page }) => {
