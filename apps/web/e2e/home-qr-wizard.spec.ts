@@ -509,6 +509,12 @@ test("guest wizard keeps a complete links draft before authentication", async ({
 
 test("step 4 suggests a name per QR type, respects manual edits and resumes automatic naming", async ({ page }) => {
   test.setTimeout(60_000);
+  const clickTypeButton = async (label: string) => {
+    const button = page.getByRole("button", { name: label, exact: true });
+    // Scrolling back from step 4 can put the type selector behind the sticky header.
+    await button.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await button.click();
+  };
   await page.goto("/", { waitUntil: "domcontentloaded" });
   // The server-rendered inputs are visible before the wizard handles edits.
   await page.locator('#preview-panel-qr [data-qr-renderer][data-status="ready"]').waitFor();
@@ -520,7 +526,7 @@ test("step 4 suggests a name per QR type, respects manual edits and resumes auto
   await url.fill("https://www.example.com/offer?utm_source=print");
   await expect(name).toHaveValue("Trang chủ của tôi");
 
-  await page.getByRole("button", { name: "XEM THÊM", exact: true }).click();
+  await clickTypeButton("XEM THÊM");
   await page.getByRole("dialog").getByRole("button", { name: "PDF", exact: true }).click();
   const title = page.getByTestId("content-form-pdf").locator("input").first();
   await title.fill("Tài liệu 2026");
@@ -528,7 +534,7 @@ test("step 4 suggests a name per QR type, respects manual edits and resumes auto
   await title.fill("Đề án 2027");
   await expect(name).toHaveValue("PDF-de-an-2027");
 
-  await page.getByRole("button", { name: "URL WEBSITE", exact: true }).click();
+  await clickTypeButton("URL WEBSITE");
   await expect(name).toHaveValue("Trang chủ của tôi");
   await name.clear();
   await name.blur();
