@@ -127,6 +127,13 @@
       "when": 1797638400000,
       "tag": "0017_pro_trial",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0018_qr_art",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { createServer } from "node:https";
+import { randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -9,7 +10,7 @@ if (!/qr_saas_test(?:\?|$)/.test(process.env.DATABASE_URL ?? "") || process.env.
   throw new Error("Requires isolated domain E2E environment");
 const dir = mkdtempSync(join(tmpdir(), "qrstu-domains-"));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem"), "-days", "1", "-subj", "/CN=*.qr.test"], { stdio: "ignore" });
-const child = spawn("node", ["--import", "./e2e/mock-auth-providers.mjs", "./node_modules/next/dist/bin/next", "start", "-p", "4400", "-H", "0.0.0.0"], { stdio: "inherit", env: { ...process.env, NODE_ENV: "test", QRSTU_AUTH_E2E: "1" } });
+const child = spawn("node", ["--import", "./e2e/mock-auth-providers.mjs", "./node_modules/next/dist/bin/next", "start", "-p", "4400", "-H", "0.0.0.0"], { stdio: "inherit", env: { ...process.env, NODE_ENV: "test", QRSTU_AUTH_E2E: "1", QR_ART_MASTER_KEY: randomBytes(32).toString("hex") } });
 const cache = new Map;
 const server = createServer({ key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) }, async (req, res) => {
   const origin = `https://${req.headers.host}`;

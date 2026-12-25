@@ -1285,3 +1285,66 @@ Xác nhận trước khi sửa: `websiteRedirectDocument` + `outcomeDocument` **
 - Sửa comment trong CSS cũng phải né chuỗi bị assert: comment đầu tiên tôi viết có literal `place-content:center` làm đỏ chính assertion `not.toContain` vừa thêm. Assertion đúng, comment sai — đã đổi lời comment chứ không nới assertion.
 - Loại hosted (`links`, `menu`, …) nội dung ngắn **vẫn** nhiều khoảng trắng. Cố ý không đụng: đó là `packages/qr-core/src/hosted-page.ts`, trang public thật — một trang chỉ có 1 link thì trên máy thật cũng trông đúng như vậy. Sửa nó là đổi sản phẩm, không phải đổi preview.
 - Nhánh non-wifi của `outcomeDocument` hiện **bất khả đạt** (`url` đã tách ra, còn lại chỉ `wifi`). Giữ làm fallback phòng khi thêm loại non-hosted mới — bỏ đi thì loại mới sẽ rơi thẳng vào `renderHostedQrPage`.
+
+---
+
+## Mã QR nghệ thuật: ảnh đan vào chi tiết mã mà vẫn quét được (2026-12-25)
+
+PR #48. Tài liệu kỹ thuật của bộ mã hoá: `docs/qr-art-gallery.md`, mục "Encoder".
+
+### Vấn đề
+Trang chủ chỉ có kiểu đặt mã lên ảnh nền. User muốn mã giống ảnh demo (khỉ, T-Rex): chủ thể nhìn rõ, chi tiết QR đan vào ảnh, vẫn quét được. Bản dựng đầu đã có đủ giao diện, API và AI nhưng phần trộn ảnh chưa đạt:
+- **Chủ thể mờ.** Độ giống ảnh gốc ở vùng giữa (tương quan độ sáng, tối đa 1) trung bình chỉ 0,40.
+- **Ô quá nhỏ.** Mức sửa lỗi H cố định làm link từ khoảng 47 ký tự khó quét ở xa; link 380 và 445–500 ký tự bị từ chối hẳn.
+- **`verify.ts` kiểm tra sai màu.** Bước làm mờ ở kích thước gốc chỉ đọc kênh đỏ thay vì độ sáng.
+- **`bun.lock` bị Bun 1.3.13 viết lại toàn bộ**, âm thầm nâng `axe-core` và làm đỏ `e2e/home-tools.spec.ts`.
+- **Kiểm tra kết nối Grok quá chặt.** Tài liệu xAI cho thấy máy chủ có thể trả `id` khác tên model đã hỏi, nên khoá hợp lệ có thể bị từ chối.
+
+### Thay đổi
+**Bộ mã hoá (`apps/web/lib/qr-art/`)**
+- `matrix.ts` (mới): byte đệm sau dấu kết thúc dữ liệu là phần tự do. Khử Gauss trên GF(2) chọn byte đệm sao cho các ô quan trọng nhất trùng với ảnh. Mã vẫn là từ mã sạch, đúng nguyên URL, còn nguyên khả năng sửa lỗi.
+- `render.ts` (viết lại): chỉ tăng tương phản ở ô mà jsQR/ZXing sẽ đọc sai, đo ở 1200/512/256/160 px. Không đạt thì thử cỡ lưới kế tiếp, rồi mới làm phẳng hoạ tiết (tối đa 3 lần sửa).
+- Thanh hòa trộn: ô mã luôn ưu tiên chủ thể ở mọi mức. Trước đó kéo lên 100% lại kém rõ hơn 65%.
+- `verify.ts`: làm mờ trên độ sáng.
+
+**Mức sửa lỗi Q (đến version 6) rồi M, không phải H như kế hoạch.** Tỷ lệ quét trên cùng bộ ảnh chụp mô phỏng, đọc bằng ZXing:
+
+| Độ dài link | Nhỏ, mờ hoặc tối: H cũ → mới | Che 12% mã: H cũ → mới |
+|---|---|---|
+| 19 | 86% → 84% | 92% → 99% |
+| 47 | 66% → 74% | 99% → 100% |
+| 60 | 51% → 69% | 98% → 100% |
+| 90 | 38% → 60% | 94% → 83% |
+
+H chỉ hơn rõ khi mã bị che 16–20%. Độ giống ảnh gốc tăng từ 0,40 lên 0,72.
+
+**Giao diện (chỉ trang chủ, loại URL):** `components/home-qr-art.tsx`, `use-art-qr.ts`. Hai tab "Mẫu nền 3D" | "Mã QR nghệ thuật", 14 ảnh mẫu gốc, tải ảnh ≤ 8 MB có cắt/phóng/di chuyển, 6 phong cách, 8 ngôn ngữ. Xử lý trong Web Worker, không gửi ảnh đi. Nút tải chỉ mở khi giải mã ra đúng URL.
+
+**AI (cần đăng nhập):** `lib/qr-art/{provider,config,jobs,generate,limits}.ts`, `api/qr-art`, `api/admin/ai`, trang Manager `/admin/ai` (bắt buộc 2FA). Bốn nhà cung cấp Google, OpenAI, MiniMax, Grok. Khoá API mã hoá AES-256-GCM. Hạn mức: Free và Pro dùng thử 3 lượt, Pro 20/tháng, Premium 50/tháng, Enterprise mặc định 50 và chỉnh được. Lỗi thì hoàn lượt. `proxy.ts` chỉ mở POST cùng site cho đúng `/api/qr-art`.
+
+**DB:** migration `0018_qr_art` (bảng `qr_art_settings`, `qr_art_providers`, `qr_art_jobs`).
+
+**Cấu hình test:** `playwright.config.ts` và `playwright.domains.config.ts` thêm cờ `--disable-updater-scheduler`. Trên macOS, Chrome mở quá 19 giây chọn ngẫu nhiên một phiên bản GoogleUpdater đã cài để chạy `--wake-all`. Tiến trình đó giữ stdout/stderr của Chrome nên Playwright không thoát, bị buộc dừng sau 300 giây và báo lỗi dù test đã đạt. Đo bằng Chrome trống, không có mã dự án: 4/8 lần bị khi chưa có cờ, 0/16 khi có. `qr-art.spec.ts`: 7/20 lần còn 0/12.
+
+### Verification
+- ✅ Toàn bộ test: 164 file, **1.083 pass, 9 skip, 0 fail** (skip: cần Inkscape hoặc cờ handoff). Lint 0 lỗi (14 cảnh báo cũ), typecheck 9/9 gói sạch, `bun run build` đạt.
+- ✅ E2E: `qr-art` 3/3, `home-tools` 10/10, nhiều tên miền 9/9, `home-qr-wizard` 23/23, `marketing-content` 15/15, cookie + agent-discovery 14/14, `qr` + `dashboard` + `product-content-updates` + `theme` 10/10, `qr-export` 8 pass 1 skip.
+- ⚠️ `qr-wizard` 13/14: bài "tạo Website có thiết kế, xuất SVG…" hỏng ở bước tải EPS vì máy dev **chưa cài Inkscape** (`qr_export_converter_unavailable`). Bài này có 3 bước tải PDF/EPS; bỏ tạm 3 bước đó thì đạt 14/14.
+- ✅ Gộp thử với `origin/main` (`e71669e`, #46 và #47) bằng đúng biến môi trường của CI: không xung đột, 149 bài E2E và 1.092 unit test đạt, trừ 3 bước PDF/EPS nói trên.
+- ✅ CI lần đầu của PR #48 đỏ 2 bài E2E, cả hai là lỗi của bài kiểm tra, đã sửa:
+  - `marketing-content.spec.ts` "public menus…": phím Enter được bấm trước khi trang chạy JavaScript nên bị mất (lỗi có sẵn, từng đỏ ở nhánh khác trong cùng ngày). Nay chờ hộp cookie hiện ra rồi mới bấm. Cho script tới muộn 1,5 giây: bài cũ đỏ y như CI, bài mới xanh.
+  - `qr-art.spec.ts` bài đầu: hết 30 giây vì máy CI chậm khoảng 5 lần. Nay cả file có 90 giây cho mỗi bài và 15 giây cho mỗi bước chờ. Giảm CPU 10 lần: bài cũ đỏ, bài mới xanh.
+  - Trang chủ không chậm đi vì tính năng mới (CPU giảm 6 lần, 8 lượt): menu dùng được sau 1.430 ms so với 1.452 ms của `main`, tải thêm 9 KB script.
+- ✅ 1.036 ảnh kết xuất (84 tổ hợp mẫu × phong cách ở 3 mức hòa trộn, ảnh khó, 120 độ dài link, 281 ảnh thật trong dự án): không ảnh nào hỏng.
+- ✅ 24 PNG tải từ trang thật: ZXing, Apple Vision và Core Image đều đọc đúng 24/24.
+- ✅ Định dạng yêu cầu của 4 nhà cung cấp AI đã đối chiếu tài liệu chính thức ngày 2026-12-25.
+- ❌ **Chưa** gọi AI bằng khoá thật. **Chưa** quét bằng iPhone/Android thật và chưa thử bản in.
+
+### Nợ / lưu ý
+- Migration `0018_qr_art`: `deploy/release.sh` tự chạy khi phát hành; DB dev thì chạy `bun run db:migrate`.
+- Muốn bật AI: đặt `QR_ART_MASTER_KEY` (`openssl rand -hex 32`, giống nhau trên mọi máy chủ) trong `/opt/qrstu/.env`, rồi nhập khoá API ở `/admin/ai`. Không có khoá thì chế độ AI báo chưa khả dụng, chế độ xử lý trên máy vẫn chạy. Xem `docs/deployment.md`, mục "Artwork QR codes".
+- **Mất hoặc đổi `QR_ART_MASTER_KEY` thì phải nhập lại mọi khoá API** ở `/admin/ai`.
+- Địa chỉ `https://api.grok.com/v1` là đúng: `docs.x.ai` đã chuyển hướng sang `docs.grok.com`. Đừng "sửa" về `api.x.ai`.
+- Trên khung 1200 px, jsQR đếm sai số ô ở vài cỡ lưới, kể cả với mã đen trắng thường. Vì vậy bước thử lại đổi cỡ lưới trước tiên, đừng gỡ.
+- Cài thư viện bằng **Bun 1.4.4**, bản cũ hơn sẽ viết lại toàn bộ `bun.lock`.
+- Lên `axe-core` 4.14 thì `home-tools.spec.ts` sẽ báo `label-content-name-mismatch` ở nút ngôn ngữ: cần sửa nhãn nút đó.
