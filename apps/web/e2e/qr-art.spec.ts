@@ -1,9 +1,12 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
 import jsQR from "jsqr";
 import sharp from "sharp";
 
+// The CI runner needs about five times as long as a laptop: over 30 s for the first test, 4 s to draw and scan one artwork.
+test.describe.configure({ timeout: 90_000 });
+const expect = baseExpect.configure({ timeout: 15_000 });
 const target = "https://example.com/hanoi?a=11&b=2#art";
 
 async function openImage(page: Page) {
@@ -60,7 +63,6 @@ test("artwork and 3D themes retain their choices and only download a verified cu
 });
 
 test("a private local upload can be cropped and scanned on mobile", async ({ page }) => {
-  test.setTimeout(60_000);
   let posted = false;
   page.on("request", (r) => { if (r.url().includes("/api/qr-art") && r.method() === "POST") posted = true; });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -108,7 +110,7 @@ test("a lost generation response and a model reaching its daily limit do not los
   png = (await downloadPng(page)).toString("base64");
   await page.getByRole("button", { name: "Dùng AI" }).click();
   await page.getByRole("button", { name: /Tạo mã QR nghệ thuật/ }).click();
-  await expect(page.getByLabel("Mô hình AI")).toHaveValue("grok", { timeout: 12_000 });
+  await expect(page.getByLabel("Mô hình AI")).toHaveValue("grok");
   expect(await readDownload(page)).toBe(target);
   await page.getByRole("slider", { name: "Mức độ hòa trộn" }).fill("91");
   expect(await readDownload(page)).toBe(target);

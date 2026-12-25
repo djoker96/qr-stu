@@ -127,7 +127,7 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-25)
 
-1. **Mã QR nghệ thuật** (`702b8f6`) — tab mới cạnh "Mẫu nền 3D" ở trang chủ: ảnh đan vào chi tiết mã mà vẫn quét được. Bộ mã hoá ở `apps/web/lib/qr-art/` (giải thích + số đo: `docs/qr-art-gallery.md`). Dùng mức sửa lỗi **Q đến version 6 rồi M**, không phải H như kế hoạch, vì ô to quét xa tốt hơn; H chỉ hơn rõ khi mã bị che 16–20%. Chi tiết + nợ: `log_quy_trinh.md`.
+1. **Mã QR nghệ thuật** (PR #48) — tab mới cạnh "Mẫu nền 3D" ở trang chủ: ảnh đan vào chi tiết mã mà vẫn quét được. Bộ mã hoá ở `apps/web/lib/qr-art/` (giải thích + số đo: `docs/qr-art-gallery.md`). Dùng mức sửa lỗi **Q đến version 6 rồi M**, không phải H như kế hoạch, vì ô to quét xa tốt hơn; H chỉ hơn rõ khi mã bị che 16–20%. Chi tiết + nợ: `log_quy_trinh.md`.
 
 ### Đã xong (2026-07-26)
 
@@ -282,4 +282,5 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 - **Dùng đúng Bun 1.4.4** (`packageManager`): bản 1.3.x viết lại toàn bộ `bun.lock` và âm thầm nâng `axe-core`, làm đỏ `e2e/home-tools.spec.ts`.
 - **`next dev` tự sửa `apps/web/AGENTS.md`** (`#` thành `##`): chạy `git checkout -- apps/web/AGENTS.md` trước khi commit.
 - **Đừng gỡ cờ `--disable-updater-scheduler` trong hai file cấu hình Playwright.** Trên macOS, Chrome mở quá 19 giây có thể sinh `GoogleUpdater --wake-all` giữ stdout/stderr. Playwright đợi mãi, worker bị buộc dừng sau 300 giây và lần chạy báo lỗi dù mọi test đã đạt. CI Linux không bị.
+- **Máy CI chạy E2E chậm khoảng 5 lần máy dev.** Phím bấm ngay sau `goto` có thể bị mất vì trang chưa chạy JavaScript: trên trang công khai, chờ nút của hộp cookie (`Decline` / `Từ chối`) trước, vì hộp này chỉ hiện sau khi trang dùng được. Bài nhiều bước ở trang chủ cần giới hạn dài hơn 30 giây.
 - **Xuất PDF/EPS cần Inkscape** trên máy chạy server. Thiếu thì API trả `qr_export_converter_unavailable` và `e2e/qr-wizard.spec.ts` hỏng ở các bước tải PDF/EPS.

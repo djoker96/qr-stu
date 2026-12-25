@@ -1290,7 +1290,7 @@ Xác nhận trước khi sửa: `websiteRedirectDocument` + `outcomeDocument` **
 
 ## Mã QR nghệ thuật: ảnh đan vào chi tiết mã mà vẫn quét được (2026-12-25)
 
-Commit: `702b8f6`. Tài liệu kỹ thuật của bộ mã hoá: `docs/qr-art-gallery.md`, mục "Encoder".
+PR #48. Tài liệu kỹ thuật của bộ mã hoá: `docs/qr-art-gallery.md`, mục "Encoder".
 
 ### Vấn đề
 Trang chủ chỉ có kiểu đặt mã lên ảnh nền. User muốn mã giống ảnh demo (khỉ, T-Rex): chủ thể nhìn rõ, chi tiết QR đan vào ảnh, vẫn quét được. Bản dựng đầu đã có đủ giao diện, API và AI nhưng phần trộn ảnh chưa đạt:
@@ -1331,6 +1331,10 @@ H chỉ hơn rõ khi mã bị che 16–20%. Độ giống ảnh gốc tăng từ
 - ✅ E2E: `qr-art` 3/3, `home-tools` 10/10, nhiều tên miền 9/9, `home-qr-wizard` 23/23, `marketing-content` 15/15, cookie + agent-discovery 14/14, `qr` + `dashboard` + `product-content-updates` + `theme` 10/10, `qr-export` 8 pass 1 skip.
 - ⚠️ `qr-wizard` 13/14: bài "tạo Website có thiết kế, xuất SVG…" hỏng ở bước tải EPS vì máy dev **chưa cài Inkscape** (`qr_export_converter_unavailable`). Bài này có 3 bước tải PDF/EPS; bỏ tạm 3 bước đó thì đạt 14/14.
 - ✅ Gộp thử với `origin/main` (`e71669e`, #46 và #47) bằng đúng biến môi trường của CI: không xung đột, 149 bài E2E và 1.092 unit test đạt, trừ 3 bước PDF/EPS nói trên.
+- ✅ CI lần đầu của PR #48 đỏ 2 bài E2E, cả hai là lỗi của bài kiểm tra, đã sửa:
+  - `marketing-content.spec.ts` "public menus…": phím Enter được bấm trước khi trang chạy JavaScript nên bị mất (lỗi có sẵn, từng đỏ ở nhánh khác trong cùng ngày). Nay chờ hộp cookie hiện ra rồi mới bấm. Cho script tới muộn 1,5 giây: bài cũ đỏ y như CI, bài mới xanh.
+  - `qr-art.spec.ts` bài đầu: hết 30 giây vì máy CI chậm khoảng 5 lần. Nay cả file có 90 giây cho mỗi bài và 15 giây cho mỗi bước chờ. Giảm CPU 10 lần: bài cũ đỏ, bài mới xanh.
+  - Trang chủ không chậm đi vì tính năng mới (CPU giảm 6 lần, 8 lượt): menu dùng được sau 1.430 ms so với 1.452 ms của `main`, tải thêm 9 KB script.
 - ✅ 1.036 ảnh kết xuất (84 tổ hợp mẫu × phong cách ở 3 mức hòa trộn, ảnh khó, 120 độ dài link, 281 ảnh thật trong dự án): không ảnh nào hỏng.
 - ✅ 24 PNG tải từ trang thật: ZXing, Apple Vision và Core Image đều đọc đúng 24/24.
 - ✅ Định dạng yêu cầu của 4 nhà cung cấp AI đã đối chiếu tài liệu chính thức ngày 2026-12-25.
