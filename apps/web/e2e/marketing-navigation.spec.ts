@@ -55,8 +55,17 @@ test("the bottom edge eases between the full menu and compact templates", async 
   const start = await box(menu);
   const heights = await menu.evaluateHandle(el => {
     const changes: number[] = [];
-    const observer = new ResizeObserver(() => changes.push(el.getBoundingClientRect().height));
-    observer.observe(el);
+    // Sample the browser's height transition even when CI drops every intermediate frame.
+    const observer = new MutationObserver(() => {
+      for (const animation of el.getAnimations()) {
+        if (!(animation instanceof CSSTransition) || animation.transitionProperty !== "height") continue;
+        observer.disconnect();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) / 3;
+        changes.push(el.getBoundingClientRect().height);
+        break;
+      }
+    });
+    observer.observe(el, { attributes: true, childList: true, subtree: true });
     return { changes, observer };
   });
   await button(page, "Mẫu").hover();
