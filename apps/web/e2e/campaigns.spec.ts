@@ -133,3 +133,60 @@ test.describe("touch", () => {
     await expect(end).toBeFocused();
   });
 });
+
+test("new campaign validates dates, selects multiple QR codes and saves a draft by keyboard", async ({page}) => {
+  await page.getByRole("link", {name:"Tạo chiến dịch"}).click();
+  const main = page.getByRole("main");
+  const draft = main.getByRole("button", {name:"Tạo bản nháp"});
+  await draft.press("Enter");
+  const name = main.getByLabel("Tên chiến dịch");
+  await expect(name).toBeFocused();
+  await name.fill("Quà mùa đông");
+  await main.getByLabel("Bắt đầu", {exact:true}).fill("2027-01-01");
+  const end = main.getByLabel("Kết thúc", {exact:true});
+  await end.fill("2027-01-01");
+  await draft.press("Enter");
+  await expect(end).toBeFocused();
+  await main.getByRole("switch").press("Space");
+  const open = main.getByRole("button", {name:"Thêm QR"});
+  await open.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("searchbox")).toBeFocused();
+  await dialog.getByRole("button", {name:"Trang sau"}).press("Enter");
+  await expect(dialog.getByText("2 / 2")).toBeVisible();
+  await dialog.getByRole("searchbox").fill("Menu");
+  for (const label of ["Menu trà", "Menu bánh"]) {
+    const row = dialog.getByRole("button", {name:label});
+    await row.press("Space");
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await main.getByRole("button", {name:"Thêm thành viên"}).press("Enter");
+  await dialog.getByRole("button", {name:/@e2e.test/}).press("Space");
+  await page.keyboard.press("Escape");
+  const request = page.waitForRequest(r => r.method() === "POST" && r.url().endsWith("/campaigns"));
+  await draft.press("Enter");
+  const data = (await request).postDataJSON();
+  expect(data.attachQrIds).toHaveLength(2);
+  expect(data.ownerIds).toEqual([{userId, isLead:true}]);
+  expect(data.endDate).toBeUndefined();
+  expect(data.status).toBe("draft");
+  await expect(main.getByRole("link", {name:"Quà mùa đông"})).toBeVisible();
+});
+
+test.describe("new campaign touch", () => {
+  test.use({hasTouch:true,viewport:{width:360,height:780},reducedMotion:"reduce"});
+  test("choosing a goal updates KPI and channel checks stay in place", async ({page}) => {
+    await page.getByRole("link", {name:"Tạo chiến dịch"}).tap();
+    const main = page.getByRole("main");
+    await main.getByRole("button", {name:/Bán hàng/}).tap();
+    await expect(main.getByRole("button", {name:"Đơn hàng"})).toHaveAttribute("aria-pressed","true");
+    const channel = main.getByRole("button", {name:"Tại quầy"});
+    const width = await channel.evaluate(el => el.clientWidth);
+    await channel.tap();
+    await expect(channel).toHaveAttribute("aria-pressed","true");
+    expect(await channel.evaluate(el => [el.clientWidth, el.getAnimations({subtree:true}).length])).toEqual([width,0]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});
