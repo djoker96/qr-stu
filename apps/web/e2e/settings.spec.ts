@@ -24,8 +24,8 @@ test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    const [owner] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-owner-${Date.now()}@e2e.test` }).returning();
-    const [editor] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-editor-${Date.now()}@e2e.test` }).returning();
+    const [owner] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-owner-${crypto.randomUUID()}@e2e.test` }).returning();
+    const [editor] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-editor-${crypto.randomUUID()}@e2e.test` }).returning();
     const workspace = await createWorkspace(db, "Settings E2E", owner!.id);
     await db.insert(schema.workspaceMembers).values({ workspaceId: workspace.id, userId: editor!.id, role: "editor" });
     ownerId = owner!.id;
@@ -216,17 +216,31 @@ test("2FA requires the current factor before disabling from settings", async ({ 
   await page.goto("/settings");
   await page.getByRole("button", { name: "Bật 2FA", exact: true }).click();
   const secret = await page.locator("#totp-secret").innerText();
-  await page.getByPlaceholder("Mã 6 số").fill(generateTOTP(secret));
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  const otp = page.getByPlaceholder("Mã 6 số");
+  await otp.fill("123a");
+  await expect(otp).toHaveValue("123");
+  await expect(page.getByRole("button", { name: "Xác nhận", exact: true })).toBeDisabled();
+  const digits = generateTOTP(secret);
+  await otp.fill(digits.slice(0, 3) + " " + digits.slice(3));
+  await otp.press("Enter");
   await expect(page.getByText("Đã bật 2FA.", { exact: true })).toBeVisible();
   expect((await page.request.post("/api/auth/account/2fa")).status()).toBe(409);
   expect((await page.request.delete("/api/auth/account/2fa")).status()).toBe(400);
 
-  page.once("dialog", (dialog) => dialog.accept("wrong"));
-  await page.getByRole("button", { name: "Tắt 2FA", exact: true }).click();
-  await expect(page.getByText("Không thể tắt 2FA. Hãy thử lại.", { exact: true })).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept(generateTOTP(secret)));
-  await page.getByRole("button", { name: "Tắt 2FA", exact: true }).click();
+  const disable = page.getByRole("button", { name: "Tắt 2FA", exact: true });
+  await disable.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Tắt 2FA" });
+  const factor = dialog.getByRole("textbox");
+  await expect(factor).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(disable).toBeFocused();
+  await disable.click();
+  await factor.fill("wrong");
+  await factor.press("Enter");
+  await expect(dialog.getByRole("alert")).toHaveText("Không thể tắt 2FA. Hãy thử lại.");
+  await factor.fill(generateTOTP(secret));
+  await factor.press("Enter");
+  await expect(dialog).toBeHidden();
   await expect(page.getByText("Đã tắt 2FA.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bật 2FA", exact: true })).toBeVisible();
 });
@@ -284,6 +298,39 @@ test.describe("settings touch", () => {
     await expect(news).not.toBeChecked();
     await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
     await expect(panel.getByRole("button", { name: "Thanh toán", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});
+
+test.describe("account touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test("account deletion requires explicit confirmation and clears the password", async ({ page }) => {
+    await authenticate(page.context(), ownerId);
+    let requests = 0;
+    await page.route("**/api/auth/account/delete", route => {
+      requests++;
+      return route.fulfill({ status: 400, json: { error: "invalid_credentials" } });
+    });
+    await page.goto("/settings");
+    await page.locator("main summary").first().tap({ timeout: 4000 });
+    await expect(page.locator("main details[open]")).toHaveCount(1);
+    const remove = page.getByRole("button", { name: "Xóa tài khoản", exact: true });
+    await remove.tap();
+    const dialog = page.getByRole("dialog", { name: "Xóa tài khoản" });
+    const password = dialog.locator('input[type="password"]');
+    const submit = dialog.getByRole("button", { name: "Xóa tài khoản" });
+    await expect(submit).toBeDisabled();
+    expect(await dialog.evaluate(el => el.getAnimations().length)).toBe(0);
+    await password.fill("trial value");
+    await dialog.getByRole("button", { name: "Huỷ" }).tap();
+    await expect(dialog).toBeHidden();
+    expect(requests).toBe(0);
+    await remove.tap();
+    await expect(password).toHaveValue("");
+    await password.fill("trial value");
+    await submit.tap();
+    await expect(dialog.getByRole("alert")).toHaveText("Mật khẩu không đúng.");
+    expect(requests).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 });

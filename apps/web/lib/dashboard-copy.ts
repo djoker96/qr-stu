@@ -235,6 +235,8 @@ const EN: Record<string, string> = {
   "Nhập mã xác thực hoặc mã dự phòng để tắt 2FA:": "Enter your authenticator code or a backup code to disable 2FA:",
   "Bật 2FA": "Enable 2FA",
   "Xóa tài khoản": "Delete account",
+  "Bạn sẽ mất quyền truy cập tài khoản trên mọi thiết bị.": "You will lose access to this account on all devices.",
+  "Bạn đã thử quá nhiều lần. Hãy thử lại sau.": "Too many attempts. Please try again later.",
   "Đã bật 2FA.": "2FA enabled.",
   "Mã không đúng.": "Invalid code.",
   "Đã tắt 2FA.": "2FA disabled.",
