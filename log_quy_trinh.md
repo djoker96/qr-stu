@@ -1399,3 +1399,26 @@ Commit `081cf08`, nhánh `djoker96/UPDATE-UI`.
 - Bản build với Bun 1.4.4 và lockfile trong Git đạt 12/12 bài menu trên từng trình duyệt Chrome, Firefox và WebKit, cùng 62/62 bài hồi quy trên Chrome. Tám lượt quét axe khi menu mở đều sạch. Kiểm tra 106 đích liên kết trên 8 ngôn ngữ, gồm cả các mốc trong trang.
 - Build, TypeScript và ESLint đạt. Unit test web đạt 276 bài, 3 bài xuất PDF/EPS bị bỏ qua vì thiếu Inkscape. Cảm ứng được giả lập, chưa kiểm tra trên điện thoại thật hoặc ứng dụng Safari.
 - Bản xem trước dùng các gói sẵn có trong thư mục làm việc. Chạy lại 12 bài menu và bài đổi ngôn ngữ trên bản này đều đạt. Giữ nguyên `bun.lock` đã sửa từ trước.
+
+---
+
+## Biểu đồ, bộ lọc và tìm kiếm trong dashboard (2026-12-26)
+
+Commit `044f076`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Đọc [AI.md](https://github.com/21ar/open-ui/blob/main/AI.md) và tra [guides/index.json](https://github.com/21ar/open-ui/blob/main/guides/index.json). Đối chiếu bản ghi với hướng dẫn của từng ứng dụng và từng tương tác.
+
+- [Revolut](https://github.com/21ar/open-ui/blob/main/guides/references/1667894422/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Revolut/shots/1108-revolut-graph-glow-drag-interaction/video.mp4)). Kéo ngang trên đồ thị, đường dóng, chấm sáng và số liệu bám theo ngón tay. Khung biểu đồ giữ nguyên. Khi thả tay, ứng dụng trở lại chế độ xem xu hướng.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Chạm chuyển giữa 7 ngày và 4 tuần. Vùng thống kê giữ vị trí, đường biểu diễn và các nhãn chuyển dần sang dữ liệu kỳ mới rồi dừng.
+
+### Thay đổi
+- `AreaChart` đánh dấu ngày gần nhất khi rê, chạm hoặc kéo ngang. Sau khi nhấc tay, ô số liệu vẫn hiện để người dùng đọc được ngày ở hai mép. Chạm ra ngoài hoặc nhấn Esc để ẩn. Di chuyển bằng phím mũi tên, Home và End. Khi đổi kỳ, đường biểu diễn xuất hiện từ trái sang phải trong 300 ms, dùng `--chart-1` và `--ease-settle`. Lưới giữ nguyên vị trí. Thay đổi này cũng áp dụng cho biểu đồ dùng chung ở chi tiết QR.
+- `DashboardHeader` đánh dấu khoảng đã áp dụng, đặt con trỏ vào ngày bắt đầu khi mở Tuỳ chỉnh ngày và bỏ lỗi cũ khi nhập lại. Khi tải, giữ vị trí cuộn, tạm khoá xuất báo cáo và nhận lần chọn cuối cùng, kể cả khi đổi 30 → 7 → 30 ngày liên tiếp. Giữ nguyên quyền theo gói.
+- `AppTopbar` và `TopbarSearch` dành trọn thanh trên cùng cho ô tìm kiếm trên màn hình nhỏ. Nút quay lại trả tiêu điểm về kính lúp. Trên máy tính, dùng ⌘K hoặc Ctrl+K, ↑/↓ và Enter. Esc ẩn danh sách và giữ kết quả để phím mũi tên mở lại. Đổi từ khoá sẽ loại bỏ gợi ý cũ.
+- Các hiệu ứng mới tắt khi bật giảm chuyển động. Tắt cả transition trong vùng biểu đồ vì thời lượng 0,01 ms vẫn khiến toạ độ SVG chậm một khung hình.
+
+### Kiểm tra
+- Playwright trên Chrome đạt 7/7 bài `e2e/dashboard.spec.ts`, gồm thao tác bàn phím, cảm ứng giả lập ở 320 px, giảm chuyển động, đổi ngày khi phản hồi chậm, hiển thị theo gói và tìm kiếm. Dùng PostgreSQL tạm tách biệt với dữ liệu thử cũ trên máy.
+- 19/19 bài đơn vị của `AreaChart` và `AppTopbar` đạt. Build production, TypeScript và ESLint các tệp đã sửa đạt. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
+- Theo yêu cầu giảm số lượt kiểm tra, chỉ chạy nhóm liên quan. Chưa thử trên thiết bị thật, Safari hoặc Firefox.
