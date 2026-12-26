@@ -1422,3 +1422,25 @@ Commit `044f076`, nhánh `djoker96/UPDATE-UI`.
 - Playwright trên Chrome đạt 7/7 bài `e2e/dashboard.spec.ts`, gồm thao tác bàn phím, cảm ứng giả lập ở 320 px, giảm chuyển động, đổi ngày khi phản hồi chậm, hiển thị theo gói và tìm kiếm. Dùng PostgreSQL tạm tách biệt với dữ liệu thử cũ trên máy.
 - 19/19 bài đơn vị của `AreaChart` và `AppTopbar` đạt. Build production, TypeScript và ESLint các tệp đã sửa đạt. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
 - Theo yêu cầu giảm số lượt kiểm tra, chỉ chạy nhóm liên quan. Chưa thử trên thiết bị thật, Safari hoặc Firefox.
+
+---
+
+## Quản lý mã QR (2026-12-26)
+
+Commit `f5b16d7`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Theo [AI.md](https://github.com/21ar/open-ui/blob/main/AI.md), tra [guides/index.json](https://github.com/21ar/open-ui/blob/main/guides/index.json), đọc hướng dẫn ứng dụng và đối chiếu các khung hình của hai bản ghi với `DESIGN.md`.
+
+- [JioHotstar](https://github.com/21ar/open-ui/blob/main/guides/references/1060482617/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/JioHotstar/shots/1911-jiohotstar-bottom-filter-tab-interaction/video.mp4)). Khi chọn một bộ lọc, tên và nút gỡ hiện ra trong cụm điều khiển phía dưới. Thanh điều hướng giữ vị trí. Cụm này thu lại khi gỡ và nội dung phía trên đổi dần.
+- [Outlook](https://github.com/21ar/open-ui/blob/main/guides/references/1926191954/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Outlook/shots/0527-outlook-select-multiple-animation/video.mp4)). Trong minh họa chọn nhiều thư, chạm vào ảnh tròn làm dấu kiểm hiện ngay tại vị trí đó. Dấu kiểm thu nhỏ rồi nở nhẹ và dừng. Chữ và thứ tự các dòng đứng yên.
+
+### Thay đổi
+- `qr/list-filters.tsx` dùng menu có sẵn cho trạng thái, chiến dịch, thư mục, loại, tag và sắp xếp. Tên bộ lọc đang chọn có nút gỡ riêng. Khoảng ngày và Tạo thư mục dùng popover tự căn theo màn hình. Trước đây hộp tạo thư mục lệch gần 150 px ra ngoài ở màn hình 320 px. Ngày kết thúc sớm hơn ngày bắt đầu sẽ báo lỗi ngay.
+- `qr/list-client.tsx` gộp từ khoá đang chờ với điều kiện mới, đồng bộ khi quay lại. Ô tìm kiếm ghi rõ tìm theo tên cho khớp với `listQr`. Có thể chọn từng mã ở cả Bảng và Lưới. Đổi cách xem giữ lựa chọn, đổi truy vấn hoặc trang sẽ bỏ chọn. Thanh thao tác và thông báo bám ở dưới, các dòng đã chọn giữ vị trí.
+- `qr/list.module.css` dùng màu hiện có và `--ease-settle`. Dấu chọn chuyển trong 190 ms, nút chuyển Bảng/Lưới trong 210 ms. Tắt chuyển động mới khi người dùng bật giảm chuyển động. Bảng hẹp gom thông tin dưới tên mã để giữ nút thao tác trong tầm tay. Mở chi tiết để xem đầy đủ.
+- `qr/page.tsx` trả người dùng về trang hợp lệ khi hết kết quả trên trang cuối. Chỉ người có quyền ghi mới thấy thao tác sửa. Tạm dừng chỉ bật khi toàn bộ mã đã chọn là QR động đang chạy. Nút Xuất trước đây chưa xử lý nhấp chuột, nay tải tệp CSV của các dòng đang chọn bằng `escapeCsvCell`, theo quyền `analytics:read` và tính năng `report_export`. Tài khoản phân tích đủ điều kiện có thể xuất mà không có quyền sửa. Bổ sung nhãn trong `lib/dashboard-copy.ts`.
+
+### Kiểm tra
+- 6 tình huống trong `e2e/qr-list.spec.ts` đạt trên Chrome với cơ sở dữ liệu thử riêng. Có bàn phím, quay lại, gỡ từng bộ lọc, chọn nhiều, tải CSV, quyền phân tích, trang trống, menu lồng nhau, cảm ứng giả lập 320 px và giảm chuyển động. Bài gắn tag chặn yêu cầu hàng loạt để kiểm tra danh sách ID và nội dung gửi đi. Hộp xác nhận xoá được huỷ.
+- 10 bài đơn vị về danh sách và CSV đạt. Build production, TypeScript và ESLint đạt. Chỉ chạy các nhóm liên quan, chưa thử trên điện thoại thật, Firefox hoặc Safari. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
