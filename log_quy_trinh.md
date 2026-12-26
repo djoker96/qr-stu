@@ -1484,3 +1484,14 @@ Commit `0dd34d9` trên `djoker96/UPDATE-UI`. Tra AI.md và guides/index.json c�
 Có CSV mẫu, bỏ tiêu đề name,url và tên,url, đọc tên có dấu phẩy trong ngoặc kép. Xem trước từng mã và chọn vùng văn bản cần sửa. Kết quả và CSV giữ cả dòng URL không hợp lệ theo thứ tự ban đầu. Khi sửa tiếp chỉ giữ dòng lỗi, cập nhật hạn mức và giữ thiết kế chung. Nhãn bước thiết kế tuỳ theo màn.
 
 Kiểm tra hàm đọc URL, TypeScript, ESLint và 2 tình huống Chrome đạt. Kiểm tra bàn phím tạo 2 QR trong DB thử và xuất CSV có 1 lỗi. Thử chạm 360 px, giảm chuyển động và giới hạn 200. Bản build production ban đầu thành công nhưng API tạo cần Cloudflare KV. Sau chỉnh nhãn và thứ tự hiển thị, kiểm tra trên dev với cache NoopCacheSync có sẵn. Chưa xác minh đồng bộ KV, Safari, Firefox hoặc thiết bị thật.
+
+## 2026-12-26 — Phân tích
+
+Commit `7527e83` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md và các khung hình hai bản ghi.
+
+- [Revolut](https://github.com/21ar/open-ui/blob/main/guides/references/1667894422/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Revolut/shots/1108-revolut-graph-glow-drag-interaction/video.mp4)). Kéo ngang, đường dóng và giá trị bám theo điểm được chọn trong khung cố định. Áp dụng cho nhóm cột, chạm giữ số liệu sau khi nhấc tay, hỗ trợ phím mũi tên, Home, End và Esc.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Đổi kỳ giữ khung và cập nhật phân bố. Cột đi lên từ chân trong 240 ms theo --ease-settle, tắt chuyển động khi có yêu cầu giảm chuyển động.
+
+Bộ lọc phản hồi ngay và giữ vị trí cuộn. Trong lúc cập nhật, khoá xuất file. API chuyển danh sách QR đã chọn cho getExportRows. Giữ phạm vi xuất toàn thời gian. Dùng thành phố có dữ liệu trong 30 ngày và giữ giới hạn gói hiện có. Mốc thời gian lượt quét gần nhất đồng nhất khi tải trang.
+
+TypeScript, ESLint và 2/2 tình huống Chrome trên dev đạt. Đọc CSV và Excel để xác nhận không lẫn QR khác. Kiểm tra bảng thành phố trước và sau khi bỏ lọc, chạm 360 px, giảm chuyển động và bàn phím. Chưa thử thiết bị thật, Safari, Firefox hay build production cho lần này.
