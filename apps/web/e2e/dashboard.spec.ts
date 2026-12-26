@@ -162,7 +162,15 @@ test("custom period opens ready for typing and clears stale validation on dismis
   await page.keyboard.press("Escape");
   await dashboard.downgrade();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Báo cáo", exact: true })).toBeDisabled();
+  // This freshly downgraded owner is still eligible for the optional Pro trial.
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    const offer = page.getByRole("button", { name: /Báo cáo.*Dùng thử/ });
+    await expect(offer).toBeEnabled();
+    await offer.click();
+    await expect(page.getByRole("dialog").getByText("Bắt đầu dùng thử miễn phí")).toBeVisible();
+  } else {
+    await expect(page.getByRole("button", { name: "Báo cáo", exact: true })).toBeDisabled();
+  }
 });
 
 test("search keeps keyboard focus, removes stale options and opens the chosen QR", async ({ page, dashboard }) => {
