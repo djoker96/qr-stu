@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getMembership } from "@qr/workspace";
+import { planForWorkspace } from "@/lib/plan-guard";
+import { checkPermission, getMembership } from "@qr/workspace";
 import { getDb } from "@qr/db";
 import { requireUser } from "@/lib/auth-guard.ts";
 import CampaignDetailClient from "./detail-client";
@@ -15,15 +16,16 @@ export default async function CampaignDetailPage({
   const user = await requireUser();
   const { id: wsId, campaignId } = await params;
   const role = await getMembership(getDb(), wsId, user.id);
-  if (!role) redirect("/workspaces");
+  if (!role || !checkPermission(role, "qr:read")) redirect("/workspaces");
 
-  const canWrite = role === "owner" || role === "admin" || role === "editor";
+  const { limits } = await planForWorkspace(wsId);
 
   return (
     <CampaignDetailClient
       workspaceId={wsId}
       campaignId={campaignId}
-      canWrite={canWrite}
+      canWrite={checkPermission(role, "qr:write")}
+      shortHistory={limits.analyticsPeriods !== "all"}
     />
   );
 }

@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Search, RefreshCw, X } from "lucide-react";
+import styles from "./campaigns.module.css";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+
+const fmtDate = (date: string | null, locale: string) => date ? new Date(date).toLocaleDateString(locale, { timeZone: "UTC" }) : "—";
 
 interface Campaign {
   id: string;
@@ -30,24 +33,36 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
   const [status, setStatus] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
-  const fetchCampaigns = useCallback(async () => {
+  const input = useRef<HTMLInputElement>(null);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const size = 20;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
-    try {
-      const q = new URLSearchParams();
-      if (search) q.set("search", search);
-      if (status) q.set("status", status);
-      const res = await fetch(`/api/workspaces/${workspaceId}/campaigns?${q}`);
-      if (!res.ok) throw new Error("failed");
-      const data = await res.json();
-      setCampaigns(data.campaigns ?? []);
-    } catch {
-      setError(tx("Không tải được danh sách chiến dịch."));
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId, search, status]);
-
-  useEffect(() => { fetchCampaigns(); }, [fetchCampaigns]);
+    setError(null);
+    const timer = setTimeout(async () => {
+      try {
+        const q = new URLSearchParams({ offset: String(offset), limit: String(size) });
+        if (search.trim()) q.set("search", search.trim());
+        if (status) q.set("status", status);
+        const res = await fetch(`/api/workspaces/${workspaceId}/campaigns?${q}`, { signal });
+        if (!res.ok) throw new Error("failed");
+        const data = await res.json();
+        if (signal.aborted) return;
+        setCampaigns(data.campaigns);
+        setTotal(data.total);
+        if (offset && offset >= data.total) setOffset(0);
+      } catch {
+        if (!signal.aborted) setError(dashboardText(locale, "Không tải được danh sách chiến dịch."));
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }, search ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [workspaceId, status, search, offset, refresh, locale]);
 
   const statusBadge = (s: Campaign["status"]) => {
     const map = {
@@ -60,49 +75,37 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <Link href={`/workspaces/${workspaceId}/campaigns/new`}>
-        <Button>{tx("Tạo chiến dịch")}</Button>
-      </Link>
-
-      <div className="flex items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tx("Tìm tên...")} className="max-w-xs text-sm" />
-        <div className="relative">
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="h-8 appearance-none rounded-lg border border-input bg-transparent pl-2.5 pr-8 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-          >
-            <option value="">{tx("Tất cả trạng thái")}</option>
-            <option value="draft">{tx("Nháp")}</option>
-            <option value="active">{tx("Đang chạy")}</option>
-            <option value="ended">{tx("Kết thúc")}</option>
-          </select>
-          <svg
-            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+    <div className={styles.list}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex h-10 min-w-40 flex-1 items-center gap-2 rounded-lg border bg-card px-3 focus-within:ring-2 focus-within:ring-ring max-md:h-11">
+          <Search className="size-4 text-muted-foreground" />
+          <input type="search" ref={input} className="min-w-0 flex-1 text-base outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
+            aria-label={tx("Tìm tên...")} placeholder={tx("Tìm tên...")} value={search}
+            onChange={e => { setSearch(e.target.value); setOffset(0); }} />
+          {search && <button aria-label={tx("Xoá tìm kiếm")} onClick={() => { setSearch(""); setOffset(0); input.current?.focus(); }}>
+            <X className="size-4" />
+          </button>}
         </div>
-        <Button variant="outline" onClick={fetchCampaigns}>{tx("Làm mới")}</Button>
+        <Button className="h-10 max-md:h-11" variant="outline" onClick={() => setRefresh(n => n+1)} disabled={loading}>
+          <RefreshCw className={loading ? "motion-safe:animate-spin" : ""} />{tx("Làm mới")}
+        </Button>
       </div>
-
-      {error && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
+      <div className={styles.filters} role="group" aria-label={tx("Trạng thái")}>
+        {[["", "Tất cả trạng thái"], ["draft", "Nháp"], ["active", "Đang chạy"], ["ended", "Kết thúc"]].map(([key, label]) => (
+          <button key={key} aria-pressed={status === key} onClick={() => { setStatus(key!); setOffset(0); }}>
+            {tx(label!)}
+          </button>
+        ))}
+      </div>
+      <div aria-busy={loading} className={styles.results}>
+      {error ? (
+        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
           {error}
         </div>
-      )}
-
-      {loading ? (
+      ) : loading && !campaigns.length ? (
         <div className="text-[13px] text-muted-foreground">{tx("Đang tải...")}</div>
       ) : campaigns.length === 0 ? (
-        <div className="text-center text-[13px] text-muted-foreground py-10">{tx("Chưa có chiến dịch nào.")}</div>
+        <div className="text-center text-[13px] text-muted-foreground py-10">{tx(search || status ? "Không có kết quả phù hợp." : "Chưa có chiến dịch nào.")}</div>
       ) : (
         <div className="rounded-[var(--radius)] border">
           <Table>
@@ -115,23 +118,34 @@ export default function CampaignsClient({ workspaceId }: { workspaceId: string }
                 <TableHead>{tx("Ngày tạo")}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody key={campaigns.map(c => c.id).join(",")}>
               {campaigns.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell>
+                  <TableCell className="max-w-0">
                     <Link href={`/workspaces/${workspaceId}/campaigns/${c.id}`}>
-                      <div className="font-semibold text-[13px] hover:underline">{c.name}</div>
+                      <div className="truncate font-semibold text-[13px] hover:underline">{c.name}</div>
                     </Link>
-                    {c.description && <div className="text-[11.5px] text-muted-foreground">{c.description}</div>}
+                    {c.description && <div className="truncate text-[11.5px] text-muted-foreground">{c.description}</div>}
+                    <div className={styles.dates}>
+                      {fmtDate(c.startDate, locale)} – {fmtDate(c.endDate, locale)}
+                    </div>
                   </TableCell>
                   <TableCell>{statusBadge(c.status)}</TableCell>
-                  <TableCell className="text-[13px]">{c.startDate ? new Date(c.startDate).toLocaleDateString(locale) : "—"}</TableCell>
-                  <TableCell className="text-[13px]">{c.endDate ? new Date(c.endDate).toLocaleDateString(locale) : "—"}</TableCell>
+                  <TableCell className="text-[13px]">{fmtDate(c.startDate, locale)}</TableCell>
+                  <TableCell className="text-[13px]">{fmtDate(c.endDate, locale)}</TableCell>
                   <TableCell className="text-[12.5px] text-muted-foreground">{new Date(c.createdAt).toLocaleDateString(locale)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+        </div>
+      )}
+      </div>
+      {!error && total > size && (
+        <div className="flex items-center justify-end gap-3 text-sm">
+          <span>{offset+1}–{Math.min(offset+size,total)} / {total}</span>
+          <Button variant="outline" disabled={loading || !offset} onClick={() => setOffset(offset-size)}>{tx("Trang trước")}</Button>
+          <Button variant="outline" disabled={loading || offset+size >= total} onClick={() => setOffset(offset+size)}>{tx("Trang sau")}</Button>
         </div>
       )}
     </div>
