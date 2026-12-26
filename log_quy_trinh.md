@@ -1462,3 +1462,14 @@ Dùng `AI.md` và `guides/index.json` của 21ar/open-ui, đối chiếu hướn
 - Tách tải báo cáo khỏi dữ liệu chiến dịch. Tính đến cuối ngày UTC khi chọn khoảng ngày. Gói giới hạn dùng 7 ngày. Với Toàn thời gian, biểu đồ theo ngày vẫn chỉ có 30 ngày gần nhất theo API, tổng số liệu tính toàn kỳ.
 - Sửa đường dẫn tìm QR, phân trang kết quả và kiểm tra danh sách sau khi gắn hoặc tách. Hộp xác nhận dùng dialog gốc. Trên điện thoại đặt vùng xoá dưới báo cáo.
 - Build production, TypeScript, ESLint và 4/4 tình huống Playwright Chrome đạt trên dữ liệu thử. Đã thử cảm ứng giả lập 360 px, giảm chuyển động, bàn phím, bảo toàn bản nháp, tìm ở trang thứ hai, gắn và tách mã. Xác nhận kết thúc chỉ thử huỷ. Chưa thử trên máy thật, Firefox hay Safari.
+
+## 2026-12-26 — Tạo chiến dịch mới
+
+Commit `4f57048` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md với khung hình hai video.
+
+- [AllTrails](https://github.com/21ar/open-ui/blob/main/guides/references/1301484419/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/AllTrails/shots/1559-alltrails-plan-selection-interaction/video.mp4)). Chạm thẻ gói, tiêu đề và nút dưới giữ vị trí khi thẻ đổi độ cao và viền. Biểu mẫu giữ kích thước thẻ, chuyển viền và nền trong 200 ms.
+- [Outlook](https://github.com/21ar/open-ui/blob/main/guides/references/1926191954/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Outlook/shots/0527-outlook-select-multiple-animation/video.mp4)). Minh hoạ chạm nhiều dòng, dấu chọn thay ảnh đại diện tại chỗ. Dành sẵn vị trí cho dấu chọn kênh, dùng 180 ms với --ease-settle. Giảm chuyển động đổi ngay.
+
+Hộp chọn có tìm kiếm và đóng bằng Esc. Dùng email từ API thành viên, người đầu tiên phụ trách chính. QR có phân trang, khoá mã đã có chiến dịch. Chỉ người có quyền ghi được mở trang. Lỗi ở ngay ô nhập, nút đang gửi hiện tiến trình. Giữ nguyên API.
+
+Build production, TypeScript, ESLint và 2/2 tình huống Chrome đạt. Lưu nháp bằng bàn phím với hai QR, một thành viên và bỏ ngày kết thúc. Thử chạm giả lập ở 360 px với giảm chuyển động. Chưa thử tạo ở trạng thái hoạt động, thiết bị thật, Safari hay Firefox.
