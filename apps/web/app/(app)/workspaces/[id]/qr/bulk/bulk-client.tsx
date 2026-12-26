@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./bulk.module.css";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -173,7 +173,6 @@ export default function BulkCreateClient({
       });
       setCreatedHere(prev => prev + data.created);
       setResult({ created: data.created, failed: data.failed + invalidCount, results });
-      requestAnimationFrame(() => document.getElementById("bulk-result")?.focus());
     } catch {
       setError(tx("Lỗi mạng. Thử lại."));
     } finally {
@@ -371,6 +370,8 @@ function ResultView({
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { title.current?.focus(); }, []);
   return (
     <section className={styles.result}>
       <div className="flex flex-wrap items-start gap-3">
@@ -378,7 +379,7 @@ function ResultView({
           {result.failed ? <Pencil /> : <Check className="text-success" />}
         </span>
         <div>
-          <h3 id="bulk-result" tabIndex={-1} className="font-semibold">{tx("Đã tạo {count} mã QR", { count: result.created })}</h3>
+          <h3 ref={title} id="bulk-result" tabIndex={-1} className="font-semibold">{tx("Đã tạo {count} mã QR", { count: result.created })}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {result.failed > 0 ? tx("{count} dòng lỗi (xem bảng bên dưới).", { count: result.failed }) : tx("Tất cả dòng đều thành công.")}
           </p>

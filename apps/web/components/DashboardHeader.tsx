@@ -63,6 +63,7 @@ export default function DashboardHeader({
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  const periodTrigger = useRef<HTMLButtonElement>(null);
   const customFrom = useRef<HTMLInputElement>(null);
   const trial = useTrialFeature();
   const [reportOpen, setReportOpen] = useState(false);
@@ -135,7 +136,7 @@ export default function DashboardHeader({
             }
           }}
         >
-          <DropdownMenuTrigger className={control} aria-busy={pending || undefined}>
+          <DropdownMenuTrigger ref={periodTrigger} className={control} aria-busy={pending || undefined}>
             {pending ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Calendar className="size-4" />}
             <span>{selectedPeriod}</span>
             <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", showPeriodMenu && "rotate-180")} />
@@ -178,7 +179,12 @@ export default function DashboardHeader({
                 onChange={() => setCustomError("")}
                 onKeyDown={event => {
                   // Let native date controls handle arrows and typing.
-                  if (event.key !== "Escape") event.stopPropagation();
+                  event.stopPropagation();
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setShowPeriodMenu(false);
+                    periodTrigger.current?.focus();
+                  }
                 }}
                 onSubmit={(event) => {
                   event.preventDefault();
