@@ -1444,3 +1444,21 @@ Theo [AI.md](https://github.com/21ar/open-ui/blob/main/AI.md), tra [guides/index
 ### Kiểm tra
 - 6 tình huống trong `e2e/qr-list.spec.ts` đạt trên Chrome với cơ sở dữ liệu thử riêng. Có bàn phím, quay lại, gỡ từng bộ lọc, chọn nhiều, tải CSV, quyền phân tích, trang trống, menu lồng nhau, cảm ứng giả lập 320 px và giảm chuyển động. Bài gắn tag chặn yêu cầu hàng loạt để kiểm tra danh sách ID và nội dung gửi đi. Hộp xác nhận xoá được huỷ.
 - 10 bài đơn vị về danh sách và CSV đạt. Build production, TypeScript và ESLint đạt. Chỉ chạy các nhóm liên quan, chưa thử trên điện thoại thật, Firefox hoặc Safari. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
+
+---
+
+## Tương tác trong Chiến dịch (2026-12-26)
+
+Commit `b1cf387` trên `djoker96/UPDATE-UI`. Tập trung danh sách và chi tiết chiến dịch.
+
+### Tham chiếu
+Dùng `AI.md` và `guides/index.json` của 21ar/open-ui, đối chiếu hướng dẫn với các khung hình của hai bản ghi.
+
+- [Perplexity](https://github.com/21ar/open-ui/blob/main/guides/references/1188853640/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Perplexity/shots/1452-perplexity-plan-tab-switcher-interaction/video.mp4)). Chạm đổi gói, dấu chọn trượt trong khung cố định và dừng ở tab mới. Áp dụng lại `useTabMotion` cho Báo cáo và Mã QR, dấu chọn trượt 240 ms và nội dung vào từ phía tab mới trong 320 ms.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Chọn kỳ, số liệu và biểu đồ cập nhật trong cùng vùng thống kê. Giữ khung và bản nháp, dùng hiệu ứng hiện dần trong 200 ms với `--ease-settle`.
+
+### Thay đổi và kiểm tra
+- Tìm theo tên có trì hoãn 250 ms và huỷ yêu cầu cũ. Kết hợp lọc trạng thái, làm mới và phân trang. Chỉ hiển thị nút tạo cho người có quyền ghi.
+- Tách tải báo cáo khỏi dữ liệu chiến dịch. Tính đến cuối ngày UTC khi chọn khoảng ngày. Gói giới hạn dùng 7 ngày. Với Toàn thời gian, biểu đồ theo ngày vẫn chỉ có 30 ngày gần nhất theo API, tổng số liệu tính toàn kỳ.
+- Sửa đường dẫn tìm QR, phân trang kết quả và kiểm tra danh sách sau khi gắn hoặc tách. Hộp xác nhận dùng dialog gốc. Trên điện thoại đặt vùng xoá dưới báo cáo.
+- Build production, TypeScript, ESLint và 4/4 tình huống Playwright Chrome đạt trên dữ liệu thử. Đã thử cảm ứng giả lập 360 px, giảm chuyển động, bàn phím, bảo toàn bản nháp, tìm ở trang thứ hai, gắn và tách mã. Xác nhận kết thúc chỉ thử huỷ. Chưa thử trên máy thật, Firefox hay Safari.

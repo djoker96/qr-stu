@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+5. **Chiến dịch** (`b1cf387`) — Tìm và lọc theo trạng thái, chuyển tab Báo cáo và Mã QR, chọn mã theo tên, huỷ xác nhận bằng Esc. Đổi kỳ chỉ tải báo cáo và giữ nội dung đang sửa. Xem `apps/web/e2e/campaigns.spec.ts` và `log_quy_trinh.md`. Đã thử Chrome với cảm ứng giả lập.
+
 4. **Quản lý mã QR** (`f5b16d7`) — Dùng chung bộ lọc và lựa chọn giữa Bảng và Lưới. Có thể gỡ từng điều kiện và xem menu từng mã ở 320 px. Thanh thao tác bám cạnh dưới. CSV chỉ gồm các dòng chọn trên trang hiện tại và cần quyền phân tích cùng gói có xuất báo cáo. Xem `apps/web/app/(app)/workspaces/[id]/qr/list-client.tsx`, `list-filters.tsx` và `apps/web/e2e/qr-list.spec.ts`. Đã chạy 6 tình huống Chrome và 10 bài đơn vị. Chưa thử thiết bị thật, Firefox hoặc Safari.
 
 3. **Tương tác dashboard** (`044f076`) — Rê chuột, chạm hoặc dùng phím mũi tên để xem lượt quét từng ngày trong `AreaChart`. `DashboardHeader` giữ vị trí cuộn và nhận lần chọn khoảng ngày cuối cùng kể cả khi đang tải. `TopbarSearch` mở rộng trên điện thoại, hỗ trợ Esc rồi ↓ để mở lại gợi ý trên máy tính. Đã chạy 7 bài `apps/web/e2e/dashboard.spec.ts` trên Chrome và 19 bài đơn vị. Chưa thử thiết bị thật, Safari hoặc Firefox. Xem `log_quy_trinh.md` để biết các mẫu tham khảo.
