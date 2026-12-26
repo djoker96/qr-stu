@@ -1348,6 +1348,8 @@ const RU: Record<string, string> = {
 
 const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
   en: {
+    "Xác nhận chuyển từ {current} sang {next}?": "Switch from {current} to {next}?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "Scheduled to switch to {plan} on {date}.",
     "Đã tạo lời mời.": "Invitation created.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "This email already belongs to a member or has a pending invitation.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "The end date must be after the start date.",
@@ -1358,6 +1360,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Some QR codes are in another campaign. Move them to the new campaign?",
   },
   fr: {
+    "Xác nhận chuyển từ {current} sang {next}?": "Passer de {current} à {next} ?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "Passage à {plan} prévu le {date}.",
     "Đã tạo lời mời.": "Invitation créée.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Cette adresse est déjà associée à un membre ou à une invitation en attente.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "La date de fin doit suivre la date de début.",
@@ -1368,6 +1372,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Certains QR sont dans une autre campagne. Les déplacer vers la nouvelle campagne ?",
   },
   es: {
+    "Xác nhận chuyển từ {current} sang {next}?": "¿Cambiar de {current} a {next}?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "Cambio a {plan} programado para el {date}.",
     "Đã tạo lời mời.": "Invitación creada.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Este correo ya pertenece a un miembro o tiene una invitación pendiente.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "La fecha de fin debe ser posterior a la de inicio.",
@@ -1378,6 +1384,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Algunos códigos QR están en otra campaña. ¿Moverlos a la nueva campaña?",
   },
   de: {
+    "Xác nhận chuyển từ {current} sang {next}?": "Von {current} zu {next} wechseln?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "Wechsel zu {plan} am {date} geplant.",
     "Đã tạo lời mời.": "Einladung erstellt.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Diese Adresse gehört bereits einem Mitglied oder hat eine offene Einladung.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "Das Enddatum muss nach dem Startdatum liegen.",
@@ -1388,6 +1396,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Einige QR-Codes befinden sich in einer anderen Kampagne. In die neue Kampagne verschieben?",
   },
   ja: {
+    "Xác nhận chuyển từ {current} sang {next}?": "{current} から {next} に変更しますか？",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "{date} に {plan} に変更する予定です。",
     "Đã tạo lời mời.": "招待を作成しました。",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "このメールアドレスはすでに参加済みか招待中です。",
     "Ngày kết thúc phải sau ngày bắt đầu.": "終了日は開始日より後にしてください。",
@@ -1398,6 +1408,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "一部のQRコードは別のキャンペーンにあります。新しいキャンペーンに移動しますか？",
   },
   ko: {
+    "Xác nhận chuyển từ {current} sang {next}?": "{current}에서 {next}(으)로 변경하시겠습니까?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "{date}에 {plan}(으)로 변경될 예정입니다.",
     "Đã tạo lời mời.": "초대를 생성했습니다.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "이 이메일은 이미 가입했거나 초대 대기 중입니다.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "종료일은 시작일 이후여야 합니다.",
@@ -1408,6 +1420,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "일부 QR 코드가 다른 캠페인에 있습니다. 새 캠페인으로 이동할까요?",
   },
   ru: {
+    "Xác nhận chuyển từ {current} sang {next}?": "Перейти с {current} на {next}?",
+    "Đã lên lịch chuyển sang {plan} từ {date}.": "Переход на {plan} запланирован на {date}.",
     "Đã tạo lời mời.": "Приглашение создано.",
     "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Этот адрес уже принадлежит участнику или ожидает принятия приглашения.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "Дата окончания должна быть позже даты начала.",

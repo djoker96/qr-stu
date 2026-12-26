@@ -220,7 +220,17 @@ test("offers annual billing for the current monthly plan and keeps renewal month
   });
 
   await page.goto(`/workspaces/${workspaceId}/billing`);
-  await page.getByRole("button", { name: "Hàng năm" }).click();
+  const monthly = page.getByRole("button", {name: "Hàng tháng", exact:true});
+  const yearly = page.getByRole("button", {name: "Hàng năm"});
+  await monthly.press("ArrowRight");
+  await expect(yearly).toBeFocused();
+  await expect(yearly).toHaveAttribute("aria-pressed", "true");
+  const downgrade = page.getByRole("button", {name:"Hạ gói", exact:true});
+  await downgrade.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("button", {name:"Huỷ"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(downgrade).toBeFocused();
+  expect(requestedCycles).toEqual([]);
   await page.getByRole("button", { name: "Chuyển sang thanh toán năm" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Thanh toán gói Premium" });
   await expect(dialog).toContainText("1.908.000đ");
@@ -229,6 +239,9 @@ test("offers annual billing for the current monthly plan and keeps renewal month
   await expect(dialog).toContainText("53.433đ");
   await expect(dialog).toContainText("1.854.567đ");
   await expect(dialog).toContainText("10/01/2028");
+  await page.route("**/api/checkout", route => route.fulfill({status:503,json:{error:"gateway_not_configured"}}));
+  await dialog.getByRole("button", {name:"Tiếp tục thanh toán"}).click();
+  await expect(dialog.getByRole("alert")).toContainText("chưa được cấu hình");
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Gia hạn qua SePay" }).first().click();
@@ -238,4 +251,27 @@ test("offers annual billing for the current monthly plan and keeps renewal month
   await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
   await page.getByRole("button", { name: "Hàng năm" }).click();
   await expect(page.getByRole("button", { name: "Chuyển sang thanh toán năm" }).first()).toBeVisible();
+});
+
+test.describe("billing touch", () => {
+  test.use({hasTouch:true, reducedMotion:"reduce", viewport:{width:360,height:780}});
+  test("changes cycle without motion or overflow and disables empty downloads", async ({page,context}) => {
+    const sql = postgres(databaseUrl, { max: 1 });
+    try {
+      const db = drizzle(sql, {schema});
+      const session = await createSession(db, userId);
+      await context.addCookies([
+        {name:"qr_session",value:session.token,url:baseURL},
+        {name:"qr_analytics_consent_v2",value:"denied",url:baseURL},
+        {name:"NEXT_LOCALE",value:"vi",url:baseURL},
+      ]);
+    } finally { await sql.end(); }
+    await page.goto(`/workspaces/${workspaceId}/billing`);
+    const annual = page.getByRole("button",{name:"Hàng năm"});
+    await annual.tap();
+    await expect(annual).toHaveAttribute("aria-pressed","true");
+    expect(await annual.evaluate(el => el.parentElement!.getAnimations({subtree:true}).length)).toBe(0);
+    await expect(page.getByRole("button",{name:"Tải tất cả"})).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
 });
