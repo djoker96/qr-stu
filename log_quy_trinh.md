@@ -1376,3 +1376,26 @@ Hai thanh tab (Mã QR / Liên kết thông minh / Mã vạch và Mẫu nền 3D 
 ### Nợ / lưu ý
 - Giảm chuyển động phải **tắt hẳn** animation. Quy tắc chung `0.01ms` vẫn vẽ một khung ở trạng thái đầu và làm nội dung nháy.
 - Hai thanh tab lồng nhau: đừng chuyển `--tab-from` lên phần tử gốc, biến CSS sẽ truyền xuống thanh bên trong.
+
+---
+
+## Điều hướng trên các trang công khai (2026-12-26)
+
+Commit `081cf08`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Đọc `AI.md`, tra `guides/index.json` trong `21ar/open-ui`, xem từng bản ghi và đối chiếu với `DESIGN.md`. Thời gian dưới đây là ước lượng theo các khung hình có thay đổi rõ ở 60 fps.
+
+- [Circle](https://github.com/21ar/open-ui/blob/main/guides/references/1487118317/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Circle/shots/2094-circle-menu-dropdown-morph-interaction/video.mp4)). Chạm nút chủ đề, bảng hành động mở ra từ nút đó trong khoảng 200–270 ms rồi thu về cùng vị trí trong khoảng 220 ms.
+- [Dropbox Brand Guidelines](https://github.com/21ar/open-ui/blob/main/guides/references/3008428869/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Dropbox%20Brand%20Guidelines/appsites/008-dropbox-brand-guidelines-menu-interaction/video.mp4)). Chạm nút nổi, các ô điều hướng dàn ra quanh điểm chung trong khoảng 470 ms. Khi đóng, các ô thu lại trong khoảng 270 ms.
+
+### Thay đổi
+- `marketing-navigation.tsx` và CSS cùng tên dùng chung một khung Base UI cho Tạo mã QR, Tính năng và Mẫu. Mép trên giữ nguyên khi đổi nhóm. Nội dung trượt theo hướng chọn và chiều cao đổi trong 220 ms với `--ease-settle`. Khung đóng trong 130 ms. Tắt chuyển động cho cả phần tử giả khi bật giảm chuyển động.
+- Cột trái trì hoãn đổi nhóm 120 ms khi con trỏ đi về phía liên kết, hủy khi rời hàng. So sánh hai tọa độ `clientX` vì WebKit có thể báo `movementX` bằng 0. Dùng ← → để chuyển cột. Khi cuộn bằng phím, con trỏ đứng yên không làm đổi mục.
+- Trên điện thoại, menu mở ngay dưới thanh đầu trang và nằm trên nút cookie. Mở lại sẽ trở về đầu danh sách. Chạm ra ngoài, chuyển tiêu điểm ra ngoài hoặc nhấn Escape để đóng.
+- `ui/dropdown-menu.tsx` nhận kiểu dữ liệu của nút mở, vị trí neo và thuộc tính của portal. Các menu khác giữ mặc định. `site-chrome.tsx` đưa người dùng ngoài tiếng Việt đến hướng dẫn QR ảnh đã xuất bản và ô nhập URL cho Google Reviews.
+
+### Kiểm tra
+- Bản build với Bun 1.4.4 và lockfile trong Git đạt 12/12 bài menu trên từng trình duyệt Chrome, Firefox và WebKit, cùng 62/62 bài hồi quy trên Chrome. Tám lượt quét axe khi menu mở đều sạch. Kiểm tra 106 đích liên kết trên 8 ngôn ngữ, gồm cả các mốc trong trang.
+- Build, TypeScript và ESLint đạt. Unit test web đạt 276 bài, 3 bài xuất PDF/EPS bị bỏ qua vì thiếu Inkscape. Cảm ứng được giả lập, chưa kiểm tra trên điện thoại thật hoặc ứng dụng Safari.
+- Bản xem trước dùng các gói sẵn có trong thư mục làm việc. Chạy lại 12 bài menu và bài đổi ngôn ngữ trên bản này đều đạt. Giữ nguyên `bun.lock` đã sửa từ trước.

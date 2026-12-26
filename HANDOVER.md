@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+2. **Menu điều hướng công khai** (`081cf08`) — Tạo mã QR, Tính năng và Mẫu dùng chung khung neo dưới thanh điều hướng. Có thể rê chéo sang liên kết, đổi cột bằng phím ← → và dùng cảm ứng. Khi bật giảm chuyển động, nội dung đổi ngay. Đã sửa hai đích đến lỗi ở bản tiếng Anh. Xem `apps/web/components/marketing-navigation.tsx` và `apps/web/e2e/marketing-navigation.spec.ts`. Đã chạy Chrome, Firefox và WebKit qua Playwright. Chưa thử thiết bị thật.
+
 1. **Chuyển động khi đổi tab ở trang chủ** (`b6cd094`) — dấu chọn trượt sang tab mới, cột nội dung vào từ phía đó, thanh tab và ô xem trước đứng yên. Hook dùng chung `apps/web/components/use-tab-motion.ts`, test `apps/web/e2e/tab-motion.spec.ts`. **Còn nợ:** thử trên điện thoại thật và Safari/Firefox. Chi tiết: `log_quy_trinh.md`.
 
 ### Đã xong (2026-12-25)
