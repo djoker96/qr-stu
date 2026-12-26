@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+13. **Tạo mã QR mới** (`49f6885`) — Thanh dưới mở xem trước trên điện thoại, khung phải đổi tab trên máy tính. Chuyển bước đưa focus về nội dung, kiểm tra lại khi nhảy bước. Nút cookie thu gọn nằm trong chân trang của wizard. 4 ca E2E đạt.
+
 12. **Tài khoản** (`efa643c`) — /settings dùng dialog tắt 2FA và xoá tài khoản, nhận mã 6 số có khoảng trắng, cho huỷ thiết lập, mở rộng phiên đăng nhập. 2 ca E2E đạt, giả lập lỗi xoá tài khoản.
 
 11. **Cài đặt** (`b1cbb25`) — Dùng chung thanh điều hướng dọc/ngang, giữ nháp tên và logo khi đổi mục, Huỷ về bản đã lưu. Máy chủ cung cấp danh sách múi giờ. Thông báo chỉ xem thử, Mô tả chưa có API lưu. 4 ca E2E đạt.
