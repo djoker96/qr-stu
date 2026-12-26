@@ -13,30 +13,43 @@ const tools = (page: Page) => page.getByRole("tablist", { name: "Công cụ tạ
 const tool = (page: Page, name: string) => tools(page).getByRole("tab", { name, exact: true });
 const box = async (target: Locator) => (await target.boundingBox())!;
 
-/** Samples every frame after the action: a sequence of positions, not just the two ends. */
+/** Sample the real CSS animations at known times, even on a low-FPS CI runner. */
 async function record(page: Page, act: () => Promise<unknown>) {
   await page.evaluate(() => {
-    const frames: { bar: number; fields: number; opacity: number; preview: number; list: number }[] = [];
-    const until = performance.now() + 900;
-    Object.assign(window, { tabFrames: new Promise((resolve) => {
-      const sample = () => {
-        const list = document.querySelector("[data-tool-tab]")!.parentElement!;
-        const panel = document.querySelector("#tao-qr > [role=tabpanel]:not([hidden])")!;
-        const fields = panel.querySelector(".public-qr-fields");
-        frames.push({
-          bar: list.querySelector("[data-tab-indicator]")?.getBoundingClientRect().left ?? NaN,
-          fields: fields?.getBoundingClientRect().left ?? NaN,
-          opacity: fields ? Number(getComputedStyle(fields).opacity) : NaN,
-          preview: panel.querySelector(".public-qr-preview")?.getBoundingClientRect().left ?? NaN,
-          list: list.getBoundingClientRect().left,
-        });
-        if (performance.now() < until) requestAnimationFrame(sample); else resolve(frames);
-      };
-      requestAnimationFrame(sample);
-    }) });
+    const root = document.querySelector("[data-active-tool]")!;
+    const observer = new MutationObserver(() => {
+      for (const animation of root.getAnimations({ subtree: true })) {
+        if (animation instanceof CSSAnimation && ["tab-slide", "tab-enter"].includes(animation.animationName))
+          animation.pause();
+      }
+    });
+    observer.observe(root, { attributes: true, childList: true, subtree: true });
+    Object.assign(window, { tabObserver: observer });
   });
+  const previous = await tools(page).locator('[aria-selected="true"]').getAttribute("data-tool-tab");
   await act();
-  return page.evaluate(() => (window as unknown as { tabFrames: Promise<{ bar: number; fields: number; opacity: number; preview: number; list: number }[]> }).tabFrames);
+  await expect(tools(page).locator('[aria-selected="true"]')).not.toHaveAttribute("data-tool-tab", previous!);
+  return page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    (window as unknown as { tabObserver: MutationObserver }).tabObserver.disconnect();
+    const list = document.querySelector("[data-tool-tab]")!.parentElement!;
+    const panel = document.querySelector("#tao-qr > [role=tabpanel]:not([hidden])")!;
+    const fields = panel.querySelector(".public-qr-fields");
+    const animations = document.querySelector("[data-active-tool]")!.getAnimations({ subtree: true })
+      .filter(a => a instanceof CSSAnimation && ["tab-slide", "tab-enter"].includes(a.animationName));
+    const frames = Array.from({ length: 21 }, (_, index) => {
+      for (const animation of animations) animation.currentTime = index * 16;
+      return {
+        bar: list.querySelector("[data-tab-indicator]")?.getBoundingClientRect().left ?? NaN,
+        fields: fields?.getBoundingClientRect().left ?? NaN,
+        opacity: fields ? Number(getComputedStyle(fields).opacity) : NaN,
+        preview: panel.querySelector(".public-qr-preview")?.getBoundingClientRect().left ?? NaN,
+        list: list.getBoundingClientRect().left,
+      };
+    });
+    for (const animation of animations) animation.finish();
+    return frames;
+  });
 }
 
 async function settled(page: Page, name: string) {

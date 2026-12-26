@@ -144,6 +144,7 @@ test("custom period opens ready for typing and clears stale validation on dismis
   await page.goto("/dashboard");
   const period = page.getByRole("button", { name: "30 ngày qua" });
   const custom = page.getByRole("menuitem", { name: "Tuỳ chỉnh ngày" });
+  await page.waitForLoadState("networkidle");
   await period.press("Enter");
   await custom.press("Enter");
   const from = page.getByLabel("Từ ngày", { exact: true });
