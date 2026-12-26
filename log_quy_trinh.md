@@ -1473,3 +1473,14 @@ Commit `4f57048` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json c
 Hộp chọn có tìm kiếm và đóng bằng Esc. Dùng email từ API thành viên, người đầu tiên phụ trách chính. QR có phân trang, khoá mã đã có chiến dịch. Chỉ người có quyền ghi được mở trang. Lỗi ở ngay ô nhập, nút đang gửi hiện tiến trình. Giữ nguyên API.
 
 Build production, TypeScript, ESLint và 2/2 tình huống Chrome đạt. Lưu nháp bằng bàn phím với hai QR, một thành viên và bỏ ngày kết thúc. Thử chạm giả lập ở 360 px với giảm chuyển động. Chưa thử tạo ở trạng thái hoạt động, thiết bị thật, Safari hay Firefox.
+
+## 2026-12-26 — Tạo QR hàng loạt
+
+Commit `0dd34d9` trên `djoker96/UPDATE-UI`. Tra AI.md và guides/index.json của 21ar/open-ui, xem DESIGN.md và khung hình của hai bản ghi.
+
+- [Pool](https://github.com/21ar/open-ui/blob/main/guides/references/1423415002/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Pool/shots/2019-pool-importing-screenshots-animation/video.mp4)). Khi xác nhận nhập, tiêu đề giữ nguyên và ảnh đi lên từ dưới. Áp dụng cho bảng mới nhập và kết quả, dịch 6 px và hiện dần trong 200 ms với --ease-settle.
+- [Swiggy](https://github.com/21ar/open-ui/blob/main/guides/references/1262971527/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Swiggy/shots/1462-swiggy-juspay-auto-submit-button-progress-interaction/video.mp4)). Điền đủ mã thì nút chuyển trạng thái trước khi đổi màn. Trang QR chờ bấm tạo, giữ nút tại chỗ khi gửi, sau đó đưa tiêu điểm đến kết quả.
+
+Có CSV mẫu, bỏ tiêu đề name,url và tên,url, đọc tên có dấu phẩy trong ngoặc kép. Xem trước từng mã và chọn vùng văn bản cần sửa. Kết quả và CSV giữ cả dòng URL không hợp lệ theo thứ tự ban đầu. Khi sửa tiếp chỉ giữ dòng lỗi, cập nhật hạn mức và giữ thiết kế chung. Nhãn bước thiết kế tuỳ theo màn.
+
+Kiểm tra hàm đọc URL, TypeScript, ESLint và 2 tình huống Chrome đạt. Kiểm tra bàn phím tạo 2 QR trong DB thử và xuất CSV có 1 lỗi. Thử chạm 360 px, giảm chuyển động và giới hạn 200. Bản build production ban đầu thành công nhưng API tạo cần Cloudflare KV. Sau chỉnh nhãn và thứ tự hiển thị, kiểm tra trên dev với cache NoopCacheSync có sẵn. Chưa xác minh đồng bộ KV, Safari, Firefox hoặc thiết bị thật.

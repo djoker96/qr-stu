@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+7. **Tạo hàng loạt** (`0dd34d9`) — Xem QR theo dòng, chọn đúng dòng lỗi, xuất cả dòng bỏ qua trong CSV. Chỉnh sửa sau khi tạo chỉ nạp lại dòng chưa tạo được. Xem trước ở cổng 4120 chuyển sang chế độ phát triển vì bản production cần cấu hình Cloudflare KV.
+
 6. **Tạo chiến dịch mới** (`4f57048`) — Chọn mục tiêu cập nhật KPI, kênh không nhảy vị trí. Tìm QR theo tên và thành viên theo email, chọn nhiều mục, Esc giữ lựa chọn. Kiểm tra tên, ngày và KPI tại ô nhập. Tóm tắt nằm trước nút tạo trên điện thoại. Hai kiểm tra Chrome đạt với luồng lưu nháp và cảm ứng giả lập.
 
 5. **Chiến dịch** (`b1cf387`) — Tìm và lọc theo trạng thái, chuyển tab Báo cáo và Mã QR, chọn mã theo tên, huỷ xác nhận bằng Esc. Đổi kỳ chỉ tải báo cáo và giữ nội dung đang sửa. Xem `apps/web/e2e/campaigns.spec.ts` và `log_quy_trinh.md`. Đã thử Chrome với cảm ứng giả lập.
