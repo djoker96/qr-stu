@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+11. **Cài đặt** (`b1cbb25`) — Dùng chung thanh điều hướng dọc/ngang, giữ nháp tên và logo khi đổi mục, Huỷ về bản đã lưu. Máy chủ cung cấp danh sách múi giờ. Thông báo chỉ xem thử, Mô tả chưa có API lưu. 4 ca E2E đạt.
+
 10. **Thanh toán** (`b0436ed`) — Đổi kỳ xem giá bằng cảm ứng và bàn phím, giữ kỳ gia hạn hiện tại. Hạ gói yêu cầu xác nhận trước khi gọi API. Hiện lỗi tạo phiên trong hộp thoại, hiển thị lịch chuyển gói khi có ngày hiệu lực. Đã thử với API mô phỏng.
 
 9. **Nhóm** (`8d74d4c`) — Mở biểu mẫu mời ở đầu trang, kiểm tra trùng email, giới hạn vai trò theo quyền. Xác nhận gỡ thành viên, thu hồi và chuyển quyền bằng dialog. Dịch vụ hiện dùng NoopInviteEmail, chỉ tạo bản ghi lời mời.

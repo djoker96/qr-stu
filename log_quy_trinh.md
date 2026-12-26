@@ -1517,3 +1517,11 @@ Commit `b0436ed` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json c
 Xác nhận hạ gói trước khi gọi change-plan vì API có thể ghi pendingTier. Lỗi tạo phiên hiển thị trong dialog. Khoá tải khi chưa có biên nhận, tránh tải đồng thời. Cập nhật tóm tắt lịch chuyển gói. Giữ nguyên tính giá và API giao dịch.
 
 TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tình huống Chrome dev đạt, gồm bàn phím, huỷ hạ gói, gia hạn tháng khi xem giá năm, lỗi tạo phiên giả lập, cài đặt, chạm 360 px và giảm chuyển động. Chưa thực hiện giao dịch, xác nhận hạ gói thật, tải PDF thật, thử thiết bị thật, Safari, Firefox hay build production.
+
+
+### 2026-12-26 — Cài đặt (`b1cbb25`)
+
+- [Perplexity](https://github.com/21ar/open-ui/blob/main/guides/references/1188853640/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Perplexity/shots/1452-perplexity-plan-tab-switcher-interaction/video.mp4)) giữ khung khi chạm chọn gói. [MD Vinyl](https://github.com/21ar/open-ui/blob/main/guides/references/1435196038/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/MD%20Vinyl/shots/1418-md-vinyl-tab-switch-queue-list-transition/video.mp4)) giữ thanh điều hướng khi danh sách hiện lên.
+- Chạm, click hoặc phím mũi tên, Home/End chuyển nền chọn 240 ms, nội dung đi lên 8 px trong 260 ms với --ease-settle. Giảm chuyển động đổi ngay. Khoá bàn phím ở phần đang phát triển bằng inert.
+- Giữ nháp tên/logo, cập nhật mốc Huỷ sau PATCH, tránh báo thành công giả ở Thông báo và khoá Mô tả chưa hỗ trợ. Dùng danh sách múi giờ máy chủ để tránh sai lệch Casablanca khi hydrate.
+- Bỏ TRUNCATE toàn bảng khỏi settings.spec.ts. Tái hiện lỗi rồi kiểm tra 4/4 ca Chrome dev gồm lưu, timezone, bàn phím và chạm 360 px giảm chuyển động. TypeScript đạt. ESLint còn 3 cảnh báo cũ về img và location.href. Chưa chạy production hoặc thiết bị thật.
