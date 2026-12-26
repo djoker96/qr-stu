@@ -101,7 +101,7 @@ test("keyboard invitation recovers from network error, prevents duplicates and s
 });
 
 test.describe("touch", () => {
-  test.use({hasTouch:true, viewport:{width:360,height:780}, reducedMotion:"reduce"});
+  test.use({hasTouch:true, viewport:{width:360,height:780}, contextOptions: { reducedMotion: "reduce" }});
   test("role rollback, transfer warning and admin restrictions", async ({page, context}) => {
     const main = page.getByRole("main");
     const role = main.getByRole("combobox",{name:/Vai trò.*editor-/});

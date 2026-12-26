@@ -117,7 +117,7 @@ test("keyboard switches tabs and attaches only the chosen matching QR", async ({
 });
 
 test.describe("touch", () => {
-  test.use({hasTouch:true,viewport:{width:360,height:780},reducedMotion:"reduce"});
+  test.use({hasTouch:true,viewport:{width:360,height:780},contextOptions: { reducedMotion: "reduce" }});
   test("touch targets, reduced motion and safe confirmation dismissal",async ({page})=>{
     const main=page.getByRole("main");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
@@ -176,7 +176,7 @@ test("new campaign validates dates, selects multiple QR codes and saves a draft 
 });
 
 test.describe("new campaign touch", () => {
-  test.use({hasTouch:true,viewport:{width:360,height:780},reducedMotion:"reduce"});
+  test.use({hasTouch:true,viewport:{width:360,height:780},contextOptions: { reducedMotion: "reduce" }});
   test("choosing a goal updates KPI and channel checks stay in place", async ({page}) => {
     await page.getByRole("link", {name:"Tạo chiến dịch"}).tap();
     const main = page.getByRole("main");

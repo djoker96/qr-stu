@@ -190,7 +190,7 @@ test("search keeps keyboard focus, removes stale options and opens the chosen QR
 });
 
 test.describe("touch and reduced motion", () => {
-  test.use({ hasTouch: true, viewport: { width: 320, height: 700 }, reducedMotion: "reduce" });
+  test.use({ hasTouch: true, viewport: { width: 320, height: 700 }, contextOptions: { reducedMotion: "reduce" } });
 
   test("tapping either chart edge leaves the day readable within the card", async ({ page }) => {
     await page.goto("/dashboard");

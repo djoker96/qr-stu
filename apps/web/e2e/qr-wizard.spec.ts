@@ -940,7 +940,7 @@ test("wizard keyboard moves focus and validates revisited content before jumping
 });
 
 test.describe("wizard touch", () => {
-  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, contextOptions: { reducedMotion: "reduce" } });
   test("opens a reachable preview and returns to the same edit", async ({ page }) => {
     await page.goto(`/workspaces/${workspaceId}/qr/new?type=url`);
     const url = page.getByRole("textbox", { name: "URL", exact: true });

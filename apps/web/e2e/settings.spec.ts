@@ -282,7 +282,7 @@ test("settings keyboard keeps workspace draft and skips unavailable controls", a
 });
 
 test.describe("settings touch", () => {
-  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, contextOptions: { reducedMotion: "reduce" } });
   test("reveals selected item and labels switches without motion", async ({ page }) => {
     await authenticate(page.context(), ownerId);
     await openSettings(page);
@@ -303,7 +303,7 @@ test.describe("settings touch", () => {
 });
 
 test.describe("account touch", () => {
-  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, contextOptions: { reducedMotion: "reduce" } });
   test("account deletion requires explicit confirmation and clears the password", async ({ page }) => {
     await authenticate(page.context(), ownerId);
     let requests = 0;

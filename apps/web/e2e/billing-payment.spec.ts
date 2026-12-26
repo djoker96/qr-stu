@@ -254,7 +254,7 @@ test("offers annual billing for the current monthly plan and keeps renewal month
 });
 
 test.describe("billing touch", () => {
-  test.use({hasTouch:true, reducedMotion:"reduce", viewport:{width:360,height:780}});
+  test.use({hasTouch:true, contextOptions: { reducedMotion: "reduce" }, viewport:{width:360,height:780}});
   test("changes cycle without motion or overflow and disables empty downloads", async ({page,context}) => {
     const sql = postgres(databaseUrl, { max: 1 });
     try {

@@ -77,7 +77,7 @@ test("CSV keyboard preview, fix selection, create and export include skipped lin
 });
 
 test.describe("touch", () => {
-  test.use({hasTouch:true, reducedMotion:"reduce", viewport:{width:360,height:780}});
+  test.use({hasTouch:true, contextOptions: { reducedMotion: "reduce" }, viewport:{width:360,height:780}});
   test("preview follows touch without motion or overflow, limit stops submission", async ({page}) => {
     const main = page.getByRole("main");
     const input = main.getByRole("textbox", {name:"Danh sách URL"});

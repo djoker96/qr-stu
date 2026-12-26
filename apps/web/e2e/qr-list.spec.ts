@@ -165,7 +165,7 @@ test("bulk actions use only visible selected IDs and confirm before deleting", a
 });
 
 test.describe("narrow touch display with reduced motion", () => {
-  test.use({ hasTouch: true, viewport: { width: 320, height: 780 }, reducedMotion: "reduce" });
+  test.use({ hasTouch: true, viewport: { width: 320, height: 780 }, contextOptions: { reducedMotion: "reduce" } });
 
   test("folder form, dates and sort are reachable and close without changing data", async ({ page }) => {
     const main = page.getByRole("main");

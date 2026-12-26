@@ -86,7 +86,7 @@ test("filtered export and city table use the same QR selection", async ({page}) 
 });
 
 test.describe("touch", () => {
-  test.use({hasTouch:true, viewport:{width:360,height:780}, reducedMotion:"reduce"});
+  test.use({hasTouch:true, viewport:{width:360,height:780}, contextOptions: { reducedMotion: "reduce" }});
   test("scan charts support touch, keyboard and period changes without overflow", async ({page}) => {
     const main = page.getByRole("main");
     const chart = main.getByRole("slider", {name:"Biểu đồ cột lượt quét"});
