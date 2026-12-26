@@ -129,6 +129,7 @@
 }
 
 .quickLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -139,10 +140,10 @@
   color: var(--muted-foreground);
   scroll-margin-top: 100px;
   border-bottom: 2px solid transparent;
+  transition: color .2s;
 }
 
-.quickLink[aria-current], .quickLink[aria-selected=true] {
-  border-color: var(--foreground);
+.quickLink[aria-selected=true], .quickLink:active {
   color: var(--foreground);
 }
 

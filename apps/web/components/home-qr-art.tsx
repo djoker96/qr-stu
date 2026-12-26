@@ -11,6 +11,7 @@ import { ART_STYLES, ART_THEMES, themeUrl } from "@/lib/qr-art/shared";
 import { MODELS, type Provider } from "@/lib/qr-art/models";
 import { appHref } from "@/lib/urls";
 import type { ArtEditor } from "./use-art-qr";
+import { useTabMotion } from "./use-tab-motion";
 import { Button, buttonVariants } from "./ui/button";
 import home from "@/app/home.module.css";
 import styles from "./home-qr-art.module.css";
@@ -22,22 +23,24 @@ export function HomeImageTabs({ art, selected, onSelect, children }: {
 }) {
   const id = useId();
   const t = useOptionalTranslations("App");
+  const motion = useTabMotion();
+  const select = (index: number) => { motion.moveTo(index); onSelect(index === 1); };
   const tabs = [{ title: t("qrBackgroundTitle"), Icon: Images }, { title: t("artTitle"), Icon: Palette }];
   return (
-    <section className={`${home.templates} rounded-xl border bg-card`} data-art-editor>
+    <section {...motion.root} className={`${home.templates} rounded-xl border bg-card`} data-art-editor>
       <div className={styles.tabs} role="tablist" aria-label={t("publicStyleImage")}>
         {tabs.map(({ title, Icon }, i) => {
           const active = Number(selected) === i;
           return <button key={title} type="button" role="tab" id={`${id}-tab-${i}`}
             aria-controls={`${id}-panel-${i}`} aria-selected={active} tabIndex={active ? 0 : -1}
-            onClick={() => onSelect(i === 1)} onKeyDown={(event) => {
+            onClick={() => select(i)} onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "End", "Home"].includes(event.key)) return;
               event.preventDefault();
               const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - i;
-              onSelect(next === 1);
+              select(next);
               document.getElementById(`${id}-tab-${next}`)?.focus();
             }}>
-            <Icon size={17} aria-hidden="true" />{title}
+            <Icon size={17} aria-hidden="true" />{title}{active && <span {...motion.indicator} />}
           </button>;
         })}
       </div>

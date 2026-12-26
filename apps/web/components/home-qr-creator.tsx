@@ -6,6 +6,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Barcode, CheckCircle2, Link2, QrCode, RotateCcw } from "lucide-react";
 import type { Tier } from "@/lib/plan-copy";
+import { useTabMotion } from "./use-tab-motion";
 import styles from "@/app/home.module.css";
 
 const BarcodeTool = dynamic(() => import("./home-barcode-tool"), { ssr: false, loading: () => <div className={styles.toolLoading} role="status">…</div> });
@@ -15,9 +16,11 @@ const SmartlinkTool = dynamic(() => import("./home-smartlink-tool"), { loading: 
 export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLabel }: { tier?: Tier; initialType?: "url" | "pdf" | "links"; inline?: boolean; guestTrialLabel?: string }) {
   const t = useTranslations("HomeTools");
   const [active, setActive] = useState(0);
+  const motion = useTabMotion();
   const [visited, setVisited] = useState([true, false, false]);
   const tools = [{ label: t("qr"), icon: QrCode }, { label: t("smartlink"), icon: Link2 }, { label: t("barcode"), icon: Barcode }];
   function activate(index: number) {
+    motion.moveTo(index);
     setActive(index);
     setVisited((current) => current[index] ? current : current.map((value, item) => value || item === index));
   }
@@ -31,11 +34,11 @@ export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLab
   const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} guestTrialLabel={guestTrialLabel} />;
   if (!inline) return <section id="tao-qr" aria-labelledby="home-qr-heading" className="overflow-hidden rounded-3xl border bg-card shadow-xl">{wizard}</section>;
   return (
-    <div className={styles.creator} data-active-tool={active} data-markdown-exclude>
+    <div {...motion.root} className={styles.creator} data-active-tool={active} data-markdown-exclude>
       <div className={styles.toolBar}>
         <span className={styles.toolNote}>{active === 1 ? t("smartlinkPledge") : t("freePledge")}</span>
         <div role="tablist" aria-label={t("toolTabs")} className={styles.quickStart}>
-          {tools.map((tool, index) => <button key={tool.label} id={`home-tool-tab-${index}`} data-tool-tab={index} type="button" role="tab" aria-selected={active === index} aria-controls={`home-tool-panel-${index}`} tabIndex={active === index ? 0 : -1} onClick={() => activate(index)} onKeyDown={(event) => changeTab(event, index)} className={styles.quickLink}><tool.icon size={18} aria-hidden="true" />{tool.label}</button>)}
+          {tools.map((tool, index) => <button key={tool.label} id={`home-tool-tab-${index}`} data-tool-tab={index} type="button" role="tab" aria-selected={active === index} aria-controls={`home-tool-panel-${index}`} tabIndex={active === index ? 0 : -1} onClick={() => activate(index)} onKeyDown={(event) => changeTab(event, index)} className={styles.quickLink}><tool.icon size={18} aria-hidden="true" />{tool.label}{active === index && <span {...motion.indicator} />}</button>)}
         </div>
         <span className={styles.toolNote}><CheckCircle2 size={16} aria-hidden="true" />{t("draft")}<RotateCcw size={15} aria-hidden="true" /></span>
       </div>
