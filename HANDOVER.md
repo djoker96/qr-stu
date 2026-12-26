@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+12. **Tài khoản** (`efa643c`) — /settings dùng dialog tắt 2FA và xoá tài khoản, nhận mã 6 số có khoảng trắng, cho huỷ thiết lập, mở rộng phiên đăng nhập. 2 ca E2E đạt, giả lập lỗi xoá tài khoản.
+
 11. **Cài đặt** (`b1cbb25`) — Dùng chung thanh điều hướng dọc/ngang, giữ nháp tên và logo khi đổi mục, Huỷ về bản đã lưu. Máy chủ cung cấp danh sách múi giờ. Thông báo chỉ xem thử, Mô tả chưa có API lưu. 4 ca E2E đạt.
 
 10. **Thanh toán** (`b0436ed`) — Đổi kỳ xem giá bằng cảm ứng và bàn phím, giữ kỳ gia hạn hiện tại. Hạ gói yêu cầu xác nhận trước khi gọi API. Hiện lỗi tạo phiên trong hộp thoại, hiển thị lịch chuyển gói khi có ngày hiệu lực. Đã thử với API mô phỏng.

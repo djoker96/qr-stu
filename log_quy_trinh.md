@@ -1525,3 +1525,10 @@ TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tì
 - Chạm, click hoặc phím mũi tên, Home/End chuyển nền chọn 240 ms, nội dung đi lên 8 px trong 260 ms với --ease-settle. Giảm chuyển động đổi ngay. Khoá bàn phím ở phần đang phát triển bằng inert.
 - Giữ nháp tên/logo, cập nhật mốc Huỷ sau PATCH, tránh báo thành công giả ở Thông báo và khoá Mô tả chưa hỗ trợ. Dùng danh sách múi giờ máy chủ để tránh sai lệch Casablanca khi hydrate.
 - Bỏ TRUNCATE toàn bảng khỏi settings.spec.ts. Tái hiện lỗi rồi kiểm tra 4/4 ca Chrome dev gồm lưu, timezone, bàn phím và chạm 360 px giảm chuyển động. TypeScript đạt. ESLint còn 3 cảnh báo cũ về img và location.href. Chưa chạy production hoặc thiết bị thật.
+
+
+### 2026-12-26 — Tài khoản (`efa643c`)
+
+- [Honk](https://github.com/21ar/open-ui/blob/main/guides/references/1373947588/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Honk/shots/1300-honk-delete-account-sheet-stack-interaction/video.mp4)) mở bảng từ dưới khi chọn xoá. [Family](https://github.com/21ar/open-ui/blob/main/guides/references/1024169388/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Family/shots/1238-family-password-strength-interaction/video.mp4)) giữ ô nhập và cập nhật nút theo dữ liệu.
+- /settings giữ trang bên dưới, mở dialog giữa màn hình hoặc sát đáy điện thoại, dịch 14 px trong 220 ms với --ease-settle. Giảm chuyển động mở ngay. Huỷ/Esc xoá dữ liệu nhập. 2FA lọc số, nhận mã dán có khoảng trắng, huỷ thiết lập và báo lỗi tại chỗ. Phiên đăng nhập mở rộng bằng details, dùng múi giờ tài khoản.
+- Tái hiện lỗi rồi chạy settings.spec.ts với 2 ca Chrome dev, bật/tắt 2FA trên tài khoản thử, nhập sai, Enter/Esc, chạm 360 px giảm chuyển động và giả lập API xoá. 2/2 đạt. Tách email mẫu bằng UUID. TypeScript và ESLint đạt. Chưa thử xoá thật, thiết bị thật hay production.
