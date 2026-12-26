@@ -18,6 +18,8 @@
 }
 
 :global(.dark) .u225 { --ux-shadow-strong: rgb(0 0 0 / .72); }
+/* Keep the collapsed cookie button clear of the QR wizard’s sticky navigation. */
+body:has([data-qr-wizard]) .u225[data-phase="closed"],
 .u225[data-inline] { position: relative; left: auto; bottom: auto; width: 100%; max-width: 316px; }
 .u225 button, .u225 a { pointer-events: auto; }
 .u225 button { font-family: inherit; cursor: pointer; }

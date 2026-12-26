@@ -919,3 +919,49 @@ test("preview Website thay dữ liệu mẫu theo thời gian thực", async ({
   await expect(frame.locator(".url")).toHaveText("https://xqr.vn/khuyen-mai");
   await expect(page.getByTestId("preview-sample-badge")).toHaveCount(0);
 });
+
+test("wizard keyboard moves focus and validates revisited content before jumping ahead", async ({ page }) => {
+  await openWizard(page);
+  const navigation = page.getByTestId("wizard-navigation");
+  const forward = navigation.getByRole("button", { name: "Tiếp tục" });
+  await forward.press("Enter");
+  const step = page.getByRole("region", { name: "Nội dung", exact: true });
+  await expect(step).toBeFocused();
+  const url = step.getByRole("textbox", { name: "URL", exact: true });
+  await url.fill("https://example.com/new");
+  await forward.press("Enter");
+  await expect(page.getByRole("region", { name: "Thiết kế", exact: true })).toBeFocused();
+  await navigation.getByRole("button", { name: "Quay lại" }).press("Enter");
+  await expect(url).toHaveValue("https://example.com/new");
+  await url.fill("");
+  await page.getByRole("button", { name: /Thiết kế.*Màu/ }).press("Enter");
+  await expect(url).toBeFocused();
+  await expect(url).toHaveAttribute("aria-invalid", "true");
+});
+
+test.describe("wizard touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test("opens a reachable preview and returns to the same edit", async ({ page }) => {
+    await page.goto(`/workspaces/${workspaceId}/qr/new?type=url`);
+    const url = page.getByRole("textbox", { name: "URL", exact: true });
+    await url.fill("https://example.com/mobile");
+    const show = page.getByTestId("wizard-navigation").getByRole("button", { name: "Hiện xem trước" });
+    await expect(show).toBeInViewport();
+    const back = page.getByTestId("wizard-navigation").getByRole("button", { name: "Quay lại" });
+    const consent = page.getByRole("button", { name: "Tùy chọn phân tích" });
+    await expect(consent).toBeVisible();
+    const backBox = (await back.boundingBox())!;
+    const cookieBox = (await consent.boundingBox())!;
+    expect(cookieBox.y).toBeGreaterThanOrEqual(backBox.y + backBox.height);
+    await show.tap();
+    const dialog = page.getByRole("dialog", { name: "Xem trước trực tiếp" });
+    await expect(dialog).toBeInViewport();
+    await dialog.getByRole("tab", { name: "Sau khi quét" }).tap();
+    await expect(dialog.frameLocator("iframe").locator(".url")).toHaveText("https://example.com/mobile");
+    expect(await dialog.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.id))).toEqual([]);
+    await dialog.getByRole("button", { name: "Ẩn xem trước" }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(url).toHaveValue("https://example.com/mobile");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});
