@@ -1,9 +1,8 @@
 "use client";
 
-// Area chart SVG zero-dep: trục X = ngày, trục Y = lượt quét, hover -> tooltip số quét của ngày.
-// Theme color (var(--chart-1)).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { dashboardText } from "@/lib/dashboard-copy";
+import styles from "./AreaChart.module.css";
 
 export interface DailyPoint {
   /** YYYY-MM-DD (UTC, khớp cách gom nhóm ở lib/dashboard.ts) */
@@ -56,10 +55,8 @@ function fmtFull(iso: string, locale: string) {
 }
 
 export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint[]; locale?: string }) {
-  const [hover, setHover] = useState<number | null>(null);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const containerRef = useRef<HTMLDivElement>(null);
-  const tx = (value: string) => dashboardText(locale, value);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -73,14 +70,23 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
     return () => observer.disconnect();
   }, []);
 
-  if (data.length === 0) {
-    return (
-      <div className="flex h-[230px] items-center justify-center text-[13px] text-muted-foreground">
-        {tx("Chưa có lượt quét nào trong khoảng này")}
-      </div>
-    );
-  }
+  return (
+    <div ref={containerRef} className="min-w-0">
+      {data.length ? (
+        <Plot key={`${data[0]!.date}/${data.at(-1)!.date}`} data={data} locale={locale} width={width} />
+      ) : (
+        <div className="flex h-[230px] items-center justify-center text-[13px] text-muted-foreground">
+          {dashboardText(locale, "Chưa có lượt quét nào trong khoảng này")}
+        </div>
+      )}
+    </div>
+  );
+}
 
+function Plot({ data, locale, width }: { data: DailyPoint[]; locale: string; width: number }) {
+  const [cursor, setCursor] = useState<number | null>(null);
+  const gradient = useId();
+  const tx = (value: string) => dashboardText(locale, value);
   const ticks = niceTicks(Math.max(...data.map((d) => d.value)));
   const yMax = ticks[ticks.length - 1]!;
   const n = data.length;
@@ -97,28 +103,57 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
   // ponytail: chỉ vẽ marker khi thưa điểm; dày hơn thì chấm chồng nhau thành vệt.
   const showDots = n <= 45;
 
-  const active = hover === null ? null : data[hover]!;
+  const index = cursor ?? n - 1;
+  const point = data[index]!;
+  const date = fmtFull(point.date, locale);
+  const count = `${point.value.toLocaleString(locale)} ${tx("lượt quét")}`;
+  const left = (x(index) / width) * 100;
+  const top = y(point.value);
 
-  function pick(clientX: number, el: SVGSVGElement) {
+  function pick(clientX: number, el: HTMLDivElement) {
     const rect = el.getBoundingClientRect();
-    setHover(indexFromRatio((clientX - rect.left) / rect.width, n, width));
+    setCursor(indexFromRatio((clientX - rect.left) / rect.width, n, width));
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowDown": setCursor(Math.max(0, index - 1)); break;
+      case "ArrowRight":
+      case "ArrowUp": setCursor(Math.min(n - 1, index + 1)); break;
+      case "Home": setCursor(0); break;
+      case "End": setCursor(n - 1); break;
+      case "Escape": setCursor(null); break;
+      default: return;
+    }
+    event.preventDefault();
   }
 
   return (
-    <div ref={containerRef} className="relative min-w-0">
-      <svg
-        viewBox={`0 0 ${width} ${H}`}
-        style={{ width: "100%", height: 260, touchAction: "pan-y" }}
-        role="img"
-        aria-label={tx("Biểu đồ lượt quét theo ngày")}
-        onMouseMove={(e) => pick(e.clientX, e.currentTarget)}
-        onMouseLeave={() => setHover(null)}
-        onTouchStart={(e) => pick(e.touches[0]!.clientX, e.currentTarget)}
-        onTouchMove={(e) => pick(e.touches[0]!.clientX, e.currentTarget)}
-        onTouchEnd={() => setHover(null)}
-      >
+    <div
+      role="slider"
+      aria-label={tx("Biểu đồ lượt quét theo ngày")}
+      aria-valuemin={1}
+      aria-valuemax={n}
+      aria-valuenow={index + 1}
+      aria-valuetext={`${date}, ${count}`}
+      tabIndex={0}
+      className={`${styles.plot} relative cursor-crosshair rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary-contrast`}
+      style={{ touchAction: "pan-y pinch-zoom" }}
+      onFocus={() => setCursor(n - 1)}
+      onBlur={() => setCursor(null)}
+      onKeyDown={onKeyDown}
+      onPointerDown={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        pick(event.clientX, event.currentTarget);
+      }}
+      onPointerMove={event => pick(event.clientX, event.currentTarget)}
+      onPointerLeave={event => { if (event.pointerType !== "touch") setCursor(null); }}
+      onPointerCancel={() => setCursor(null)}
+    >
+      <svg viewBox={`0 0 ${width} ${H}`} width="100%" height={H} aria-hidden="true">
         <defs>
-          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.35" />
             <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
           </linearGradient>
@@ -140,31 +175,33 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
           </g>
         ))}
 
-        <path d={area} fill="url(#areaGrad)" />
-        <path
-          d={line} fill="none" stroke="var(--chart-1)" strokeWidth="2.5"
-          strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-        />
+        <g className={styles.series}>
+          <path d={area} fill={`url(#${gradient})`} />
+          <path
+            d={line} fill="none" stroke="var(--chart-1)" strokeWidth="2.5"
+            strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"
+          />
 
-        {showDots &&
-          data.map((d, i) => (
-            <circle
-              key={d.date} cx={x(i)} cy={y(d.value)} r="3"
-              fill="var(--card)" stroke="var(--chart-1)" strokeWidth="1.75"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          {showDots &&
+            data.map((d, i) => (
+              <circle
+                key={d.date} cx={x(i)} cy={y(d.value)} r="3"
+                fill="var(--card)" stroke="var(--chart-1)" strokeWidth="1.75"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+        </g>
 
-        {/* crosshair khi hover */}
-        {active && (
+        {cursor !== null && (
           <g pointerEvents="none">
             <line
-              x1={x(hover!)} x2={x(hover!)} y1={PAD.t} y2={PAD.t + IH}
+              x1={x(index)} x2={x(index)} y1={PAD.t} y2={PAD.t + IH}
               stroke="var(--muted-foreground)" strokeWidth="1" strokeDasharray="3 3"
               vectorEffect="non-scaling-stroke"
             />
+            <circle cx={x(index)} cy={top} r="10" fill="var(--chart-1)" fillOpacity="0.22" />
             <circle
-              cx={x(hover!)} cy={y(active.value)} r="4.5"
+              cx={x(index)} cy={top} r="4.5"
               fill="var(--chart-1)" stroke="var(--card)" strokeWidth="2"
               vectorEffect="non-scaling-stroke"
             />
@@ -176,7 +213,7 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
           <text
             key={d.date}
             x={x(i)} y={H - 8}
-            textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
+            textAnchor={n === 1 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
             fontSize="11" fill="var(--muted-foreground)"
           >
             {fmtDay(d.date, locale)}
@@ -184,15 +221,15 @@ export default function AreaChart({ data, locale = "vi-VN" }: { data: DailyPoint
         ))}
       </svg>
 
-      {active && (
+      {cursor !== null && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-[var(--radius)] border border-border bg-popover px-2.5 py-1.5 text-[12px] shadow-md"
-          style={{ left: `${(x(hover!) / width) * 100}%`, top: `${(y(active.value) / H) * 100}%` }}
+          role="tooltip"
+          className={`${styles.tooltip} pointer-events-none absolute z-10 w-max max-w-full rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md`}
+          // Match the anchor within the tooltip to its position in the plot. Both edges stay inside.
+          style={{ left: `${left}%`, top, transform: `translate(-${left}%, ${top < 76 ? "14px" : "calc(-100% - 14px)"})` }}
         >
-          <div className="text-muted-foreground">{fmtFull(active.date, locale)}</div>
-          <div className="mono font-semibold text-foreground">
-            {active.value.toLocaleString(locale)} {tx("lượt quét")}
-          </div>
+          <div className="text-muted-foreground">{date}</div>
+          <div className="mt-0.5 font-semibold tabular-nums">{count}</div>
         </div>
       )}
     </div>

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Calendar, Download, ChevronDown, Lock } from "lucide-react";
+import { Calendar, Check, Download, ChevronDown, Loader2, Lock } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { TrialBadge, useTrialFeature } from "./ProTrial";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useOptionalLocale } from "@/lib/intl-client";
+import styles from "./DashboardHeader.module.css";
+import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 
 type Period = "1" | "7" | "30" | "all" | "custom";
@@ -32,6 +33,11 @@ const periods = [
   { label: "Tuỳ chỉnh ngày", value: "custom" },
 ] as const;
 
+const control = buttonVariants({
+  variant: "outline",
+  className: "h-10 gap-2 px-3 max-sm:h-11 max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px]",
+});
+
 function defaultCustomDates() {
   const today = new Date();
   return {
@@ -51,11 +57,13 @@ export default function DashboardHeader({
   canExportReport = true,
 }: DashboardHeaderProps) {
   const locale = useOptionalLocale();
+  const common = useOptionalTranslations("Common");
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
   const periodAllowed = (v: Period) => allowedPeriods === "all" || allowedPeriods.includes(v);
   const router = useRouter();
   const pathname = usePathname();
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const customFrom = useRef<HTMLInputElement>(null);
   const trial = useTrialFeature();
   const [reportOpen, setReportOpen] = useState(false);
   const [showPeriodMenu, setShowPeriodMenu] = useState(false);
@@ -73,7 +81,9 @@ export default function DashboardHeader({
     }
     setShowPeriodMenu(false);
     setShowCustom(false);
-    startTransition(() => router.push(`${pathname}?${params.toString()}`));
+    // While a navigation is pending the current props still describe the previous range.
+    if (!pending && next === period && nextFrom === from && nextTo === to) return;
+    startTransition(() => router.push(`${pathname}?${params.toString()}`, { scroll: false }));
   }
 
   async function exportReport(format: "pdf" | "excel") {
@@ -113,26 +123,30 @@ export default function DashboardHeader({
           {greeting}, {userName} 👋
         </h1>
       </div>
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2.5">
+      <div className={cn(styles.controls, "ml-auto flex max-w-full flex-wrap items-center justify-end gap-2.5 max-sm:gap-1.5")}>
         <DropdownMenu
           modal={false}
           open={showPeriodMenu}
           onOpenChange={(open) => {
             setShowPeriodMenu(open);
-            if (open) setShowCustom(period === "custom");
+            if (open) {
+              setCustomError("");
+              setShowCustom(period === "custom");
+            }
           }}
         >
-          <DropdownMenuTrigger className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-3" })}>
-            <Calendar className="size-4" />
+          <DropdownMenuTrigger className={control} aria-busy={pending || undefined}>
+            {pending ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Calendar className="size-4" />}
             <span>{selectedPeriod}</span>
-            <ChevronDown className={cn("size-3.5 transition-transform", showPeriodMenu && "rotate-180")} />
+            <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", showPeriodMenu && "rotate-180")} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))]">
+          <DropdownMenuContent align="end" className={cn(styles.menu, "w-[min(20rem,calc(100vw-2rem))]")}>
             {periods.map((p) => {
               const locked = !periodAllowed(p.value);
               return (
                 <DropdownMenuItem
                   key={p.value}
+                  aria-current={period === p.value || undefined}
                   disabled={locked && !trial}
                   closeOnClick={locked || p.value !== "custom"}
                   title={locked ? trial?.label ?? tx("Nâng gói để mở khoảng thời gian này") : undefined}
@@ -141,24 +155,31 @@ export default function DashboardHeader({
                       if (p.value === "custom") {
                         setShowPeriodMenu(true);
                         setShowCustom(true);
+                        customFrom.current?.focus();
                       } else applyPeriod(p.value);
                     }
                     if (locked) trial?.open(selectPeriod);
                     else selectPeriod();
                   }}
                   className={cn(
-                    "min-h-9 justify-between px-3",
+                    "min-h-10 justify-between px-3 max-md:min-h-11",
                     period === p.value && "bg-primary/10 font-medium text-primary-contrast",
                   )}
                 >
                   <span>{tx(p.label)}</span>
+                  {period === p.value && <Check className="size-4" aria-hidden="true" />}
                   {locked && (trial ? <TrialBadge /> : <Lock className="size-3.5" />)}
                 </DropdownMenuItem>
               );
             })}
             {showCustom && (
               <form
-                className="mt-1 grid gap-2 border-t border-border p-2"
+                className={cn(styles.dates, "mt-1 grid gap-2 border-t border-border p-2")}
+                onChange={() => setCustomError("")}
+                onKeyDown={event => {
+                  // Let native date controls handle arrows and typing.
+                  if (event.key !== "Escape") event.stopPropagation();
+                }}
                 onSubmit={(event) => {
                   event.preventDefault();
                   const data = new FormData(event.currentTarget);
@@ -176,7 +197,9 @@ export default function DashboardHeader({
                   {tx("Từ ngày")}
                   <input
                     type="date"
+                    ref={customFrom}
                     name="from"
+                    autoFocus={period !== "custom"}
                     required
                     defaultValue={from ?? defaults.from}
                     className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-base text-foreground sm:text-sm"
@@ -206,25 +229,27 @@ export default function DashboardHeader({
           else setReportOpen(open);
         }}>
           <DropdownMenuTrigger
-            className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-3" })}
-            disabled={exporting !== null || (!canExportReport && !trial)}
+            className={control}
+            aria-busy={exporting !== null || undefined}
+            disabled={pending || exporting !== null || (!canExportReport && !trial)}
             title={canExportReport ? undefined : trial?.label ?? tx("Nâng lên Pro để xuất báo cáo")}
           >
-            {canExportReport || trial ? <Download className="size-4" /> : <Lock className="size-4" />}
+            {exporting ? <Loader2 className="size-4 motion-safe:animate-spin" /> : canExportReport || trial ? <Download className="size-4" /> : <Lock className="size-4" />}
             <span>{exporting ? tx("Đang xuất…") : tx("Báo cáo")}</span>
-            {!canExportReport && trial ? <TrialBadge /> : <ChevronDown className="size-3.5" />}
+            {!canExportReport && trial ? <TrialBadge /> : <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", reportOpen && "rotate-180")} />}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => exportReport("pdf")} disabled={exporting !== null} className="min-h-9">
+          <DropdownMenuContent align="end" className={styles.menu}>
+            <DropdownMenuItem onClick={() => exportReport("pdf")} disabled={exporting !== null} className="min-h-10 max-md:min-h-11">
               {tx("Xuất PDF")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => exportReport("excel")} disabled={exporting !== null} className="min-h-9">
+            <DropdownMenuItem onClick={() => exportReport("excel")} disabled={exporting !== null} className="min-h-10 max-md:min-h-11">
               {tx("Xuất Excel")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
+      <span role="status" className="sr-only">{pending ? common("loading") : selectedPeriod}</span>
       {exportError && (
         <p
           role="alert"

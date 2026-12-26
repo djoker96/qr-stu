@@ -18,6 +18,7 @@ import { isNavItemActive, navGroups } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle.tsx";
 import TopbarSearch from "./TopbarSearch.tsx";
+import styles from "./AppTopbar.module.css";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { TrialBadge, useTrialFeature } from "./ProTrial";
 import { useOptionalTranslations } from "@/lib/intl-client";
@@ -48,7 +49,7 @@ export default function AppTopbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3.5 border-b bg-background/80 px-6 backdrop-blur max-sm:px-4">
+    <header className={cn(styles.bar, "sticky top-0 z-20 flex h-[60px] items-center gap-3.5 border-b bg-background/80 px-6 backdrop-blur max-md:gap-2 max-sm:px-3")}>
       {/* Sidebar ẩn dưới md — menu này là đường điều hướng duy nhất trên mobile. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
@@ -86,7 +87,7 @@ export default function AppTopbar({
       </DropdownMenu>
 
       <TopbarSearch workspaceId={searchWsId} />
-      <div className="ml-auto flex items-center gap-2.5">
+      <div className="ml-auto flex items-center gap-2.5 max-[375px]:gap-1.5">
         <Link
           href={createHref}
           className={cn(buttonVariants(), "max-[420px]:px-2")}
