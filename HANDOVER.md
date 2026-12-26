@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+9. **Nhóm** (`8d74d4c`) — Mở biểu mẫu mời ở đầu trang, kiểm tra trùng email, giới hạn vai trò theo quyền. Xác nhận gỡ thành viên, thu hồi và chuyển quyền bằng dialog. Dịch vụ hiện dùng NoopInviteEmail, chỉ tạo bản ghi lời mời.
+
 8. **Phân tích** (`7527e83`) — Kéo ngang, chạm hoặc dùng bàn phím để đọc biểu đồ theo kỳ và theo giờ. CSV và Excel áp dụng bộ lọc QR. Bảng Thành phố dùng dữ liệu 30 ngày khi có thông tin. Chuyển Ngày, Tuần, Tháng chỉ đổi biểu đồ, báo cáo vẫn xuất toàn thời gian.
 
 7. **Tạo hàng loạt** (`0dd34d9`) — Xem QR theo dòng, chọn đúng dòng lỗi, xuất cả dòng bỏ qua trong CSV. Chỉnh sửa sau khi tạo chỉ nạp lại dòng chưa tạo được. Xem trước ở cổng 4120 chuyển sang chế độ phát triển vì bản production cần cấu hình Cloudflare KV.

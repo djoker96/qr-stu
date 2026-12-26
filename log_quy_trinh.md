@@ -1495,3 +1495,14 @@ Commit `7527e83` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json c
 Bộ lọc phản hồi ngay và giữ vị trí cuộn. Trong lúc cập nhật, khoá xuất file. API chuyển danh sách QR đã chọn cho getExportRows. Giữ phạm vi xuất toàn thời gian. Dùng thành phố có dữ liệu trong 30 ngày và giữ giới hạn gói hiện có. Mốc thời gian lượt quét gần nhất đồng nhất khi tải trang.
 
 TypeScript, ESLint và 2/2 tình huống Chrome trên dev đạt. Đọc CSV và Excel để xác nhận không lẫn QR khác. Kiểm tra bảng thành phố trước và sau khi bỏ lọc, chạm 360 px, giảm chuyển động và bàn phím. Chưa thử thiết bị thật, Safari, Firefox hay build production cho lần này.
+
+## 2026-12-26 — Nhóm
+
+Commit `8d74d4c` trên `djoker96/UPDATE-UI`. Đọc AI.md, tra guides/index.json, đối chiếu DESIGN.md và khung hình hai video từ 21ar/open-ui.
+
+- [Superlist](https://github.com/21ar/open-ui/blob/main/guides/references/1831863737/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Superlist/shots/1193-superlist-onboarding-invite-member-animation/video.mp4)). Nhấn mời, thẻ mở rộng dưới tiêu đề và danh sách hiện lần lượt. Biểu mẫu mời hiện dưới hàng tiêu đề trong 200 ms với --ease-settle. Bốn dòng lịch sử đầu cách nhau 25 ms.
+- [Fuse](https://github.com/21ar/open-ui/blob/main/guides/references/1266820628/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Fuse/shots/1634-fuse-delete-wallet-sheet-checkbox-interaction/video.mp4)). Đánh dấu xác nhận để mở nút tiếp tục, giữ hàng nút phía dưới. Chuyển quyền yêu cầu xác nhận vai trò Admin, đưa tiêu điểm vào Huỷ khi mở. Escape đóng và trả tiêu điểm.
+
+Giữ nội dung mời khi mất mạng, chặn email trùng với thành viên hoặc lời mời đang chờ trên giao diện. Vai trò theo dữ liệu máy chủ. Admin không được cấp hoặc sửa Admin. Bảng chuyển sang bố cục dọc trên màn hẹp. Dịch vụ gửi thư hiện là NoopInviteEmail, không gửi thư thật.
+
+TypeScript, ESLint và 2/2 tình huống Playwright Chrome trên dev đạt sau khi khởi động lại máy chủ xem trước do hết kết nối DB thử. Thử bàn phím, tạo và thu hồi lời mời thử, đổi vai trò, giả lập từ chối, quyền Admin, chạm 360 px và giảm chuyển động. Chỉ thử huỷ khi xoá và chuyển quyền. Chưa thử thiết bị thật, Safari, Firefox hoặc build production.
