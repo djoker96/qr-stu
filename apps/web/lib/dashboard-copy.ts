@@ -1348,6 +1348,8 @@ const RU: Record<string, string> = {
 
 const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
   en: {
+    "Đã tạo lời mời.": "Invitation created.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "This email already belongs to a member or has a pending invitation.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "The end date must be after the start date.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "Enter a whole number from 1 to 2,147,483,647.",
     "Đã có chiến dịch": "Already assigned",
@@ -1356,6 +1358,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Some QR codes are in another campaign. Move them to the new campaign?",
   },
   fr: {
+    "Đã tạo lời mời.": "Invitation créée.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Cette adresse est déjà associée à un membre ou à une invitation en attente.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "La date de fin doit suivre la date de début.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "Saisissez un entier de 1 à 2 147 483 647.",
     "Đã có chiến dịch": "Déjà attribué",
@@ -1364,6 +1368,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Certains QR sont dans une autre campagne. Les déplacer vers la nouvelle campagne ?",
   },
   es: {
+    "Đã tạo lời mời.": "Invitación creada.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Este correo ya pertenece a un miembro o tiene una invitación pendiente.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "La fecha de fin debe ser posterior a la de inicio.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "Introduce un entero de 1 a 2.147.483.647.",
     "Đã có chiến dịch": "Ya asignado",
@@ -1372,6 +1378,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Algunos códigos QR están en otra campaña. ¿Moverlos a la nueva campaña?",
   },
   de: {
+    "Đã tạo lời mời.": "Einladung erstellt.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Diese Adresse gehört bereits einem Mitglied oder hat eine offene Einladung.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "Das Enddatum muss nach dem Startdatum liegen.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "Gib eine ganze Zahl von 1 bis 2.147.483.647 ein.",
     "Đã có chiến dịch": "Bereits zugewiesen",
@@ -1380,6 +1388,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "Einige QR-Codes befinden sich in einer anderen Kampagne. In die neue Kampagne verschieben?",
   },
   ja: {
+    "Đã tạo lời mời.": "招待を作成しました。",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "このメールアドレスはすでに参加済みか招待中です。",
     "Ngày kết thúc phải sau ngày bắt đầu.": "終了日は開始日より後にしてください。",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "1 から 2,147,483,647 までの整数を入力してください。",
     "Đã có chiến dịch": "割り当て済み",
@@ -1388,6 +1398,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "一部のQRコードは別のキャンペーンにあります。新しいキャンペーンに移動しますか？",
   },
   ko: {
+    "Đã tạo lời mời.": "초대를 생성했습니다.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "이 이메일은 이미 가입했거나 초대 대기 중입니다.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "종료일은 시작일 이후여야 합니다.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "1에서 2,147,483,647 사이의 정수를 입력하세요.",
     "Đã có chiến dịch": "이미 할당됨",
@@ -1396,6 +1408,8 @@ const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
     "Một số mã QR đang ở chiến dịch khác. Bạn có muốn chuyển chúng sang chiến dịch mới?": "일부 QR 코드가 다른 캠페인에 있습니다. 새 캠페인으로 이동할까요?",
   },
   ru: {
+    "Đã tạo lời mời.": "Приглашение создано.",
+    "Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.": "Этот адрес уже принадлежит участнику или ожидает принятия приглашения.",
     "Ngày kết thúc phải sau ngày bắt đầu.": "Дата окончания должна быть позже даты начала.",
     "Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.": "Введите целое число от 1 до 2 147 483 647.",
     "Đã có chiến dịch": "Уже назначен",

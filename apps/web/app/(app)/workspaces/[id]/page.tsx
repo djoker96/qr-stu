@@ -92,9 +92,10 @@ export default async function WorkspaceMembersPage({
   }));
 
   return (
-    <div className="flex w-full max-w-[900px] flex-col gap-5 p-6">
+    <div className="flex w-full max-w-[900px] flex-col gap-5 p-6 max-sm:p-4 min-w-0">
       <MembersPanel
         workspaceId={id}
+        snapshot={now.getTime()}
         myRole={role as MemberRole}
         myUserId={user.id}
         members={members.map((m) => ({ ...m, role: m.role as MemberRole }))}
