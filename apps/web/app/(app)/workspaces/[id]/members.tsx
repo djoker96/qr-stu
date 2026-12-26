@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import styles from "./members.module.css";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -58,7 +59,7 @@ interface AuditEntry {
 }
 
 const ROLES: MemberRole[] = ["admin", "editor", "analyst", "billing"];
-const ALL_ROLES: MemberRole[] = ["owner", "admin", "editor", "analyst", "billing"];
+type Confirmation = { kind: "remove" | "revoke" | "transfer"; id: string; email: string };
 
 const ROLE_BADGE: Record<MemberRole, string> = {
   owner: "border-primary/40 bg-primary/10 text-primary font-semibold",
@@ -114,9 +115,9 @@ function fmtDatetime(d: Date | string, locale = "vi"): string {
   });
 }
 
-function timeUntil(d: Date | string, locale = "vi"): string {
+function timeUntil(d: Date | string, locale: string, snapshot: number): string {
   const dt = typeof d === "string" ? new Date(d) : d;
-  const diff = dt.getTime() - Date.now();
+  const diff = dt.getTime() - snapshot;
   if (diff <= 0) return dashboardText(locale, "Hết hạn");
   const days = Math.floor(diff / 86_400_000);
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
@@ -141,6 +142,7 @@ export default function MembersPanel({
   seatUsed,
   seatLimit,
   auditLog,
+  snapshot,
 }: {
   workspaceId: string;
   myRole: MemberRole;
@@ -150,149 +152,131 @@ export default function MembersPanel({
   seatUsed: number;
   seatLimit: number;
   auditLog: AuditEntry[];
+  snapshot: number;
 }) {
   const router = useRouter();
   const locale = useOptionalLocale();
   const tx = (value: string, vars?: Record<string, string | number>) => dashboardText(locale, value, vars);
-  const [, startTransition] = useTransition();
+  const [refreshing, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<MemberRole>("editor");
-  const [inviting, setInviting] = useState(false);
-  const [transferTarget, setTransferTarget] = useState("");
-  const [transferring, setTransferring] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [dialogError, setDialogError] = useState("");
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const inviteToggle = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
+  const ownerCount = members.filter(m => m.role === "owner").length;
   const canManage = myRole === "owner" || myRole === "admin";
   const isOwner = myRole === "owner";
   const seatPct = seatLimit <= 0 ? 0 : Math.min(100, Math.round((seatUsed / seatLimit) * 100));
   const seatNearLimit = seatLimit > 0 && seatPct >= 80;
   const seatFull = seatLimit > 0 && seatUsed >= seatLimit;
 
-  function flash(text: string, ok: boolean) {
-    setMsg({ text, ok });
-    setTimeout(() => setMsg(null), 3000);
+  const locked = !!busy || refreshing;
+  const roles = isOwner ? ROLES : ROLES.filter(role => role !== "admin");
+  const email = inviteEmail.trim().toLowerCase();
+  const roleToInvite = roles.includes(inviteRole) ? inviteRole : "editor";
+  const duplicate = email && [...members, ...pendingInvites].some(item => item.email.toLowerCase() === email);
+  const transferring = confirmation?.kind === "transfer";
+  const actionLabel = tx(transferring ? "Chuyển quyền" : confirmation?.kind === "remove" ? "Xóa thành viên" : "Thu hồi lời mời");
+
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const timer = setTimeout(() => setMsg(null), 3500);
+    return () => clearTimeout(timer);
+  }, [msg]);
+
+  useEffect(() => {
+    if (showInvite) emailInput.current?.focus();
+  }, [showInvite]);
+
+  useEffect(() => {
+    if (!confirmation) return;
+    dialog.current?.showModal();
+    cancelButton.current?.focus();
+  }, [confirmation]);
+
+  function closeInvite() {
+    setShowInvite(false);
+    requestAnimationFrame(() => inviteToggle.current?.focus());
   }
 
-  function refresh() {
-    startTransition(() => router.refresh());
-  }
-
-  async function doInvite(e: React.FormEvent) {
-    e.preventDefault();
-    setInviting(true);
-    const res = await fetch(`/api/workspaces/${workspaceId}/members`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
-    });
-    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-    setInviting(false);
-    if (res.ok) {
-      flash(tx("Đã gửi lời mời."), true);
-      setInviteEmail("");
-      refresh();
-    } else {
-      const errMap: Record<string, string> = {
-        SeatLimitError: `${tx("Đã đầy slot")} (${seatLimit} ${tx("seats")}). ${tx("Nâng cấp gói để mời thêm.")}`,
-        invalid_input: tx("Email hoặc vai trò không hợp lệ."),
-      };
-      flash(errMap[data.error ?? ""] ?? (data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi.")), false);
+  async function save(key: string, path: string, method: string, body: object | undefined, success: string) {
+    if (locked) return;
+    setBusy(key);
+    setMsg(null);
+    setDialogError("");
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({}));
+        const errors: Record<string, string> = {
+          SeatLimitError: tx("Đã đầy slot. Nâng cấp gói để mời thêm thành viên."),
+          PrivilegeError: tx("Chỉ Owner mới đổi được vai trò Owner/Admin."),
+          LastOwnerError: tx("Không thể xóa Owner cuối cùng."),
+          invalid_input: tx("Email hoặc vai trò không hợp lệ."),
+          not_found: tx("Lời mời không còn tồn tại."),
+        };
+        const text = errors[error] ?? tx("Đã xảy ra lỗi.");
+        if (confirmation) setDialogError(text);
+        else setMsg({ text, ok: false });
+        return;
+      }
+      if (key === "invite") {
+        setInviteEmail("");
+        setInviteRole("editor");
+        closeInvite();
+      }
+      if (confirmation) {
+        dialog.current?.close();
+        heading.current?.focus({ preventScroll: true });
+      }
+      setMsg({ text: tx(success), ok: true });
+      startTransition(() => router.refresh());
+    } catch {
+      const text = tx("Lỗi mạng. Thử lại.");
+      if (confirmation) setDialogError(text);
+      else setMsg({ text, ok: false });
+    } finally {
+      setBusy(null);
     }
   }
 
-  async function doChangeRole(userId: string, newRole: string) {
-    const res = await fetch(`/api/workspaces/${workspaceId}/members/${userId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ role: newRole }),
-    });
-    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-    if (res.ok) {
-      flash(tx("Đã đổi vai trò."), true);
-      refresh();
+  function confirmAction() {
+    if (!confirmation) return;
+    const { kind, id } = confirmation;
+    if (kind === "transfer") {
+      if (acknowledged) void save(kind, "transfer-owner", "POST", { targetUserId: id }, "Đã chuyển quyền sở hữu.");
+    } else if (kind === "remove") {
+      void save(kind, "members", "DELETE", { userId: id }, "Đã xóa thành viên.");
     } else {
-      flash(
-        data.error === "PrivilegeError"
-          ? tx("Chỉ Owner mới đổi được vai trò Owner/Admin.")
-          : data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."),
-        false,
-      );
-    }
-  }
-
-  async function doRemove(userId: string, email: string) {
-    if (!confirm(`${tx("Xóa")} ${email} ${tx("khỏi workspace?")}`)) return;
-    const res = await fetch(`/api/workspaces/${workspaceId}/members`, {
-      method: "DELETE",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-    if (res.ok) {
-      flash(tx("Đã xóa thành viên."), true);
-      refresh();
-    } else {
-      flash(
-        data.error === "LastOwnerError"
-          ? tx("Không thể xóa Owner cuối cùng.")
-          : data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."),
-        false,
-      );
-    }
-  }
-
-  async function doRevokeInvite(inviteId: string, email: string) {
-    if (!confirm(`${tx("Thu hồi lời mời gửi")} ${email}?`)) return;
-    const res = await fetch(`/api/workspaces/${workspaceId}/invites/${inviteId}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      flash(tx("Đã thu hồi lời mời."), true);
-      refresh();
-    } else {
-      const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-      flash(data.error === "not_found" ? tx("Lời mời không còn tồn tại.") : tx("Không thể thu hồi."), false);
-    }
-  }
-
-  async function doTransfer(e: React.FormEvent) {
-    e.preventDefault();
-    if (!transferTarget) return;
-    const target = members.find((m) => m.userId === transferTarget);
-    if (
-      !confirm(
-        `${tx("Chuyển quyền sở hữu cho")} ${target?.email ?? transferTarget}? ${tx("Bạn sẽ trở thành Admin.")}`,
-      )
-    )
-      return;
-    setTransferring(true);
-    const res = await fetch(`/api/workspaces/${workspaceId}/transfer-owner`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ targetUserId: transferTarget }),
-    });
-    const data = (await res.json().catch(() => ({ error: "network_error" }))) as { error?: string };
-    setTransferring(false);
-    if (res.ok) {
-      flash(tx("Đã chuyển quyền sở hữu."), true);
-      refresh();
-    } else {
-      flash(data.error ? `${tx("Lỗi")}: ${data.error}` : tx("Đã xảy ra lỗi."), false);
+      void save(kind, `invites/${id}`, "DELETE", undefined, "Đã thu hồi lời mời.");
     }
   }
 
   const iconBtnCls = "h-7 w-7 p-0";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={styles.team}>
       {/* Page Header */}
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight">{tx("Thành viên")}</h1>
+          <h1 tabIndex={-1} ref={heading} className="text-[23px] font-semibold tracking-tight">{tx("Thành viên")}</h1>
           <p className="text-sm text-muted-foreground">{tx("Quản lý nhóm & phân quyền.")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {seatLimit > 0 ? (
             <span
               className={cn(
@@ -303,7 +287,7 @@ export default function MembersPanel({
               )}
             >
               <Users className="size-3.5" />
-              {seatUsed} / {seatLimit} {tx("seats")}
+              {seatUsed} / {seatLimit} {tx("thành viên")}
             </span>
           ) : (
             <span className="flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-[12.5px] font-medium text-muted-foreground">
@@ -312,22 +296,57 @@ export default function MembersPanel({
             </span>
           )}
         </div>
+        {canManage && (
+          <Button ref={inviteToggle} aria-expanded={showInvite && !seatFull} aria-controls={showInvite && !seatFull ? "team-invite" : undefined}
+            disabled={seatFull || busy === "invite"}
+            onClick={() => setShowInvite(v => !v)}>
+            {showInvite ? <X /> : <Plus />}{tx("Mời thành viên mới")}
+          </Button>
+        )}
       </div>
 
-      {/* Toast */}
-      {msg && (
-        <div
-          className={cn(
-            "flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-[13px]",
-            msg.ok
-              ? "border-green-400/40 bg-green-400/8 text-green-700 dark:text-green-400"
-              : "border-red-400/40 bg-red-400/8 text-red-700 dark:text-red-400",
-          )}
-        >
-          {msg.ok ? <Check className="size-4 shrink-0" /> : <X className="size-4 shrink-0" />}
-          {msg.text}
-        </div>
+      {canManage && seatFull && <p className="text-sm text-destructive">
+        {tx("Đã đầy slot. Nâng cấp gói để mời thêm thành viên.")}
+      </p>}
+      {canManage && showInvite && !seatFull && (
+        <Card id="team-invite" className={styles.reveal}>
+          <CardContent>
+            <form className={styles.invite} onKeyDown={e => {
+              if (e.key === "Escape" && !locked) closeInvite();
+            }} onSubmit={e => {
+              e.preventDefault();
+              if (email && !duplicate) {
+                void save("invite", "members", "POST", { email, role: roleToInvite }, "Đã tạo lời mời.");
+              }
+            }}>
+              <label>{tx("Email")}
+                <Input ref={emailInput} type="email" autoComplete="off" required placeholder="email@example.com"
+                  value={inviteEmail} readOnly={busy === "invite"}
+                  aria-invalid={!!duplicate} aria-describedby={duplicate ? "invite-duplicate" : undefined}
+                  onChange={e => { setInviteEmail(e.target.value); setMsg(null); }} />
+              </label>
+              <label>{tx("Vai trò")}
+                <select className={selectCls} value={roleToInvite}
+                  disabled={locked} onChange={e => setInviteRole(e.target.value as MemberRole)}>
+                  {roles.map(r => <option key={r} value={r}>{tx(ROLE_LABEL[r])}</option>)}
+                </select>
+              </label>
+              <Button type="submit" disabled={locked || !email || !!duplicate}>
+                {busy === "invite" ? <Loader2 className="animate-spin" /> : <Mail />}{tx("Mời")}
+              </Button>
+            </form>
+            {duplicate && <p role="alert" id="invite-duplicate" className="mt-2 text-sm text-destructive">
+              {tx("Email này đã có trong nhóm hoặc đang chờ chấp nhận lời mời.")}
+            </p>}
+          </CardContent>
+        </Card>
       )}
+
+      {msg && <div role={msg.ok ? "status" : "alert"} className={cn(styles.notice, !msg.ok && "text-destructive")}>
+        {msg.ok ? <Check className="size-4 shrink-0 text-primary-contrast" /> : null}
+        {msg.text}
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tx("Đóng")} onClick={() => setMsg(null)}><X /></Button>
+      </div>}
 
       {/* Active Members */}
       <Card>
@@ -348,10 +367,8 @@ export default function MembersPanel({
               {members.map((m) => {
                 const isSelf = m.userId === myUserId;
                 const isTargetOwner = m.role === "owner";
-                const ownerCount = members.filter((x) => x.role === "owner").length;
-                const canRemove = canManage && !(isTargetOwner && ownerCount <= 1) && !isSelf;
-                const assignableRoles = isOwner ? ALL_ROLES.filter((r) => r !== "owner") : ROLES;
-
+                const canEdit = canManage && !isSelf && !isTargetOwner && (isOwner || m.role !== "admin");
+                const canRemove = canEdit || (isOwner && !isSelf && isTargetOwner && ownerCount > 1);
                 return (
                   <TableRow key={m.userId}>
                     <TableCell className="pl-[18px]">
@@ -380,13 +397,16 @@ export default function MembersPanel({
                       </div>
                     </TableCell>
                     <TableCell>
-                      {canManage && !isTargetOwner && !isSelf ? (
+                      {canEdit ? (
                         <select
-                          defaultValue={m.role}
-                          onChange={(e) => doChangeRole(m.userId, e.target.value)}
+                          aria-label={tx("Vai trò") + " " + m.email}
+                          value={m.role}
+                          aria-disabled={locked}
+                          aria-busy={busy === m.userId}
+                          onChange={e => void save(m.userId, `members/${m.userId}`, "PATCH", { role: e.target.value }, "Đã đổi vai trò.")}
                           className={selectCls}
                         >
-                          {assignableRoles.map((r) => (
+                          {roles.map((r) => (
                             <option key={r} value={r}>
                               {tx(ROLE_LABEL[r])}
                             </option>
@@ -409,27 +429,20 @@ export default function MembersPanel({
                               variant="ghost"
                               size="icon-sm"
                               className={iconBtnCls}
-                              onClick={() => setTransferTarget(m.userId)}
+                              disabled={locked}
+                              aria-label={tx("Chuyển quyền Owner") + " " + m.email}
+                              onClick={() => setConfirmation({ kind: "transfer", id: m.userId, email: m.email })}
                               title={tx("Chuyển quyền Owner")}
                             >
                               <ArrowLeftRight className="size-3.5 text-muted-foreground" />
                             </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className={cn(iconBtnCls, !canRemove && "opacity-30")}
-                            onClick={() => canRemove && doRemove(m.userId, m.email)}
-                            disabled={!canRemove}
-                            title={isSelf ? tx("Không thể tự xóa") : tx("Xóa thành viên")}
-                          >
-                            <Trash2
-                              className={cn(
-                                "size-3.5",
-                                canRemove ? "text-destructive" : "text-muted-foreground/40",
-                              )}
-                            />
-                          </Button>
+                          {canRemove && <Button variant="ghost" size="icon-sm" className={iconBtnCls}
+                            aria-label={tx("Xóa thành viên") + " " + m.email}
+                            title={tx("Xóa thành viên")} disabled={locked}
+                            onClick={() => setConfirmation({ kind: "remove", id: m.userId, email: m.email })}>
+                            <Trash2 className="size-3.5 text-destructive" />
+                          </Button>}
                         </div>
                       </TableCell>
                     )}
@@ -477,7 +490,7 @@ export default function MembersPanel({
                       </Badge>
                     </TableCell>
                     <TableCell className="text-[12.5px] text-muted-foreground">
-                      {timeUntil(inv.expiresAt, locale)}
+                      {timeUntil(inv.expiresAt, locale, snapshot)}
                     </TableCell>
                     {canManage && (
                       <TableCell className="pr-[18px] text-right">
@@ -485,7 +498,9 @@ export default function MembersPanel({
                           variant="ghost"
                           size="icon-sm"
                           className={iconBtnCls}
-                          onClick={() => doRevokeInvite(inv.id, inv.email)}
+                          aria-label={tx("Thu hồi lời mời") + " " + inv.email}
+                          disabled={locked}
+                          onClick={() => setConfirmation({ kind: "revoke", id: inv.id, email: inv.email })}
                           title={tx("Thu hồi lời mời")}
                         >
                           <Trash2 className="size-3.5 text-destructive" />
@@ -500,123 +515,39 @@ export default function MembersPanel({
         </Card>
       )}
 
-      {/* Invite Form */}
-      {canManage && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <Plus className="size-4 text-muted-foreground" />
-              <CardTitle className="text-sm">{tx("Mời thành viên mới")}</CardTitle>
-            </div>
-            {seatNearLimit && (
-              <p className="text-[12px] text-orange-600">
-                {tx("Đã dùng {percent}% slot ({used}/{limit}). Nâng cấp gói để mời thêm.", { percent: seatPct, used: seatUsed, limit: seatLimit })}
-              </p>
-            )}
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={doInvite} className="flex items-center gap-2">
-              <Input
-                type="email"
-                placeholder="email@example.com"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                required
-                className="flex-1"
-                disabled={inviting || seatFull}
-              />
-              <select
-                value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as MemberRole)}
-                className={selectCls}
-                disabled={inviting}
-              >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                {tx(ROLE_LABEL[r])}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit" size="sm" disabled={inviting || seatFull}>
-                {inviting ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Mail className="size-3.5" />
-                )}
-                {tx("Mời")}
-              </Button>
-            </form>
-            {seatFull && (
-              <p className="mt-2 text-[12px] text-destructive">
-                {tx("Đã đầy slot. Nâng cấp gói để mời thêm thành viên.")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Transfer Ownership */}
-      {isOwner && transferTarget !== "" && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="size-4 text-orange-500" />
-                <CardTitle className="text-sm text-orange-600">{tx("Chuyển quyền sở hữu")}</CardTitle>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className={iconBtnCls}
-                onClick={() => setTransferTarget("")}
-              >
-                <X className="size-3.5" />
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-3 text-[12.5px] text-muted-foreground">
-              {tx("Sau khi chuyển, bạn trở thành Admin. Hành động không thể hoàn tác.")}
-            </p>
-            <form onSubmit={doTransfer} className="flex items-center gap-2">
-              <select
-                value={transferTarget}
-                onChange={(e) => setTransferTarget(e.target.value)}
-                className={cn(selectCls, "flex-1")}
-                disabled={transferring}
-              >
-                <option value="">{tx("-- Chọn thành viên --")}</option>
-                {members
-                  .filter((m) => m.userId !== myUserId)
-                  .map((m) => (
-                    <option key={m.userId} value={m.userId}>
-                      {m.name ?? m.email} ({tx(ROLE_LABEL[m.role])})
-                    </option>
-                  ))}
-              </select>
-              <Button
-                type="submit"
-                variant="destructive"
-                size="sm"
-                disabled={!transferTarget || transferring}
-              >
-                {transferring ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <ArrowLeftRight className="size-3.5" />
-                )}
-                {tx("Chuyển quyền")}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby="team-title" aria-describedby="team-description"
+        onCancel={e => { if (busy) e.preventDefault(); }}
+        onClose={() => { setConfirmation(null); setAcknowledged(false); setDialogError(""); }}>
+        {confirmation && <>
+          <h2 id="team-title" className="flex items-center gap-2 font-semibold">
+            {transferring ? <Shield className="size-5" /> : <Trash2 className="size-5 text-destructive" />}
+            {transferring ? tx("Chuyển quyền sở hữu") : actionLabel}
+          </h2>
+          <p id="team-description" className="my-4 text-sm">
+            {transferring ? tx("Chuyển quyền sở hữu cho") : confirmation.kind === "remove" ? tx("Xóa") : tx("Thu hồi lời mời gửi")}
+            {" "}<strong>{confirmation.email}</strong>{confirmation.kind === "remove" ? " " + tx("khỏi workspace?") : "?"}
+          </p>
+          {transferring && <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-lg bg-secondary p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acknowledged}
+              disabled={locked} onChange={e => setAcknowledged(e.target.checked)} />
+            {tx("Sau khi chuyển, bạn trở thành Admin. Hành động không thể hoàn tác.")}
+          </label>}
+          {dialogError && <p role="alert" className="mb-3 text-sm text-destructive">{dialogError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button ref={cancelButton} variant="outline" disabled={locked} onClick={() => dialog.current?.close()}>{tx("Huỷ")}</Button>
+            <Button variant="destructive" disabled={locked || (transferring && !acknowledged)} onClick={confirmAction}>
+              {busy && <Loader2 className="animate-spin" />}{actionLabel}
+            </Button>
+          </div>
+        </>}
+      </dialog>
 
       {/* Audit Log */}
       {auditLog.length > 0 && (
         <div>
           <button
             type="button"
+            aria-expanded={showAudit} aria-controls={showAudit ? "team-history" : undefined}
             onClick={() => setShowAudit((v) => !v)}
             className="flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
@@ -627,7 +558,7 @@ export default function MembersPanel({
             />
           </button>
           {showAudit && (
-            <Card className="mt-2">
+            <Card id="team-history" className={cn("mt-2", styles.reveal, styles.history)}>
               <CardContent className="px-0 py-0">
                 <Table>
                   <TableHeader>
@@ -641,7 +572,7 @@ export default function MembersPanel({
                   <TableBody>
                     {auditLog.map((entry) => (
                       <TableRow key={entry.id}>
-                        <TableCell className="whitespace-nowrap pl-[18px] font-mono text-[11.5px] text-muted-foreground">
+                        <TableCell className="pl-[18px] font-mono text-[11.5px] text-muted-foreground">
                           {fmtDatetime(entry.createdAt, locale)}
                         </TableCell>
                         <TableCell className="text-[12.5px]">{entry.actorEmail}</TableCell>

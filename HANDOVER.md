@@ -1,6 +1,6 @@
 # HANDOVER — QR-stu.com (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-12-25. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-12-26. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -124,6 +124,34 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
+
+### Đã xong (2026-12-26)
+
+13. **Tạo mã QR mới** (`49f6885`) — Thanh dưới mở xem trước trên điện thoại, khung phải đổi tab trên máy tính. Chuyển bước đưa focus về nội dung, kiểm tra lại khi nhảy bước. Nút cookie thu gọn nằm trong chân trang của wizard. 4 ca E2E đạt.
+
+12. **Tài khoản** (`efa643c`) — /settings dùng dialog tắt 2FA và xoá tài khoản, nhận mã 6 số có khoảng trắng, cho huỷ thiết lập, mở rộng phiên đăng nhập. 2 ca E2E đạt, giả lập lỗi xoá tài khoản.
+
+11. **Cài đặt** (`b1cbb25`) — Dùng chung thanh điều hướng dọc/ngang, giữ nháp tên và logo khi đổi mục, Huỷ về bản đã lưu. Máy chủ cung cấp danh sách múi giờ. Thông báo chỉ xem thử, Mô tả chưa có API lưu. 4 ca E2E đạt.
+
+10. **Thanh toán** (`b0436ed`) — Đổi kỳ xem giá bằng cảm ứng và bàn phím, giữ kỳ gia hạn hiện tại. Hạ gói yêu cầu xác nhận trước khi gọi API. Hiện lỗi tạo phiên trong hộp thoại, hiển thị lịch chuyển gói khi có ngày hiệu lực. Đã thử với API mô phỏng.
+
+9. **Nhóm** (`8d74d4c`) — Mở biểu mẫu mời ở đầu trang, kiểm tra trùng email, giới hạn vai trò theo quyền. Xác nhận gỡ thành viên, thu hồi và chuyển quyền bằng dialog. Dịch vụ hiện dùng NoopInviteEmail, chỉ tạo bản ghi lời mời.
+
+8. **Phân tích** (`7527e83`) — Kéo ngang, chạm hoặc dùng bàn phím để đọc biểu đồ theo kỳ và theo giờ. CSV và Excel áp dụng bộ lọc QR. Bảng Thành phố dùng dữ liệu 30 ngày khi có thông tin. Chuyển Ngày, Tuần, Tháng chỉ đổi biểu đồ, báo cáo vẫn xuất toàn thời gian.
+
+7. **Tạo hàng loạt** (`0dd34d9`) — Xem QR theo dòng, chọn đúng dòng lỗi, xuất cả dòng bỏ qua trong CSV. Chỉnh sửa sau khi tạo chỉ nạp lại dòng chưa tạo được. Xem trước ở cổng 4120 chuyển sang chế độ phát triển vì bản production cần cấu hình Cloudflare KV.
+
+6. **Tạo chiến dịch mới** (`4f57048`) — Chọn mục tiêu cập nhật KPI, kênh không nhảy vị trí. Tìm QR theo tên và thành viên theo email, chọn nhiều mục, Esc giữ lựa chọn. Kiểm tra tên, ngày và KPI tại ô nhập. Tóm tắt nằm trước nút tạo trên điện thoại. Hai kiểm tra Chrome đạt với luồng lưu nháp và cảm ứng giả lập.
+
+5. **Chiến dịch** (`b1cf387`) — Tìm và lọc theo trạng thái, chuyển tab Báo cáo và Mã QR, chọn mã theo tên, huỷ xác nhận bằng Esc. Đổi kỳ chỉ tải báo cáo và giữ nội dung đang sửa. Xem `apps/web/e2e/campaigns.spec.ts` và `log_quy_trinh.md`. Đã thử Chrome với cảm ứng giả lập.
+
+4. **Quản lý mã QR** (`f5b16d7`) — Dùng chung bộ lọc và lựa chọn giữa Bảng và Lưới. Có thể gỡ từng điều kiện và xem menu từng mã ở 320 px. Thanh thao tác bám cạnh dưới. CSV chỉ gồm các dòng chọn trên trang hiện tại và cần quyền phân tích cùng gói có xuất báo cáo. Xem `apps/web/app/(app)/workspaces/[id]/qr/list-client.tsx`, `list-filters.tsx` và `apps/web/e2e/qr-list.spec.ts`. Đã chạy 6 tình huống Chrome và 10 bài đơn vị. Chưa thử thiết bị thật, Firefox hoặc Safari.
+
+3. **Tương tác dashboard** (`044f076`) — Rê chuột, chạm hoặc dùng phím mũi tên để xem lượt quét từng ngày trong `AreaChart`. `DashboardHeader` giữ vị trí cuộn và nhận lần chọn khoảng ngày cuối cùng kể cả khi đang tải. `TopbarSearch` mở rộng trên điện thoại, hỗ trợ Esc rồi ↓ để mở lại gợi ý trên máy tính. Đã chạy 7 bài `apps/web/e2e/dashboard.spec.ts` trên Chrome và 19 bài đơn vị. Chưa thử thiết bị thật, Safari hoặc Firefox. Xem `log_quy_trinh.md` để biết các mẫu tham khảo.
+
+2. **Menu điều hướng công khai** (`081cf08`) — Tạo mã QR, Tính năng và Mẫu dùng chung khung neo dưới thanh điều hướng. Có thể rê chéo sang liên kết, đổi cột bằng phím ← → và dùng cảm ứng. Khi bật giảm chuyển động, nội dung đổi ngay. Đã sửa hai đích đến lỗi ở bản tiếng Anh. Xem `apps/web/components/marketing-navigation.tsx` và `apps/web/e2e/marketing-navigation.spec.ts`. Đã chạy Chrome, Firefox và WebKit qua Playwright. Chưa thử thiết bị thật.
+
+1. **Chuyển động khi đổi tab ở trang chủ** (`b6cd094`) — dấu chọn trượt sang tab mới, cột nội dung vào từ phía đó, thanh tab và ô xem trước đứng yên. Hook dùng chung `apps/web/components/use-tab-motion.ts`, test `apps/web/e2e/tab-motion.spec.ts`. **Còn nợ:** thử trên điện thoại thật và Safari/Firefox. Chi tiết: `log_quy_trinh.md`.
 
 ### Đã xong (2026-12-25)
 

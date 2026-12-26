@@ -1,0 +1,77 @@
+.panel { min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+.panel [data-slot=card-header] { display: flex; flex-wrap: wrap; }
+.panel [data-slot=card], .panel [data-slot=card-content] { min-width: 0; }
+.panel button { white-space: normal; height: auto; min-height: 34px; }
+.cycle {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 282px);
+  margin-left: auto;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--secondary);
+}
+.cycle::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  background: var(--card);
+  border-radius: calc(var(--radius) - 3px);
+  box-shadow: var(--shadow-sm);
+  z-index: -1;
+}
+.cycle[data-cycle=yearly]::before { transform: translateX(100%); }
+.cycle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  border-radius: calc(var(--radius) - 3px);
+}
+.cycle button[aria-pressed=true] { color: var(--foreground); }
+.cycle button:focus-visible { outline: 2px solid var(--ring); }
+.plan { min-width: 0; }
+.plan > button { margin-top: auto; }
+.price { display: grid; }
+.price > div { grid-area: 1 / 1; }
+.price [aria-hidden=true] { visibility: hidden; }
+.panel dialog { max-width: min(448px, 94vw); max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; }
+.confirm {
+  margin: auto;
+  width: 396px;
+  padding: 22px;
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: var(--shadow-xl);
+}
+.confirm::backdrop { background: rgb(0 0 0 / .45); }
+@container (width < 700px) {
+  .panel .plans, .panel .summary { grid-template-columns: minmax(0, 1fr); }
+  .panel button { min-height: 44px; }
+  .cycle { margin: 0; width: 100%; }
+  .panel .banner { flex-wrap: wrap; }
+  .banner > div:nth-child(2) { flex-basis: calc(100% - 48px); }
+  .panel .invoices thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .invoices :is(table,tbody) { display: block; }
+  .invoices tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 12px 16px; align-items: center; gap: 6px; }
+  .invoices td { white-space: normal; padding: 0; }
+  .invoices td:nth-child(even) { text-align: right; }
+  .invoices td:last-child { grid-column: 1 / -1; }
+}
+@keyframes appear {
+  from { opacity: .25; transform: translateY(5px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cycle::before { transition: transform 240ms var(--ease-settle); }
+  .price [aria-hidden=false], .panel dialog[open], .panel [role=alert] { animation: appear 200ms var(--ease-settle); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel *, .cycle::before { animation: none; transition: none; }
+}

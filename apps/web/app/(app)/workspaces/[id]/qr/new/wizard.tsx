@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./wizard.module.css";
 import { appHref } from "@/lib/urls";
 import { trackFunnelEvent } from "@/lib/ga4-client";
 
@@ -476,7 +477,7 @@ function Stepper({
                   {complete ? <Check className="size-4" /> : item.step}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground">
+                  <span id={`wizard-step-${item.step}`} className="block text-sm font-semibold text-foreground">
                     {stepCopy[item.step].label}
                   </span>
                   <span className="block text-pretty text-[11px]">
@@ -673,6 +674,7 @@ export function DesignStep({
   onDesign,
   onLogo,
   compact = false,
+  stepLabel,
 }: {
   workspaceId: string;
   publicMode?: boolean;
@@ -681,6 +683,7 @@ export function DesignStep({
   onDesign: (patch: Partial<QrDesign>) => void;
   onLogo: (asset?: UploadedAsset) => void;
   compact?: boolean;
+  stepLabel?: string;
 }) {
   const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
   const id = useId();
@@ -721,7 +724,7 @@ export function DesignStep({
     <div className="grid gap-4" data-testid="design-step" data-design-panel={compact ? designPanel : undefined}>
       <div className="mb-1 max-w-2xl">
         <Badge variant="outline" className="mb-3">
-          {tx("Bước 3 · Thiết kế")}
+          {stepLabel ?? tx("Bước 3 · Thiết kế")}
         </Badge>
         <h2 className="text-2xl font-semibold tracking-tight">
           {tx("Tạo dấu ấn cho mã QR")}
@@ -1723,7 +1726,8 @@ function PreviewPanel({
         <div
           role="tablist"
           aria-label={t("wizardPreviewMode")}
-          className={cn("mt-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary/50 p-1", compact && "public-preview-tabs")}
+          data-mode={mode}
+          className={cn("mt-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary/50 p-1", compact ? "public-preview-tabs" : styles.modes)}
         >
           {tabs.map((tab) => {
             const TabIcon = tab.icon;
@@ -1744,9 +1748,8 @@ function PreviewPanel({
                   "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition duration-200 active:scale-[0.98]",
                   // Nền primary nhạt thay vì bg-background: dark mode bg-background
                   // tối hơn cả thanh chứa nên tab đang chọn trông như bị tắt.
-                  selected
-                    ? "bg-primary/15 text-foreground ring-1 ring-primary/30"
-                    : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                  selected ? "text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                  selected && compact && "bg-primary/15 ring-1 ring-primary/30",
                 )}
               >
                 <TabIcon className="size-3.5" /> <span className={compact ? "sr-only" : undefined}>{tab.label}</span>
@@ -1910,6 +1913,10 @@ export default function QrWizard({
   const [appOrigin, setAppOrigin] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const wizardRef = useRef<HTMLDivElement>(null);
+  const stepPanel = useRef<HTMLElement>(null);
+  const previewDialog = useRef<HTMLDialogElement>(null);
+  const [direction, setDirection] = useState<"next" | "back">();
+
   const toolStarted = useRef(false);
   const saving = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -1933,12 +1940,44 @@ export default function QrWizard({
   const [imageOpacity, setImageOpacity] = useState(DEFAULT_PHOTO_OPACITY);
   const tx = (value: string) => dashboardText(locale, value);
 
+  function moveTo(next: Step) {
+    if (next === step) return;
+    startTransition(() => {
+      setDirection(next > step ? "next" : "back");
+      setStep(next);
+    });
+  }
+
+  useEffect(() => {
+    const panel = stepPanel.current;
+    if (!panel || !direction) return;
+    panel.focus({ preventScroll: true });
+    const top = panel.getBoundingClientRect().top;
+    if (top < 72 || top > window.innerHeight / 2) {
+      panel.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [step, direction]);
+
+  useEffect(() => {
+    const dialog = previewDialog.current;
+    if (!previewOpen || !dialog) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    if (desktop.matches) {
+      setPreviewOpen(false);
+      return;
+    }
+    dialog.showModal();
+    const close = () => dialog.close();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [previewOpen]);
+
   useEffect(() => {
     if (!errors.length) return;
     const target = wizardRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? errorRef.current;
     target?.scrollIntoView({ block: "center", behavior: "instant" });
     target?.focus({ preventScroll: true });
-  }, [errors]);
+  }, [errors, step]);
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
@@ -1965,7 +2004,7 @@ export default function QrWizard({
     setForm(pendingDraft);
     toolStarted.current = true;
     setPendingDraft(null);
-    setStep(4);
+    moveTo(4);
     setMaxStep(4);
     setErrors([]);
     setAuthRequired(false);
@@ -2019,6 +2058,7 @@ export default function QrWizard({
   function selectType(type: QrContentType) {
     if (created) toolStarted.current = false;
     trackToolStart(type);
+    if (type !== state.type) setMaxStep(1);
     updateState({ type });
     setLockedPeek(null);
     setCreated(null);
@@ -2030,34 +2070,37 @@ export default function QrWizard({
     setLockedPeek(type);
     // Giá trị của việc xem thử nằm ở trang sau khi quét, không phải ảnh mã.
     setPreviewMode("scan");
-    setPreviewOpen(true);
+    if (!window.matchMedia("(min-width: 64rem)").matches) setPreviewOpen(true);
   }
 
   function goTo(next: Step) {
-    if (next > maxStep || created) return;
+    if (next > maxStep || created || submitting || next === step) return;
+    if (next > 2 && step <= 2 && !validContent()) return;
     setLockedPeek(null);
     setErrors([]);
-    startTransition(() => setStep(next));
+    moveTo(next);
+  }
+
+  function validContent() {
+    const contentErrors = validateWizardContent(state.type, state.contents, {
+      allowPendingUploads: publicMode,
+    });
+    if (!contentErrors.length) return true;
+    if (step !== 2) moveTo(2);
+    setErrors(contentErrors.map(error => tx(error)));
+    return false;
   }
 
   function nextStep() {
     if (step === 1 || step === 2) trackToolStart(state.type);
-    if (step === 2) {
-      const contentErrors = validateWizardContent(state.type, state.contents, {
-        allowPendingUploads: publicMode,
-      });
-      if (contentErrors.length) {
-        setErrors(contentErrors.map((error) => tx(error)));
-        return;
-      }
-    }
+    if (step === 2 && !validContent()) return;
     const next = Math.min(4, step + 1) as Step;
     setLockedPeek(null);
     if (next === 4 && !state.name.trim())
       updateState({ name: qrTypeCopy(t, state.type, "Label") });
     setErrors([]);
     setMaxStep((current) => Math.max(current, next) as Step);
-    startTransition(() => setStep(next));
+    moveTo(next);
   }
 
   async function createFolder() {
@@ -2216,11 +2259,18 @@ export default function QrWizard({
         type="button"
         variant="ghost"
         className="h-10"
-        disabled={step === 1 || Boolean(created)}
+        disabled={step === 1 || Boolean(created) || submitting}
         onClick={() => goTo((step - 1) as Step)}
       >
         <ArrowLeft /> {t("wizardBack")}
       </Button>
+      {!publicMode && (
+        <Button type="button" variant="outline" size="icon" className="size-11 lg:hidden"
+          aria-haspopup="dialog" aria-label={t("wizardShowPreview")} title={t("wizardShowPreview")}
+          onClick={() => setPreviewOpen(true)}>
+          <Eye />
+        </Button>
+      )}
       {step < 4 ? (
         <Button
           type="button"
@@ -2423,10 +2473,27 @@ export default function QrWizard({
     );
   }
 
+  const preview = (
+    <PreviewPanel
+      type={previewType}
+      name={lockedPeek ? "" : state.name}
+      data={deferredData}
+      design={deferredDesign}
+      logoUrl={designLogo?.url}
+      created={Boolean(created)}
+      mode={previewMode}
+      scanPreview={scanPreview}
+      locked={Boolean(lockedPeek)}
+      onMode={setPreviewMode}
+      locale={locale}
+    />
+  );
+
   return (
     <div
       ref={wizardRef}
-      className="mx-auto flex w-full max-w-[1280px] flex-col gap-5 p-4 sm:p-6"
+      data-qr-wizard={!publicMode || undefined}
+      className={cn(styles.wizard, "mx-auto flex w-full max-w-[1280px] flex-col gap-5 p-4 sm:p-6")}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -2483,17 +2550,26 @@ export default function QrWizard({
 
       <Stepper step={step} maxStep={maxStep} onSelect={goTo} />
 
-      <Button
-        type="button"
-        variant="outline"
-        className="justify-center lg:hidden"
-        onClick={() => setPreviewOpen((open) => !open)}
-      >
-        <Eye /> {previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}
-      </Button>
+      {publicMode && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-center lg:hidden"
+          onClick={() => setPreviewOpen((open) => !open)}
+        >
+          <Eye /> {previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}
+        </Button>
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_362px]">
-        <div className={cn("min-w-0 rounded-2xl bg-background p-4 sm:p-6", !publicMode && "border shadow-sm")}>
+        <section
+          key={step}
+          ref={stepPanel}
+          tabIndex={-1}
+          aria-labelledby={`wizard-step-${step}`}
+          data-direction={direction}
+          className={cn(styles.step, "min-w-0 scroll-mt-20 rounded-2xl bg-background p-4 focus-visible:ring-2 focus-visible:ring-ring sm:p-6", !publicMode && "border shadow-sm")}
+        >
           {errors.length > 0 && (
             <div
               ref={errorRef}
@@ -2517,7 +2593,7 @@ export default function QrWizard({
               onTrialType={(type) => {
                 selectType(type);
                 setMaxStep((current) => Math.max(2, current) as Step);
-                setStep(2);
+                moveTo(2);
               }}
             />
           )}
@@ -2579,34 +2655,29 @@ export default function QrWizard({
 
           {exportNotice && !createdModalOpen && <p role="status" data-testid="qr-export-notice" className="mt-5 text-sm text-muted-foreground">{exportNotice}</p>}
 
-        </div>
+        </section>
 
-        <aside
-          className={cn(
-            "lg:sticky lg:self-start",
-            publicMode ? "lg:top-5" : "lg:top-20",
-            !previewOpen && "hidden lg:block",
-          )}
-        >
-          <PreviewPanel
-            type={previewType}
-            name={lockedPeek ? "" : state.name}
-            data={deferredData}
-            design={deferredDesign}
-            logoUrl={designLogo?.url}
-            created={Boolean(created)}
-            mode={previewMode}
-            scanPreview={scanPreview}
-            locked={Boolean(lockedPeek)}
-            onMode={setPreviewMode}
-            locale={locale}
-          />
-        </aside>
+        {!publicMode && previewOpen ? (
+          <dialog ref={previewDialog} className={styles.preview} aria-label={t("wizardPreviewLive")}
+            onClose={() => setPreviewOpen(false)}>
+            <div className="sticky top-0 z-10 flex justify-end bg-background py-1">
+              <Button type="button" variant="ghost" size="icon" className="size-11"
+                aria-label={t("wizardHidePreview")} onClick={() => previewDialog.current?.close()}>
+                <X />
+              </Button>
+            </div>
+            {preview}
+          </dialog>
+        ) : (
+          <aside className={cn("lg:sticky lg:self-start", publicMode ? "lg:top-5" : "lg:top-20", !previewOpen && "hidden lg:block")}>
+            {preview}
+          </aside>
+        )}
       </div>
 
       <footer
         data-testid="wizard-navigation"
-        className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t bg-background/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"
+        className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-1 border-t bg-background/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"
       >
         {wizardNavigation}
       </footer>

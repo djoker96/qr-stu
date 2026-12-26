@@ -320,7 +320,7 @@ test("art QR keeps the photo through login, uses the manager key once and reuses
     await expect(page.getByText("Còn 2/3 lượt dùng thử")).toBeVisible();
     await url.fill(target + "2");
     await page.getByRole("slider", { name: "Mức độ hòa trộn" }).fill("70");
-    await expect(page.getByText("Mã QR đã được kiểm tra", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mã QR đã được kiểm tra", { exact: true })).toBeVisible({ timeout: 20_000 });
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Tạo & tải mã QR", exact: true }).click();
     const png = await sharp(await readFile(await (await download).path())).ensureAlpha().raw().toBuffer();

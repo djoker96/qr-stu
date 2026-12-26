@@ -1,0 +1,16 @@
+@keyframes selectItem {
+  from { transform: var(--selection-from); }
+}
+
+@keyframes showSection {
+  from { opacity: .55; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicator {
+    animation: selectItem 240ms var(--ease-settle);
+  }
+  .section {
+    animation: showSection 260ms var(--ease-settle);
+  }
+}

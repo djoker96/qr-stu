@@ -1348,3 +1348,194 @@ H chỉ hơn rõ khi mã bị che 16–20%. Độ giống ảnh gốc tăng từ
 - Trên khung 1200 px, jsQR đếm sai số ô ở vài cỡ lưới, kể cả với mã đen trắng thường. Vì vậy bước thử lại đổi cỡ lưới trước tiên, đừng gỡ.
 - Cài thư viện bằng **Bun 1.4.4**, bản cũ hơn sẽ viết lại toàn bộ `bun.lock`.
 - Lên `axe-core` 4.14 thì `home-tools.spec.ts` sẽ báo `label-content-name-mismatch` ở nút ngôn ngữ: cần sửa nhãn nút đó.
+
+---
+
+## Chuyển động khi đổi tab ở trang chủ (2026-12-26)
+
+Commit `b6cd094`, nhánh `djoker96/UPDATE-UI`.
+
+### Vấn đề
+Hai thanh tab (Mã QR / Liên kết thông minh / Mã vạch và Mẫu nền 3D / Mã QR nghệ thuật) đổi tức thì: gạch chân nhảy chỗ, nội dung thay ngay, không cho biết vừa đi về phía nào.
+
+### Tham chiếu (repo `21ar/open-ui`, đo từng khung ở 60 fps)
+- `1188853640` Perplexity: một dấu chọn trượt sang, tới nơi sau khoảng 130 ms, dừng hẳn ở khoảng 200 ms.
+- `1912069618` Dropset: nội dung vào từ phía của tab mới, dừng ở khoảng 330 ms, không vượt. Bản ghi cho thấy gạch chân mờ chéo chứ không trượt như `DESIGN.md` của repo đó viết.
+
+### Thay đổi
+- `components/use-tab-motion.ts` (mới): hook dùng chung. Đo vị trí dấu chọn ngay trước khi đổi tab, nên bấm tab khác giữa chừng thì dấu chọn đi tiếp từ chỗ đang đứng.
+- `globals.css`: token `--ease-settle`, keyframes `tab-slide` (240 ms) và `tab-enter` (320 ms, lệch 20px, bắt đầu ở độ rõ 30%).
+- Chỉ cột `.public-qr-fields` chuyển động. Ô xem trước là `position: fixed` trên điện thoại, phần tử cha có `transform` sẽ kéo nó khỏi góc màn hình.
+- Rê chuột lên tab ở thẻ ảnh chỉ còn đổi màu chữ, không hiện gạch chân thứ hai.
+
+### Verification
+- ✅ E2E trên bản build production: `tab-motion` 7/7 (mới), `home-tools` 10/10, `qr-art` 3/3, `marketing-content` 15/15, `home-qr-wizard` 25/25. Chạy với `axe-core` 4.13.0 đúng như lockfile.
+- ✅ Unit test `components`, `app`, `lib` của web: 276 đạt, 3 bỏ qua. Typecheck và lint file đã sửa: sạch.
+- ❌ Chưa thử trên iPhone/Android thật và chưa chạy Safari/Firefox; cảm ứng mới được giả lập trong Chrome.
+
+### Nợ / lưu ý
+- Giảm chuyển động phải **tắt hẳn** animation. Quy tắc chung `0.01ms` vẫn vẽ một khung ở trạng thái đầu và làm nội dung nháy.
+- Hai thanh tab lồng nhau: đừng chuyển `--tab-from` lên phần tử gốc, biến CSS sẽ truyền xuống thanh bên trong.
+
+---
+
+## Điều hướng trên các trang công khai (2026-12-26)
+
+Commit `081cf08`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Đọc `AI.md`, tra `guides/index.json` trong `21ar/open-ui`, xem từng bản ghi và đối chiếu với `DESIGN.md`. Thời gian dưới đây là ước lượng theo các khung hình có thay đổi rõ ở 60 fps.
+
+- [Circle](https://github.com/21ar/open-ui/blob/main/guides/references/1487118317/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Circle/shots/2094-circle-menu-dropdown-morph-interaction/video.mp4)). Chạm nút chủ đề, bảng hành động mở ra từ nút đó trong khoảng 200–270 ms rồi thu về cùng vị trí trong khoảng 220 ms.
+- [Dropbox Brand Guidelines](https://github.com/21ar/open-ui/blob/main/guides/references/3008428869/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Dropbox%20Brand%20Guidelines/appsites/008-dropbox-brand-guidelines-menu-interaction/video.mp4)). Chạm nút nổi, các ô điều hướng dàn ra quanh điểm chung trong khoảng 470 ms. Khi đóng, các ô thu lại trong khoảng 270 ms.
+
+### Thay đổi
+- `marketing-navigation.tsx` và CSS cùng tên dùng chung một khung Base UI cho Tạo mã QR, Tính năng và Mẫu. Mép trên giữ nguyên khi đổi nhóm. Nội dung trượt theo hướng chọn và chiều cao đổi trong 220 ms với `--ease-settle`. Khung đóng trong 130 ms. Tắt chuyển động cho cả phần tử giả khi bật giảm chuyển động.
+- Cột trái trì hoãn đổi nhóm 120 ms khi con trỏ đi về phía liên kết, hủy khi rời hàng. So sánh hai tọa độ `clientX` vì WebKit có thể báo `movementX` bằng 0. Dùng ← → để chuyển cột. Khi cuộn bằng phím, con trỏ đứng yên không làm đổi mục.
+- Trên điện thoại, menu mở ngay dưới thanh đầu trang và nằm trên nút cookie. Mở lại sẽ trở về đầu danh sách. Chạm ra ngoài, chuyển tiêu điểm ra ngoài hoặc nhấn Escape để đóng.
+- `ui/dropdown-menu.tsx` nhận kiểu dữ liệu của nút mở, vị trí neo và thuộc tính của portal. Các menu khác giữ mặc định. `site-chrome.tsx` đưa người dùng ngoài tiếng Việt đến hướng dẫn QR ảnh đã xuất bản và ô nhập URL cho Google Reviews.
+
+### Kiểm tra
+- Bản build với Bun 1.4.4 và lockfile trong Git đạt 12/12 bài menu trên từng trình duyệt Chrome, Firefox và WebKit, cùng 62/62 bài hồi quy trên Chrome. Tám lượt quét axe khi menu mở đều sạch. Kiểm tra 106 đích liên kết trên 8 ngôn ngữ, gồm cả các mốc trong trang.
+- Build, TypeScript và ESLint đạt. Unit test web đạt 276 bài, 3 bài xuất PDF/EPS bị bỏ qua vì thiếu Inkscape. Cảm ứng được giả lập, chưa kiểm tra trên điện thoại thật hoặc ứng dụng Safari.
+- Bản xem trước dùng các gói sẵn có trong thư mục làm việc. Chạy lại 12 bài menu và bài đổi ngôn ngữ trên bản này đều đạt. Giữ nguyên `bun.lock` đã sửa từ trước.
+
+---
+
+## Biểu đồ, bộ lọc và tìm kiếm trong dashboard (2026-12-26)
+
+Commit `044f076`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Đọc [AI.md](https://github.com/21ar/open-ui/blob/main/AI.md) và tra [guides/index.json](https://github.com/21ar/open-ui/blob/main/guides/index.json). Đối chiếu bản ghi với hướng dẫn của từng ứng dụng và từng tương tác.
+
+- [Revolut](https://github.com/21ar/open-ui/blob/main/guides/references/1667894422/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Revolut/shots/1108-revolut-graph-glow-drag-interaction/video.mp4)). Kéo ngang trên đồ thị, đường dóng, chấm sáng và số liệu bám theo ngón tay. Khung biểu đồ giữ nguyên. Khi thả tay, ứng dụng trở lại chế độ xem xu hướng.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Chạm chuyển giữa 7 ngày và 4 tuần. Vùng thống kê giữ vị trí, đường biểu diễn và các nhãn chuyển dần sang dữ liệu kỳ mới rồi dừng.
+
+### Thay đổi
+- `AreaChart` đánh dấu ngày gần nhất khi rê, chạm hoặc kéo ngang. Sau khi nhấc tay, ô số liệu vẫn hiện để người dùng đọc được ngày ở hai mép. Chạm ra ngoài hoặc nhấn Esc để ẩn. Di chuyển bằng phím mũi tên, Home và End. Khi đổi kỳ, đường biểu diễn xuất hiện từ trái sang phải trong 300 ms, dùng `--chart-1` và `--ease-settle`. Lưới giữ nguyên vị trí. Thay đổi này cũng áp dụng cho biểu đồ dùng chung ở chi tiết QR.
+- `DashboardHeader` đánh dấu khoảng đã áp dụng, đặt con trỏ vào ngày bắt đầu khi mở Tuỳ chỉnh ngày và bỏ lỗi cũ khi nhập lại. Khi tải, giữ vị trí cuộn, tạm khoá xuất báo cáo và nhận lần chọn cuối cùng, kể cả khi đổi 30 → 7 → 30 ngày liên tiếp. Giữ nguyên quyền theo gói.
+- `AppTopbar` và `TopbarSearch` dành trọn thanh trên cùng cho ô tìm kiếm trên màn hình nhỏ. Nút quay lại trả tiêu điểm về kính lúp. Trên máy tính, dùng ⌘K hoặc Ctrl+K, ↑/↓ và Enter. Esc ẩn danh sách và giữ kết quả để phím mũi tên mở lại. Đổi từ khoá sẽ loại bỏ gợi ý cũ.
+- Các hiệu ứng mới tắt khi bật giảm chuyển động. Tắt cả transition trong vùng biểu đồ vì thời lượng 0,01 ms vẫn khiến toạ độ SVG chậm một khung hình.
+
+### Kiểm tra
+- Playwright trên Chrome đạt 7/7 bài `e2e/dashboard.spec.ts`, gồm thao tác bàn phím, cảm ứng giả lập ở 320 px, giảm chuyển động, đổi ngày khi phản hồi chậm, hiển thị theo gói và tìm kiếm. Dùng PostgreSQL tạm tách biệt với dữ liệu thử cũ trên máy.
+- 19/19 bài đơn vị của `AreaChart` và `AppTopbar` đạt. Build production, TypeScript và ESLint các tệp đã sửa đạt. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
+- Theo yêu cầu giảm số lượt kiểm tra, chỉ chạy nhóm liên quan. Chưa thử trên thiết bị thật, Safari hoặc Firefox.
+
+---
+
+## Quản lý mã QR (2026-12-26)
+
+Commit `f5b16d7`, nhánh `djoker96/UPDATE-UI`.
+
+### Tham chiếu
+Theo [AI.md](https://github.com/21ar/open-ui/blob/main/AI.md), tra [guides/index.json](https://github.com/21ar/open-ui/blob/main/guides/index.json), đọc hướng dẫn ứng dụng và đối chiếu các khung hình của hai bản ghi với `DESIGN.md`.
+
+- [JioHotstar](https://github.com/21ar/open-ui/blob/main/guides/references/1060482617/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/JioHotstar/shots/1911-jiohotstar-bottom-filter-tab-interaction/video.mp4)). Khi chọn một bộ lọc, tên và nút gỡ hiện ra trong cụm điều khiển phía dưới. Thanh điều hướng giữ vị trí. Cụm này thu lại khi gỡ và nội dung phía trên đổi dần.
+- [Outlook](https://github.com/21ar/open-ui/blob/main/guides/references/1926191954/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Outlook/shots/0527-outlook-select-multiple-animation/video.mp4)). Trong minh họa chọn nhiều thư, chạm vào ảnh tròn làm dấu kiểm hiện ngay tại vị trí đó. Dấu kiểm thu nhỏ rồi nở nhẹ và dừng. Chữ và thứ tự các dòng đứng yên.
+
+### Thay đổi
+- `qr/list-filters.tsx` dùng menu có sẵn cho trạng thái, chiến dịch, thư mục, loại, tag và sắp xếp. Tên bộ lọc đang chọn có nút gỡ riêng. Khoảng ngày và Tạo thư mục dùng popover tự căn theo màn hình. Trước đây hộp tạo thư mục lệch gần 150 px ra ngoài ở màn hình 320 px. Ngày kết thúc sớm hơn ngày bắt đầu sẽ báo lỗi ngay.
+- `qr/list-client.tsx` gộp từ khoá đang chờ với điều kiện mới, đồng bộ khi quay lại. Ô tìm kiếm ghi rõ tìm theo tên cho khớp với `listQr`. Có thể chọn từng mã ở cả Bảng và Lưới. Đổi cách xem giữ lựa chọn, đổi truy vấn hoặc trang sẽ bỏ chọn. Thanh thao tác và thông báo bám ở dưới, các dòng đã chọn giữ vị trí.
+- `qr/list.module.css` dùng màu hiện có và `--ease-settle`. Dấu chọn chuyển trong 190 ms, nút chuyển Bảng/Lưới trong 210 ms. Tắt chuyển động mới khi người dùng bật giảm chuyển động. Bảng hẹp gom thông tin dưới tên mã để giữ nút thao tác trong tầm tay. Mở chi tiết để xem đầy đủ.
+- `qr/page.tsx` trả người dùng về trang hợp lệ khi hết kết quả trên trang cuối. Chỉ người có quyền ghi mới thấy thao tác sửa. Tạm dừng chỉ bật khi toàn bộ mã đã chọn là QR động đang chạy. Nút Xuất trước đây chưa xử lý nhấp chuột, nay tải tệp CSV của các dòng đang chọn bằng `escapeCsvCell`, theo quyền `analytics:read` và tính năng `report_export`. Tài khoản phân tích đủ điều kiện có thể xuất mà không có quyền sửa. Bổ sung nhãn trong `lib/dashboard-copy.ts`.
+
+### Kiểm tra
+- 6 tình huống trong `e2e/qr-list.spec.ts` đạt trên Chrome với cơ sở dữ liệu thử riêng. Có bàn phím, quay lại, gỡ từng bộ lọc, chọn nhiều, tải CSV, quyền phân tích, trang trống, menu lồng nhau, cảm ứng giả lập 320 px và giảm chuyển động. Bài gắn tag chặn yêu cầu hàng loạt để kiểm tra danh sách ID và nội dung gửi đi. Hộp xác nhận xoá được huỷ.
+- 10 bài đơn vị về danh sách và CSV đạt. Build production, TypeScript và ESLint đạt. Chỉ chạy các nhóm liên quan, chưa thử trên điện thoại thật, Firefox hoặc Safari. Giữ nguyên thay đổi có sẵn ở `bun.lock`.
+
+---
+
+## Tương tác trong Chiến dịch (2026-12-26)
+
+Commit `b1cf387` trên `djoker96/UPDATE-UI`. Tập trung danh sách và chi tiết chiến dịch.
+
+### Tham chiếu
+Dùng `AI.md` và `guides/index.json` của 21ar/open-ui, đối chiếu hướng dẫn với các khung hình của hai bản ghi.
+
+- [Perplexity](https://github.com/21ar/open-ui/blob/main/guides/references/1188853640/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Perplexity/shots/1452-perplexity-plan-tab-switcher-interaction/video.mp4)). Chạm đổi gói, dấu chọn trượt trong khung cố định và dừng ở tab mới. Áp dụng lại `useTabMotion` cho Báo cáo và Mã QR, dấu chọn trượt 240 ms và nội dung vào từ phía tab mới trong 320 ms.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Chọn kỳ, số liệu và biểu đồ cập nhật trong cùng vùng thống kê. Giữ khung và bản nháp, dùng hiệu ứng hiện dần trong 200 ms với `--ease-settle`.
+
+### Thay đổi và kiểm tra
+- Tìm theo tên có trì hoãn 250 ms và huỷ yêu cầu cũ. Kết hợp lọc trạng thái, làm mới và phân trang. Chỉ hiển thị nút tạo cho người có quyền ghi.
+- Tách tải báo cáo khỏi dữ liệu chiến dịch. Tính đến cuối ngày UTC khi chọn khoảng ngày. Gói giới hạn dùng 7 ngày. Với Toàn thời gian, biểu đồ theo ngày vẫn chỉ có 30 ngày gần nhất theo API, tổng số liệu tính toàn kỳ.
+- Sửa đường dẫn tìm QR, phân trang kết quả và kiểm tra danh sách sau khi gắn hoặc tách. Hộp xác nhận dùng dialog gốc. Trên điện thoại đặt vùng xoá dưới báo cáo.
+- Build production, TypeScript, ESLint và 4/4 tình huống Playwright Chrome đạt trên dữ liệu thử. Đã thử cảm ứng giả lập 360 px, giảm chuyển động, bàn phím, bảo toàn bản nháp, tìm ở trang thứ hai, gắn và tách mã. Xác nhận kết thúc chỉ thử huỷ. Chưa thử trên máy thật, Firefox hay Safari.
+
+## 2026-12-26 — Tạo chiến dịch mới
+
+Commit `4f57048` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md với khung hình hai video.
+
+- [AllTrails](https://github.com/21ar/open-ui/blob/main/guides/references/1301484419/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/AllTrails/shots/1559-alltrails-plan-selection-interaction/video.mp4)). Chạm thẻ gói, tiêu đề và nút dưới giữ vị trí khi thẻ đổi độ cao và viền. Biểu mẫu giữ kích thước thẻ, chuyển viền và nền trong 200 ms.
+- [Outlook](https://github.com/21ar/open-ui/blob/main/guides/references/1926191954/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Outlook/shots/0527-outlook-select-multiple-animation/video.mp4)). Minh hoạ chạm nhiều dòng, dấu chọn thay ảnh đại diện tại chỗ. Dành sẵn vị trí cho dấu chọn kênh, dùng 180 ms với --ease-settle. Giảm chuyển động đổi ngay.
+
+Hộp chọn có tìm kiếm và đóng bằng Esc. Dùng email từ API thành viên, người đầu tiên phụ trách chính. QR có phân trang, khoá mã đã có chiến dịch. Chỉ người có quyền ghi được mở trang. Lỗi ở ngay ô nhập, nút đang gửi hiện tiến trình. Giữ nguyên API.
+
+Build production, TypeScript, ESLint và 2/2 tình huống Chrome đạt. Lưu nháp bằng bàn phím với hai QR, một thành viên và bỏ ngày kết thúc. Thử chạm giả lập ở 360 px với giảm chuyển động. Chưa thử tạo ở trạng thái hoạt động, thiết bị thật, Safari hay Firefox.
+
+## 2026-12-26 — Tạo QR hàng loạt
+
+Commit `0dd34d9` trên `djoker96/UPDATE-UI`. Tra AI.md và guides/index.json của 21ar/open-ui, xem DESIGN.md và khung hình của hai bản ghi.
+
+- [Pool](https://github.com/21ar/open-ui/blob/main/guides/references/1423415002/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Pool/shots/2019-pool-importing-screenshots-animation/video.mp4)). Khi xác nhận nhập, tiêu đề giữ nguyên và ảnh đi lên từ dưới. Áp dụng cho bảng mới nhập và kết quả, dịch 6 px và hiện dần trong 200 ms với --ease-settle.
+- [Swiggy](https://github.com/21ar/open-ui/blob/main/guides/references/1262971527/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Swiggy/shots/1462-swiggy-juspay-auto-submit-button-progress-interaction/video.mp4)). Điền đủ mã thì nút chuyển trạng thái trước khi đổi màn. Trang QR chờ bấm tạo, giữ nút tại chỗ khi gửi, sau đó đưa tiêu điểm đến kết quả.
+
+Có CSV mẫu, bỏ tiêu đề name,url và tên,url, đọc tên có dấu phẩy trong ngoặc kép. Xem trước từng mã và chọn vùng văn bản cần sửa. Kết quả và CSV giữ cả dòng URL không hợp lệ theo thứ tự ban đầu. Khi sửa tiếp chỉ giữ dòng lỗi, cập nhật hạn mức và giữ thiết kế chung. Nhãn bước thiết kế tuỳ theo màn.
+
+Kiểm tra hàm đọc URL, TypeScript, ESLint và 2 tình huống Chrome đạt. Kiểm tra bàn phím tạo 2 QR trong DB thử và xuất CSV có 1 lỗi. Thử chạm 360 px, giảm chuyển động và giới hạn 200. Bản build production ban đầu thành công nhưng API tạo cần Cloudflare KV. Sau chỉnh nhãn và thứ tự hiển thị, kiểm tra trên dev với cache NoopCacheSync có sẵn. Chưa xác minh đồng bộ KV, Safari, Firefox hoặc thiết bị thật.
+
+## 2026-12-26 — Phân tích
+
+Commit `7527e83` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md và các khung hình hai bản ghi.
+
+- [Revolut](https://github.com/21ar/open-ui/blob/main/guides/references/1667894422/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Revolut/shots/1108-revolut-graph-glow-drag-interaction/video.mp4)). Kéo ngang, đường dóng và giá trị bám theo điểm được chọn trong khung cố định. Áp dụng cho nhóm cột, chạm giữ số liệu sau khi nhấc tay, hỗ trợ phím mũi tên, Home, End và Esc.
+- [Harvee](https://github.com/21ar/open-ui/blob/main/guides/references/1410946995/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Harvee/shots/1681-harvee-tab-switch-graph-morph-interaction/video.mp4)). Đổi kỳ giữ khung và cập nhật phân bố. Cột đi lên từ chân trong 240 ms theo --ease-settle, tắt chuyển động khi có yêu cầu giảm chuyển động.
+
+Bộ lọc phản hồi ngay và giữ vị trí cuộn. Trong lúc cập nhật, khoá xuất file. API chuyển danh sách QR đã chọn cho getExportRows. Giữ phạm vi xuất toàn thời gian. Dùng thành phố có dữ liệu trong 30 ngày và giữ giới hạn gói hiện có. Mốc thời gian lượt quét gần nhất đồng nhất khi tải trang.
+
+TypeScript, ESLint và 2/2 tình huống Chrome trên dev đạt. Đọc CSV và Excel để xác nhận không lẫn QR khác. Kiểm tra bảng thành phố trước và sau khi bỏ lọc, chạm 360 px, giảm chuyển động và bàn phím. Chưa thử thiết bị thật, Safari, Firefox hay build production cho lần này.
+
+## 2026-12-26 — Nhóm
+
+Commit `8d74d4c` trên `djoker96/UPDATE-UI`. Đọc AI.md, tra guides/index.json, đối chiếu DESIGN.md và khung hình hai video từ 21ar/open-ui.
+
+- [Superlist](https://github.com/21ar/open-ui/blob/main/guides/references/1831863737/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Superlist/shots/1193-superlist-onboarding-invite-member-animation/video.mp4)). Nhấn mời, thẻ mở rộng dưới tiêu đề và danh sách hiện lần lượt. Biểu mẫu mời hiện dưới hàng tiêu đề trong 200 ms với --ease-settle. Bốn dòng lịch sử đầu cách nhau 25 ms.
+- [Fuse](https://github.com/21ar/open-ui/blob/main/guides/references/1266820628/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Fuse/shots/1634-fuse-delete-wallet-sheet-checkbox-interaction/video.mp4)). Đánh dấu xác nhận để mở nút tiếp tục, giữ hàng nút phía dưới. Chuyển quyền yêu cầu xác nhận vai trò Admin, đưa tiêu điểm vào Huỷ khi mở. Escape đóng và trả tiêu điểm.
+
+Giữ nội dung mời khi mất mạng, chặn email trùng với thành viên hoặc lời mời đang chờ trên giao diện. Vai trò theo dữ liệu máy chủ. Admin không được cấp hoặc sửa Admin. Bảng chuyển sang bố cục dọc trên màn hẹp. Dịch vụ gửi thư hiện là NoopInviteEmail, không gửi thư thật.
+
+TypeScript, ESLint và 2/2 tình huống Playwright Chrome trên dev đạt sau khi khởi động lại máy chủ xem trước do hết kết nối DB thử. Thử bàn phím, tạo và thu hồi lời mời thử, đổi vai trò, giả lập từ chối, quyền Admin, chạm 360 px và giảm chuyển động. Chỉ thử huỷ khi xoá và chuyển quyền. Chưa thử thiết bị thật, Safari, Firefox hoặc build production.
+
+## 2026-12-26 — Thanh toán
+
+Commit `b0436ed` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md với các khung hình hai video.
+
+- [Dropset](https://github.com/21ar/open-ui/blob/main/guides/references/1912069618/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Dropset/shots/1601-dropset-subscription-tabs-switch-interaction/video.mp4)). Chạm đổi kỳ, tiêu đề và vùng chọn giữ nguyên, giá chuyển nhẹ và hiện dần. Áp dụng hiệu ứng 200 ms cho giá.
+- [Whistle](https://github.com/21ar/open-ui/blob/main/guides/references/1606983070/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Whistle/shots/1560-whistle-plan-selection-interaction/video.mp4)). Chọn gói, nội dung và nhấn mạnh thị giác đổi cùng nhau trong khung cố định. Dấu chọn trượt 240 ms theo --ease-settle, giữ chiều cao bảng giá và vị trí nút. Giảm chuyển động đổi ngay.
+
+Xác nhận hạ gói trước khi gọi change-plan vì API có thể ghi pendingTier. Lỗi tạo phiên hiển thị trong dialog. Khoá tải khi chưa có biên nhận, tránh tải đồng thời. Cập nhật tóm tắt lịch chuyển gói. Giữ nguyên tính giá và API giao dịch.
+
+TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tình huống Chrome dev đạt, gồm bàn phím, huỷ hạ gói, gia hạn tháng khi xem giá năm, lỗi tạo phiên giả lập, cài đặt, chạm 360 px và giảm chuyển động. Chưa thực hiện giao dịch, xác nhận hạ gói thật, tải PDF thật, thử thiết bị thật, Safari, Firefox hay build production.
+
+
+### 2026-12-26 — Cài đặt (`b1cbb25`)
+
+- [Perplexity](https://github.com/21ar/open-ui/blob/main/guides/references/1188853640/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Perplexity/shots/1452-perplexity-plan-tab-switcher-interaction/video.mp4)) giữ khung khi chạm chọn gói. [MD Vinyl](https://github.com/21ar/open-ui/blob/main/guides/references/1435196038/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/MD%20Vinyl/shots/1418-md-vinyl-tab-switch-queue-list-transition/video.mp4)) giữ thanh điều hướng khi danh sách hiện lên.
+- Chạm, click hoặc phím mũi tên, Home/End chuyển nền chọn 240 ms, nội dung đi lên 8 px trong 260 ms với --ease-settle. Giảm chuyển động đổi ngay. Khoá bàn phím ở phần đang phát triển bằng inert.
+- Giữ nháp tên/logo, cập nhật mốc Huỷ sau PATCH, tránh báo thành công giả ở Thông báo và khoá Mô tả chưa hỗ trợ. Dùng danh sách múi giờ máy chủ để tránh sai lệch Casablanca khi hydrate.
+- Bỏ TRUNCATE toàn bảng khỏi settings.spec.ts. Tái hiện lỗi rồi kiểm tra 4/4 ca Chrome dev gồm lưu, timezone, bàn phím và chạm 360 px giảm chuyển động. TypeScript đạt. ESLint còn 3 cảnh báo cũ về img và location.href. Chưa chạy production hoặc thiết bị thật.
+
+
+### 2026-12-26 — Tài khoản (`efa643c`)
+
+- [Honk](https://github.com/21ar/open-ui/blob/main/guides/references/1373947588/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Honk/shots/1300-honk-delete-account-sheet-stack-interaction/video.mp4)) mở bảng từ dưới khi chọn xoá. [Family](https://github.com/21ar/open-ui/blob/main/guides/references/1024169388/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Family/shots/1238-family-password-strength-interaction/video.mp4)) giữ ô nhập và cập nhật nút theo dữ liệu.
+- /settings giữ trang bên dưới, mở dialog giữa màn hình hoặc sát đáy điện thoại, dịch 14 px trong 220 ms với --ease-settle. Giảm chuyển động mở ngay. Huỷ/Esc xoá dữ liệu nhập. 2FA lọc số, nhận mã dán có khoảng trắng, huỷ thiết lập và báo lỗi tại chỗ. Phiên đăng nhập mở rộng bằng details, dùng múi giờ tài khoản.
+- Tái hiện lỗi rồi chạy settings.spec.ts với 2 ca Chrome dev, bật/tắt 2FA trên tài khoản thử, nhập sai, Enter/Esc, chạm 360 px giảm chuyển động và giả lập API xoá. 2/2 đạt. Tách email mẫu bằng UUID. TypeScript và ESLint đạt. Chưa thử xoá thật, thiết bị thật hay production.
+
+
+### 2026-12-26 — Tạo mã QR mới (`49f6885`)
+
+- [Google Maps](https://github.com/21ar/open-ui/blob/main/guides/references/1552942114/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Google%20Maps/shots/1126-google-maps-vehicle-customization-interaction/video.mp4)) mở bảng tuỳ chỉnh trên bản đồ. [Apple Watch](https://github.com/21ar/open-ui/blob/main/guides/references/1043914462/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Apple/shots/0068-apple-watch-face-style-picker/video.mp4)) chuyển dấu chọn và cập nhật mẫu tại chỗ.
+- Chuyển bước dịch 12 px theo hướng đi trong 260 ms, giữ preview độc lập. Nền chọn tab trượt 220 ms, điện thoại mở dialog từ thanh dưới trong 240 ms. Dùng --ease-settle và bỏ chuyển động khi người dùng yêu cầu. Đổi loại đặt lại bước được phép, nhảy bước kiểm tra lại nội dung. Đưa nút cookie thu gọn về footer riêng trong luồng này để tránh che Quay lại.
+- 4 ca Chrome dev đạt gồm lưu UTM vào DB thử, preview URL, bàn phím, chạm 360 px và giảm chuyển động. Kiểm tra chồng lấn bằng vị trí hai nút để tách khỏi biểu tượng Next.js dev. TypeScript và ESLint đạt. Chưa thử thiết bị thật hay production.

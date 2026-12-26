@@ -1,0 +1,35 @@
+.menu {
+  animation: none;
+}
+
+@keyframes showDates {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu {
+    transition: opacity 140ms ease-out, transform 180ms var(--ease-settle);
+  }
+
+  .menu[data-starting-style],
+  .menu[data-ending-style] {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+
+  .menu[data-ending-style] {
+    transition-duration: 110ms;
+  }
+
+  .dates {
+    animation: showDates 180ms var(--ease-settle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls *,
+  .menu,
+  .menu * {
+    transition-property: none;
+  }
+}

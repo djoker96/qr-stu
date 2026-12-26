@@ -1,3 +1,68 @@
+.desktopNav {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The hover guard can block the rest of the page. Sibling triggers must stay reachable. */
+.desktopNav:has([data-popup-open]) {
+  pointer-events: auto;
+}
+
+.desktopNav button[data-popup-open] {
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+.desktopNav button[data-popup-open] > svg {
+  transform: rotate(180deg);
+}
+
+@supports (anchor-name: --menu-trigger) {
+  .desktopNav button[data-popup-open] {
+    anchor-name: --menu-trigger;
+  }
+
+  .desktopNav:has([data-popup-open]) button {
+    background: transparent;
+  }
+
+  .desktopNav:has([data-popup-open])::after {
+    content: "";
+    position: absolute;
+    position-anchor: --menu-trigger;
+    z-index: -1;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* Replace the shared dropdown's corner zoom only on this wide navigation surface. */
+.popup {
+  height: var(--popup-height, auto);
+  padding: 0;
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: var(--shadow-xl);
+  animation: none;
+}
+
+.viewport {
+  position: relative;
+}
+
+.viewport > [data-previous] {
+  display: none;
+}
+
+.mobileMenu[inert] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .megaMenu,
 .megaMenu * {
   letter-spacing: normal;
@@ -7,24 +72,34 @@
   display: grid;
   grid-template-columns: max-content minmax(420px, 620px);
   gap: 20px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
+  width: 1000px;
+  max-width: min(var(--available-width), 100vw - 32px);
   padding: 20px;
-  border-radius: 16px;
-  background: var(--background);
-  box-shadow: 0 20px 40px #0002, 0 2px 4px #0001;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 .categories {
+  --row-height: 48px;
+  position: relative;
+  isolation: isolate;
   min-width: 320px;
   border-right: 1px solid var(--border);
   padding-right: 20px;
 }
 
+.highlight {
+  position: absolute;
+  inset: 0 20px auto 0;
+  z-index: -1;
+  height: var(--row-height);
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--muted);
+}
+
 .category {
   display: flex;
-  min-height: 48px;
+  min-height: var(--row-height);
   align-items: center;
   gap: 12px;
   padding: 8px 14px;
@@ -49,10 +124,18 @@
   margin-left: auto;
 }
 
-.category[data-active],
-.category[data-highlighted] {
-  background: var(--muted);
+.category[aria-current] {
   color: var(--foreground);
+}
+
+.megaMenu [role="menuitem"]:focus-visible {
+  outline: 2px solid var(--primary-contrast);
+  outline-offset: -2px;
+}
+
+.results {
+  display: grid;
+  gap: 12px;
 }
 
 .categoryLinks {
@@ -96,8 +179,8 @@
 }
 
 .megaMenu[data-presentation=features] {
-  grid-template-columns: 290px 432px 196px;
-  min-height: 528px;
+  grid-template-columns: 290px 432px 1fr;
+  min-height: 534px;
 }
 
 .megaMenu[data-presentation=features] .categories {
@@ -191,6 +274,7 @@
 }
 
 .moreLink {
+  margin-top: auto;
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 14px;
@@ -204,7 +288,6 @@
 
 .megaMenu[data-presentation=templates] {
   grid-template-columns: minmax(0, 960px);
-  min-height: 350px;
 }
 
 .megaMenu[data-presentation=templates] .menuCards {
@@ -215,4 +298,108 @@
 .megaMenu[data-presentation=templates] .menuCard {
   min-height: 176px;
   padding-inline: 32px;
+}
+
+@keyframes revealLinks {
+  from {
+    opacity: 0.5;
+    transform: translateY(var(--enter-y, 8px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desktopNav::after {
+    transition: left 200ms var(--ease-settle), width 200ms var(--ease-settle);
+  }
+
+  .desktopNav button > svg,
+  .highlight,
+  .menuCard img {
+    transition: transform 200ms var(--ease-settle);
+  }
+
+  .mobileMenu {
+    transform-origin: calc(100% - 38px) top;
+    transition: opacity 180ms var(--ease-settle), transform 220ms var(--ease-settle);
+  }
+
+  .popup {
+    transform-origin: 40% top;
+    transition: opacity 180ms var(--ease-settle), transform 220ms var(--ease-settle), height 220ms var(--ease-settle);
+  }
+
+  .popup[data-presentation=features] {
+    transform-origin: center top;
+  }
+
+  .popup[data-presentation=templates] {
+    transform-origin: 62% top;
+  }
+
+  .popup:has(.viewport[data-transitioning]) {
+    overflow: clip;
+  }
+
+  .viewport[data-activation-direction~="left"] {
+    --enter-x: -14px;
+  }
+
+  .viewport > [data-previous] {
+    display: block;
+    inset: 0 auto auto 0;
+    pointer-events: none;
+    transition: opacity 100ms ease-out;
+  }
+
+  .viewport > [data-previous][data-ending-style] {
+    opacity: 0;
+  }
+
+  .viewport > [data-current] {
+    transition: opacity 180ms var(--ease-settle), transform 220ms var(--ease-settle);
+  }
+
+  .viewport > [data-current][data-starting-style] {
+    opacity: 0.35;
+    transform: translateX(var(--enter-x, 14px));
+  }
+
+  .popup[data-starting-style],
+  .popup[data-ending-style],
+  .mobileMenu[inert] {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  .popup[data-ending-style] {
+    transition-duration: 130ms;
+  }
+
+  .mobileMenu[inert] {
+    transition: opacity 130ms ease-out, transform 130ms ease-out, visibility 0s 130ms;
+  }
+
+  .results[data-direction="-1"] {
+    --enter-y: -8px;
+  }
+
+  .results:not([data-direction="0"]) {
+    animation: revealLinks 220ms var(--ease-settle);
+  }
+
+  .menuCard[data-highlighted] img {
+    transform: scale(1.04);
+  }
+}
+
+/* A very short global duration still starts a transition. Skip the first frame too. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.desktopNav, .popup, .mobileMenu, .toggle),
+  :is(.desktopNav, .popup, .mobileMenu, .toggle) *,
+  :is(.desktopNav, .popup, .mobileMenu, .toggle)::before,
+  :is(.desktopNav, .popup, .mobileMenu, .toggle)::after,
+  :is(.desktopNav, .popup, .mobileMenu, .toggle) *::before,
+  :is(.desktopNav, .popup, .mobileMenu, .toggle) *::after {
+    transition-property: none;
+  }
 }
