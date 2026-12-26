@@ -673,6 +673,7 @@ export function DesignStep({
   onDesign,
   onLogo,
   compact = false,
+  stepLabel,
 }: {
   workspaceId: string;
   publicMode?: boolean;
@@ -681,6 +682,7 @@ export function DesignStep({
   onDesign: (patch: Partial<QrDesign>) => void;
   onLogo: (asset?: UploadedAsset) => void;
   compact?: boolean;
+  stepLabel?: string;
 }) {
   const { brandColors, saveBrandColors } = useBrandColors(workspaceId);
   const id = useId();
@@ -721,7 +723,7 @@ export function DesignStep({
     <div className="grid gap-4" data-testid="design-step" data-design-panel={compact ? designPanel : undefined}>
       <div className="mb-1 max-w-2xl">
         <Badge variant="outline" className="mb-3">
-          {tx("Bước 3 · Thiết kế")}
+          {stepLabel ?? tx("Bước 3 · Thiết kế")}
         </Badge>
         <h2 className="text-2xl font-semibold tracking-tight">
           {tx("Tạo dấu ấn cho mã QR")}

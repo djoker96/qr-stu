@@ -299,6 +299,7 @@ const EN: Record<string, string> = {
   "Bước 1 · Nhập liệu": "Step 1 · Import",
   "Danh sách URL": "URL list",
   "Tải CSV": "Upload CSV",
+  "CSV mẫu": "Sample CSV",
   "dán trực tiếp": "paste directly",
   "Mỗi dòng một URL": "One URL per line",
   "Mẫu: tên,url": "Format: name,url",
