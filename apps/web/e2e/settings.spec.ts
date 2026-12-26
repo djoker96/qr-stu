@@ -24,7 +24,6 @@ test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
     const [owner] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-owner-${Date.now()}@e2e.test` }).returning();
     const [editor] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: `settings-editor-${Date.now()}@e2e.test` }).returning();
     const workspace = await createWorkspace(db, "Settings E2E", owner!.id);
@@ -109,6 +108,10 @@ test("lưu tên và logo, validation tên rỗng, dữ liệu còn sau reload", 
   await expect(page.getByRole("img", { name: "Logo workspace" })).toBeVisible();
   await save.click();
   await expect(page.getByText("Đã lưu cài đặt workspace.")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await name.fill("Another draft");
+  await page.getByRole("button", { name: "Huỷ", exact: true }).click();
+  await expect(name).toHaveValue("QR Studio");
   await page.reload();
   await expect(name).toHaveValue("QR Studio");
   await expect(page.getByRole("img", { name: "Logo workspace" })).toBeVisible();
@@ -239,4 +242,48 @@ test("editor không thấy thao tác phân quyền và không sửa được wor
   await page.goto(`/workspaces/${workspaceId}`);
   await expect(page.getByRole("heading", { name: "Thành viên" })).toBeVisible();
   await expect(page.getByText("Mời thành viên mới", { exact: true })).toHaveCount(0);
+});
+
+test("settings keyboard keeps workspace draft and skips unavailable controls", async ({ page }) => {
+  await authenticate(page.context(), ownerId);
+  const hydrationErrors: string[] = [];
+  page.on("pageerror", error => {
+    if (/hydration/i.test(error.message)) hydrationErrors.push(error.message);
+  });
+  await openSettings(page);
+  expect(hydrationErrors).toEqual([]);
+  const panel = page.getByTestId("workspace-settings-panel");
+  const name = panel.getByTestId("workspace-name");
+  await name.fill("Draft");
+  const workspace = panel.getByRole("button", { name: "Workspace", exact: true });
+  await workspace.press("ArrowDown");
+  await expect(panel.getByRole("button", { name: "Tài khoản & Bảo mật" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(panel.getByRole("button", { name: "Tích hợp & API" })).toBeFocused();
+  await expect(panel.getByText("Coming Soon")).toBeVisible();
+  await expect(panel.locator("[inert]")).toHaveCount(1);
+  await page.keyboard.press("Home");
+  await expect(workspace).toBeFocused();
+  await expect(name).toHaveValue("Draft");
+});
+
+test.describe("settings touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  test("reveals selected item and labels switches without motion", async ({ page }) => {
+    await authenticate(page.context(), ownerId);
+    await openSettings(page);
+    const panel = page.getByTestId("workspace-settings-panel");
+    await panel.getByRole("button", { name: "Thông báo", exact: true }).tap();
+    const news = panel.getByRole("switch", { name: "Tin tức & cập nhật" });
+    await expect(panel.getByText("Chỉ xem thử. Các thay đổi không ảnh hưởng đến email bạn nhận.")).toBeVisible();
+    await news.tap();
+    await expect(news).not.toBeChecked();
+    expect(await news.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await panel.getByRole("button", { name: "Workspace", exact: true }).tap();
+    await panel.getByRole("button", { name: "Thông báo", exact: true }).tap();
+    await expect(news).not.toBeChecked();
+    await page.goto(`/workspaces/${workspaceId}/settings?tab=billing`);
+    await expect(panel.getByRole("button", { name: "Thanh toán", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
 });

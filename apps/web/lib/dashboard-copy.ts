@@ -677,7 +677,7 @@ const EN_EXTRA: Record<string, string> = {
   "Loại:": "Type:",
   "Lưu màu": "Save color",
   "Lưu thất bại — vui lòng thử lại.": "Save failed — please try again.",
-  "Lưu tuỳ chọn": "Save preferences",
+  "Chỉ xem thử. Các thay đổi không ảnh hưởng đến email bạn nhận.": "Preview only. Changes do not affect the emails you receive.",
   "Lỗi mạng": "Network error",
   "Lỗi mạng. Thử lại.": "Network error. Try again.",
   "Màu thương hiệu": "Brand color",
