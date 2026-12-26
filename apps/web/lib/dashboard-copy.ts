@@ -410,6 +410,14 @@ const EN: Record<string, string> = {
   "Bạn có chắc muốn xoá vĩnh viễn mã QR này?": "Permanently delete this QR code?",
   "Không thể xoá mã QR. Vui lòng thử lại.": "Could not delete the QR code. Please try again.",
   "Xoá vĩnh viễn": "Delete permanently",
+  "Tìm theo tên mã QR…": "Search by QR code name…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "Only active dynamic QR codes can be paused",
+  "Bỏ lọc {filter}": "Clear {filter} filter",
+  "Chọn tất cả trên trang": "Select all on this page",
+  "Bỏ chọn": "Clear selection",
+  "Xoá tìm kiếm": "Clear search",
+  "Trang trước": "Previous page",
+  "Trang sau": "Next page",
 };
 
 const EN_EXTRA: Record<string, string> = {
@@ -1225,6 +1233,14 @@ const FR: Record<string, string> = {
   "Xóa tài khoản": "Supprimer le compte", "Xác nhận": "Confirmer", "Tài khoản · Thanh toán": "Compte · Facturation", "Thanh toán & Gói": "Facturation et forfaits",
   "Đổi gói": "Changer de forfait", "Quản lý gói": "Gérer le forfait", "Phương thức thanh toán": "Modes de paiement", "Các gói khả dụng": "Forfaits disponibles",
   "Mã giảm giá": "Code promo", "Lịch sử thanh toán": "Historique des paiements", "Hàng tháng": "Mensuel", "Hàng năm": "Annuel", "Đã trả": "Payé", "Chờ xử lý": "En attente",
+  "Tìm theo tên mã QR…": "Rechercher un QR par nom…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "Seuls les QR codes dynamiques actifs peuvent être suspendus",
+  "Bỏ lọc {filter}": "Retirer le filtre {filter}",
+  "Chọn tất cả trên trang": "Tout sélectionner sur cette page",
+  "Bỏ chọn": "Désélectionner",
+  "Xoá tìm kiếm": "Effacer la recherche",
+  "Trang trước": "Page précédente",
+  "Trang sau": "Page suivante",
 };
 
 const ES: Record<string, string> = {
@@ -1242,6 +1258,14 @@ const ES: Record<string, string> = {
   "Quản lý nhóm & phân quyền.": "Gestiona tu equipo y permisos.", "Mời thành viên mới": "Invitar miembro", "Vai trò": "Rol", "Mời": "Invitar", "Đã gửi lời mời.": "Invitación enviada.", "Chuyển quyền sở hữu": "Transferir propiedad", "Người thực hiện": "Autor", "Hành động": "Acción", "Tham gia": "Se unió", "Thao tác": "Acciones", "Lời mời đang chờ": "Invitaciones pendientes",
   "Tạo thư mục": "Crear carpeta", "Tên thư mục": "Nombre de carpeta", "Không có thư mục": "Sin carpeta", "Chưa có thư mục": "Aún no hay carpetas", "Chưa có tag nào": "Aún no hay etiquetas", "Mới nhất": "Más recientes", "Cũ nhất": "Más antiguas", "Tìm theo tên, link, ID…": "Buscar por nombre, enlace o ID…", "Trạng thái": "Estado", "Thư mục": "Carpeta", "Loại": "Tipo", "Khoảng ngày": "Rango de fechas", "Bảng": "Tabla", "Lưới": "Cuadrícula", "Không có kết quả phù hợp.": "No hay resultados.", "Chưa có mã QR nào. Tạo mã đầu tiên!": "Aún no hay códigos QR. ¡Crea el primero!", "Tạo mã QR đầu tiên": "Crear tu primer código QR", "Xem chi tiết": "Ver detalles", "Lưu trữ": "Archivar", "Xoá": "Eliminar",
   "Cài đặt tài khoản": "Configuración de la cuenta", "Bảo mật": "Seguridad", "Đăng xuất": "Cerrar sesión", "Tắt 2FA": "Desactivar 2FA", "Bật 2FA": "Activar 2FA", "Xóa tài khoản": "Eliminar cuenta", "Xác nhận": "Confirmar", "Tài khoản · Thanh toán": "Cuenta · Facturación", "Thanh toán & Gói": "Facturación y planes", "Đổi gói": "Cambiar plan", "Quản lý gói": "Gestionar plan", "Phương thức thanh toán": "Métodos de pago", "Các gói khả dụng": "Planes disponibles", "Mã giảm giá": "Código promocional", "Lịch sử thanh toán": "Historial de pagos", "Hàng tháng": "Mensual", "Hàng năm": "Anual", "Đã trả": "Pagado", "Chờ xử lý": "Pendiente",
+  "Tìm theo tên mã QR…": "Buscar por nombre del QR…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "Solo se pueden pausar los códigos QR dinámicos activos",
+  "Bỏ lọc {filter}": "Quitar el filtro {filter}",
+  "Chọn tất cả trên trang": "Seleccionar todo en esta página",
+  "Bỏ chọn": "Borrar selección",
+  "Xoá tìm kiếm": "Borrar búsqueda",
+  "Trang trước": "Página anterior",
+  "Trang sau": "Página siguiente",
 };
 
 const DE: Record<string, string> = {
@@ -1254,6 +1278,14 @@ const DE: Record<string, string> = {
   "Tạo mới": "Neu erstellen", "Thông tin cơ bản": "Grundinformationen", "Tên chiến dịch": "Kampagnenname", "Mô tả": "Beschreibung", "Mục tiêu chiến dịch": "Kampagnenziel", "Nhận diện": "Bekanntheit", "Thu thập lead": "Leads sammeln", "Phản hồi": "Feedback", "Bán hàng": "Vertrieb", "Thời gian chạy": "Laufzeit", "Bắt đầu": "Start", "Kết thúc": "Ende", "Kênh phân phối": "Vertriebskanäle", "Chỉ tiêu (KPI)": "KPI-Ziel", "Đo lường theo": "Messen nach", "Phụ trách": "Verantwortliche", "Thành viên": "Mitglieder", "Mã QR": "QR-Codes", "Thêm QR": "QR hinzufügen", "Tạo bản nháp": "Entwurf speichern", "Tạo và kích hoạt": "Erstellen und aktivieren", "Vui lòng nhập tên chiến dịch.": "Kampagnenname eingeben.", "Không tìm thấy chiến dịch.": "Kampagne nicht gefunden.", "Khoảng thời gian:": "Zeitraum:", "Toàn thời gian": "Gesamter Zeitraum", "Top QR Codes": "Top-QR-Codes", "Chi tiết": "Details", "Chỉnh sửa": "Bearbeiten", "Lưu": "Speichern", "Huỷ": "Abbrechen", "Xoá chiến dịch": "Kampagne löschen", "Vùng nguy hiểm": "Gefahrenzone",
   "Quản lý nhóm & phân quyền.": "Team und Berechtigungen verwalten.", "Mời thành viên mới": "Mitglied einladen", "Vai trò": "Rolle", "Mời": "Einladen", "Đã gửi lời mời.": "Einladung gesendet.", "Chuyển quyền sở hữu": "Eigentümer übertragen", "Người thực hiện": "Ausgeführt von", "Hành động": "Aktion", "Tham gia": "Beigetreten", "Thao tác": "Aktionen", "Lời mời đang chờ": "Ausstehende Einladungen", "Tạo thư mục": "Ordner erstellen", "Tên thư mục": "Ordnername", "Không có thư mục": "Kein Ordner", "Chưa có thư mục": "Noch keine Ordner", "Chưa có tag nào": "Noch keine Tags", "Mới nhất": "Neueste", "Cũ nhất": "Älteste", "Tìm theo tên, link, ID…": "Nach Name, Link oder ID suchen…", "Trạng thái": "Status", "Thư mục": "Ordner", "Loại": "Typ", "Khoảng ngày": "Datumsbereich", "Bảng": "Tabelle", "Lưới": "Raster", "Không có kết quả phù hợp.": "Keine passenden Ergebnisse.", "Chưa có mã QR nào. Tạo mã đầu tiên!": "Noch keine QR-Codes. Erstelle den ersten!", "Tạo mã QR đầu tiên": "Ersten QR-Code erstellen", "Xem chi tiết": "Details ansehen", "Lưu trữ": "Archivieren", "Xoá": "Löschen",
   "Cài đặt tài khoản": "Kontoeinstellungen", "Bảo mật": "Sicherheit", "Đăng xuất": "Abmelden", "Tắt 2FA": "2FA deaktivieren", "Bật 2FA": "2FA aktivieren", "Xóa tài khoản": "Konto löschen", "Xác nhận": "Bestätigen", "Tài khoản · Thanh toán": "Konto · Abrechnung", "Thanh toán & Gói": "Abrechnung & Tarife", "Đổi gói": "Tarif ändern", "Quản lý gói": "Tarif verwalten", "Phương thức thanh toán": "Zahlungsmethoden", "Các gói khả dụng": "Verfügbare Tarife", "Mã giảm giá": "Gutscheincode", "Lịch sử thanh toán": "Zahlungsverlauf", "Hàng tháng": "Monatlich", "Hàng năm": "Jährlich", "Đã trả": "Bezahlt", "Chờ xử lý": "Ausstehend",
+  "Tìm theo tên mã QR…": "Nach QR-Code-Namen suchen…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "Nur aktive dynamische QR-Codes können pausiert werden",
+  "Bỏ lọc {filter}": "Filter {filter} entfernen",
+  "Chọn tất cả trên trang": "Alle auf dieser Seite auswählen",
+  "Bỏ chọn": "Auswahl aufheben",
+  "Xoá tìm kiếm": "Suche löschen",
+  "Trang trước": "Vorherige Seite",
+  "Trang sau": "Nächste Seite",
 };
 
 const JA: Record<string, string> = {
@@ -1265,6 +1297,14 @@ const JA: Record<string, string> = {
   "Chiến dịch": "キャンペーン", "Quản lý chiến dịch": "キャンペーン管理", "Tạo chiến dịch": "キャンペーンを作成", "Chưa có chiến dịch nào.": "キャンペーンはまだありません。", "Tất cả trạng thái": "すべてのステータス", "Tên": "名前", "Ngày tạo": "作成日", "Tạo mới": "新規作成", "Thông tin cơ bản": "基本情報", "Tên chiến dịch": "キャンペーン名", "Mô tả": "説明", "Mục tiêu chiến dịch": "キャンペーン目標", "Nhận diện": "認知", "Thu thập lead": "リード獲得", "Phản hồi": "フィードバック", "Bán hàng": "販売", "Thời gian chạy": "実施期間", "Bắt đầu": "開始", "Kết thúc": "終了", "Kênh phân phối": "配信チャネル", "Chỉ tiêu (KPI)": "KPI目標", "Đo lường theo": "測定指標", "Phụ trách": "担当者", "Thành viên": "メンバー", "Mã QR": "QRコード", "Thêm QR": "QRを追加", "Tạo bản nháp": "下書きを保存", "Tạo và kích hoạt": "作成して有効化", "Vui lòng nhập tên chiến dịch.": "キャンペーン名を入力してください。", "Không tìm thấy chiến dịch.": "キャンペーンが見つかりません。", "Khoảng thời gian:": "期間:", "Toàn thời gian": "全期間", "Top QR Codes": "上位QRコード", "Chi tiết": "詳細", "Chỉnh sửa": "編集", "Lưu": "保存", "Huỷ": "キャンセル", "Xoá chiến dịch": "キャンペーンを削除", "Vùng nguy hiểm": "危険な操作",
   "Quản lý nhóm & phân quyền.": "チームと権限を管理します。", "Mời thành viên mới": "メンバーを招待", "Vai trò": "役割", "Mời": "招待", "Đã gửi lời mời.": "招待を送信しました。", "Chuyển quyền sở hữu": "所有権を移譲", "Người thực hiện": "実行者", "Hành động": "操作", "Tham gia": "参加日", "Thao tác": "操作", "Lời mời đang chờ": "保留中の招待", "Tạo thư mục": "フォルダーを作成", "Tên thư mục": "フォルダー名", "Không có thư mục": "フォルダーなし", "Chưa có thư mục": "フォルダーはまだありません", "Chưa có tag nào": "タグはまだありません", "Mới nhất": "新しい順", "Cũ nhất": "古い順", "Tìm theo tên, link, ID…": "名前・リンク・IDで検索…", "Trạng thái": "ステータス", "Thư mục": "フォルダー", "Loại": "種類", "Khoảng ngày": "日付範囲", "Bảng": "表", "Lưới": "グリッド", "Không có kết quả phù hợp.": "一致する結果はありません。", "Chưa có mã QR nào. Tạo mã đầu tiên!": "QRコードはまだありません。最初のコードを作成しましょう！", "Tạo mã QR đầu tiên": "最初のQRコードを作成", "Xem chi tiết": "詳細を見る", "Lưu trữ": "アーカイブ", "Xoá": "削除",
   "Cài đặt tài khoản": "アカウント設定", "Bảo mật": "セキュリティ", "Đăng xuất": "ログアウト", "Tắt 2FA": "2FAを無効化", "Bật 2FA": "2FAを有効化", "Xóa tài khoản": "アカウントを削除", "Xác nhận": "確認", "Tài khoản · Thanh toán": "アカウント・請求", "Thanh toán & Gói": "請求とプラン", "Đổi gói": "プランを変更", "Quản lý gói": "プランを管理", "Phương thức thanh toán": "支払い方法", "Các gói khả dụng": "利用可能なプラン", "Mã giảm giá": "クーポンコード", "Lịch sử thanh toán": "支払い履歴", "Hàng tháng": "月払い", "Hàng năm": "年払い", "Đã trả": "支払済み", "Chờ xử lý": "保留中",
+  "Tìm theo tên mã QR…": "QRコード名で検索…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "有効な動的QRコードのみ一時停止できます",
+  "Bỏ lọc {filter}": "{filter}の絞り込みを解除",
+  "Chọn tất cả trên trang": "このページのすべてを選択",
+  "Bỏ chọn": "選択を解除",
+  "Xoá tìm kiếm": "検索をクリア",
+  "Trang trước": "前のページ",
+  "Trang sau": "次のページ",
 };
 
 const KO: Record<string, string> = {
@@ -1276,6 +1316,14 @@ const KO: Record<string, string> = {
   "Chiến dịch": "캠페인", "Quản lý chiến dịch": "캠페인 관리", "Tạo chiến dịch": "캠페인 만들기", "Chưa có chiến dịch nào.": "캠페인이 없습니다.", "Tất cả trạng thái": "모든 상태", "Tên": "이름", "Ngày tạo": "생성일", "Tạo mới": "새로 만들기", "Thông tin cơ bản": "기본 정보", "Tên chiến dịch": "캠페인 이름", "Mô tả": "설명", "Mục tiêu chiến dịch": "캠페인 목표", "Nhận diện": "인지도", "Thu thập lead": "리드 수집", "Phản hồi": "피드백", "Bán hàng": "판매", "Thời gian chạy": "기간", "Bắt đầu": "시작", "Kết thúc": "종료", "Kênh phân phối": "배포 채널", "Chỉ tiêu (KPI)": "KPI 목표", "Đo lường theo": "측정 기준", "Phụ trách": "담당자", "Thành viên": "멤버", "Mã QR": "QR 코드", "Thêm QR": "QR 추가", "Tạo bản nháp": "초안 저장", "Tạo và kích hoạt": "생성 및 활성화", "Vui lòng nhập tên chiến dịch.": "캠페인 이름을 입력하세요.", "Không tìm thấy chiến dịch.": "캠페인을 찾을 수 없습니다.", "Khoảng thời gian:": "기간:", "Toàn thời gian": "전체 기간", "Top QR Codes": "상위 QR 코드", "Chi tiết": "세부 정보", "Chỉnh sửa": "편집", "Lưu": "저장", "Huỷ": "취소", "Xoá chiến dịch": "캠페인 삭제", "Vùng nguy hiểm": "위험 영역",
   "Quản lý nhóm & phân quyền.": "팀과 권한을 관리합니다.", "Mời thành viên mới": "멤버 초대", "Vai trò": "역할", "Mời": "초대", "Đã gửi lời mời.": "초대를 보냈습니다.", "Chuyển quyền sở hữu": "소유권 이전", "Người thực hiện": "실행자", "Hành động": "작업", "Tham gia": "가입일", "Thao tác": "작업", "Lời mời đang chờ": "대기 중인 초대", "Tạo thư mục": "폴더 만들기", "Tên thư mục": "폴더 이름", "Không có thư mục": "폴더 없음", "Chưa có thư mục": "폴더가 없습니다", "Chưa có tag nào": "태그가 없습니다", "Mới nhất": "최신순", "Cũ nhất": "오래된순", "Tìm theo tên, link, ID…": "이름·링크·ID 검색…", "Trạng thái": "상태", "Thư mục": "폴더", "Loại": "유형", "Khoảng ngày": "날짜 범위", "Bảng": "표", "Lưới": "그리드", "Không có kết quả phù hợp.": "일치하는 결과가 없습니다.", "Chưa có mã QR nào. Tạo mã đầu tiên!": "QR 코드가 없습니다. 첫 코드를 만들어 보세요!", "Tạo mã QR đầu tiên": "첫 QR 코드 만들기", "Xem chi tiết": "세부 정보 보기", "Lưu trữ": "보관", "Xoá": "삭제",
   "Cài đặt tài khoản": "계정 설정", "Bảo mật": "보안", "Đăng xuất": "로그아웃", "Tắt 2FA": "2FA 끄기", "Bật 2FA": "2FA 켜기", "Xóa tài khoản": "계정 삭제", "Xác nhận": "확인", "Tài khoản · Thanh toán": "계정 · 결제", "Thanh toán & Gói": "결제 및 요금제", "Đổi gói": "요금제 변경", "Quản lý gói": "요금제 관리", "Phương thức thanh toán": "결제 방법", "Các gói khả dụng": "사용 가능한 요금제", "Mã giảm giá": "쿠폰 코드", "Lịch sử thanh toán": "결제 기록", "Hàng tháng": "월간", "Hàng năm": "연간", "Đã trả": "결제 완료", "Chờ xử lý": "대기 중",
+  "Tìm theo tên mã QR…": "QR 코드 이름으로 검색…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "활성 상태인 동적 QR 코드만 일시 중지할 수 있습니다",
+  "Bỏ lọc {filter}": "{filter} 필터 해제",
+  "Chọn tất cả trên trang": "이 페이지의 모든 항목 선택",
+  "Bỏ chọn": "선택 해제",
+  "Xoá tìm kiếm": "검색어 지우기",
+  "Trang trước": "이전 페이지",
+  "Trang sau": "다음 페이지",
 };
 
 const RU: Record<string, string> = {
@@ -1287,6 +1335,14 @@ const RU: Record<string, string> = {
   "Chiến dịch": "Кампании", "Quản lý chiến dịch": "Управление кампаниями", "Tạo chiến dịch": "Создать кампанию", "Chưa có chiến dịch nào.": "Кампаний пока нет.", "Tất cả trạng thái": "Все статусы", "Tên": "Название", "Ngày tạo": "Создана", "Tạo mới": "Создать", "Thông tin cơ bản": "Основная информация", "Tên chiến dịch": "Название кампании", "Mô tả": "Описание", "Mục tiêu chiến dịch": "Цель кампании", "Nhận diện": "Узнаваемость", "Thu thập lead": "Сбор лидов", "Phản hồi": "Обратная связь", "Bán hàng": "Продажи", "Thời gian chạy": "Период", "Bắt đầu": "Начало", "Kết thúc": "Конец", "Kênh phân phối": "Каналы распространения", "Chỉ tiêu (KPI)": "Цель (KPI)", "Đo lường theo": "Метрика", "Phụ trách": "Ответственные", "Thành viên": "Участники", "Mã QR": "QR-коды", "Thêm QR": "Добавить QR", "Tạo bản nháp": "Сохранить черновик", "Tạo và kích hoạt": "Создать и активировать", "Vui lòng nhập tên chiến dịch.": "Введите название кампании.", "Không tìm thấy chiến dịch.": "Кампания не найдена.", "Khoảng thời gian:": "Период:", "Toàn thời gian": "Весь период", "Top QR Codes": "Лучшие QR-коды", "Chi tiết": "Детали", "Chỉnh sửa": "Изменить", "Lưu": "Сохранить", "Huỷ": "Отмена", "Xoá chiến dịch": "Удалить кампанию", "Vùng nguy hiểm": "Опасная зона",
   "Quản lý nhóm & phân quyền.": "Управляйте командой и правами.", "Mời thành viên mới": "Пригласить участника", "Vai trò": "Роль", "Mời": "Пригласить", "Đã gửi lời mời.": "Приглашение отправлено.", "Chuyển quyền sở hữu": "Передать владение", "Người thực hiện": "Автор", "Hành động": "Действие", "Tham gia": "Добавлен", "Thao tác": "Действия", "Lời mời đang chờ": "Ожидающие приглашения", "Tạo thư mục": "Создать папку", "Tên thư mục": "Название папки", "Không có thư mục": "Без папки", "Chưa có thư mục": "Папок пока нет", "Chưa có tag nào": "Тегов пока нет", "Mới nhất": "Сначала новые", "Cũ nhất": "Сначала старые", "Tìm theo tên, link, ID…": "Поиск по названию, ссылке или ID…", "Trạng thái": "Статус", "Thư mục": "Папка", "Loại": "Тип", "Khoảng ngày": "Диапазон дат", "Bảng": "Таблица", "Lưới": "Сетка", "Không có kết quả phù hợp.": "Подходящих результатов нет.", "Chưa có mã QR nào. Tạo mã đầu tiên!": "QR-кодов пока нет. Создайте первый!", "Tạo mã QR đầu tiên": "Создать первый QR-код", "Xem chi tiết": "Подробнее", "Lưu trữ": "Архивировать", "Xoá": "Удалить",
   "Cài đặt tài khoản": "Настройки аккаунта", "Bảo mật": "Безопасность", "Đăng xuất": "Выйти", "Tắt 2FA": "Отключить 2FA", "Bật 2FA": "Включить 2FA", "Xóa tài khoản": "Удалить аккаунт", "Xác nhận": "Подтвердить", "Tài khoản · Thanh toán": "Аккаунт · Оплата", "Thanh toán & Gói": "Оплата и тарифы", "Đổi gói": "Сменить тариф", "Quản lý gói": "Управление тарифом", "Phương thức thanh toán": "Способы оплаты", "Các gói khả dụng": "Доступные тарифы", "Mã giảm giá": "Промокод", "Lịch sử thanh toán": "История платежей", "Hàng tháng": "Ежемесячно", "Hàng năm": "Ежегодно", "Đã trả": "Оплачено", "Chờ xử lý": "В обработке",
+  "Tìm theo tên mã QR…": "Поиск QR-кода по названию…",
+  "Chỉ tạm dừng được mã QR động đang chạy": "Приостановить можно только активные динамические QR-коды",
+  "Bỏ lọc {filter}": "Снять фильтр «{filter}»",
+  "Chọn tất cả trên trang": "Выбрать все на странице",
+  "Bỏ chọn": "Снять выделение",
+  "Xoá tìm kiếm": "Очистить поиск",
+  "Trang trước": "Предыдущая страница",
+  "Trang sau": "Следующая страница",
 };
 
 const ASSIGNMENT_COPY: Record<Exclude<Locale, "vi">, Record<string, string>> = {
