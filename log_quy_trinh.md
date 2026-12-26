@@ -1348,3 +1348,31 @@ H chỉ hơn rõ khi mã bị che 16–20%. Độ giống ảnh gốc tăng từ
 - Trên khung 1200 px, jsQR đếm sai số ô ở vài cỡ lưới, kể cả với mã đen trắng thường. Vì vậy bước thử lại đổi cỡ lưới trước tiên, đừng gỡ.
 - Cài thư viện bằng **Bun 1.4.4**, bản cũ hơn sẽ viết lại toàn bộ `bun.lock`.
 - Lên `axe-core` 4.14 thì `home-tools.spec.ts` sẽ báo `label-content-name-mismatch` ở nút ngôn ngữ: cần sửa nhãn nút đó.
+
+---
+
+## Chuyển động khi đổi tab ở trang chủ (2026-12-26)
+
+Commit `b6cd094`, nhánh `djoker96/UPDATE-UI`.
+
+### Vấn đề
+Hai thanh tab (Mã QR / Liên kết thông minh / Mã vạch và Mẫu nền 3D / Mã QR nghệ thuật) đổi tức thì: gạch chân nhảy chỗ, nội dung thay ngay, không cho biết vừa đi về phía nào.
+
+### Tham chiếu (repo `21ar/open-ui`, đo từng khung ở 60 fps)
+- `1188853640` Perplexity: một dấu chọn trượt sang, tới nơi sau khoảng 130 ms, dừng hẳn ở khoảng 200 ms.
+- `1912069618` Dropset: nội dung vào từ phía của tab mới, dừng ở khoảng 330 ms, không vượt. Bản ghi cho thấy gạch chân mờ chéo chứ không trượt như `DESIGN.md` của repo đó viết.
+
+### Thay đổi
+- `components/use-tab-motion.ts` (mới): hook dùng chung. Đo vị trí dấu chọn ngay trước khi đổi tab, nên bấm tab khác giữa chừng thì dấu chọn đi tiếp từ chỗ đang đứng.
+- `globals.css`: token `--ease-settle`, keyframes `tab-slide` (240 ms) và `tab-enter` (320 ms, lệch 20px, bắt đầu ở độ rõ 30%).
+- Chỉ cột `.public-qr-fields` chuyển động. Ô xem trước là `position: fixed` trên điện thoại, phần tử cha có `transform` sẽ kéo nó khỏi góc màn hình.
+- Rê chuột lên tab ở thẻ ảnh chỉ còn đổi màu chữ, không hiện gạch chân thứ hai.
+
+### Verification
+- ✅ E2E trên bản build production: `tab-motion` 7/7 (mới), `home-tools` 10/10, `qr-art` 3/3, `marketing-content` 15/15, `home-qr-wizard` 25/25. Chạy với `axe-core` 4.13.0 đúng như lockfile.
+- ✅ Unit test `components`, `app`, `lib` của web: 276 đạt, 3 bỏ qua. Typecheck và lint file đã sửa: sạch.
+- ❌ Chưa thử trên iPhone/Android thật và chưa chạy Safari/Firefox; cảm ứng mới được giả lập trong Chrome.
+
+### Nợ / lưu ý
+- Giảm chuyển động phải **tắt hẳn** animation. Quy tắc chung `0.01ms` vẫn vẽ một khung ở trạng thái đầu và làm nội dung nháy.
+- Hai thanh tab lồng nhau: đừng chuyển `--tab-from` lên phần tử gốc, biến CSS sẽ truyền xuống thanh bên trong.

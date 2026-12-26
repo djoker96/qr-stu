@@ -1,6 +1,6 @@
 # HANDOVER — QR-stu.com (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-12-25. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2026-12-26. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -124,6 +124,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 ---
 
 ## 7. Việc tiếp theo (ưu tiên)
+
+### Đã xong (2026-12-26)
+
+1. **Chuyển động khi đổi tab ở trang chủ** (`b6cd094`) — dấu chọn trượt sang tab mới, cột nội dung vào từ phía đó, thanh tab và ô xem trước đứng yên. Hook dùng chung `apps/web/components/use-tab-motion.ts`, test `apps/web/e2e/tab-motion.spec.ts`. **Còn nợ:** thử trên điện thoại thật và Safari/Firefox. Chi tiết: `log_quy_trinh.md`.
 
 ### Đã xong (2026-12-25)
 
