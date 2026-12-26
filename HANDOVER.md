@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2026-12-26)
 
+10. **Thanh toán** (`b0436ed`) — Đổi kỳ xem giá bằng cảm ứng và bàn phím, giữ kỳ gia hạn hiện tại. Hạ gói yêu cầu xác nhận trước khi gọi API. Hiện lỗi tạo phiên trong hộp thoại, hiển thị lịch chuyển gói khi có ngày hiệu lực. Đã thử với API mô phỏng.
+
 9. **Nhóm** (`8d74d4c`) — Mở biểu mẫu mời ở đầu trang, kiểm tra trùng email, giới hạn vai trò theo quyền. Xác nhận gỡ thành viên, thu hồi và chuyển quyền bằng dialog. Dịch vụ hiện dùng NoopInviteEmail, chỉ tạo bản ghi lời mời.
 
 8. **Phân tích** (`7527e83`) — Kéo ngang, chạm hoặc dùng bàn phím để đọc biểu đồ theo kỳ và theo giờ. CSV và Excel áp dụng bộ lọc QR. Bảng Thành phố dùng dữ liệu 30 ngày khi có thông tin. Chuyển Ngày, Tuần, Tháng chỉ đổi biểu đồ, báo cáo vẫn xuất toàn thời gian.

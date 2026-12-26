@@ -1506,3 +1506,14 @@ Commit `8d74d4c` trên `djoker96/UPDATE-UI`. Đọc AI.md, tra guides/index.json
 Giữ nội dung mời khi mất mạng, chặn email trùng với thành viên hoặc lời mời đang chờ trên giao diện. Vai trò theo dữ liệu máy chủ. Admin không được cấp hoặc sửa Admin. Bảng chuyển sang bố cục dọc trên màn hẹp. Dịch vụ gửi thư hiện là NoopInviteEmail, không gửi thư thật.
 
 TypeScript, ESLint và 2/2 tình huống Playwright Chrome trên dev đạt sau khi khởi động lại máy chủ xem trước do hết kết nối DB thử. Thử bàn phím, tạo và thu hồi lời mời thử, đổi vai trò, giả lập từ chối, quyền Admin, chạm 360 px và giảm chuyển động. Chỉ thử huỷ khi xoá và chuyển quyền. Chưa thử thiết bị thật, Safari, Firefox hoặc build production.
+
+## 2026-12-26 — Thanh toán
+
+Commit `b0436ed` trên `djoker96/UPDATE-UI`. Dùng AI.md và guides/index.json của 21ar/open-ui, đối chiếu DESIGN.md với các khung hình hai video.
+
+- [Dropset](https://github.com/21ar/open-ui/blob/main/guides/references/1912069618/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Dropset/shots/1601-dropset-subscription-tabs-switch-interaction/video.mp4)). Chạm đổi kỳ, tiêu đề và vùng chọn giữ nguyên, giá chuyển nhẹ và hiện dần. Áp dụng hiệu ứng 200 ms cho giá.
+- [Whistle](https://github.com/21ar/open-ui/blob/main/guides/references/1606983070/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Whistle/shots/1560-whistle-plan-selection-interaction/video.mp4)). Chọn gói, nội dung và nhấn mạnh thị giác đổi cùng nhau trong khung cố định. Dấu chọn trượt 240 ms theo --ease-settle, giữ chiều cao bảng giá và vị trí nút. Giảm chuyển động đổi ngay.
+
+Xác nhận hạ gói trước khi gọi change-plan vì API có thể ghi pendingTier. Lỗi tạo phiên hiển thị trong dialog. Khoá tải khi chưa có biên nhận, tránh tải đồng thời. Cập nhật tóm tắt lịch chuyển gói. Giữ nguyên tính giá và API giao dịch.
+
+TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tình huống Chrome dev đạt, gồm bàn phím, huỷ hạ gói, gia hạn tháng khi xem giá năm, lỗi tạo phiên giả lập, cài đặt, chạm 360 px và giảm chuyển động. Chưa thực hiện giao dịch, xác nhận hạ gói thật, tải PDF thật, thử thiết bị thật, Safari, Firefox hay build production.
