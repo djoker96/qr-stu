@@ -22,6 +22,7 @@ export async function loadBillingPanelData(workspaceId: string, locale: string):
     db
       .select({
         tier: schema.subscriptions.planTier,
+        pendingTier: schema.subscriptions.pendingTier,
         billingCycle: schema.subscriptions.billingCycle,
         status: schema.subscriptions.status,
         currency: schema.subscriptions.currency,
@@ -96,6 +97,7 @@ export async function loadBillingPanelData(workspaceId: string, locale: string):
   return {
     tier,
     trialActive,
+    pendingTier: sub[0]?.pendingTier,
     planName: PLANS[tier].name,
     billingCycle,
     currentPrice,

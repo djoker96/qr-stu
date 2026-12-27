@@ -6,6 +6,7 @@
 /* ===== shadcn/ui tokens — QR-Stu green (zinc base) ===== */
 :root {
   --radius: 0.65rem;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -145,6 +146,19 @@
   --shadow-2xl: 0 32px 64px color-mix(in oklab, var(--foreground) 18%, transparent);
 }
 
+@keyframes tab-slide {
+  from {
+    transform: var(--tab-from, none);
+  }
+}
+@keyframes tab-enter {
+  /* Never fully clear: an empty first frame reads as a blink. */
+  from {
+    opacity: 0.3;
+    transform: translateX(calc(var(--tab-side) * 20px));
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -264,6 +278,27 @@
     transform: translateY(0);
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  /* Tab motion (components/use-tab-motion.ts). The bar and the panel both stop without overshoot.
+     Only the fields travel: the preview beside them is position: fixed on phones, and a moving
+     ancestor would pull it out of its corner. Opt in to motion: the global 0.01ms override
+     still paints the first keyframe, which would flash the panel for a frame. */
+  [data-tab-indicator] {
+    position: absolute;
+    inset: auto 0 -2px;
+    border-bottom: 2px solid;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-tab-indicator] {
+      animation: tab-slide 0.24s var(--ease-settle);
+    }
+    [data-tab-motion] > [role="tabpanel"],
+    [data-tab-motion] > .public-qr-surface > [role="tabpanel"] .public-qr-fields {
+      animation: tab-enter 0.32s var(--ease-settle);
+    }
   }
 
   /* Roughly 65 characters — keeps long paragraphs readable. */

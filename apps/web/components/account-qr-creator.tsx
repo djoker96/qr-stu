@@ -1,5 +1,6 @@
 import { accountPlan } from "@qr/billing-core";
 import { getDb } from "@qr/db";
+import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { readSessionCookie } from "@/lib/auth/cookie";
 import { trialState } from "@/lib/plan-guard";
@@ -10,7 +11,11 @@ import { ProTrialProvider } from "./ProTrial";
 
 export async function AccountQrCreator(props: { initialType?: "url" | "pdf" | "links"; inline?: boolean }) {
   const user = !splitOrigins() && await readSessionCookie() ? await getCurrentUser() : null;
-  if (!user) return <HomeQrCreator {...props} />;
+  if (!user) {
+    const guestTrialLabel = props.inline && process.env.PRO_TRIAL_ENABLED === "true"
+      ? (await getTranslations("ProTrial"))("feature") : undefined;
+    return <HomeQrCreator {...props} guestTrialLabel={guestTrialLabel} />;
+  }
 
   const now = new Date();
   const plan = await accountPlan(getDb(), user.id, now);

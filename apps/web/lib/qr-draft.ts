@@ -94,3 +94,8 @@ export function clearQrDraft(): void {
     // Storage may be disabled; there is nothing else to clear.
   }
 }
+
+/** Do not offer a previous user's private pictures to the next account on a shared device. */
+export function clearPersonalQrDraft(): void {
+  if (readQrDraft()?.pendingArtwork) clearQrDraft();
+}

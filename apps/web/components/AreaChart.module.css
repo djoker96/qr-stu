@@ -1,0 +1,33 @@
+@keyframes revealSeries {
+  from {
+    opacity: 0.3;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes showValue {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only the plotted values change. Keep the grid and the pointer stationary. */
+  .series {
+    animation: revealSeries 300ms var(--ease-settle);
+  }
+
+  .tooltip {
+    animation: showValue 100ms ease-out;
+  }
+}
+
+/* The global 0.01ms duration still leaves SVG coordinates one frame behind. */
+@media (prefers-reduced-motion: reduce) {
+  .plot,
+  .plot * {
+    transition-property: none;
+  }
+}

@@ -26,7 +26,8 @@ export async function validateWorkspaceDesign(workspaceId: string, design: Recor
   for (const file of files) {
     const kind = file.id === design.backgroundFileId?.toLowerCase() ? "background" : "logo";
     const limit = file.mimeType === "image/svg+xml" ? MAX_SVG_LOGO_BYTES : QR_IMAGE_LIMITS[kind];
-    if (!QR_IMAGE_TYPES.includes(file.mimeType) ||
+    // Uploaded SVG backgrounds are rasterized by the picker before saving.
+    if ((kind === "background" && file.mimeType === "image/svg+xml") || !QR_IMAGE_TYPES.includes(file.mimeType) ||
       file.sizeBytes < 1 || file.sizeBytes > limit || file.passwordHash ||
       (file.expiresAt && file.expiresAt.getTime() <= Date.now())) {
       throw new ContentValidationError("Tệp ảnh thiết kế không hợp lệ hoặc đã hết hạn");

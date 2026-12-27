@@ -1,6 +1,6 @@
 import { matchesImageType, QR_IMAGE_LIMITS, QR_IMAGE_TYPES, type ArtworkKind } from "./qr-artwork";
 import { QR_DRAFT_MAX_BYTES } from "./qr-draft";
-import { resolveArtworkSvg, sizeSvgLogo } from "./qr-renderer";
+import { resolveArtworkSvg } from "./qr-renderer";
 import { MAX_SVG_LOGO_BYTES } from "./svg-upload";
 
 // Reserve room for the text fields and data URL prefixes in a 1 MiB draft.
@@ -26,9 +26,11 @@ export async function prepareQrImage(file: File, kind: ArtworkKind, otherImage?:
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      if (data.length <= available) return data;
+      // Preserve the original paths in SVG, PDF and EPS exports.
+      if (data.length > available) throw new Error("qrImageDraftLimit");
+      return data;
     }
-    source = new Blob([background ? svg : sizeSvgLogo(svg, 512)], { type: file.type });
+    source = new Blob([svg], { type: file.type });
   }
 
   const uri = URL.createObjectURL(source);

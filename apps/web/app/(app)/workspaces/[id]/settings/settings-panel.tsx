@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, type CSSProperties } from "react";
 import {
   Building2,
   ShieldCheck,
@@ -14,7 +14,6 @@ import {
   Plus,
   Eye,
   EyeOff,
-  Check,
   Trash2,
   ChevronRight,
   Upload,
@@ -26,7 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LOCALES, LOCALE_LABELS, isLocale, type Locale } from "@/i18n/config.ts";
-import { isSupportedTimezone, TIMEZONE_OPTIONS } from "@/lib/timezones.ts";
+import type { TimezoneOption } from "@/lib/timezones.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,6 +43,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import BillingPanel, { type BillingPanelProps } from "../billing/billing-panel";
+
+import styles from "./settings.module.css";
 
 /* ─── types ─── */
 
@@ -63,7 +64,8 @@ interface Props {
   isOwner: boolean;
   sessions: Session[];
   initialLocale: Locale;
-  initialTimezone: string | null;
+  initialTimezone: string;
+  timezoneOptions: TimezoneOption[];
   initialTab: Tab;
   billing: BillingPanelProps | null;
 }
@@ -92,18 +94,19 @@ function guessDevice(ua: string | null): { icon: typeof Monitor; label: string }
 
 /* ─── toggle switch ─── */
 
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative before:absolute before:-inset-x-1 before:-inset-y-3 inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ background: on ? "var(--primary)" : "var(--secondary)" }}
     >
       <span
-        className="pointer-events-none block h-4 w-4 rounded-full shadow-md transition-transform duration-200"
+        className="pointer-events-none block h-4 w-4 rounded-full shadow-md transition-transform duration-200 motion-reduce:transition-none"
         style={{
           background: on ? "var(--primary-foreground)" : "var(--muted-foreground)",
           transform: on ? "translateX(16px)" : "translateX(0px)",
@@ -148,16 +151,19 @@ function NativeSelect({
 
 function useToast() {
   const [msg, setMsg] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   function show(m: string) {
+    clearTimeout(timer.current);
     setMsg(m);
-    setTimeout(() => setMsg(null), 2800);
+    timer.current = setTimeout(() => setMsg(null), 2800);
   }
   const el = msg ? (
     <div
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-[var(--radius)] px-[18px] py-3 text-[13.5px] font-medium shadow-2xl"
+      role="status"
+      className="fixed max-w-[calc(100vw-3rem)] bottom-6 right-6 z-50 flex items-center gap-2 rounded-[var(--radius)] px-[18px] py-3 text-[13.5px] font-medium shadow-2xl"
       style={{ background: "var(--foreground)", color: "var(--background)" }}
     >
-      <Check className="size-4" style={{ color: "var(--primary)" }} />
       {msg}
     </div>
   ) : null;
@@ -184,34 +190,36 @@ function SectionHeader({ title, description }: { title: string; description?: st
 
 /* ─── workspace section ─── */
 
+function useWorkspaceDraft(initialName: string, initialLogoUrl: string | null, initialTimezone: string) {
+  const [timezone, setTimezone] = useState(initialTimezone);
+  const [saved, setSaved] = useState({ name: initialName, logoUrl: initialLogoUrl ?? "" });
+  const [name, setName] = useState(saved.name);
+  const [logoUrl, setLogoUrl] = useState(saved.logoUrl);
+  const [saving, setSaving] = useState(false);
+  return { timezone, setTimezone, saved, setSaved, name, setName, logoUrl, setLogoUrl, saving, setSaving };
+}
+
 function WorkspaceSection({
   workspaceId,
-  workspaceName,
-  initialName,
-  initialLogoUrl,
+  draft,
   isOwner,
   onToast,
   initialLocale,
-  initialTimezone,
+  timezoneOptions,
 }: {
   workspaceId: string;
-  workspaceName: string;
-  initialName: string;
-  initialLogoUrl: string | null;
+  draft: ReturnType<typeof useWorkspaceDraft>;
   isOwner: boolean;
   onToast: (m: string) => void;
   initialLocale: Locale;
-  initialTimezone: string | null;
+  timezoneOptions: TimezoneOption[];
 }) {
   const { tx } = useDashboardCopy();
-  const [name, setName] = useState(initialName);
-  const [logoUrl, setLogoUrl] = useState(initialLogoUrl ?? "");
-  const [description, setDescription] = useState("");
-  const [timezone, setTimezone] = useState(
-    isSupportedTimezone(initialTimezone ?? "") ? initialTimezone! : "Asia/Ho_Chi_Minh",
-  );
+  const { saved, setSaved, name, setName, logoUrl, setLogoUrl, saving, setSaving } = draft;
+  const workspaceName = saved.name;
+  const dirty = name.trim() !== saved.name || logoUrl !== saved.logoUrl;
+  const { timezone, setTimezone } = draft;
   const [language, setLanguage] = useState(initialLocale);
-  const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmDelete, setConfirmDelete] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -230,16 +238,19 @@ function WorkspaceSection({
     setSaving(true);
     try {
       const body: Record<string, unknown> = {};
-      if (name.trim()) body.name = name.trim();
-      if (logoUrl !== (initialLogoUrl ?? "")) body.logoUrl = logoUrl || null;
+      if (name.trim() !== saved.name) body.name = name.trim();
+      if (logoUrl !== saved.logoUrl) body.logoUrl = logoUrl || null;
       if (Object.keys(body).length === 0) { onToast(tx("Không có thay đổi.")); return; }
       const res = await fetch(`/api/workspaces/${workspaceId}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (res.ok) onToast(tx("Đã lưu cài đặt workspace."));
-      else onToast(tx("Lưu thất bại — vui lòng thử lại."));
+      if (res.ok) {
+        setSaved({ name: name.trim(), logoUrl });
+        setName(current => current === name ? name.trim() : current);
+        onToast(tx("Đã lưu cài đặt workspace."));
+      } else onToast(tx("Lưu thất bại — vui lòng thử lại."));
     } catch {
       onToast(tx("Lưu thất bại — vui lòng thử lại."));
     } finally {
@@ -248,7 +259,7 @@ function WorkspaceSection({
   }
 
   async function changeTimezone(value: string) {
-    if (!isSupportedTimezone(value) || value === timezone) return;
+    if (!timezoneOptions.some(option => option.value === value) || value === timezone) return;
     const previous = timezone;
     setTimezone(value);
     try {
@@ -258,11 +269,11 @@ function WorkspaceSection({
         body: JSON.stringify({ timezone: value }),
       });
       if (!response.ok) {
-        setTimezone(previous);
+        setTimezone(current => current === value ? previous : current);
         onToast(tx("Không thể lưu múi giờ — vui lòng thử lại."));
       }
     } catch {
-      setTimezone(previous);
+      setTimezone(current => current === value ? previous : current);
       onToast(tx("Không thể lưu múi giờ — vui lòng thử lại."));
     }
   }
@@ -354,8 +365,9 @@ function WorkspaceSection({
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">{tx("Tên Workspace")} <span className="text-destructive">*</span></Label>
+            <Label htmlFor="workspace-name" className="text-[13px]">{tx("Tên Workspace")} <span className="text-destructive">*</span></Label>
             <Input
+              id="workspace-name"
               data-testid="workspace-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -364,13 +376,13 @@ function WorkspaceSection({
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-[13px]">{tx("Mô tả")}</Label>
+            <Label htmlFor="workspace-description" className="text-[13px]">{tx("Mô tả")}</Label>
             <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={tx("Mô tả ngắn về workspace...")}
-              rows={3}
-              className="min-h-[76px] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
+              id="workspace-description"
+              disabled
+              placeholder={tx("Tính năng đang được phát triển")}
+              rows={2}
+              className="w-full rounded-lg border border-input bg-muted/40 px-2.5 py-2 text-sm resize-none"
             />
           </div>
         </CardContent>
@@ -391,7 +403,7 @@ function WorkspaceSection({
               testId="settings-timezone"
               ariaLabel={tx("Múi giờ")}
             >
-              {TIMEZONE_OPTIONS.map((option) => (
+              {timezoneOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </NativeSelect>
@@ -413,10 +425,10 @@ function WorkspaceSection({
       </Card>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => { setName(initialName); setLogoUrl(initialLogoUrl ?? ""); if (fileRef.current) fileRef.current.value = ""; }}>
+        <Button variant="outline" disabled={saving} onClick={() => { setName(saved.name); setLogoUrl(saved.logoUrl); if (fileRef.current) fileRef.current.value = ""; }}>
           {tx("Huỷ")}
         </Button>
-        <Button onClick={save} disabled={saving || !name.trim()}>
+        <Button onClick={save} disabled={saving || !dirty || !name.trim()}>
           {saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
         </Button>
       </div>
@@ -813,7 +825,7 @@ function SsoSection({ workspaceId, onToast }: { workspaceId: string; onToast: (m
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <Toggle on={p.status === "active"} onChange={() => toggleStatus(p)} />
+              <Toggle label={p.label} on={p.status === "active"} onChange={() => toggleStatus(p)} />
               <Button
                 variant="ghost"
                 size="sm"
@@ -914,25 +926,18 @@ const NOTIF_ITEMS: NotifToggle[] = [
   { id: "marketing", label: "Email marketing", description: "Khuyến mãi, mẹo dùng và nội dung từ chúng tôi.", defaultOn: false },
 ];
 
-function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
+function NotificationsSection({
+  prefs, toggle,
+}: {
+  prefs: Record<string, boolean>;
+  toggle: (id: string, value: boolean) => void;
+}) {
   const { tx } = useDashboardCopy();
-  const [prefs, setPrefs] = useState<Record<string, boolean>>(
-    Object.fromEntries(NOTIF_ITEMS.map((n) => [n.id, n.defaultOn])),
-  );
-
-  function toggle(id: string, val: boolean) {
-    setPrefs((p) => ({ ...p, [id]: val }));
-  }
-
-  function save() {
-    onToast(tx("Đã lưu tuỳ chọn thông báo."));
-  }
-
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
         title={tx("Thông báo")}
-        description={tx("Chọn loại email bạn muốn nhận từ QR-Stu.")}
+        description={tx("Chỉ xem thử. Các thay đổi không ảnh hưởng đến email bạn nhận.")}
       />
 
       <Card>
@@ -948,15 +953,12 @@ function NotificationsSection({ onToast }: { onToast: (m: string) => void }) {
                 <p className="text-[13.5px] font-medium">{tx(item.label)}</p>
                 <p className="text-[12px] text-muted-foreground">{tx(item.description)}</p>
               </div>
-              <Toggle on={prefs[item.id]!} onChange={(v) => toggle(item.id, v)} />
+              <Toggle label={tx(item.label)} on={prefs[item.id]!} onChange={(v) => toggle(item.id, v)} />
             </div>
           ))}
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button onClick={save}>{tx("Lưu tuỳ chọn")}</Button>
-      </div>
     </div>
   );
 }
@@ -1601,7 +1603,7 @@ function BlurredSection({ children }: { children: React.ReactNode }) {
   const { tx } = useDashboardCopy();
   return (
     <div className="relative">
-      <div className="blur-[3px] pointer-events-none select-none">
+      <div inert className="blur-[3px] pointer-events-none select-none">
         {children}
       </div>
       <div className="absolute inset-0 flex items-center justify-center">
@@ -1637,6 +1639,7 @@ export default function SettingsPanel({
   sessions,
   initialLocale,
   initialTimezone,
+  timezoneOptions,
   initialTab,
   billing,
 }: Props) {
@@ -1645,13 +1648,46 @@ export default function SettingsPanel({
   const activeTab = tab === "billing" && !billing ? "workspace" : tab;
   const availableTabs = TABS.filter((item) => item.id !== "billing" || Boolean(billing));
   const toast = useToast();
+  const draft = useWorkspaceDraft(workspaceName, workspaceLogoUrl, initialTimezone);
+  const [preview, setPreview] = useState(() =>
+    Object.fromEntries(NOTIF_ITEMS.map(item => [item.id, item.defaultOn])),
+  );
+  const nav = useRef<HTMLElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const [from, setFrom] = useState<string>();
+
+  function select(id: Tab, button: HTMLButtonElement) {
+    if (id === activeTab) return;
+    const start = indicator.current?.getBoundingClientRect();
+    const end = button.getBoundingClientRect();
+    if (start && end.width && end.height) {
+      setFrom(`translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${start.width / end.width}, ${start.height / end.height})`);
+    }
+    setTab(id);
+  }
+
+  useEffect(() => {
+    const row = nav.current;
+    const button = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !button) return;
+    function reveal() {
+      if (row && button && row.scrollWidth > row.clientWidth) {
+        row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+      }
+    }
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [activeTab]);
 
   return (
     <div data-testid="workspace-settings-panel" className="flex min-h-0 flex-col gap-6 md:flex-row">
-
-      {/* ── left sidebar nav ── */}
-      <nav className="flex w-[200px] shrink-0 flex-col gap-0.5 max-md:hidden">
-        {availableTabs.map((t) => {
+      <nav
+        ref={nav}
+        aria-label={tx("Cài đặt Workspace")}
+        className="relative flex min-w-0 shrink-0 gap-1 overflow-x-auto p-1 md:w-60 md:flex-col md:gap-0.5 md:self-start"
+      >
+        {availableTabs.map((t, index) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
@@ -1659,57 +1695,51 @@ export default function SettingsPanel({
               key={t.id}
               type="button"
               aria-current={active ? "page" : undefined}
-              onClick={() => setTab(t.id)}
+              onClick={event => select(t.id, event.currentTarget)}
+              onKeyDown={event => {
+                if (event.altKey || event.ctrlKey || event.metaKey) return;
+                const count = availableTabs.length;
+                const keys: Record<string, number> = {
+                  ArrowDown: (index + 1) % count, ArrowRight: (index + 1) % count,
+                  ArrowUp: (index + count - 1) % count, ArrowLeft: (index + count - 1) % count,
+                  Home: 0, End: count - 1,
+                };
+                const next = keys[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                const target = nav.current?.querySelectorAll("button")[next];
+                if (!target) return;
+                select(availableTabs[next]!.id, target);
+                target.focus({ preventScroll: true });
+              }}
               className={cn(
-                "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] font-medium transition-colors text-left",
-                active
-                  ? "bg-accent font-semibold text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                "relative flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:px-2.5 md:text-[13.5px]",
+                active ? "text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground",
               )}
             >
-              <Icon className={cn("size-4 shrink-0", active && "text-primary")} />
-              <span className="whitespace-nowrap">{tx(t.label)}</span>
-              {active && <ChevronRight className="ml-auto size-3.5 opacity-50" />}
+              {active && <span
+                ref={indicator}
+                aria-hidden="true"
+                className={cn("pointer-events-none absolute inset-0 origin-top-left rounded-md bg-accent", from && styles.indicator)}
+                style={{ "--selection-from": from } as CSSProperties}
+              />}
+              <Icon className={cn("relative size-4 shrink-0", active && "text-primary")} />
+              <span className="relative whitespace-nowrap md:whitespace-normal">{tx(t.label)}</span>
+              {active && <ChevronRight className="relative ml-auto hidden size-3.5 shrink-0 opacity-50 md:block" />}
             </button>
           );
         })}
       </nav>
 
-      {/* ── mobile tab row ── */}
-      <div className="md:hidden mb-4 flex gap-1 overflow-x-auto pb-1">
-        {availableTabs.map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap",
-                active ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-accent",
-              )}
-            >
-              <Icon className="size-3.5" />
-              {tx(t.label)}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── content ── */}
-      <div className="min-w-0 flex-1">
+      <div key={activeTab} className={cn("min-w-0 flex-1", from && styles.section)}>
         {activeTab === "workspace" && (
           <WorkspaceSection
             workspaceId={workspaceId}
-            workspaceName={workspaceName}
-            initialName={workspaceName}
-            initialLogoUrl={workspaceLogoUrl}
+            draft={draft}
             isOwner={isOwner}
             onToast={toast.show}
             initialLocale={initialLocale}
-            initialTimezone={initialTimezone}
+            timezoneOptions={timezoneOptions}
           />
         )}
         {activeTab === "security" && (
@@ -1721,7 +1751,12 @@ export default function SettingsPanel({
             <SsoSection workspaceId={workspaceId} onToast={toast.show} />
           </div>
         )}
-        {activeTab === "notifications" && <NotificationsSection onToast={toast.show} />}
+        {activeTab === "notifications" && (
+          <NotificationsSection
+            prefs={preview}
+            toggle={(id, value) => setPreview(current => ({ ...current, [id]: value }))}
+          />
+        )}
         {activeTab === "billing" && billing && <BillingPanel {...billing} view="settings" />}
         {activeTab === "branding" && (
           <BlurredSection>

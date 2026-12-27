@@ -159,7 +159,10 @@ d("QR create HTTP API", () => {
     const { GET: DETAIL } = await import("../app/api/workspaces/[id]/qr/[qrId]/route.ts");
     const result = await DETAIL(new Request("http://localhost/qr"), detail);
     expect((await result.json()).design).toEqual({ ...design, backgroundFileId: imageFileId });
-    await db.update(schema.files).set({ sizeBytes: 8 * 1024 * 1024 + 1 }).where(eq(schema.files.id, imageFileId));
+    await db.update(schema.files).set({ mimeType: "image/svg+xml" }).where(eq(schema.files.id, imageFileId));
+    expect((await POST(request({ backgroundFileId: imageFileId }), { params })).status).toBe(400);
+    expect((await PATCH(request({ logoFileId: imageFileId }, "PATCH"), detail)).status).toBe(200);
+    await db.update(schema.files).set({ mimeType: "image/jpeg", sizeBytes: 8 * 1024 * 1024 + 1 }).where(eq(schema.files.id, imageFileId));
     expect((await POST(request({ backgroundFileId: imageFileId }), { params })).status).toBe(400);
     expect((await POST(request({ logoFileId: imageFileId }), { params })).status).toBe(200);
     await db.update(schema.files).set({ sizeBytes: 256, expiresAt: new Date(1) }).where(eq(schema.files.id, imageFileId));

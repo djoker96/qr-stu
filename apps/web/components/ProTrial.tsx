@@ -123,12 +123,13 @@ export function useTrialDownload<T>(download: (format: T) => void) {
   return (format: T) => trial?.open(() => latest.current(format));
 }
 
-export function TrialBadge({ className }: { className?: string }) {
+export function TrialBadge({ className, label }: { className?: string; label?: string }) {
   const trial = useTrialFeature();
-  if (!trial) return null;
+  const text = trial?.label ?? label;
+  if (!text) return null;
   return (
     <span className={cn("inline-block max-w-full rounded-md bg-primary/10 px-1.5 py-0.5 text-center text-[11px] font-medium leading-tight whitespace-normal text-primary-contrast", className)}>
-      {trial.label}
+      {text}
     </span>
   );
 }

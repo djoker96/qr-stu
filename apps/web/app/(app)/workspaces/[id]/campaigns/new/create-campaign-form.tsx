@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CampaignPicker, type Choice } from "./campaign-picker";
+import styles from "./create.module.css";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   Megaphone, UserPlus, MessageSquareHeart, ShoppingBag,
   Check, Printer, Store, Share2, Mail, Package, CalendarDays,
-  ScanLine, MessageSquare, ShoppingCart, X, Plus, ChevronLeft,
+  ScanLine, MessageSquare, ShoppingCart, ChevronLeft,
   QrCode,
 } from "lucide-react";
 import { useOptionalLocale } from "@/lib/intl-client";
@@ -62,10 +64,6 @@ type ObjectiveId = typeof OBJECTIVES[number]["id"];
 type ChannelId = typeof CHANNELS[number]["id"];
 type MetricId = typeof METRICS[number]["id"];
 
-interface QrItem { id: string; name: string; type: string; }
-interface MemberItem { id: string; userId: string; name: string; }
-interface OwnerEntry { userId: string; name: string; isLead: boolean; }
-
 export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
   const locale = useOptionalLocale();
@@ -81,43 +79,11 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   const [channels, setChannels] = useState<ChannelId[]>(["print", "social"]);
   const [metric, setMetric] = useState<MetricId>("scans");
   const [kpiTarget, setKpiTarget] = useState("1000");
-  const [attachedQrIds, setAttachedQrIds] = useState<string[]>([]);
-  const [owners, setOwners] = useState<OwnerEntry[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [qrs, setQrs] = useState<Choice[]>([]);
+  const [owners, setOwners] = useState<Choice[]>([]);
+  const [submitting, setSubmitting] = useState<"draft" | "active" | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // Picker data
-  const [availableQrs, setAvailableQrs] = useState<QrItem[]>([]);
-  const [availableMembers, setAvailableMembers] = useState<MemberItem[]>([]);
-  const [qrPickerOpen, setQrPickerOpen] = useState(false);
-  const [ownerPickerOpen, setOwnerPickerOpen] = useState(false);
-
-  useEffect(() => {
-    fetch(`/api/workspaces/${workspaceId}/qr?limit=100`)
-      .then((r) => r.json())
-      .then((d) => setAvailableQrs(d.items ?? []));
-    fetch(`/api/workspaces/${workspaceId}/members`)
-      .then((r) => r.json())
-      .then((d) =>
-        setAvailableMembers(
-          (d.members ?? []).map((m: { id: string; userId: string; user?: { name?: string } }) => ({
-            id: m.id,
-            userId: m.userId,
-            name: m.user?.name ?? m.userId,
-          }))
-        )
-      );
-  }, [workspaceId]);
-
-  // Close pickers on outside click
-  useEffect(() => {
-    function handleClick() {
-      setQrPickerOpen(false);
-      setOwnerPickerOpen(false);
-    }
-    document.addEventListener("click", handleClick);
-    return () => document.removeEventListener("click", handleClick);
-  }, []);
+  const [invalid, setInvalid] = useState("");
 
   function toggleChannel(id: ChannelId) {
     setChannels((prev) =>
@@ -126,39 +92,28 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
   }
 
   function setObjectiveAndMetric(id: ObjectiveId) {
+    if (id === objective) return;
     setObjective(id);
     const obj = OBJECTIVES.find((o) => o.id === id);
     if (obj) setMetric(obj.defaultMetric as MetricId);
   }
 
-  function addQr(qr: QrItem) {
-    setAttachedQrIds((prev) => [...prev, qr.id]);
-    setQrPickerOpen(false);
-  }
-
-  function removeQr(qrId: string) {
-    setAttachedQrIds((prev) => prev.filter((id) => id !== qrId));
-  }
-
-  function addOwner(member: MemberItem) {
-    setOwners((prev) => [
-      ...prev,
-      { userId: member.userId, name: member.name, isLead: prev.length === 0 },
-    ]);
-    setOwnerPickerOpen(false);
-  }
-
-  function removeOwner(userId: string) {
-    setOwners((prev) => {
-      const next = prev.filter((o) => o.userId !== userId);
-      if (next.length > 0 && !next.find((o) => o.isLead) && next[0]) next[0].isLead = true;
-      return next;
-    });
+  function rejectField(id: string) {
+    setInvalid(id);
+    setError(null);
+    document.getElementById(id)?.focus();
   }
 
   async function handleSubmit(asDraft: boolean) {
-    if (!name.trim()) { setError(tx("Vui lòng nhập tên chiến dịch.")); return; }
-    setSubmitting(true);
+    if (submitting) return;
+    if (!name.trim()) return rejectField("campaign-name");
+    if (!noLimit && startDate && endDate && endDate <= startDate) return rejectField("campaign-end");
+    const target = Number(kpiTarget);
+    if (kpiTarget && (!Number.isInteger(target) || target < 1 || target > 2147483647)) {
+      return rejectField("campaign-target");
+    }
+    setInvalid("");
+    setSubmitting(asDraft ? "draft" : "active");
     setError(null);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/campaigns`, {
@@ -173,24 +128,25 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
           channels: channels.length ? channels : undefined,
           kpiMetric: metric,
           kpiTarget: kpiTarget ? Number(kpiTarget) : undefined,
-          ownerIds: owners.map((o) => ({ userId: o.userId, isLead: o.isLead })),
-          attachQrIds: attachedQrIds.length ? attachedQrIds : undefined,
+          ownerIds: owners.map((o, i) => ({ userId: o.id, isLead: i === 0 })),
+          attachQrIds: qrs.length ? qrs.map(q => q.id) : undefined,
           status: asDraft ? "draft" : "active",
         }),
       });
       if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error((d as { error?: string }).error ?? tx("Tạo chiến dịch thất bại."));
+        setError(tx(res.status === 402 ? "Vượt giới hạn gói" : "Tạo chiến dịch thất bại."));
+        setSubmitting(null);
+        return;
       }
       router.push(`/workspaces/${workspaceId}/campaigns`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tx("Lỗi không xác định."));
-      setSubmitting(false);
+    } catch {
+      setError(tx("Không thể kết nối. Vui lòng thử lại."));
+      setSubmitting(null);
     }
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className={styles.create}>
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <Link
@@ -208,15 +164,9 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
         {tx("Tạo chiến dịch")}
       </h1>
 
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      <div className="flex gap-6 items-start">
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         {/* Main form — left column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-5">
+        <div className="min-w-0 flex flex-col gap-5">
 
           {/* Section 1 — Thông tin cơ bản */}
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
@@ -224,19 +174,22 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               {tx("Thông tin cơ bản")}
             </h2>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">{tx("Tên chiến dịch")}</label>
+              <label htmlFor="campaign-name" className="text-sm font-medium">{tx("Tên chiến dịch")}</label>
               <Input
+                id="campaign-name" aria-invalid={invalid === "campaign-name"} aria-describedby={invalid === "campaign-name" ? "campaign-name-error" : undefined}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); if (invalid === "campaign-name") setInvalid(""); }}
                 placeholder={tx("VD: Khuyến mãi Tết 2026")}
                 className="h-9"
               />
+              {invalid === "campaign-name" && <p id="campaign-name-error" role="alert" className="text-sm text-destructive">{tx("Vui lòng nhập tên chiến dịch.")}</p>}
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">
+              <label htmlFor="campaign-desc" className="text-sm font-medium">
                 {tx("Mô tả")} <span className="text-muted-foreground font-normal">{tx("(tuỳ chọn)")}</span>
               </label>
               <textarea
+                id="campaign-desc"
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 placeholder={tx("Mục đích, ghi chú nội bộ về chiến dịch…")}
@@ -251,17 +204,17 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tx("Mục tiêu chiến dịch")}
             </h2>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid sm:grid-cols-2 gap-2.5">
               {OBJECTIVES.map((obj) => {
                 const Icon = obj.icon;
                 const selected = objective === obj.id;
                 return (
                   <button
-                    key={obj.id}
+                    key={obj.id} aria-pressed={selected}
                     type="button"
                     onClick={() => setObjectiveAndMetric(obj.id)}
                     className={[
-                      "relative flex items-start gap-3 rounded-lg border p-3.5 text-left transition-all",
+                      "relative flex items-start gap-3 rounded-lg border p-3.5 pr-8 text-left transition-colors",
                       selected
                         ? "border-primary bg-primary/5 ring-1 ring-primary"
                         : "border-border hover:border-primary/40 hover:bg-accent",
@@ -277,11 +230,9 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                       <div className="text-sm font-medium">{tx(obj.label)}</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">{tx(obj.desc)}</div>
                     </div>
-                    {selected && (
-                      <span className="absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Check className="h-2.5 w-2.5" />
-                      </span>
-                    )}
+                    <span data-check="" className="absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="h-2.5 w-2.5" />
+                    </span>
                   </button>
                 );
               })}
@@ -293,31 +244,34 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tx("Thời gian chạy")}
             </h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">{tx("Bắt đầu")}</label>
+                <label htmlFor="campaign-start" className="text-sm font-medium">{tx("Bắt đầu")}</label>
                 <Input
                   type="date"
+                  id="campaign-start"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => { setStartDate(e.target.value); if (invalid === "campaign-end") setInvalid(""); }}
                   className="h-9"
                 />
               </div>
               <div className={["flex flex-col gap-1.5 transition-opacity", noLimit ? "opacity-40" : ""].join(" ")}>
-                <label className="text-sm font-medium">{tx("Kết thúc")}</label>
+                <label htmlFor="campaign-end" className="text-sm font-medium">{tx("Kết thúc")}</label>
                 <Input
                   type="date"
+                  id="campaign-end" aria-invalid={invalid === "campaign-end"} aria-describedby={invalid === "campaign-end" ? "campaign-end-error" : undefined}
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => { setEndDate(e.target.value); if (invalid === "campaign-end") setInvalid(""); }}
                   disabled={noLimit}
                   className="h-9"
                 />
+                {invalid === "campaign-end" && <p id="campaign-end-error" role="alert" className="text-sm text-destructive">{tx("Ngày kết thúc phải sau ngày bắt đầu.")}</p>}
               </div>
             </div>
             <Switch
               id="noLimit"
               checked={noLimit}
-              onChange={setNoLimit}
+              onChange={checked => { setNoLimit(checked); if (invalid === "campaign-end") setInvalid(""); }}
               label={tx("Không giới hạn thời gian")}
               description={tx("Chiến dịch chạy liên tục cho đến khi tắt thủ công")}
             />
@@ -337,19 +291,19 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 const on = channels.includes(ch.id);
                 return (
                   <button
-                    key={ch.id}
+                    key={ch.id} aria-pressed={on}
                     type="button"
                     onClick={() => toggleChannel(ch.id)}
                     className={[
-                      "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-all",
+                      "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
                       on
-                        ? "border-primary bg-primary/10 text-primary font-medium"
+                        ? "border-primary bg-primary/10 text-primary-contrast"
                         : "border-border hover:border-primary/40 text-muted-foreground hover:text-foreground",
                     ].join(" ")}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {tx(ch.label)}
-                    {on && <Check className="h-3 w-3 ml-0.5" />}
+                    <Check data-check="" className="size-3" />
                   </button>
                 );
               })}
@@ -362,20 +316,20 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               {tx("Chỉ tiêu (KPI)")}
             </h2>
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium">{tx("Đo lường theo")}</label>
+              <span className="text-sm font-medium">{tx("Đo lường theo")}</span>
               <div className="flex flex-wrap gap-2">
                 {METRICS.map((m) => {
                   const Icon = m.icon;
                   const on = metric === m.id;
                   return (
                     <button
-                      key={m.id}
+                      key={m.id} aria-pressed={on}
                       type="button"
                       onClick={() => setMetric(m.id)}
                       className={[
-                        "flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-all",
+                        "flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors",
                         on
-                          ? "border-primary bg-primary/10 text-primary font-medium"
+                          ? "border-primary bg-primary/10 text-primary-contrast"
                           : "border-border hover:border-primary/40 text-muted-foreground",
                       ].join(" ")}
                     >
@@ -386,19 +340,21 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 })}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">{tx("Mục tiêu")}</label>
+                <label htmlFor="campaign-target" className="text-sm font-medium">{tx("Mục tiêu")}</label>
                 <Input
                   type="number"
+                  id="campaign-target" aria-invalid={invalid === "campaign-target"} aria-describedby={invalid === "campaign-target" ? "campaign-target-error" : undefined}
                   value={kpiTarget}
-                  onChange={(e) => setKpiTarget(e.target.value)}
-                  min="0"
+                  onChange={(e) => { setKpiTarget(e.target.value); if (invalid === "campaign-target") setInvalid(""); }}
+                  min="1" max="2147483647"
                   className="h-9"
                 />
+                {invalid === "campaign-target" && <p id="campaign-target-error" role="alert" className="text-sm text-destructive">{tx("Chỉ tiêu phải là số nguyên từ 1 đến 2.147.483.647.")}</p>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium">{tx("Đơn vị")}</label>
+                <span className="text-sm font-medium">{tx("Đơn vị")}</span>
                 <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">
                   {tx(METRICS.find((m) => m.id === metric)?.label ?? metric)}
                 </div>
@@ -406,190 +362,12 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
             </div>
           </div>
 
-          {/* Section 6 — Gắn mã QR */}
-          <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {tx("Gắn mã QR")}
-              </h2>
-              <span className="text-sm text-muted-foreground">{attachedQrIds.length} QR</span>
-            </div>
-
-            {attachedQrIds.length > 0 && (
-              <div className="flex flex-col gap-2">
-                {attachedQrIds.map((qrId) => {
-                  const qr = availableQrs.find((q) => q.id === qrId);
-                  if (!qr) return null;
-                  return (
-                    <div key={qrId} className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                        <QrCode className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">{qr.name}</div>
-                        <div className="text-[11px] text-muted-foreground">{qrId.slice(0, 8)}…</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeQr(qrId)}
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => { setQrPickerOpen((v) => !v); setOwnerPickerOpen(false); }}
-                className="gap-1.5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {tx("Thêm QR")}
-              </Button>
-
-              {qrPickerOpen && (
-                <div className="absolute left-0 top-full mt-1 z-10 w-72 rounded-xl border bg-popover shadow-md p-2">
-                  <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    {tx("Mã QR")}
-                  </div>
-                  {availableQrs.filter((q) => !attachedQrIds.includes(q.id)).length === 0 ? (
-                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">{tx("Đã thêm hết")}</div>
-                  ) : (
-                    availableQrs
-                      .filter((q) => !attachedQrIds.includes(q.id))
-                      .map((qr) => (
-                        <button
-                          key={qr.id}
-                          type="button"
-                          onClick={() => addQr(qr)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-accent transition-colors"
-                        >
-                          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted">
-                            <QrCode className="h-3.5 w-3.5 text-muted-foreground" />
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium truncate">{qr.name}</div>
-                            <div className="text-[11px] text-muted-foreground">{qr.type}</div>
-                          </div>
-                          <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-                        </button>
-                      ))
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Section 7 — Người phụ trách */}
-          <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
-            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {tx("Phụ trách")}
-            </h2>
-
-            {owners.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {owners.map((owner) => (
-                  <span
-                    key={owner.userId}
-                    className={[
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm",
-                      owner.isLead ? "border-primary/40 bg-primary/5" : "border-border bg-muted/30",
-                    ].join(" ")}
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">
-                      {owner.name.charAt(0).toUpperCase()}
-                    </span>
-                    {owner.name}
-                    {owner.isLead && (
-                      <span className="text-[11px] font-semibold text-primary">{tx("(chính)")}</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => removeOwner(owner.userId)}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => { setOwnerPickerOpen((v) => !v); setQrPickerOpen(false); }}
-                className="gap-1.5"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                {tx("Thêm thành viên")}
-              </Button>
-
-              {ownerPickerOpen && (
-                <div className="absolute left-0 top-full mt-1 z-10 w-64 rounded-xl border bg-popover shadow-md p-2">
-                  <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    {tx("Chọn thành viên")}
-                  </div>
-                  {availableMembers.filter((m) => !owners.find((o) => o.userId === m.userId)).length === 0 ? (
-                    <div className="px-3 py-4 text-center text-sm text-muted-foreground">{tx("Đã thêm hết")}</div>
-                  ) : (
-                    availableMembers
-                      .filter((m) => !owners.find((o) => o.userId === m.userId))
-                      .map((member) => (
-                        <button
-                          key={member.userId}
-                          type="button"
-                          onClick={() => addOwner(member)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-accent"
-                        >
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-sm font-bold text-primary">
-                            {member.name.charAt(0).toUpperCase()}
-                          </span>
-                          <div className="flex-1">
-                            <div className="text-sm font-medium">{member.name}</div>
-                            <div className="text-[11px] text-muted-foreground">{tx("Thành viên")}</div>
-                          </div>
-                          <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-                        </button>
-                      ))
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex gap-3 pb-8">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleSubmit(true)}
-              disabled={submitting}
-            >
-              {tx("Tạo bản nháp")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => handleSubmit(false)}
-              disabled={submitting}
-              className="gap-1.5"
-            >
-              {submitting ? tx("Đang tạo…") : tx("Tạo chiến dịch")}
-            </Button>
-          </div>
+          <CampaignPicker workspaceId={workspaceId} kind="qr" selected={qrs} onChange={setQrs} />
+          <CampaignPicker workspaceId={workspaceId} kind="members" selected={owners} onChange={setOwners} />
         </div>
 
         {/* Summary sidebar — right column */}
-        <div className="w-[280px] shrink-0 sticky top-6">
+        <div className="min-w-0 xl:sticky xl:top-6 xl:row-span-2 xl:col-start-2 xl:row-start-1">
           <div className="rounded-xl border bg-card p-5 flex flex-col gap-4">
             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tx("Tóm tắt")}
@@ -607,8 +385,8 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 );
               })()}
               <div>
-                <div className={["text-sm font-medium", !name ? "text-muted-foreground" : ""].join(" ")}>
-                  {name || tx("Chiến dịch chưa đặt tên")}
+                <div className={["text-sm font-medium", !name.trim() ? "text-muted-foreground" : ""].join(" ")}>
+                  {name.trim() || tx("Chiến dịch chưa đặt tên")}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
                   {tx(OBJECTIVES.find((o) => o.id === objective)?.label ?? "Chưa chọn mục tiêu")}
@@ -626,7 +404,7 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
                 <span className="text-right">
                   {startDate
                     ? `${startDate.split("-").reverse().join("/")} ${noLimit ? `· ${tx("Không giới hạn thời gian")}` : endDate ? `→ ${endDate.split("-").reverse().join("/")}` : ""}`
-                    : <span className="text-muted-foreground">{tx("Chưa chọn")}</span>}
+                    : noLimit ? tx("Không giới hạn thời gian") : endDate ? "→ " + endDate.split("-").reverse().join("/") : <span className="text-muted-foreground">{tx("Chưa chọn")}</span>}
                 </span>
               </div>
 
@@ -657,17 +435,17 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               {/* QR */}
               <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground shrink-0">{tx("Mã QR")}</span>
-                <span>{attachedQrIds.length} QR</span>
+                <span>{qrs.length} QR</span>
               </div>
 
               {/* Owners */}
               <div className="flex justify-between gap-2 items-center">
                 <span className="text-muted-foreground shrink-0">{tx("Phụ trách")}</span>
                 {owners.length > 0 ? (
-                  <div className="flex -space-x-1">
+                  <div className="flex flex-wrap justify-end gap-1">
                     {owners.map((o) => (
                       <span
-                        key={o.userId}
+                        key={o.id} title={o.name}
                         className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary/20 text-[10px] font-bold text-primary"
                       >
                         {o.name.charAt(0).toUpperCase()}
@@ -680,6 +458,15 @@ export function CreateCampaignForm({ workspaceId }: { workspaceId: string }) {
               </div>
             </div>
           </div>
+        </div>
+        <div className="flex flex-wrap gap-3 pb-8 xl:col-start-1">
+          {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+          <Button type="button" variant="outline" onClick={() => handleSubmit(true)} disabled={!!submitting}>
+            {tx(submitting === "draft" ? "Đang tạo…" : "Tạo bản nháp")}
+          </Button>
+          <Button type="button" onClick={() => handleSubmit(false)} disabled={!!submitting}>
+            {tx(submitting === "active" ? "Đang tạo…" : "Tạo chiến dịch")}
+          </Button>
         </div>
       </div>
     </div>

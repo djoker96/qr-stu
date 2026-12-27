@@ -226,7 +226,7 @@ test("analytics và bulk CSV phản ánh dữ liệu demo và giới hạn Pro",
   await page.goto(`/workspaces/${workspaceId}/qr/bulk`);
   await page.locator("textarea").fill("Chi nhánh Q1,https://example.com/q1\nhttps://example.com/q3\nURL lỗi,ftp://example.com");
   await expect(page.getByText("2 hợp lệ", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 lỗi (bỏ qua)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status").getByText("1 lỗi (bỏ qua)", { exact: true })).toBeVisible();
   await expect(page.getByText(/Quota gói: 3\/50/)).toBeVisible();
   await screenshot(page, "bulk-csv");
 });

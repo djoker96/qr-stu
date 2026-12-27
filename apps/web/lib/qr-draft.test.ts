@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   QR_DRAFT_STORAGE_KEY,
+  clearPersonalQrDraft,
   readQrDraft,
   saveQrDraft,
   sanitizeQrDraft,
@@ -42,6 +43,16 @@ describe("qr draft storage", () => {
     expect(saveQrDraft({ type: "url" }, 1000)).toBe(true);
     expect(readQrDraft(1000 + 7 * 24 * 60 * 60 * 1000)).toBeNull();
     expect(storage.getItem(QR_DRAFT_STORAGE_KEY)).toBeNull();
+  });
+
+  it("discards private artwork on logout without deleting ordinary drafts", () => {
+    const logo = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1"/></svg>');
+    expect(saveQrDraft({ type: "url", pendingArtwork: { logo } })).toBe(true);
+    clearPersonalQrDraft();
+    expect(storage.getItem(QR_DRAFT_STORAGE_KEY)).toBeNull();
+    expect(saveQrDraft({ type: "url" })).toBe(true);
+    clearPersonalQrDraft();
+    expect(readQrDraft()).toEqual({ type: "url" });
   });
 
   it("transfers only bounded, embedded artwork and never overwrites a good draft with an invalid file", () => {

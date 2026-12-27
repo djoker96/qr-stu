@@ -40,10 +40,11 @@ export function BackgroundOpacity({ value, onChange }: {
   );
 }
 
-export function QrBackgroundPicker({ design, onDesign, artwork }: {
+export function QrBackgroundPicker({ design, onDesign, artwork, embedded = false }: {
   design: QrDesign;
   artwork: DesignArtwork;
   onDesign: (patch: Partial<QrDesign>) => void;
+  embedded?: boolean;
 }) {
   const locale = useOptionalLocale();
   const t = useOptionalTranslations("App");
@@ -59,16 +60,16 @@ export function QrBackgroundPicker({ design, onDesign, artwork }: {
     });
   }
   return (
-    <section data-design-section="backgrounds" className={`${styles.templates} rounded-xl border bg-card`}>
-      <div className={styles.templateHeader}>
-        <h3><Images size={17} aria-hidden="true" />{title}</h3>
+    <section data-design-section="backgrounds" className={embedded ? undefined : `${styles.templates} rounded-xl border bg-card`}>
+      {(!embedded || selected) && <div className={styles.templateHeader}>
+        {!embedded && <h3><Images size={17} aria-hidden="true" />{title}</h3>}
         <span aria-live="polite">{custom ? t("qrCustomBackground") : active && qrBackgroundName(active, locale)}</span>
         {selected && (
           <button type="button" disabled={artwork.busy} onClick={() => select()}>
             <X size={14} aria-hidden="true" />{t("qrBackgroundRemove")}
           </button>
         )}
-      </div>
+      </div>}
       <div className={`${styles.templateGrid} ${styles.backgroundGrid}`} role="group" aria-label={title}>
         {QR_BACKGROUND_TEMPLATES.map((id) => {
           const name = qrBackgroundName(id, locale);

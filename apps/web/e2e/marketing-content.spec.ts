@@ -331,6 +331,9 @@ test("marketing layout is accessible, theme-safe and fits supported viewports", 
 test("public menus support keyboard navigation on desktop and mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en");
+  // The menus arrive as plain HTML and ignore keys until the scripts run; the cookie notice only shows up after that.
+  const notice = page.getByRole("button", { name: "Decline", exact: true });
+  await expect(notice).toBeVisible();
   const header = page.locator("header").first();
   const products = header.getByRole("button", { name: "Features", exact: true });
   await products.focus();
@@ -350,6 +353,7 @@ test("public menus support keyboard navigation on desktop and mobile", async ({ 
 
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/en/privacy");
+  await expect(notice).toBeVisible();
   const mobileMenu = header.getByRole("button", { name: /open.*menu/i });
   await mobileMenu.press("Enter");
   const guides = header.getByRole("link", { name: "Guides", exact: true });

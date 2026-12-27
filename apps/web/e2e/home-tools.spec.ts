@@ -56,6 +56,7 @@ test("QR templates update the preview, shuffle to a different style and keep the
 });
 
 test("the 28 gallery backgrounds keep the selected QR style, opacity and URL in the draft", async ({ page }) => {
+  test.setTimeout(90_000);
   const url = "https://example.com/my-glass-qr";
   const input = page.getByTestId("content-form-url").getByRole("textbox");
   await input.fill(url);

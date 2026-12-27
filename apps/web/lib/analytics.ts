@@ -95,7 +95,7 @@ export async function getWorkspaceAnalytics(
   // 12-month monthly — cửa sổ phải phủ đủ 12 tháng render (trước đây query 90 ngày → 8 tháng luôn 0).
   const m12 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
 
-  // 13 query độc lập nhau — chạy song song, tuần tự thì trả giá 13 × RTT mỗi lần mở trang.
+  // Run independent breakdowns in parallel.
   const [
     [totalRow],
     [uniqueRow],
@@ -108,6 +108,7 @@ export async function getWorkspaceAnalytics(
     deviceRows,
     osRows,
     countryRows,
+    cityRows,
     hourRows,
     recentRows,
   ] = await Promise.all([
@@ -175,6 +176,14 @@ export async function getWorkspaceAnalytics(
       .orderBy(desc(count()))
       .limit(10),
 
+    db
+      .select({ name: schema.qrScanEvents.city, c: count() })
+      .from(schema.qrScanEvents)
+      .where(and(base(d30), ne(schema.qrScanEvents.city, "")))
+      .groupBy(schema.qrScanEvents.city)
+      .orderBy(desc(count()))
+      .limit(10),
+
     // by-hour (0–23)
     db
       .select({
@@ -237,8 +246,7 @@ export async function getWorkspaceAnalytics(
   const byDevice = deviceRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
   const byOs = osRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
   const byCountry = countryRows.map((r) => ({ name: r.name ?? "Unknown", value: r.c }));
-  // city — not stored, return empty for now
-  const byCity: { name: string; value: number }[] = [];
+  const byCity = cityRows.map(r => ({ name: r.name!, value: r.c }));
 
   const hourMap = new Map(hourRows.map((r) => [r.hour, r.c]));
   const byHour = Array.from({ length: 24 }, (_, h) => ({ hour: h, value: hourMap.get(h) ?? 0 }));
