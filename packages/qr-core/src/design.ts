@@ -46,6 +46,8 @@ export type QrFrameStyle = (typeof QR_FRAME_STYLES)[number];
 export const QR_BACKGROUND_TEMPLATES = [
   "jade", "orchid", "amber", "koi", "cobalt", "sakura", "onyx",
   "citrus", "rose", "cosmos", "amethyst", "reef", "aurora", "bamboo",
+  "lanterns", "tropics", "music", "sunflowers", "frost", "coffee", "butterflies",
+  "circuit", "strawberry", "waves", "wedding", "fireflies", "candy", "deco",
 ] as const;
 export type QrBackgroundTemplate = (typeof QR_BACKGROUND_TEMPLATES)[number];
 
@@ -54,6 +56,7 @@ export interface QrDesign {
   foreground: string;
   background: string;
   backgroundTemplate?: QrBackgroundTemplate;
+  backgroundFileId?: string;
   /** Artwork opacity in percent. The QR ink and its quiet zone stay opaque. */
   backgroundOpacity?: number;
   dots?: QrDotStyle;
@@ -72,16 +75,24 @@ export interface QrDesign {
 }
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const FILE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const DESIGN_KEYS = new Set<string>([
+  "version", "foreground", "background", "backgroundTemplate", "backgroundFileId", "backgroundOpacity",
+  "dots", "cornerSquare", "cornerDot", "gradient", "logoFileId", "logoSize", "frame", "frameText", "margin",
+] satisfies (keyof QrDesign)[]);
 
 function isOpacity(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100;
 }
 
 /** Drafts and existing records may predate validation. Ignore unsupported artwork. */
-export function readQrBackground(design: Record<string, unknown> | QrDesign): Pick<QrDesign, "backgroundTemplate" | "backgroundOpacity"> {
+export function readQrBackground(design: Record<string, unknown> | QrDesign, hasLocalImage = false): Pick<QrDesign, "backgroundTemplate" | "backgroundFileId" | "backgroundOpacity"> {
+  const backgroundOpacity = isOpacity(design.backgroundOpacity) ? design.backgroundOpacity : 100;
+  if (hasLocalImage) return { backgroundOpacity };
+  const { backgroundFileId } = design;
+  if (typeof backgroundFileId === "string" && FILE_ID.test(backgroundFileId)) return { backgroundFileId, backgroundOpacity };
   const backgroundTemplate = QR_BACKGROUND_TEMPLATES.find((id) => id === design.backgroundTemplate);
-  if (!backgroundTemplate) return {};
-  return { backgroundTemplate, backgroundOpacity: isOpacity(design.backgroundOpacity) ? design.backgroundOpacity : 100 };
+  return backgroundTemplate ? { backgroundTemplate, backgroundOpacity } : {};
 }
 
 /** Sentinel cho nền trong suốt, lưu thẳng trong design.background. */
@@ -105,10 +116,22 @@ function enumValue(value: unknown, field: string, allowed: readonly string[]): v
 }
 
 export function validateQrDesign(value: Record<string, unknown>): asserts value is Record<string, unknown> & QrDesign {
+  if (Object.keys(value).some((key) => !DESIGN_KEYS.has(key))) {
+    throw new ContentValidationError("Thiết kế chứa trường không được hỗ trợ");
+  }
   if (value.version !== 1) throw new ContentValidationError("design.version phải bằng 1");
   color(value.foreground, "design.foreground");
   color(value.background, "design.background", true);
   enumValue(value.backgroundTemplate, "design.backgroundTemplate", QR_BACKGROUND_TEMPLATES);
+  for (const key of ["backgroundFileId", "logoFileId"]) {
+    const id = value[key];
+    if (id !== undefined && (typeof id !== "string" || !FILE_ID.test(id))) {
+      throw new ContentValidationError(`design.${key} không hợp lệ`);
+    }
+  }
+  if (value.backgroundTemplate && value.backgroundFileId) {
+    throw new ContentValidationError("Chỉ chọn một ảnh nền");
+  }
   if (value.backgroundOpacity !== undefined && !isOpacity(value.backgroundOpacity)) {
     throw new ContentValidationError("design.backgroundOpacity phải là số nguyên từ 0 đến 100");
   }
@@ -147,14 +170,14 @@ export function validateQrDesign(value: Record<string, unknown>): asserts value 
       throw new ContentValidationError("design.gradient không hợp lệ");
     }
     const gradient = value.gradient as Record<string, unknown>;
+    if (Object.keys(gradient).some((key) => !["type", "color", "rotation"].includes(key))) {
+      throw new ContentValidationError("design.gradient không hợp lệ");
+    }
     enumValue(gradient.type, "design.gradient.type", ["linear", "radial"]);
     color(gradient.color, "design.gradient.color");
     if (typeof gradient.rotation !== "number" || gradient.rotation < 0 || gradient.rotation > 360) {
       throw new ContentValidationError("design.gradient.rotation phải từ 0 đến 360");
     }
-  }
-  if (value.logoFileId !== undefined && (typeof value.logoFileId !== "string" || !value.logoFileId)) {
-    throw new ContentValidationError("design.logoFileId không hợp lệ");
   }
   if (value.logoSize !== undefined && (typeof value.logoSize !== "number" || value.logoSize < 0.1 || value.logoSize > 0.4)) {
     throw new ContentValidationError("design.logoSize phải từ 0.1 đến 0.4");

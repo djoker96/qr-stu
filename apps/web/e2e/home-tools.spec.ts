@@ -55,7 +55,8 @@ test("QR templates update the preview, shuffle to a different style and keep the
   await expect(input).toHaveValue("https://example.com/kept");
 });
 
-test("the 14 gallery backgrounds keep the selected QR style, opacity and URL in the draft", async ({ page }) => {
+test("the 28 gallery backgrounds keep the selected QR style, opacity and URL in the draft", async ({ page }) => {
+  test.setTimeout(90_000);
   const url = "https://example.com/my-glass-qr";
   const input = page.getByTestId("content-form-url").getByRole("textbox");
   await input.fill(url);
@@ -64,10 +65,17 @@ test("the 14 gallery backgrounds keep the selected QR style, opacity and URL in 
   const choices = section.locator("button[aria-pressed]");
   const preview = page.locator("#preview-panel-qr [data-qr-renderer][data-status=ready]");
   const layer = preview.locator("[data-qr-background]");
-  await expect(choices).toHaveCount(14);
-  for (const id of ["amber", "amethyst", "aurora", "bamboo", "citrus", "cobalt", "cosmos", "jade", "koi", "onyx", "orchid", "reef", "rose", "sakura"]) {
+  await expect(choices).toHaveCount(28);
+  await expect(page.locator('#ung-dung img:not([alt=""])')).toHaveCount(28);
+  for (const id of [
+    "jade", "orchid", "amber", "koi", "cobalt", "sakura", "onyx",
+    "citrus", "rose", "cosmos", "amethyst", "reef", "aurora", "bamboo",
+    "lanterns", "tropics", "music", "sunflowers", "frost", "coffee", "butterflies",
+    "circuit", "strawberry", "waves", "wedding", "fireflies", "candy", "deco",
+  ]) {
     const tile = choices.filter({ has: page.locator(`img[src*="${id}.webp"]`) });
     await tile.click();
+    await tile.locator("img").evaluate((img: HTMLImageElement) => img.decode());
     await expect(tile).toHaveAttribute("aria-pressed", "true");
     await expect(layer).toHaveAttribute("data-qr-background", id);
   }
@@ -89,6 +97,117 @@ test("the 14 gallery backgrounds keep the selected QR style, opacity and URL in 
   await expect(slider).toHaveCount(0);
   await expect(layer).toHaveCount(0);
   await expect(preview.locator("linearGradient").first()).toBeAttached();
+});
+
+test("guest artwork previews locally and travels in the draft in both design modes", async ({ page }) => {
+  const uploads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/files(?:\?|$)/.test(request.url())) uploads.push(request.url());
+  });
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/art");
+  const section = page.locator('[data-design-section="backgrounds"]');
+  const background = section.locator('input[type="file"]');
+  await background.setInputFiles("public/marketing/home/gallery/jade.webp", { timeout: 5000 });
+  const layer = page.locator('#preview-panel-qr [data-qr-background="custom"] image');
+  await expect(layer).toBeAttached();
+  await section.getByRole("slider").fill("46");
+  await expect(layer).toHaveAttribute("opacity", "0.46");
+  await page.getByRole("button", { name: "Logo", exact: true }).click();
+  const logos = page.locator('[data-design-section="logo"]');
+  await logos.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
+  await logos.getByRole("slider").fill("26");
+  await expect(page.locator("#preview-panel-qr svg svg")).toBeAttached();
+  await page.locator(".public-qr-style-grid button").last().click();
+  await expect(layer).toHaveAttribute("opacity", "0.46");
+  await expect(page.getByRole("button", { name: "Tạo & tải mã QR" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:home-wizard:v1")!));
+  expect(draft.state.design).toMatchObject({ logoSize: 0.26, backgroundOpacity: 46 });
+  expect(draft.state.pendingArtwork.background).toMatch(/^data:image\/(png|webp|jpeg);base64,/);
+  expect(draft.state.pendingArtwork.logo).toMatch(/^data:image\/svg\+xml;base64,/);
+  expect(JSON.stringify(draft.state.design)).not.toContain("data:image");
+  expect(uploads).toEqual([]);
+});
+
+test("the mobile preview reopens with the artwork selected while it was minimized", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/mobile");
+  const preview = page.locator(".public-qr-preview");
+  await preview.getByRole("button", { name: "Ẩn xem trước" }).click();
+  const reopen = preview.getByRole("button", { name: "Hiện xem trước" });
+  await expect(reopen).toBeVisible();
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/reef.webp");
+  await backgrounds.getByRole("slider").fill("55");
+  await reopen.click();
+  await expect(preview.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.55");
+  await expect(preview.getByRole("button", { name: "Lưu và đăng nhập" })).toBeVisible();
+});
+
+test("removing just one personal image preserves the other and only stock artwork allows a free download", async ({ page }) => {
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/stock");
+  const background = page.locator('[data-design-section="backgrounds"]');
+  const logo = page.locator('[data-design-section="logo"]');
+  const modes = page.locator(".public-qr-style-grid button");
+  await background.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/amber.webp");
+  await background.getByRole("slider").fill("33");
+  await page.getByRole("button", { name: "Logo", exact: true }).click();
+  await logo.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
+  await logo.getByRole("slider").fill("19");
+  await modes.last().click();
+  await background.getByRole("button", { name: "Nền Cá Koi" }).click();
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:home-wizard:v1")!).state);
+  expect(draft.pendingArtwork.logo).toContain("data:image/svg+xml");
+  expect(draft.pendingArtwork.background).toBeUndefined();
+  expect(draft.design).toMatchObject({ backgroundTemplate: "koi", backgroundOpacity: 33 });
+  await modes.first().click();
+  await page.getByRole("button", { name: "Logo", exact: true }).click();
+  await logo.getByRole("button", { name: "Bỏ logo" }).click();
+  await modes.last().click();
+  await expect(page.getByRole("button", { name: "Tạo & tải mã QR", exact: true })).toBeEnabled();
+});
+
+test("a dropped wide SVG is cropped at the center and rejected replacements leave it intact", async ({ page }) => {
+  const section = page.locator('[data-design-section="backgrounds"]');
+  const input = section.locator('input[type="file"]');
+  await input.evaluate(element => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect x="50" width="100" height="100" fill="red"/></svg>';
+    const items = new DataTransfer();
+    items.items.add(new File([svg], "wide.svg", { type: "image/svg+xml" }));
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer: items, bubbles: true, cancelable: true }));
+  });
+  const thumb = section.locator('label img');
+  await expect(thumb).toBeVisible();
+  const pixel = await thumb.evaluate(async (element) => {
+    const image = element as HTMLImageElement;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 100;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0, 100, 100);
+    return [...ctx.getImageData(50, 5, 1, 1).data];
+  });
+  expect(pixel[0]).toBeGreaterThan(245);
+  expect(pixel[3]).toBe(255);
+  await section.getByRole("slider").fill("0");
+  const original = await thumb.getAttribute("src");
+  for (const file of [
+    { name: "bad.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg onload="alert(1)"/>') },
+    { name: "bad.png", mimeType: "image/png", buffer: Buffer.from("invalid") },
+    { name: "large.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(8 * 1024 * 1024 + 1) },
+  ]) {
+    await input.setInputFiles(file);
+    await expect(section.getByRole("alert")).toBeVisible();
+    await expect(thumb).toHaveAttribute("src", original!);
+    await expect(section.getByRole("slider")).toHaveValue("0");
+  }
+  await section.getByRole("button", { name: "Bỏ nền" }).click();
+  await expect(thumb).toHaveCount(0);
+  await expect(section.getByRole("alert")).toHaveCount(0);
 });
 
 test("keyboard adjustment of the background keeps focus while the cookie banner closes", async ({ page }) => {

@@ -23,24 +23,27 @@ export function QrCodeRenderer({
   data,
   design,
   logoUrl,
+  backgroundUrl,
   size = 300,
   className,
 }: {
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
   logoUrl?: string;
+  backgroundUrl?: string;
   size?: number | "auto";
   className?: string;
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const containerRef = useRef<HTMLDivElement>(null);
-  const artwork = useRef<{ key: string; image: SVGImageElement } | null>(null);
+  const artwork = useRef<{ key: string; image: SVGImageElement; logoUrl?: string; backgroundUrl?: string } | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const width = size === "auto" ? panelWidth : size;
   // Below 340px the inset panel can round dense modules (up to 177 across)
   // down to zero. Keep larger previews on their native grid to avoid seams.
-  const renderSize = design?.backgroundTemplate && width > 0 && width < 340 ? IMAGE_QR_SIZE : width;
+  const hasBackground = !!(design?.backgroundTemplate || design?.backgroundFileId || backgroundUrl);
+  const renderSize = hasBackground && width > 0 && width < 340 ? IMAGE_QR_SIZE : width;
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -60,11 +63,11 @@ export function QrCodeRenderer({
   useEffect(() => {
     if (!renderSize) return;
     // A slider drag only changes the artwork. Keep the QR paths and logo mounted.
-    const key = design?.backgroundTemplate
-      ? JSON.stringify([data, renderSize, logoUrl, { ...design, backgroundOpacity: undefined }])
+    const key = hasBackground
+      ? JSON.stringify([data, renderSize, { ...design, backgroundOpacity: undefined }])
       : null;
-    if (key && artwork.current?.key === key) {
-      const { backgroundOpacity = 100 } = readQrBackground(design ?? {});
+    if (key && artwork.current?.key === key && artwork.current.logoUrl === logoUrl && artwork.current.backgroundUrl === backgroundUrl) {
+      const { backgroundOpacity = 100 } = readQrBackground(design ?? {}, !!backgroundUrl);
       artwork.current.image.setAttribute("opacity", String(backgroundOpacity / 100));
       return;
     }
@@ -73,7 +76,7 @@ export function QrCodeRenderer({
     const container = containerRef.current;
     setStatus("loading");
 
-    void createStyledQrRenderer({ data, design, logoUrl, size: renderSize, target: "preview" })
+    void createStyledQrRenderer({ data, design, logoUrl, backgroundUrl, size: renderSize, target: "preview" })
       .then(async (renderer) => {
         if (cancelled || !container) return;
         container.replaceChildren();
@@ -81,7 +84,7 @@ export function QrCodeRenderer({
         await renderer.getRawData("svg");
         if (cancelled) return;
         const image = key && container.querySelector<SVGImageElement>("[data-qr-background] > image");
-        if (key && image) artwork.current = { key, image };
+        if (key && image) artwork.current = { key, image, logoUrl, backgroundUrl };
         setStatus("ready");
       })
       .catch(() => {
@@ -91,7 +94,7 @@ export function QrCodeRenderer({
     return () => {
       cancelled = true;
     };
-  }, [data, design, logoUrl, renderSize]);
+  }, [data, design, logoUrl, backgroundUrl, hasBackground, renderSize]);
 
   const transparentBackground = design?.background === TRANSPARENT_BACKGROUND;
 

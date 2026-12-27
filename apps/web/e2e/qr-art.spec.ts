@@ -62,6 +62,19 @@ test("artwork and 3D themes retain their choices and only download a verified cu
   expect(await readDownload(page)).toBe(target + "2");
 });
 
+test("artwork downloads stay independent from a private background in the other tab", async ({ page }) => {
+  await openImage(page);
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/lanterns.webp");
+  await backgrounds.getByRole("slider").fill("62");
+  await page.getByRole("tab", { name: "Mã QR nghệ thuật" }).click();
+  expect(await readDownload(page)).toBe(target);
+  expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
+  await page.getByRole("tab", { name: "Mẫu nền 3D" }).click();
+  await expect(backgrounds.getByRole("slider")).toHaveValue("62");
+  await expect(page.getByRole("button", { name: "Lưu và đăng nhập", exact: true })).toBeVisible();
+});
+
 test("a private local upload can be cropped and scanned on mobile", async ({ page }) => {
   let posted = false;
   page.on("request", (r) => { if (r.url().includes("/api/qr-art") && r.method() === "POST") posted = true; });

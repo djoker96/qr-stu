@@ -22,6 +22,7 @@ import styles from "./AppTopbar.module.css";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { TrialBadge, useTrialFeature } from "./ProTrial";
 import { useOptionalTranslations } from "@/lib/intl-client";
+import { clearPersonalQrDraft } from "@/lib/qr-draft";
 
 export default function AppTopbar({
   userInitial,
@@ -45,6 +46,7 @@ export default function AppTopbar({
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearPersonalQrDraft();
     router.push("/login");
   }
 

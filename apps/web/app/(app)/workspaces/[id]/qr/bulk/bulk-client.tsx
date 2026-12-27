@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { QrCodeRenderer } from "@/components/qr-code-renderer";
 import { DEFAULT_QR_DESIGN } from "@/lib/qr-renderer";
 import { DesignStep } from "../new/wizard";
+import { useDesignArtwork } from "../new/use-design-artwork";
 import type { UploadedAsset } from "../new/wizard-model";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
@@ -79,6 +80,7 @@ export default function BulkCreateClient({
   const [raw, setRaw] = useState("");
   const [design, setDesign] = useState<QrDesign>(DEFAULT_QR_DESIGN);
   const [designLogo, setDesignLogo] = useState<UploadedAsset | undefined>();
+  const artwork = useDesignArtwork(workspaceId);
   const [folderId, setFolderId] = useState("");
   const [tagsStr, setTagsStr] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +102,7 @@ export default function BulkCreateClient({
   const remaining = quota.limit < 0 ? Infinity : Math.max(0, quota.limit - used);
   const overQuota = validRows.length > remaining;
   const overMax = validRows.length > MAX_ROWS;
-  const canSubmit = validRows.length > 0 && !overMax && !overQuota && !reading && !submitting && !result;
+  const canSubmit = validRows.length > 0 && !overMax && !overQuota && !reading && !submitting && !artwork.busy && !result;
 
   const active = rows[previewIndex]?.valid ? previewIndex : rows.findIndex(r => r.valid);
   const preview = rows[active];
@@ -144,12 +146,13 @@ export default function BulkCreateClient({
     setError(null);
     try {
       const tags = tagsStr.split(",").map((t) => t.trim()).filter(Boolean);
+      const saved = await artwork.save(design);
       const res = await fetch(`/api/workspaces/${workspaceId}/qr/bulk-create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           rows: validRows.map((r) => ({ name: r.name || undefined, url: r.url })),
-          design,
+          design: saved.design,
           folderId: folderId || undefined,
           tags,
         }),
@@ -294,7 +297,7 @@ export default function BulkCreateClient({
           <aside className="grid gap-3 rounded-xl border bg-card p-4">
             <h3 className="text-sm font-semibold">{tx("Xem trước")}</h3>
             <div className="mx-auto w-full max-w-64 rounded-lg border bg-background p-3">
-              <QrCodeRenderer data={preview?.url ?? "https://example.com"} design={design} logoUrl={designLogo?.url} size="auto" />
+              <QrCodeRenderer data={preview?.url ?? "https://example.com"} design={design} logoUrl={artwork.images.logo ?? designLogo?.url} backgroundUrl={artwork.images.background} size="auto" />
             </div>
             <div aria-live="polite" className="min-w-0 text-xs text-muted-foreground">
               {preview ? <div key={active} className={styles.caption}>
@@ -307,6 +310,7 @@ export default function BulkCreateClient({
           {/* 2. Thiết kế chung */}
           <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
             <DesignStep
+              artwork={artwork}
               stepLabel={tx("Bước 2 · Thiết kế chung")}
               workspaceId={workspaceId}
               design={design}

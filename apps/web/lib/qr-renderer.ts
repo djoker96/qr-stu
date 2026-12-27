@@ -1,8 +1,9 @@
-import { readQrBackground, type QrBackgroundTemplate, type QrCornerDotStyle, type QrCornerSquareStyle, type QrDesign, type QrDotStyle, type QrFrameStyle } from "@qr/qr-core/design";
+import { readQrBackground, type QrCornerDotStyle, type QrCornerSquareStyle, type QrDesign, type QrDotStyle, type QrFrameStyle } from "@qr/qr-core/design";
+import { artworkFile } from "./qr-artwork.ts";
 import { allowsValue, PLANS, type Tier } from "@qr/billing-core/plans";
 import type { ExtensionFunction, Options } from "qr-code-styling";
 import type { Font } from "fontkit";
-import { rejectUnsafeSvg } from "./svg-upload.ts";
+import { looksLikeSvg, MAX_SVG_LOGO_BYTES, rejectUnsafeSvg } from "./svg-upload.ts";
 import { qrBackgroundUrl } from "./qr-backgrounds.ts";
 
 export type QrDownloadFormat =
@@ -205,11 +206,12 @@ interface QrRendererInstance {
 
 export function normalizeQrDesign(
   value?: Record<string, unknown> | QrDesign | null,
+  hasLocalBackground = false,
 ): QrDesign {
   const design = value ?? {};
   return {
     ...DEFAULT_QR_DESIGN,
-    ...readQrBackground(design),
+    ...readQrBackground(design, hasLocalBackground),
     version: 1,
     foreground:
       typeof design.foreground === "string"
@@ -336,6 +338,8 @@ const LOGO_MEASURE_PX = 512;
 let logoCache: { url: string; logo: Promise<ResolvedLogo> } | undefined;
 
 function resolveLogoImage(logoUrl: string): Promise<ResolvedLogo> {
+  // A private draft must never enter the module-level URL cache or fetch().
+  if (logoUrl.startsWith("data:")) return prepareLogo(artworkFile(logoUrl, "logo"));
   if (logoCache?.url === logoUrl) return logoCache.logo;
   const logo = fetchLogoImage(logoUrl);
   logoCache = { url: logoUrl, logo };
@@ -349,9 +353,15 @@ function resolveLogoImage(logoUrl: string): Promise<ResolvedLogo> {
 async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
   const response = await fetch(logoUrl).catch(() => { throw new Error("qr_logo_unavailable"); });
   if (!response.ok) throw new Error("qr_logo_unavailable");
-  const blob = await response.blob();
-  const head = await blob.slice(0, 256).text();
-  if (blob.type !== "image/svg+xml" && !/^\s*(?:<\?xml|<!doctype\s+svg|<svg)/i.test(head)) {
+  return prepareLogo(await response.blob());
+}
+
+async function prepareLogo(blob: Blob): Promise<ResolvedLogo> {
+  // Private SVGs are served as attachments. Use the same bounded sniff as
+  // upload validation, even if a logo starts with a long run of whitespace.
+  const svg = blob.type === "image/svg+xml" ||
+    (blob.size <= MAX_SVG_LOGO_BYTES && !blob.type.startsWith("image/") && looksLikeSvg(await blob.text()));
+  if (!svg) {
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("qr_logo_invalid"));
@@ -364,7 +374,7 @@ async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
     return { image: dataUrl, saveAsBlob: false };
   }
 
-  const sized = sizeSvgLogo(await resolveSvgLogoStyles(await blob.text()), LOGO_MEASURE_PX);
+  const sized = sizeSvgLogo(await resolveArtworkSvg(await blob.text()), LOGO_MEASURE_PX);
   return {
     // encodeURIComponent thay vì btoa: btoa vỡ với UTF-8 (logo có chữ tiếng Việt).
     image: `data:image/svg+xml,${encodeURIComponent(sized)}`,
@@ -375,12 +385,23 @@ async function fetchLogoImage(logoUrl: string): Promise<ResolvedLogo> {
   };
 }
 
-async function resolveSvgLogoStyles(source: string): Promise<string> {
+export async function resolveArtworkSvg(source: string, backgroundEdge?: number): Promise<string> {
   if (rejectUnsafeSvg(source)) throw new Error("qr_logo_invalid");
   const parsed = new DOMParser().parseFromString(source, "image/svg+xml");
   const logo = parsed.documentElement;
   if (parsed.querySelector("parsererror") || logo.localName !== "svg" || logo.namespaceURI !== "http://www.w3.org/2000/svg")
     throw new Error("qr_logo_invalid");
+  // Backgrounds cover the square. Logos use sizeSvgLogo to fit inside it.
+  if (backgroundEdge) {
+    if (!logo.hasAttribute("viewBox")) {
+      const width = Number.parseFloat(logo.getAttribute("width") ?? "");
+      const height = Number.parseFloat(logo.getAttribute("height") ?? "");
+      if (width > 0 && height > 0) logo.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    }
+    logo.setAttribute("width", String(backgroundEdge));
+    logo.setAttribute("height", String(backgroundEdge));
+    logo.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  }
   logo.querySelectorAll("metadata").forEach(node => node.remove());
   for (const node of [logo, ...logo.querySelectorAll("*")]) {
     if (["script", "foreignObject", "animate", "set", "animateTransform", "animateMotion"].includes(node.localName))
@@ -500,6 +521,7 @@ function qrOptions(
   data: string,
   design: QrDesign,
   size: number,
+  hasBackground: boolean,
   logo?: ResolvedLogo,
 ): Partial<Options> {
   const gradient = design.gradient
@@ -519,7 +541,7 @@ function qrOptions(
     type: "svg",
     width: size,
     height: size,
-    margin: design.backgroundTemplate ? size * (BACKGROUND_INSET + 0.04) + margin * BACKGROUND_PANEL : margin,
+    margin: hasBackground ? size * (BACKGROUND_INSET + 0.04) + margin * BACKGROUND_PANEL : margin,
     data: data.trim() || "https://example.com",
     image: logo?.image,
     qrOptions: { errorCorrectionLevel: "H" },
@@ -549,7 +571,7 @@ function qrOptions(
       ...colorOptions,
     },
     backgroundOptions: {
-      color: design.backgroundTemplate ? TRANSPARENT_BACKGROUND : qrPaperColor(design.background, design.foreground, design.frame),
+      color: hasBackground ? TRANSPARENT_BACKGROUND : qrPaperColor(design.background, design.foreground, design.frame),
     },
   };
 }
@@ -567,28 +589,30 @@ function svgElement(
   return element;
 }
 
-// Embed an opaque JPEG for offline SVGs and print converters. Flattening only
-// the artwork keeps the QR paths vector even in EPS, which has no alpha support.
-async function embedBackground(src: string, opacity: number, paper: string) {
+// Flatten only the artwork for opaque paper and EPS. Transparent custom
+// backgrounds need their original alpha channel in SVG, PNG and PDF.
+async function embedBackground(src: string, opacity: number, paper: string | null) {
   const image = new Image();
   image.src = src;
   await image.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
+  canvas.width = canvas.height = Math.min(1254, side);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("canvas_context_unavailable");
-  context.fillStyle = paper;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (paper) {
+    context.fillStyle = paper;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.globalAlpha = opacity;
-  context.drawImage(image, 0, 0);
-  return canvas.toDataURL("image/jpeg", 0.97);
+  context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+  return paper ? canvas.toDataURL("image/jpeg", 0.97) : canvas.toDataURL("image/png");
 }
 
 type RenderTarget = "preview" | "export" | "eps";
 
 async function backgroundExtension(
-  id: QrBackgroundTemplate,
+  src: string,
   design: QrDesign,
   size: number,
   target: RenderTarget,
@@ -597,17 +621,16 @@ async function backgroundExtension(
   const paper = qrPaperColor(design.background, design.foreground, design.frame);
   const transparent = paper === TRANSPARENT_BACKGROUND;
   const opacity = (design.backgroundOpacity ?? 100) / 100;
-  // Raw SVG and canvas URLs bypass Next's image versioning. Skip cached 552px thumbnails.
-  const src = `${qrBackgroundUrl(id)}?v=1254`;
   const keepAlpha = transparent && target !== "eps";
-  const href = preview || !opacity ? src : await embedBackground(src, keepAlpha ? 1 : opacity, transparent ? "#ffffff" : paper);
+  const matte = keepAlpha && !design.backgroundTemplate ? null : transparent ? "#ffffff" : paper;
+  const href = preview || !opacity ? src : await embedBackground(src, keepAlpha ? 1 : opacity, matte);
   return (svg) => {
     const doc = svg.ownerDocument;
     const bounds = { width: String(size), height: String(size) };
-    const layer = svgElement(doc, "g", { "data-qr-background": id });
+    const layer = svgElement(doc, "g", { "data-qr-background": design.backgroundTemplate ?? "custom" });
     if (!transparent) layer.append(svgElement(doc, "rect", { ...bounds, fill: paper }));
     if (opacity || preview) {
-      const image = svgElement(doc, "image", { ...bounds, opacity: String(preview || keepAlpha ? opacity : 1) });
+      const image = svgElement(doc, "image", { ...bounds, preserveAspectRatio: "xMidYMid slice", opacity: String(preview || keepAlpha ? opacity : 1) });
       image.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
       layer.append(image);
     }
@@ -1065,20 +1088,25 @@ export async function createStyledQrRenderer({
   design: designValue,
   size = 300,
   logoUrl,
+  backgroundUrl,
   target = "export",
 }: {
   data: string;
   design?: Record<string, unknown> | QrDesign | null;
   size?: number;
   logoUrl?: string;
+  backgroundUrl?: string;
   target?: RenderTarget;
 }): Promise<QrRendererInstance> {
-  const design = normalizeQrDesign(designValue);
+  const design = normalizeQrDesign(designValue, !!backgroundUrl);
+  const source = backgroundUrl ?? (design.backgroundFileId
+    ? `/api/files/${design.backgroundFileId}`
+    : design.backgroundTemplate ? `${qrBackgroundUrl(design.backgroundTemplate)}?v=1254` : undefined);
   // Logo lỗi/404 throw ở đây thay vì để qr-code-styling treo vĩnh viễn (loadImage()
   // của nó không có onerror), nhờ vậy QrCodeRenderer hiện được trạng thái lỗi.
   const logo = logoUrl ? await resolveLogoImage(logoUrl) : undefined;
   const { default: QRCodeStyling } = await import("qr-code-styling");
-  const renderer = new QRCodeStyling(qrOptions(data, design, size, logo));
+  const renderer = new QRCodeStyling(qrOptions(data, design, size, !!source, logo));
 
   // applyExtension chỉ có một slot nên phải gộp. Logo swap phải chạy trước
   // frameExtension vì frame dồn toàn bộ child hiện có vào một <g>.
@@ -1093,8 +1121,8 @@ export async function createStyledQrRenderer({
     extensions.push(
       inlineSvgLogoExtension(logo.svgSource, `qrl${logoSequence++}-`),
     );
-  if (design.backgroundTemplate)
-    extensions.push(await backgroundExtension(design.backgroundTemplate, design, size, target));
+  if (source)
+    extensions.push(await backgroundExtension(source, design, size, target));
   if (design.frame && design.frame !== "none") {
     extensions.push(frameExtension(design, size));
     extensions.push(outlineCaptionExtension(await loadCaptionFont()));

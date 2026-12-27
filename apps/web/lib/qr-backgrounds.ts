@@ -18,10 +18,26 @@ export const QR_BACKGROUNDS = {
   reef: { vi: "Rạn san hô", code: "aqua" },
   aurora: { vi: "Cực quang", code: "ink" },
   bamboo: { vi: "Rừng trúc", code: "aqua" },
-} satisfies Record<QrBackgroundTemplate, { vi: string; code: "aqua" | "iris" | "ink" }>;
+  lanterns: { vi: "Đèn lồng Hội An", en: "Hoi An Lanterns", code: "ink" },
+  tropics: { vi: "Biển nhiệt đới", en: "Tropical Beach", code: "aqua" },
+  music: { vi: "Nhạc neon", en: "Neon Music", code: "iris" },
+  sunflowers: { vi: "Hoa hướng dương", en: "Sunflowers", code: "aqua" },
+  frost: { vi: "Băng tuyết", en: "Winter Frost", code: "ink" },
+  coffee: { vi: "Cà phê", en: "Coffee", code: "ink" },
+  butterflies: { vi: "Bướm pha lê", en: "Glass Butterflies", code: "iris" },
+  circuit: { vi: "Vi mạch", en: "Circuit Board", code: "aqua" },
+  strawberry: { vi: "Dâu tây", en: "Strawberry", code: "iris" },
+  waves: { vi: "Sóng biển", en: "Ocean Waves", code: "ink" },
+  wedding: { vi: "Ngày cưới", en: "Wedding", code: "ink" },
+  fireflies: { vi: "Đom đóm", en: "Fireflies", code: "aqua" },
+  candy: { vi: "Kẹo ngọt", en: "Candy", code: "iris" },
+  deco: { vi: "Art Deco", en: "Art Deco", code: "ink" },
+} satisfies Record<QrBackgroundTemplate, { vi: string; en?: string; code: "aqua" | "iris" | "ink" }>;
 
 export function qrBackgroundName(id: QrBackgroundTemplate, locale: string) {
-  return locale === "vi" ? QR_BACKGROUNDS[id].vi : id.charAt(0).toUpperCase() + id.slice(1);
+  const background = QR_BACKGROUNDS[id];
+  if (locale === "vi") return background.vi;
+  return "en" in background ? background.en : id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 export function qrBackgroundUrl(id: QrBackgroundTemplate) {

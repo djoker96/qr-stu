@@ -292,6 +292,17 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
 
   const logoOptions = page.getByTestId("default-logo-options");
   await expect(logoOptions.getByRole("button")).toHaveCount(14);
+  const logo = page.locator('[data-design-section="logo"]');
+  await logo.locator('input[type="file"]').setInputFiles("public/social/instagram.svg");
+  await expect(logo.getByRole("slider")).toBeVisible();
+  // Keep the replacement request pending until the navigation is locked.
+  const replacement = page.waitForRequest(`**/api/workspaces/${workspaceId}/files`);
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/workspaces/${workspaceId}/files`, async (route) => {
+    await ready;
+    await route.continue();
+  }, { times: 1 });
   const uploadPromise = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -299,6 +310,12 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   );
   const facebook = logoOptions.getByRole("button", { name: "Facebook", exact: true });
   await facebook.click();
+  await replacement;
+  try {
+    await expect(page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục", exact: true })).toBeDisabled();
+  } finally {
+    release();
+  }
   const uploadResponse = await uploadPromise;
   expect(uploadResponse.ok()).toBeTruthy();
   const uploaded = (await uploadResponse.json()) as { file: { id: string } };
@@ -322,6 +339,62 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   expect(createResponse.request().postDataJSON()).toMatchObject({
     design: { logoFileId: uploaded.file.id },
   });
+});
+
+test("tạo QR có ảnh riêng chỉ tải tệp khi xác nhận và không tải trùng khi thử lại", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWizard(page);
+  await next(page);
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/design");
+  await next(page);
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  const logo = page.locator('[data-design-section="logo"]');
+  const calls: string[] = [];
+  const endpoint = `/api/workspaces/${workspaceId}`;
+  await page.route(`**${endpoint}/files`, async (route) => {
+    calls.push(route.request().method());
+    if (calls.length === 2) await route.abort();
+    else await route.continue();
+  });
+  await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/koi.webp");
+  await backgrounds.getByRole("slider").fill("58");
+  await logo.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
+  await logo.getByRole("slider").fill("23");
+  await expect(page.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.58");
+  await expect(page.locator("[data-qr-renderer] svg svg")).toBeAttached();
+  await next(page);
+  await page.getByTestId("confirm-step").locator("input").first().fill("QR ảnh riêng");
+  expect(calls).toHaveLength(0);
+  const save = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true });
+  await save.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("Chưa tải được ảnh", { timeout: 15_000 });
+  expect(calls).toHaveLength(2);
+  await page.route(`**${endpoint}/qr`, route => route.fulfill({ status: 503, json: { error: "unavailable" } }), { times: 1 });
+  await save.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("Không thể tạo mã QR");
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(endpoint + "/qr"));
+  await save.click();
+  const created = await response;
+  expect(created.ok()).toBeTruthy();
+  expect(calls).toHaveLength(3);
+  const body = created.request().postDataJSON();
+  expect(body.design).toMatchObject({
+    backgroundFileId: expect.any(String), logoFileId: expect.any(String), backgroundOpacity: 58, logoSize: 0.23,
+  });
+  expect(body.design.backgroundTemplate).toBeUndefined();
+  expect(JSON.stringify(body)).not.toContain("data:image");
+  await page.getByTestId("qr-created-modal").getByRole("link", { name: "Mở trang chi tiết" }).click();
+  await expect(page).toHaveURL(new RegExp(`/qr/${(await created.json()).id}$`), { timeout: 15_000 });
+  await page.reload();
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Tải QR xuống" });
+  await expect(card.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.58");
+  await expect(card.locator("svg svg")).toBeAttached();
+  const event = page.waitForEvent("download");
+  await card.getByRole("button", { name: "SVG", exact: true }).click();
+  const svg = await readFile((await (await event).path())!, "utf8");
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).toContain('data-qr-background="custom"');
+  expect(svg).not.toContain("/api/files/");
 });
 
 test("lưu nền 3D và độ mờ trong workspace rồi tải SVG độc lập từ trang chi tiết", async ({ page }) => {

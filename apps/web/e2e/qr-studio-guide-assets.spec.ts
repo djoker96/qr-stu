@@ -269,10 +269,10 @@ for (const [slug, type, typeKey] of cases) {
 
       if (slug === "qr-code-with-logo") {
         await next();
-        const upload = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${workspaceId}/files`) && response.request().method() === "POST");
         const buffer = await pngFromSvg(page, await readFile(new URL("../public/QR-STU-FAVICON.svg", import.meta.url), "utf8"));
-        await page.getByTestId("design-step").locator('input[type="file"]').setInputFiles({ name: "demo-logo.png", mimeType: "image/png", buffer });
-        expect((await upload).ok()).toBe(true);
+        const logo = page.locator('[data-design-section="logo"]');
+        await logo.locator('input[type="file"]').setInputFiles({ name: "demo-logo.png", mimeType: "image/png", buffer });
+        await expect(logo.getByRole("slider")).toBeVisible();
         await page.getByTestId("design-step").getByRole("heading", { name: "Logo", exact: true }).scrollIntoViewIfNeeded();
       } else if (slug === "qr-code-color-contrast") {
         await next();

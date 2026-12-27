@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { clearPersonalQrDraft } from "@/lib/qr-draft";
 import styles from "./account.module.css";
 
 export default function SettingsActions({
@@ -65,6 +66,7 @@ export default function SettingsActions({
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error();
+      clearPersonalQrDraft();
       window.location.replace("/login");
     } catch {
       setMsg(tx("Đã xảy ra lỗi."));
@@ -135,6 +137,7 @@ export default function SettingsActions({
         return;
       }
       if (deleting) {
+        clearPersonalQrDraft();
         window.location.replace("/login");
         return;
       }
