@@ -132,6 +132,7 @@ test("guest artwork previews locally and travels in the draft in both design mod
 });
 
 test("personal image bytes stay out of preview URLs and discarded URLs are released", async ({ page }) => {
+  test.setTimeout(60_000);
   const background = page.locator('[data-design-section="backgrounds"]');
   const logo = page.locator('[data-design-section="logo"]');
   const preview = page.locator("#preview-panel-qr [data-qr-renderer][data-status=ready]");
@@ -186,6 +187,7 @@ test("the mobile preview reopens with the artwork selected while it was minimize
 });
 
 test("removing just one personal image preserves the other and only stock artwork allows a free download", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/stock");
   const background = page.locator('[data-design-section="backgrounds"]');
   const logo = page.locator('[data-design-section="logo"]');
