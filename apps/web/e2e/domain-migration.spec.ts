@@ -199,7 +199,10 @@ for (const flow of ["login", "register"] as const) {
       const logo = page.locator('[data-design-section="logo"]');
       await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/bamboo.webp");
       await backgrounds.getByRole("slider").fill("63");
-      await wizard.getByRole("button", { name: "Logo", exact: true }).click();
+      const logoTab = wizard.getByRole("button", { name: "Logo", exact: true });
+      // Keep the click clear of the sticky header while the page scrolls from the background slider.
+      await logoTab.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+      await logoTab.click();
       await logo.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
       await logo.getByRole("slider").fill("25");
       await wizard.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
