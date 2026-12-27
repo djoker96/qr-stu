@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useOptionalLocale } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { createPreviewUrl } from "@/lib/qr-artwork";
 import { IMAGE_QR_SIZE } from "@/lib/qr-backgrounds";
 import {
   TRANSPARENT_BACKGROUND,
@@ -18,6 +19,11 @@ import {
  */
 export const CHECKERBOARD =
   "bg-[repeating-conic-gradient(color-mix(in_oklab,var(--foreground)_12%,transparent)_0%_25%,transparent_0%_50%)] bg-size-[16px_16px]";
+
+function releasePreviewUrls(urls: string[]) {
+  for (const url of urls) URL.revokeObjectURL(url);
+  urls.length = 0;
+}
 
 export function QrCodeRenderer({
   data,
@@ -37,6 +43,7 @@ export function QrCodeRenderer({
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const containerRef = useRef<HTMLDivElement>(null);
+  const previewUrls = useRef<string[]>([]);
   const artwork = useRef<{ key: string; image: SVGImageElement; logoUrl?: string; backgroundUrl?: string } | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const width = size === "auto" ? panelWidth : size;
@@ -47,6 +54,11 @@ export function QrCodeRenderer({
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
+
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => releasePreviewUrls(urls);
+  }, []);
 
   // Render the fluid homepage preview on its pixel grid. Rescaling an SVG
   // with adjacent clip paths otherwise leaves fine seams between QR modules.
@@ -79,16 +91,29 @@ export function QrCodeRenderer({
     void createStyledQrRenderer({ data, design, logoUrl, backgroundUrl, size: renderSize, target: "preview" })
       .then(async (renderer) => {
         if (cancelled || !container) return;
-        container.replaceChildren();
-        renderer.append(container);
+        // Finish the SVG off screen so no data URL reaches a paint or LCP entry.
+        const staging = document.createElement("div");
+        renderer.append(staging);
         await renderer.getRawData("svg");
         if (cancelled) return;
+        releasePreviewUrls(previewUrls.current);
+        for (const image of staging.querySelectorAll("image")) {
+          for (const attr of image.attributes) {
+            if (attr.localName !== "href" || !/^\s*data:/i.test(attr.value)) continue;
+            const url = createPreviewUrl(attr.value.trim());
+            previewUrls.current.push(url);
+            attr.value = url;
+          }
+        }
+        container.replaceChildren(...staging.childNodes);
         const image = key && container.querySelector<SVGImageElement>("[data-qr-background] > image");
         if (key && image) artwork.current = { key, image, logoUrl, backgroundUrl };
         setStatus("ready");
       })
       .catch(() => {
-        if (!cancelled) setStatus("error");
+        if (cancelled) return;
+        releasePreviewUrls(previewUrls.current);
+        setStatus("error");
       });
 
     return () => {

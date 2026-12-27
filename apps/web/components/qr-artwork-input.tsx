@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ImagePlus, Loader2, UploadCloud, X } from "lucide-react";
 import { useOptionalTranslations } from "@/lib/intl-client";
-import { QR_IMAGE_LIMITS, QR_IMAGE_TYPES, type ArtworkKind } from "@/lib/qr-artwork";
+import { createPreviewUrl, QR_IMAGE_LIMITS, QR_IMAGE_TYPES, type ArtworkKind } from "@/lib/qr-artwork";
 import { prepareQrImage } from "@/lib/prepare-qr-image";
 import { cn } from "@/lib/utils";
 import type { DesignArtwork } from "@/app/(app)/workspaces/[id]/qr/new/use-design-artwork";
@@ -23,9 +23,17 @@ export function QrArtworkInput({ kind, artwork, onChange, savedUrl, disabled }: 
   const [error, setError] = useState("");
   const background = kind === "background";
   const mb = QR_IMAGE_LIMITS[kind] / (1024 * 1024);
-  const image = artwork.images[kind] || savedUrl;
+  const pending = artwork.images[kind];
+  const [thumbnail, setThumbnail] = useState<string>();
+  const image = pending ? thumbnail : savedUrl;
   const label = t(background ? "qrUploadBackground" : "qrUploadLogo");
   const blocked = disabled || artwork.busy;
+
+  useEffect(() => {
+    const url = pending && createPreviewUrl(pending);
+    setThumbnail(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [pending]);
 
   async function choose(file?: File) {
     if (!file || blocked) return;

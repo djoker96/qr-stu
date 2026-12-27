@@ -26,13 +26,27 @@ export function matchesImageType(bytes: Uint8Array, type: string) {
   return type === "image/svg+xml" && checkSvgBytes(bytes).ok;
 }
 
+function decodeImageBytes(base64: string) {
+  const raw = atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+// LCP reports can include the beginning of an image URL. Only expose an
+// opaque URL for previews, including raster images embedded inside SVG logos.
+export function createPreviewUrl(source: string) {
+  const prefix = /^data:(image\/(?:png|jpe?g|webp|gif|svg\+xml));base64,/i.exec(source);
+  if (!prefix) throw new Error("invalid_artwork");
+  const bytes = decodeImageBytes(source.slice(prefix[0].length));
+  return URL.createObjectURL(new Blob([bytes], { type: prefix[1] }));
+}
+
 export function artworkFile(source: string, kind: ArtworkKind): File {
   const prefix = /^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,/.exec(source);
   if (!prefix || (kind === "background" && prefix[1] === "image/svg+xml")) throw new Error("invalid_artwork");
   const type = prefix[1]!;
-  const raw = atob(source.slice(prefix[0].length));
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const bytes = decodeImageBytes(source.slice(prefix[0].length));
   if (!matchesImageType(bytes, type)) throw new Error("invalid_artwork");
   const extension = type === "image/svg+xml" ? "svg" : type.slice(6);
   return new File([bytes], kind + "." + extension, { type });
