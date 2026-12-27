@@ -34,7 +34,7 @@ test.beforeAll(async () => {
     values (${managerId}, ${managerEmail}, ${passwordHash}, now(), true, true)`;
   await sql`insert into two_factor_secrets (user_id, secret, confirmed_at) values (${managerId}, ${managerTotpSecret}, now() - interval '1 minute')`;
   await sql`insert into users (id, email, email_verified_at) values (${managedUserId}, ${`managed-${managedUserId}@e2e.test`}, now())`;
-  await sql`insert into users (id, email, email_verified_at) values (${userId}, ${`domain-${userId}@e2e.test`}, now())`;
+  await sql`insert into users (id, email, password_hash, email_verified_at) values (${userId}, ${`domain-${userId}@e2e.test`}, ${passwordHash}, now())`;
   await sql`insert into user_sessions (user_id, token_hash, expires_at) values (${userId}, ${createHash("sha256").update(token).digest("hex")}, now() + interval '1 day')`;
   await sql`insert into workspaces (id, owner_id, name) values (${workspaceId}, ${userId}, 'Domain test')`;
   await sql`insert into workspace_members (workspace_id, user_id, role) values (${workspaceId}, ${userId}, 'owner')`;
@@ -59,7 +59,7 @@ test.afterAll(async () => {
   if (pdfKey) await storage.delete(pdfKey);
   const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
   await sql`delete from workspaces where id = ${workspaceId}`;
-  await sql`delete from audit_logs where actor_user_id = ${managerId}`;
+  await sql`delete from audit_logs where actor_user_id in (${managerId}, ${userId})`;
   await sql`delete from users where id = ${userId}`;
   await sql`delete from users where id = ${managedUserId}`;
   await sql`delete from users where id = ${managerId}`;
@@ -170,6 +170,91 @@ test("new visitor reaches localized login and legal pages stay on site", async (
   await expect(page).toHaveURL(`${site}/en/privacy`);
 });
 
+
+for (const flow of ["login", "register"] as const) {
+  test(`personal QR images survive ${flow} across HTTPS origins and stay local until confirmation`, async ({ page, context }) => {
+    await context.addCookies([site, app].map(url => ({ name: "NEXT_LOCALE", value: "vi", url })));
+    await page.addInitScript(() => {
+      window.turnstile = {
+        render: (_container, options) => { setTimeout(() => options.callback("e2e-captcha"), 0); return "artwork-test"; },
+        remove: () => {},
+      };
+    });
+    await page.route("https://challenges.cloudflare.com/**", route => route.abort());
+    const uploads: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && request.url().endsWith("/files")) uploads.push(request.url());
+    });
+    const signup = flow === "register";
+    const email = signup ? `art-${crypto.randomUUID()}@e2e.test` : `domain-${userId}@e2e.test`;
+    const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
+    try {
+      await page.goto(site);
+      await page.getByRole("button", { name: "Từ chối", exact: true }).click();
+      const wizard = page.locator("#tao-qr");
+      await wizard.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/artwork");
+      const backgrounds = page.locator('[data-design-section="backgrounds"]');
+      const logo = page.locator('[data-design-section="logo"]');
+      await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/bamboo.webp");
+      await backgrounds.getByRole("slider").fill("63");
+      await wizard.getByRole("button", { name: "Logo", exact: true }).click();
+      await logo.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
+      await logo.getByRole("slider").fill("25");
+      await wizard.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+      await wizard.getByRole("link", { name: signup ? "Đăng ký miễn phí" : "Đăng nhập", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`^${app}/${flow}`));
+      await page.locator("#email").fill(email);
+      if (signup) {
+        await page.locator("#password").fill("Art-password1!");
+        await page.locator("#password-confirmation").fill("Art-password1!");
+        await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+      } else {
+        await page.locator("#pw").fill(managerPassword);
+        await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+      }
+      await expect(page).toHaveURL(`${app}/workspaces?resumeQr=1`);
+      await page.locator('a[href*="/qr/new?resumeQr=1"]').first().click();
+      await expect(page.getByTestId("design-step")).toBeVisible();
+      await expect(backgrounds.getByRole("slider")).toHaveValue("63");
+      await expect(logo.getByRole("slider")).toHaveValue("25");
+      await expect(page.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.63");
+      await expect(page.locator("[data-qr-renderer] svg svg")).toBeAttached();
+      await backgrounds.getByRole("slider").fill("71");
+      const navigation = page.getByTestId("wizard-navigation");
+      await navigation.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+      expect(uploads).toHaveLength(0);
+      const create = async () => {
+        const response = page.waitForResponse(r => r.request().method() === "POST" && /\/api\/workspaces\/[^/]+\/qr$/.test(r.url()));
+        await navigation.getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+        return response;
+      };
+      if (!signup) {
+        // The existing account already owns three QR codes, its entire free quota.
+        const limited = await create();
+        expect(limited.status()).toBe(402);
+        expect((await limited.json()).error).toBe("QuotaExceededError");
+        await expect(page.getByTestId("wizard-errors")).toBeVisible();
+        expect(await page.evaluate(() => !!localStorage.getItem("qrstudio:home-wizard:v1"))).toBe(true);
+        await sql`insert into subscriptions (workspace_id, plan_tier, status) values (${workspaceId}, 'pro', 'active')`;
+      }
+      const created = await create();
+      expect(created.ok()).toBe(true);
+      expect(uploads).toHaveLength(2);
+      expect(created.request().postDataJSON()).toMatchObject({
+        content: { url: "https://example.com/artwork" },
+        design: { logoSize: 0.25, backgroundOpacity: 71, backgroundFileId: expect.any(String), logoFileId: expect.any(String) },
+      });
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
+    } finally {
+      if (signup) {
+        await sql`delete from audit_logs where actor_user_id in (select id from users where email = ${email})`;
+        await sql`delete from workspaces where owner_id in (select id from users where email = ${email})`;
+        await sql`delete from users where email = ${email}`;
+      }
+      await sql.end();
+    }
+  });
+}
 
 test("preserves consent from an acquired visitor through signup and the first saved QR", async ({ page, context }) => {
   const analytics = await captureAnalytics(page);

@@ -9,7 +9,7 @@ import {
   isFileTooLarge,
   isRequestBodyTooLarge,
 } from "@/lib/upload-limits.ts";
-import { checkSvgUpload } from "@/lib/svg-upload.ts";
+import { checkImageUpload } from "@/lib/qr-artwork.ts";
 import { checkPdfReplacement, replaceStoredFile } from "@/lib/file-replacement.ts";
 
 export const runtime = "nodejs";
@@ -85,9 +85,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (pdfError) return NextResponse.json({ error: pdfError }, { status: 400 });
     mimeType = "application/pdf";
   } else {
-    const svgCheck = checkSvgUpload(buffer, file.name, mimeType);
-    if (!svgCheck.ok) return NextResponse.json({ error: svgCheck.error }, { status: 400 });
-    mimeType = svgCheck.mimeType;
+    const imageCheck = checkImageUpload(buffer, file.name, mimeType);
+    if (!imageCheck.ok) return NextResponse.json({ error: imageCheck.error }, { status: 400 });
+    mimeType = imageCheck.mimeType;
   }
 
   const storage = getStorage();

@@ -796,7 +796,7 @@
   .creator :global(.public-qr-preview) [role=tabpanel] > div:first-child {
     padding: 6px;
   }
-  .creator :global(.public-qr-preview) > button:not(.public-preview-toggle) {
+  .creator :global(.public-qr-preview > button:not(.public-preview-toggle)) {
     min-height: 32px;
     font-size: 11px;
     margin-top: 10px;
@@ -806,7 +806,12 @@
     height: 42px;
     padding: 0;
   }
-  .creator :global(.public-qr-preview[data-minimized]) > :not(.public-preview-toggle) {
+  .creator :global(.public-qr-preview[data-minimized] > .public-preview-toggle) {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .creator :global(.public-qr-preview[data-minimized] > :not(.public-preview-toggle)) {
     display: none;
   }
   .creator :global(.public-qr-preview:not([data-minimized]):has(> [role=status]:not([data-barcode-status]))) {
@@ -826,7 +831,7 @@
   --ring: #a1a1aa;
 }
 
-.creator :global(.public-qr-preview) > button:not(.public-preview-toggle) {
+.creator :global(.public-qr-preview > button:not(.public-preview-toggle)) {
   background: linear-gradient(#707071,#252526);
   color: #fff;
   border: 1px solid #8b8b8d;
@@ -1126,7 +1131,7 @@
   display: flex;
   gap: 20px;
   width: max-content;
-  animation: qr-gallery-scroll 90s linear infinite;
+  animation: qr-gallery-scroll 180s linear infinite;
 }
 
 .galleryTrack[data-paused],

@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { publicQrOrigin } from "@/lib/urls";
-import { and, eq, inArray } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import {
   ContentValidationError,
   createDynamic,
   encodeContent,
   getQrQuota,
   getFolder,
-  validateQrDesign,
   dispatchWebhookEvent,
 } from "@qr/qr-core";
 import { recordAudit } from "@qr/workspace";
@@ -16,24 +14,12 @@ import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
 import { featureGate } from "@/lib/plan-guard.ts";
+import { validateWorkspaceDesign } from "@/lib/qr/workspace-files.ts";
 
 export const runtime = "nodejs";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const MAX_ROWS = 200;
-
-async function assertWorkspaceFiles(workspaceId: string, fileIds: string[]): Promise<void> {
-  const uniqueIds = [...new Set(fileIds)];
-  if (uniqueIds.length === 0) return;
-  if (uniqueIds.some((fileId) => !UUID.test(fileId))) {
-    throw new ContentValidationError("fileId không hợp lệ");
-  }
-  const files = await getDb()
-    .select({ id: schema.files.id })
-    .from(schema.files)
-    .where(and(eq(schema.files.workspaceId, workspaceId), inArray(schema.files.id, uniqueIds)));
-  if (files.length !== uniqueIds.length) throw new ContentValidationError("file không thuộc workspace");
-}
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -60,10 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         throw new ContentValidationError("folder không thuộc workspace");
       }
     }
-    if (body.design) {
-      validateQrDesign(body.design);
-      await assertWorkspaceFiles(id, body.design.logoFileId ? [body.design.logoFileId as string] : []);
-    }
+    if (body.design) await validateWorkspaceDesign(id, body.design);
 
     // Quota upfront: chặn cả batch nếu vượt (không tạo dở dang).
     const { used, limit } = await getQrQuota(db, id);

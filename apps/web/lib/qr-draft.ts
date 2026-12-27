@@ -1,3 +1,5 @@
+import { isPendingArtwork } from "./qr-artwork.ts";
+
 export const QR_DRAFT_STORAGE_KEY = "qrstudio:home-wizard:v1";
 export const QR_DRAFT_VERSION = 1;
 export const QR_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -15,6 +17,7 @@ function isRecord(value: unknown): value is RecordValue {
  */
 function safeState(value: unknown): RecordValue | null {
   if (!isRecord(value)) return null;
+  if (value.pendingArtwork !== undefined && !isPendingArtwork(value.pendingArtwork)) return null;
   const state = structuredClone(value) as RecordValue;
   const advanced = isRecord(state.advanced) ? state.advanced : undefined;
   if (advanced) {
@@ -45,21 +48,25 @@ export function sanitizeQrDraft(raw: unknown, now = Date.now()): string | null {
 }
 
 export function saveQrDraft(value: unknown, now = Date.now()): boolean {
-  if (typeof window === "undefined") return false;
+  return storeQrDraft(value, now) === "saved";
+}
+
+export function storeQrDraft(value: unknown, now = Date.now()): "saved" | "too-large" | "unavailable" {
+  if (typeof window === "undefined") return "unavailable";
   try {
     const state = safeState(value);
-    if (!state) return false;
+    if (!state) return "unavailable";
     const payload = JSON.stringify({
       version: QR_DRAFT_VERSION,
       updatedAt: now,
       expiresAt: now + QR_DRAFT_TTL_MS,
       state,
     });
-    if (new TextEncoder().encode(payload).byteLength > QR_DRAFT_MAX_BYTES) return false;
+    if (new TextEncoder().encode(payload).byteLength > QR_DRAFT_MAX_BYTES) return "too-large";
     window.localStorage.setItem(QR_DRAFT_STORAGE_KEY, payload);
-    return true;
+    return "saved";
   } catch {
-    return false;
+    return "unavailable";
   }
 }
 
@@ -67,15 +74,13 @@ export function readQrDraft(now = Date.now()): RecordValue | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(QR_DRAFT_STORAGE_KEY);
-    if (!raw || new TextEncoder().encode(raw).byteLength > QR_DRAFT_MAX_BYTES) return null;
-    const payload: unknown = JSON.parse(raw);
-    if (!isRecord(payload) || payload.version !== QR_DRAFT_VERSION) return null;
-    if (typeof payload.updatedAt !== "number" || typeof payload.expiresAt !== "number") return null;
-    if (!Number.isFinite(payload.updatedAt) || !Number.isFinite(payload.expiresAt) || payload.expiresAt <= now) {
+    if (!raw) return null;
+    const sanitized = sanitizeQrDraft(raw, now);
+    if (!sanitized) {
       window.localStorage.removeItem(QR_DRAFT_STORAGE_KEY);
       return null;
     }
-    return isRecord(payload.state) ? payload.state : null;
+    return JSON.parse(sanitized).state;
   } catch {
     return null;
   }

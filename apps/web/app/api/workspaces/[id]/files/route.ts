@@ -8,7 +8,7 @@ import {
   isFileTooLarge,
   isRequestBodyTooLarge,
 } from "@/lib/upload-limits.ts";
-import { checkSvgUpload } from "@/lib/svg-upload.ts";
+import { checkImageUpload } from "@/lib/qr-artwork.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -145,11 +145,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   // mimeType tới đây vẫn là chuỗi client tự khai — chỉ tin sau khi sniff nội dung.
-  const svgCheck = checkSvgUpload(buffer, originalName, mimeType);
-  if (!svgCheck.ok) {
-    return NextResponse.json({ error: svgCheck.error }, { status: 400 });
+  const imageCheck = checkImageUpload(buffer, originalName, mimeType);
+  if (!imageCheck.ok) {
+    return NextResponse.json({ error: imageCheck.error }, { status: 400 });
   }
-  mimeType = svgCheck.mimeType;
+  mimeType = imageCheck.mimeType;
 
   const passwordHash = password ? await hashQrPassword(password) : null;
   const storage = getStorage();

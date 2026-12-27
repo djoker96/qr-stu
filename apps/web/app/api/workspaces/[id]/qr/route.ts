@@ -1,8 +1,7 @@
 import { publicQrOrigin } from "@/lib/urls";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import {
   collectContentFileIds,
   ContentValidationError,
@@ -10,7 +9,6 @@ import {
   createDynamic,
   encodeContent,
   getFolder,
-  validateQrDesign,
   isHostedContentType,
   validateHostedContent,
   listQr,
@@ -21,23 +19,11 @@ import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
+import { assertWorkspaceFiles, validateWorkspaceDesign } from "@/lib/qr/workspace-files.ts";
 
 export const runtime = "nodejs";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-
-async function assertWorkspaceFiles(workspaceId: string, fileIds: string[]): Promise<void> {
-  const uniqueIds = [...new Set(fileIds)];
-  if (uniqueIds.length === 0) return;
-  if (uniqueIds.some((fileId) => !UUID.test(fileId))) {
-    throw new ContentValidationError("fileId không hợp lệ");
-  }
-  const files = await getDb()
-    .select({ id: schema.files.id })
-    .from(schema.files)
-    .where(and(eq(schema.files.workspaceId, workspaceId), inArray(schema.files.id, uniqueIds)));
-  if (files.length !== uniqueIds.length) throw new ContentValidationError("file không thuộc workspace");
-}
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -93,10 +79,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         throw new ContentValidationError("folder không thuộc workspace");
       }
     }
-    if (body.design) {
-      validateQrDesign(body.design);
-      await assertWorkspaceFiles(id, body.design.logoFileId ? [body.design.logoFileId] : []);
-    }
+    if (body.design) await validateWorkspaceDesign(id, body.design);
     if (mode === "static") {
       if (!body.contentType || !body.content) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
       const qr = await createStatic(getDb(), {

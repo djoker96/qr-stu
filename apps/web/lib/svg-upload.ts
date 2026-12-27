@@ -24,6 +24,9 @@ const SVG_UNSAFE: Array<[RegExp, string]> = [
   // Tham chiếu ra ngoài vừa là rủi ro bảo mật vừa hỏng chức năng: khi rasterize
   // sang PNG/JPEG/PDF, SVG-as-image chặn external resource nên logo mất âm thầm.
   [/(?:href|xlink:href|src)\s*=\s*["']?\s*(?:https?:)?\/\//i, "tham chiếu ra ngoài"],
+  [/<\s*(?:[\w.-]+:)?(?:script|foreignObject|animate\w*|set|discard)\b/i, "nội dung động"],
+  [/<\?xml-stylesheet|@import|xml:base\s*=|url\(\s*["']?(?!["'\s#])/i, "tài nguyên bên ngoài"],
+  [/\b(?:href|src)\s*=\s*["'](?!#|data:image\/(?:png|jpe?g|webp|gif);base64,)/i, "liên kết không hỗ trợ"],
 ];
 
 export function looksLikeSvg(head: string): boolean {
@@ -43,6 +46,17 @@ export type SvgUploadCheck =
   | { ok: true; mimeType: string }
   | { ok: false; error: string };
 
+export function checkSvgBytes(bytes: Uint8Array): SvgUploadCheck {
+  if (bytes.byteLength > MAX_SVG_LOGO_BYTES) return { ok: false, error: "SVG vượt quá 512KB" };
+  const source = new TextDecoder().decode(bytes);
+  if (!looksLikeSvg(source) || !/<svg[\s/>]/i.test(source)) {
+    return { ok: false, error: "file không phải SVG hợp lệ" };
+  }
+  const reason = rejectUnsafeSvg(source);
+  if (reason) return { ok: false, error: reason };
+  return { ok: true, mimeType: "image/svg+xml" };
+}
+
 /**
  * Kiểm file upload nếu nó tự khai là SVG hoặc nội dung nhìn như SVG.
  * Trả về mimeType đã chuẩn hoá khi hợp lệ, hoặc lý do để route trả 400.
@@ -58,11 +72,5 @@ export function checkSvgUpload(
   if (!claimed && !looksLikeSvg(buffer.subarray(0, 256).toString("utf8"))) {
     return { ok: true, mimeType };
   }
-  const source = buffer.toString("utf8");
-  if (!looksLikeSvg(source.slice(0, 256))) {
-    return { ok: false, error: "file không phải SVG hợp lệ" };
-  }
-  const reason = rejectUnsafeSvg(source);
-  if (reason) return { ok: false, error: reason };
-  return { ok: true, mimeType: "image/svg+xml" };
+  return checkSvgBytes(buffer);
 }
