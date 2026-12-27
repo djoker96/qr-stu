@@ -125,6 +125,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ## 7. Việc tiếp theo (ưu tiên)
 
+### Đã xong (2026-12-27)
+
+14. **Chỉnh sửa mã QR** (`f0ce25f`) — Xác nhận trước khi bỏ thay đổi trong hộp thông tin QR và Menu, chỉ gửi trường quản lý đã sửa. Link đích hỗ trợ Enter và Escape. Chưa phát hành phần này.
+
 ### Đã xong (2026-12-26)
 
 13. **Tạo mã QR mới** (`49f6885`) — Thanh dưới mở xem trước trên điện thoại, khung phải đổi tab trên máy tính. Chuyển bước đưa focus về nội dung, kiểm tra lại khi nhảy bước. Nút cookie thu gọn nằm trong chân trang của wizard. 4 ca E2E đạt.
