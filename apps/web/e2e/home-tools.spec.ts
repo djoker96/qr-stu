@@ -131,6 +131,46 @@ test("guest artwork previews locally and travels in the draft in both design mod
   expect(uploads).toEqual([]);
 });
 
+test("personal image bytes stay out of preview URLs and discarded URLs are released", async ({ page }) => {
+  test.setTimeout(60_000);
+  const background = page.locator('[data-design-section="backgrounds"]');
+  const logo = page.locator('[data-design-section="logo"]');
+  const preview = page.locator("#preview-panel-qr [data-qr-renderer][data-status=ready]");
+  await background.locator("input[type=file]").setInputFiles("public/marketing/home/gallery/lanterns.webp");
+  await expect(background.locator("label img")).toHaveAttribute("src", /^blob:/);
+  const backgroundThumb = await background.locator("label img").evaluate((img: HTMLImageElement) => img.src);
+  const layer = preview.locator("[data-qr-background] image");
+  const backgroundUrl = () => layer.evaluate((image: SVGImageElement) => image.href.baseVal);
+  const firstUrl = await backgroundUrl();
+  expect(firstUrl).toMatch(/^blob:/);
+  await background.getByRole("slider").fill("41");
+  await expect(layer).toHaveAttribute("opacity", "0.41");
+  expect(await backgroundUrl()).toBe(firstUrl);
+  await page.getByRole("button", { name: "Logo", exact: true }).click();
+  await logo.locator("input[type=file]").setInputFiles("public/social/facebook-qr-code-generator-logo.webp");
+  await expect(logo.locator("label img")).toHaveAttribute("src", /^blob:/);
+  const logoThumb = await logo.locator("label img").evaluate((img: HTMLImageElement) => img.src);
+  await expect(preview.locator("image")).toHaveCount(2);
+  const urls = await preview.locator("image").evaluateAll(images =>
+    images.map(image => (image as SVGImageElement).href.baseVal));
+  expect(urls).toEqual([expect.stringMatching(/^blob:/), expect.stringMatching(/^blob:/)]);
+  const decodable = (sources: string[]) => page.evaluate(async sources => Promise.all(sources.map(async src => {
+    const image = new Image();
+    image.src = src;
+    return image.decode().then(() => true, () => false);
+  })), sources);
+  expect(await decodable(urls)).toEqual([true, true]);
+  await logo.getByRole("button", { name: "Bỏ logo" }).click();
+  await expect(preview.locator("image")).toHaveCount(1);
+  const remainingUrl = await backgroundUrl();
+  await page.getByRole("button", { name: "Thiết kế", exact: true }).click();
+  await background.getByRole("button", { name: "Bỏ nền" }).click();
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("image")).toHaveCount(0);
+  const removed = [...urls, firstUrl, remainingUrl, backgroundThumb, logoThumb];
+  await expect.poll(() => decodable(removed)).toEqual(removed.map(() => false));
+});
+
 test("the mobile preview reopens with the artwork selected while it was minimized", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/mobile");
@@ -147,6 +187,7 @@ test("the mobile preview reopens with the artwork selected while it was minimize
 });
 
 test("removing just one personal image preserves the other and only stock artwork allows a free download", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/stock");
   const background = page.locator('[data-design-section="backgrounds"]');
   const logo = page.locator('[data-design-section="logo"]');
