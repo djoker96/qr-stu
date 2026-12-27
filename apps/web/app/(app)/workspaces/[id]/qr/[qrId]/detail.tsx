@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import styles from "./edit.module.css";
+import { useRef, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { TrialBadge, useTrialFeature, useTrialDownload } from "@/components/ProTrial";
 import { Dialog } from "@base-ui/react/dialog";
@@ -342,6 +343,92 @@ function DangerZone({
   );
 }
 
+function EditDialog({
+  menu = false, dirty, saving, error, onClose, onSave, children,
+}: {
+  menu?: boolean;
+  dirty: boolean;
+  saving: boolean;
+  error: string;
+  onClose: (saved?: boolean) => void;
+  onSave: () => void;
+  children: React.ReactNode;
+}) {
+  const locale = useOptionalLocale();
+  const tx = (value: string) => dashboardText(locale, value);
+  const [confirm, setConfirm] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const resume = useRef<HTMLButtonElement>(null);
+  const lastField = useRef<HTMLElement | null>(null);
+  const firstField = () => body.current?.querySelector<HTMLInputElement>("input:not([type=hidden])") ?? null;
+
+  function dismiss() {
+    if (saving) return;
+    if (!dirty) onClose();
+    else setConfirm(current => !current);
+  }
+
+  useEffect(() => {
+    if (confirm) resume.current?.focus();
+    else if (lastField.current?.isConnected) lastField.current.focus();
+  }, [confirm]);
+
+  const actions = (
+    <div className={cn(styles.footer, "border-t p-4")}>
+      {confirm ? (
+        <div className={styles.feedback}>
+          <p role="alert" className="mb-3 text-sm font-medium">{tx("Bỏ các thay đổi chưa lưu?")}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" ref={resume} onClick={() => setConfirm(false)}>{tx("Tiếp tục chỉnh sửa")}</Button>
+            <Button type="button" variant="destructive" onClick={() => onClose()}>{tx("Bỏ thay đổi")}</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {error && <p role="alert" className="mb-3 text-xs text-destructive-contrast">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" disabled={saving} variant="outline" onClick={dismiss}>{tx("Huỷ")}</Button>
+            <Button type={menu ? "button" : "submit"} onClick={menu ? onSave : undefined} disabled={!dirty || saving}>
+              {saving ? tx("Đang lưu…") : menu ? tx("Lưu nội dung") : tx("Lưu thay đổi")}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+  const fields = (
+    <div ref={body} inert={confirm || saving} className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5"
+      onFocus={event => { lastField.current = event.target; }}>
+      {children}
+    </div>
+  );
+  return (
+    <Dialog.Root open disablePointerDismissal onOpenChange={open => { if (!open) dismiss(); }}>
+      <Dialog.Portal>
+        <Dialog.Backdrop onPointerDown={event => event.preventDefault()} className="fixed inset-0 z-50 bg-black/45" />
+        <Dialog.Popup initialFocus={firstField}
+          className={cn(styles.editor, "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-card shadow-2xl", menu ? "max-w-3xl" : "max-w-xl")}>
+          <div className="flex items-center justify-between gap-2 border-b p-4">
+            <div>
+              <Dialog.Title className="text-lg font-semibold">{menu ? tx("Sửa nội dung Menu") : tx("Chỉnh sửa mã QR")}</Dialog.Title>
+              <Dialog.Description className="text-xs text-muted-foreground">
+                {menu ? tx("Slug và hình QR được giữ nguyên khi lưu.") : tx("Cập nhật thông tin quản lý của mã QR.")}
+              </Dialog.Description>
+            </div>
+            <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={dismiss} aria-label={tx("Đóng")}><X /></Button>
+          </div>
+          {menu ? <>{fields}{actions}</> : (
+            <form className="flex min-h-0 flex-col" onSubmit={event => {
+              event.preventDefault();
+              if (!confirm && dirty && !saving) onSave();
+            }}>{fields}{actions}</form>
+          )}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function EditQrForm({
   qr,
   workspaceId,
@@ -349,7 +436,7 @@ function EditQrForm({
 }: {
   qr: QrDetailData["qr"];
   workspaceId: string;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
 }) {
   const router = useRouter();
   const locale = useOptionalLocale();
@@ -357,35 +444,38 @@ function EditQrForm({
   const [name, setName] = useState(qr.name);
   const [description, setDescription] = useState(qr.description ?? "");
   const [tags, setTags] = useState(qr.tags.join(", "));
-  const [expiresAt, setExpiresAt] = useState(qr.expiresAt ? new Date(qr.expiresAt).toISOString().slice(0, 10) : "");
+  const initialDate = qr.expiresAt ? new Date(qr.expiresAt).toISOString().slice(0, 10) : "";
+  const [expiresAt, setExpiresAt] = useState(initialDate);
   const [scanLimit, setScanLimit] = useState(qr.scanLimit ? String(qr.scanLimit) : "");
   const [fallbackUrl, setFallbackUrl] = useState(qr.fallbackUrl ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!name.trim()) return;
+  const parsedTags = tags.split(",").map(tag => tag.trim()).filter(Boolean);
+  const patch = {
+    ...(name.trim() !== qr.name && { name: name.trim() }),
+    ...(description.trim() !== (qr.description ?? "") && { description: description.trim() || null }),
+    ...(JSON.stringify(parsedTags) !== JSON.stringify(qr.tags) && { tags: parsedTags }),
+    ...(expiresAt !== initialDate && { expiresAt: expiresAt || null }),
+    ...(scanLimit !== (qr.scanLimit == null ? "" : String(qr.scanLimit)) && { scanLimit: scanLimit ? Number(scanLimit) : null }),
+    ...(qr.type === "dynamic" && fallbackUrl.trim() !== (qr.fallbackUrl ?? "") && { fallbackUrl: fallbackUrl.trim() || null }),
+  };
+
+  async function save() {
+    if (!name.trim() || saving) return;
     setSaving(true);
     setError("");
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/qr/${qr.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          description: description.trim() || null,
-          tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
-          expiresAt: expiresAt || null,
-          scanLimit: scanLimit ? Number(scanLimit) : null,
-          fallbackUrl: fallbackUrl.trim() || null,
-        }),
+        body: JSON.stringify(patch),
       });
       if (!response.ok) {
         setError(tx("Không thể lưu thay đổi. Vui lòng kiểm tra dữ liệu và thử lại."));
         return;
       }
-      onClose();
+      onClose(true);
       router.refresh();
     } catch {
       setError(tx("Không thể kết nối. Vui lòng thử lại."));
@@ -395,51 +485,31 @@ function EditQrForm({
   }
 
   return (
-    <Dialog.Root defaultOpen disablePointerDismissal onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop onPointerDown={(event) => event.preventDefault()} className="fixed inset-0 z-50 bg-black/45" />
-        <Dialog.Popup aria-labelledby="edit-qr-title" aria-describedby="edit-qr-description" initialFocus={() => document.querySelector<HTMLInputElement>("#edit-qr-name")} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl">
-          <form onSubmit={save}>
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <Dialog.Title id="edit-qr-title" className="text-lg font-semibold">{tx("Chỉnh sửa mã QR")}</Dialog.Title>
-                <Dialog.Description id="edit-qr-description" className="text-[12.5px] text-muted-foreground">{tx("Cập nhật thông tin quản lý của mã QR.")}</Dialog.Description>
-              </div>
-              <Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} aria-label={tx("Đóng")}>
-                <X className="h-4 w-4" />
-              </Dialog.Close>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tên mã QR")}
-                <Input id="edit-qr-name" className="mt-1.5" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required />
-              </label>
-              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Mô tả")}
-                <textarea className="mt-1.5 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" value={description} onChange={(event) => setDescription(event.target.value)} />
-              </label>
-              <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
-                <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
-              </label>
-              <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
-                <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
-              </label>
-              <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
-                <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
-              </label>
-              {qr.type === "dynamic" && (
-                <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
-                  <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
-                </label>
-              )}
-            </div>
-            {error && <p className="mt-3 text-[12.5px] text-destructive-contrast">{error}</p>}
-            <div className="mt-5 flex justify-end gap-2 border-t pt-4">
-              <Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button>
-              <Button type="submit" disabled={saving || !name.trim()}>{saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}</Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <EditDialog dirty={Object.keys(patch).length > 0} saving={saving} error={error}
+      onClose={onClose} onSave={save}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tên mã QR")}
+          <Input id="edit-qr-name" className="mt-1.5" value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required pattern=".*\S.*" />
+        </label>
+        <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Mô tả")}
+          <textarea maxLength={2000} className="mt-1.5 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+        <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
+          <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
+        </label>
+        <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
+          <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+        </label>
+        <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
+          <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
+        </label>
+        {qr.type === "dynamic" && (
+          <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
+            <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
+          </label>
+        )}
+      </div>
+    </EditDialog>
   );
 }
 
@@ -468,16 +538,24 @@ function DestinationEdit({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const dirty = val !== savedVal;
+  const dirty = val.trim() !== savedVal;
+  const router = useRouter();
+
+  function edit(value: string) {
+    setVal(value);
+    setSaved(false);
+    setError("");
+  }
 
   async function save() {
+    if (!dirty || saving || !canWrite) return;
     setSaving(true);
     setError("");
     try {
-      await saveQrDestination(workspaceId, qrId, val);
-      setSavedVal(val);
+      await saveQrDestination(workspaceId, qrId, val.trim());
+      setSavedVal(val.trim());
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      router.refresh();
     } catch {
       setError(tx("Không thể cập nhật URL đích. Vui lòng thử lại."));
     } finally {
@@ -486,14 +564,18 @@ function DestinationEdit({
   }
 
   return (
-    <div>
+    <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <div className="relative">
         <Link2 aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label={tx("Link đích")}
           type="url"
           value={val}
-          onChange={(e) => setVal(e.target.value)}
+          required readOnly={saving}
+          onChange={event => edit(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === "Escape" && !saving) edit(savedVal);
+          }}
           disabled={!canWrite}
           className={cn("h-9 pl-9 font-mono text-[12.5px]", dirty && "border-ring")}
           placeholder="https://example.com"
@@ -501,18 +583,19 @@ function DestinationEdit({
       </div>
       {canWrite && (
         <div className="mt-2.5 flex gap-2">
-          <Button size="sm" onClick={save} disabled={!dirty || saving} className="text-[12px]">
-            {saved ? <Check className="h-3.5 w-3.5" /> : saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
+          <Button size="sm" type="submit" disabled={!dirty || !val.trim() || saving} className="text-[12px]">
+            {saving ? tx("Đang lưu…") : tx("Lưu thay đổi")}
           </Button>
+          {saved && <span role="status" className={cn(styles.feedback, "flex items-center gap-1 text-xs text-success")}><Check className="size-4" />{tx("Đã lưu thay đổi.")}</span>}
           {dirty && (
-            <Button aria-label={tx("Huỷ thay đổi")} variant="ghost" size="sm" onClick={() => setVal(savedVal)} className="text-[12px]">
+            <Button aria-label={tx("Huỷ thay đổi")} variant="ghost" size="sm" type="button" disabled={saving} onClick={() => edit(savedVal)} className="text-[12px]">
               <X className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-xs text-destructive-contrast">{error}</p>}
-    </div>
+      {error && <p role="alert" className="mt-2 text-xs text-destructive-contrast">{error}</p>}
+    </form>
   );
 }
 
@@ -572,12 +655,13 @@ function MenuContentEditor({
   workspaceId: string;
   qrId: string;
   content: Record<string, unknown>;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
   const router = useRouter();
-  const [contents, setContents] = useState<WizardContents>(() => hydrateMenuContents(content));
+  const [initial] = useState(() => hydrateMenuContents(content));
+  const [contents, setContents] = useState<WizardContents>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -593,7 +677,7 @@ function MenuContentEditor({
         body: JSON.stringify({ content: buildContentPayload("menu", contents) }),
       });
       if (!response.ok) throw new Error("menu_update_failed");
-      onClose();
+      onClose(true);
       router.refresh();
     } catch {
       setError(tx("Không thể cập nhật Menu. Vui lòng kiểm tra dữ liệu và thử lại."));
@@ -603,16 +687,10 @@ function MenuContentEditor({
   }
 
   return (
-    <Dialog.Root defaultOpen disablePointerDismissal onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop onPointerDown={(event) => event.preventDefault()} className="fixed inset-0 z-50 bg-black/45" />
-        <Dialog.Popup aria-labelledby="edit-menu-title" aria-describedby="edit-menu-description" initialFocus={() => document.querySelector<HTMLInputElement>('[role="dialog"] input')} className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-card shadow-2xl">
-          <div className="flex items-center justify-between border-b p-5"><div><Dialog.Title id="edit-menu-title" className="text-lg font-semibold">{tx("Sửa nội dung Menu")}</Dialog.Title><Dialog.Description id="edit-menu-description" className="text-xs text-muted-foreground">{tx("Slug và hình QR được giữ nguyên khi lưu.")}</Dialog.Description></div><Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} aria-label={tx("Đóng")}><X className="size-4" /></Dialog.Close></div>
-          <div className="min-h-0 overflow-y-auto p-5"><ContentForm type="menu" contents={contents} workspaceId={workspaceId} onChange={setContents} /></div>
-          <div className="border-t p-4">{error && <p role="alert" className="mb-3 text-xs text-destructive-contrast">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{tx("Huỷ")}</Button><Button type="button" disabled={saving} onClick={save}>{saving ? tx("Đang lưu…") : tx("Lưu nội dung")}</Button></div></div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <EditDialog menu dirty={JSON.stringify(contents.menu) !== JSON.stringify(initial.menu)}
+      saving={saving} error={error} onClose={onClose} onSave={save}>
+      <ContentForm type="menu" contents={contents} workspaceId={workspaceId} onChange={setContents} />
+    </EditDialog>
   );
 }
 
@@ -986,8 +1064,16 @@ export default function QrDetailView({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [showEdit, setShowEdit] = useState(false);
-  const [showMenuEdit, setShowMenuEdit] = useState(false);
+  const [editor, setEditor] = useState<"info" | "menu" | "saved" | null>(null);
+  useEffect(() => {
+    if (editor !== "saved") return;
+    const timer = setTimeout(() => setEditor(null), 3000);
+    return () => clearTimeout(timer);
+  }, [editor]);
+
+  function closeEditor(saved = false) {
+    setEditor(saved ? "saved" : null);
+  }
 
   async function duplicate() {
     setActionError(null);
@@ -1083,7 +1169,7 @@ export default function QrDetailView({
                   {tx("Tiếp tục")}
                 </Button>
               )}
-              <Button size="sm" onClick={() => setShowEdit(true)}>
+              <Button size="sm" onClick={() => setEditor("info")}>
                 <Pencil className="h-4 w-4" />
                 {tx("Chỉnh sửa")}
               </Button>
@@ -1098,8 +1184,13 @@ export default function QrDetailView({
         </div>
       )}
 
-      {showEdit && <EditQrForm qr={qr} workspaceId={workspaceId} onClose={() => setShowEdit(false)} />}
-      {showMenuEdit && <MenuContentEditor workspaceId={workspaceId} qrId={qr.id} content={qr.content as Record<string, unknown>} onClose={() => setShowMenuEdit(false)} />}
+      {editor === "saved" && (
+        <p role="status" className={cn(styles.feedback, "flex items-center gap-2 text-sm text-success")}>
+          <Check className="size-4" /> {tx("Đã lưu thay đổi.")}
+        </p>
+      )}
+      {editor === "info" && <EditQrForm qr={qr} workspaceId={workspaceId} onClose={closeEditor} />}
+      {editor === "menu" && <MenuContentEditor workspaceId={workspaceId} qrId={qr.id} content={qr.content as Record<string, unknown>} onClose={closeEditor} />}
 
       {/* Summary above, full-width detail tabs below. */}
       <div className="grid grid-cols-[300px_1fr] items-start gap-5 max-[850px]:grid-cols-1">
@@ -1200,7 +1291,7 @@ export default function QrDetailView({
             <Card><CardContent className="p-[18px]"><ReplacePdfPanel workspaceId={workspaceId} content={qr.content as Record<string, unknown>} canWrite={canWrite} /></CardContent></Card>
           )}
           {isIntegratedHosted && qr.contentType === "menu" && (
-            <Card><CardContent className="p-[18px]"><div className="flex items-center justify-between gap-4"><div><p className="text-[13px] font-semibold">{tx("Nội dung Menu")}</p><p className="mt-1 text-xs text-muted-foreground">{tx("Sửa nhóm món, giá và thông tin quán trên cùng mã QR.")}</p></div>{canWrite && <Button type="button" size="sm" onClick={() => setShowMenuEdit(true)}><Pencil className="size-3.5" />{tx("Sửa nội dung")}</Button>}</div></CardContent></Card>
+            <Card><CardContent className="p-[18px]"><div className="flex items-center justify-between gap-4"><div><p className="text-[13px] font-semibold">{tx("Nội dung Menu")}</p><p className="mt-1 text-xs text-muted-foreground">{tx("Sửa nhóm món, giá và thông tin quán trên cùng mã QR.")}</p></div>{canWrite && <Button type="button" size="sm" onClick={() => setEditor("menu")}><Pencil className="size-3.5" />{tx("Sửa nội dung")}</Button>}</div></CardContent></Card>
           )}
         </div>
 
