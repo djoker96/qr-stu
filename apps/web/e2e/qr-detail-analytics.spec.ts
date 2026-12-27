@@ -23,7 +23,6 @@ test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
     const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(),
       email: `qr-analytics-${Date.now()}@e2e.test`, locale: "vi", timezone: "Asia/Ho_Chi_Minh",
     }).returning();
@@ -36,7 +35,7 @@ test.beforeAll(async () => {
     await db.insert(schema.qrDestinations).values({ qrId: qr!.id, url: "https://example.com/event?utm_source=newsletter" });
     const now = Date.now();
     await db.insert(schema.qrScanEvents).values(Array.from({ length: 8 }, (_, index) => ({
-      messageId: `e2e-${index}`, qrId: qr!.id, visitorHash: `visitor-${index % 6}`, isBot: false,
+      messageId: `e2e-${qr!.id}-${index}`, qrId: qr!.id, visitorHash: `visitor-${index % 6}`, isBot: false,
       country: index < 6 ? "VN" : "US", region: index < 6 ? "Hồ Chí Minh" : "California",
       city: index < 6 ? "Thành phố Hồ Chí Minh" : "San Jose", language: index % 2 ? "vi" : "en-US",
       device: index % 2 ? "Mobile" : "Desktop", os: index % 2 ? "iOS" : "Windows",
@@ -61,6 +60,7 @@ test.afterAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, userId));
     await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
     await db.delete(schema.users).where(eq(schema.users.id, userId));
   }
@@ -172,4 +172,60 @@ test("both QR edit dialogs fit short mobile viewports, trap focus and restore it
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
   }
+});
+
+test("QR edit protects drafts and patches only changed fields", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const trigger = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Lưu thay đổi" });
+  await expect(save).toBeDisabled();
+  const name = dialog.locator("#edit-qr-name");
+  await name.fill("QR Hội nghị mới");
+  await name.press("Escape");
+  await expect(dialog.getByRole("button", { name: "Tiếp tục chỉnh sửa" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(name).toHaveValue("QR Hội nghị mới");
+  const patch = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith("/qr/" + qrId));
+  await save.click();
+  expect((await patch).postDataJSON()).toEqual({ name: "QR Hội nghị mới" });
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "QR Hội nghị mới" })).toBeVisible();
+});
+
+test.describe("QR edit touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 600 }, contextOptions: { reducedMotion: "reduce" } });
+  test("discard stays reachable and reopens clean", async ({ page }) => {
+    await authenticate(page.context());
+    await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+    const trigger = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+    await trigger.tap();
+    const dialog = page.getByRole("dialog");
+    const name = dialog.locator("#edit-qr-name");
+    const before = await name.inputValue();
+    await name.fill("Nháp");
+    const cancel = dialog.getByRole("button", { name: "Huỷ", exact: true });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await cancel.tap();
+    await dialog.getByRole("button", { name: "Bỏ thay đổi", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await trigger.tap();
+    await expect(name).toHaveValue(before);
+    expect(await dialog.evaluate(el => el.getAnimations().length)).toBe(0);
+  });
+});
+
+test("destination saves with Enter and Escape restores the latest saved URL", async ({ page }) => {
+  await authenticate(page.context());
+  await page.route("**/qr/*/destination", route => route.fulfill({ json: { ok: true } }));
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const field = page.getByPlaceholder("https://example.com", { exact: true });
+  await field.fill("https://example.com/saved");
+  await field.press("Enter");
+  await expect(page.getByText("Đã lưu thay đổi.", { exact: true })).toBeVisible();
+  await field.fill("https://example.com/next");
+  await field.press("Escape");
+  await expect(field).toHaveValue("https://example.com/saved");
 });
