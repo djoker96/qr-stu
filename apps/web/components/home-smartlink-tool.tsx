@@ -3,15 +3,24 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChartNoAxesCombined, CheckCircle2, Clock3, GitBranch, Globe2, ImageIcon, Link2, Lock, Share2, UploadCloud, X, Eye } from "lucide-react";
+import { ChartNoAxesCombined, CheckCircle2, Globe2, ImageIcon, Link2, UploadCloud, X, Eye } from "lucide-react";
 import { useLocale } from "next-intl";
 import { createInitialWizardState } from "@/app/(app)/workspaces/[id]/qr/new/wizard-model";
+import { useRouter } from "next/navigation";
+import { isRedirectUrl } from "@qr/qr-core/route-matching";
+import { LinkTools } from "@/app/(app)/workspaces/[id]/qr/new/link-tools";
+import { optionError } from "@/app/(app)/workspaces/[id]/qr/new/link-options";
 import { saveQrDraft } from "@/lib/qr-draft";
 import { appHref } from "@/lib/urls";
 import { HomeContentTypes, PUBLIC_URL_DESTINATIONS } from "./home-content-types";
 import styles from "./home-tools.module.css";
 
-export default function HomeSmartlinkTool() {
+export default function HomeSmartlinkTool({ signedIn, signInPrompt }: {
+  signedIn: boolean;
+  signInPrompt: { visible: boolean; setVisible: (show: boolean) => void };
+}) {
+  const router = useRouter();
+  const [advanced, setAdvanced] = useState(() => createInitialWizardState().advanced);
   const vi = useLocale() === "vi";
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -20,7 +29,7 @@ export default function HomeSmartlinkTool() {
   const [type, setType] = useState("url");
   const [channel, setChannel] = useState(0);
   const [error, setError] = useState("");
-  const [auth, setAuth] = useState(false);
+  const { visible: auth, setVisible: setAuth } = signInPrompt;
   const [minimized, setMinimized] = useState(false);
   useEffect(() => () => { if (image) URL.revokeObjectURL(image); }, [image]);
   const channels = ["Twitter", "Facebook", "LinkedIn", "WhatsApp", "Telegram", "WeChat"];
@@ -35,23 +44,32 @@ export default function HomeSmartlinkTool() {
     setError("");
     setImage(URL.createObjectURL(file));
   }
+  function updateUrl(next: string) {
+    setUrl(next);
+    setAuth(false);
+    setError("");
+  }
   function save() {
     try {
       const destination = new URL(url.trim());
-      if (!["http:", "https:"].includes(destination.protocol)) throw new Error("invalid_url");
+      if (!isRedirectUrl(url.trim()) || destination.href.length > 2000) throw new Error("invalid_url");
+      const problem = optionError(advanced, "url", vi);
+      if (problem) { setError(problem); return; }
       const draft = createInitialWizardState();
       draft.type = "url";
+      draft.advanced = advanced;
       draft.name = title.trim() || destination.hostname;
       draft.contents.url.url = destination.href;
       if (!saveQrDraft(draft)) {
         setError(vi ? "Không lưu được bản nháp trên thiết bị này." : "Could not save the draft on this device.");
         return;
       }
+      if (signedIn) return router.push(appHref(next, true));
       setAuth(true);
       setError("");
     } catch { setError(vi ? "Nhập URL website hợp lệ, bắt đầu bằng https:// hoặc http://." : "Enter a valid website URL starting with https:// or http://."); }
   }
-  const next = `/${vi ? "" : "en/"}workspaces?createQr=1`;
+  const next = `/${vi ? "" : "en/"}workspaces?resumeQr=1`;
 
   return <div className={`public-qr-editor ${styles.tool}`} data-testid="smartlink-tool">
     <h2 className="sr-only">{vi ? "Công cụ tạo liên kết thông minh" : "Smart-link generator"}</h2>
@@ -65,15 +83,17 @@ export default function HomeSmartlinkTool() {
           { id: "forms", label: vi ? "BIỂU MẪU" : "FORMS", logo: "google-forms" },
           { id: "youtube", label: "YOUTUBE", name: "YouTube", logo: "youtube" },
         ]} onSelect={setType} />
-        <div className={styles.fields}><label className="sr-only" htmlFor="smartlink-url">URL</label><input id="smartlink-url" type="url" value={url} placeholder={type === "youtube" ? "https://youtube.com/" : "https://website.com"} maxLength={2000} onChange={(event) => { setUrl(event.target.value); setAuth(false); }} /></div>
-        <div className={styles.destinationTools}>
-          {[{ label: "UTM", icon: Share2, href: "qr-code-campaign-utm" }, { label: vi ? "Hết hạn" : "Expiry", icon: Clock3, href: "qr-code-expiration" }, { label: vi ? "Mật khẩu" : "Password", icon: Lock, href: "password-protected-qr-code" }, { label: vi ? "Điểm đến" : "Destination", icon: GitBranch, href: "change-qr-code-destination" }].map((item) => <Link key={item.href} href={`${vi ? "" : "/en"}/guides/${item.href}`}><item.icon size={13} />{item.label}</Link>)}
-        </div>
+        <div className={styles.fields}><label className="sr-only" htmlFor="smartlink-url">URL</label><input id="smartlink-url" type="url" value={url} placeholder={type === "youtube" ? "https://youtube.com/" : "https://website.com"} maxLength={2000} onChange={(event) => updateUrl(event.target.value)} /></div>
+        <LinkTools url={url} advanced={advanced} onUrl={updateUrl} onAdvanced={(patch) => {
+          setAdvanced((current) => ({ ...current, ...patch }));
+          setAuth(false);
+          setError("");
+        }} />
       </section>
       <section className="public-qr-block">
         <h3 className="public-qr-heading"><span>2</span>{vi ? "Tùy chỉnh bản xem trước liên kết" : "Customize your link preview"}</h3>
         <div className={styles.fields}>
-          <label htmlFor="smartlink-title">{vi ? "Tiêu đề" : "Title"}</label><input id="smartlink-title" value={title} maxLength={120} placeholder={vi ? "Nhập tiêu đề cho bản xem trước liên kết…" : "Enter a title for your link preview…"} onChange={(event) => setTitle(event.target.value)} />
+          <label htmlFor="smartlink-title">{vi ? "Tiêu đề" : "Title"}</label><input id="smartlink-title" value={title} maxLength={120} placeholder={vi ? "Nhập tiêu đề cho bản xem trước liên kết…" : "Enter a title for your link preview…"} onChange={(event) => { setTitle(event.target.value); setAuth(false); }} />
           <label htmlFor="smartlink-description">{vi ? "Mô tả" : "Description"}</label><textarea id="smartlink-description" value={description} maxLength={1000} placeholder={vi ? "Nhập mô tả cho bản xem trước liên kết…" : "Enter a description for your link preview…"} onChange={(event) => setDescription(event.target.value)} />
           <label className={styles.upload} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); selectImage(event.dataTransfer.files[0]); }}>
             <input type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" aria-label={vi ? "Chọn ảnh cho bản xem trước liên kết" : "Choose link preview image"} onChange={(event) => selectImage(event.target.files?.[0])} />

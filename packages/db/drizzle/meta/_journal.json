@@ -134,6 +134,13 @@
       "when": 1798156800000,
       "tag": "0018_qr_art",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798675200000,
+      "tag": "0019_qr_starts_at",
+      "breakpoints": true
     }
   ]
 }

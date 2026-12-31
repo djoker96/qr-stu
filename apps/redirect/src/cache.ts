@@ -1,13 +1,10 @@
 // KV cache: slug -> CachedQr. Hot path KV-only; miss -> warm từ origin API nội bộ.
 // Daily salt cho visitor_hash lưu KV `salt:YYYYMMDD` (docs/04_decisions §2).
 
+import type { RuleCondition } from "@qr/qr-core/route-matching";
+
 export interface CachedRule {
-  conditions: {
-    countries?: string[];
-    devices?: ("mobile" | "desktop")[];
-    os?: string[];
-    browsers?: string[];
-  };
+  conditions: RuleCondition;
   destination: string;
 }
 
@@ -17,6 +14,7 @@ export interface CachedQr {
   destination: string;
   status: "active" | "paused" | "expired" | "archived" | "draft" | "taken_down";
   fallback?: string;
+  startsAt?: string;
   expiresAt?: string;
   scanLimit?: number;
   scanCount?: number;

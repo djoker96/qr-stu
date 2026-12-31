@@ -23,6 +23,7 @@ const qr = {
   slug: "qr-demo",
   tags: [],
   design: {},
+  startsAt: null,
   expiresAt: null,
   scanLimit: null,
   fallbackUrl: null,

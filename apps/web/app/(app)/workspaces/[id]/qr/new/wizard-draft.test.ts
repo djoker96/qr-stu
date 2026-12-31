@@ -3,6 +3,15 @@ import { createInitialWizardState } from "./wizard-model";
 import { draftWizardState } from "./wizard-draft";
 
 describe("draftWizardState", () => {
+  test("rejects drafts before truncation or a default value can change the destination", () => {
+    const state = createInitialWizardState();
+    const longUrl = "https://example.com/?utm_source=" + "x".repeat(2000);
+    for (const url of [longUrl, null, "https://user@example.com"]) {
+      expect(draftWizardState({ ...state, type: "url", contents: { url: { url } } })).toBeNull();
+    }
+    expect(draftWizardState({ ...state, advanced: { fallbackUrl: longUrl } })).toBeNull();
+  });
+
   test("restores local artwork beyond ordinary text limits without accepting injected workspace IDs", () => {
     const state = createInitialWizardState();
     const logo = "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg">${" ".repeat(2500)}</svg>`);
@@ -39,4 +48,17 @@ describe("draftWizardState", () => {
     expect(restored?.contents.wifi.password).toBe("");
     expect(draftWizardState({ type: "unknown" })).toBeNull();
   });
+});
+
+test("restores ordered URL rules and rejects malformed, truncated or unsafe rules", () => {
+  const state = createInitialWizardState();
+  const draft = (rules: unknown) => draftWizardState({ ...state, type: "url", advanced: { ...state.advanced, rules } });
+  const valid: typeof state.advanced.rules = [
+    { conditions: { languages: ["vi"], time: { start: "21:00", end: "05:00", timeZone: "Asia/Ho_Chi_Minh" } }, destination: "https://example.com/vi" },
+    { conditions: { devices: ["mobile"] }, destination: "https://example.com/mobile" },
+  ];
+  expect(draft(valid)?.advanced.rules).toEqual(valid);
+  for (const invalid of [null, {}, [null], [{}], Array(21).fill(valid[0]), [{ ...valid[0], destination: "javascript:bad" }]]) {
+    expect(draft(invalid)).toBeNull();
+  }
 });

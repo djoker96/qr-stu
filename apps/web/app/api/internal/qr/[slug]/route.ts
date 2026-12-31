@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, schema } from "@qr/db";
 import { and, count, eq } from "drizzle-orm";
-import { buildCachePayload, hashQrPassword, isLegacyQrPasswordHash, refreshQrCache, verifyQrPassword } from "@qr/qr-core";
+import { buildCachePayload, hashQrPassword, isLegacyQrPasswordHash, listRules, refreshQrCache, rulesToCached, verifyQrPassword } from "@qr/qr-core";
 import { getQrCache } from "@/lib/qr/deps.ts";
 
 export const runtime = "nodejs";
@@ -19,8 +19,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const qr = await db.query.qrCodes.findFirst({ where: eq(schema.qrCodes.slug, slug) });
   if (!qr) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  // Path này là cache warm khi KV miss — 2 query độc lập, không xếp hàng.
-  const [dest, [scans]] = await Promise.all([
+  // Rebuild the same routing policy as refreshQrCache when KV misses.
+  const [dest, [scans], rules] = await Promise.all([
     db.query.qrDestinations.findFirst({
       where: and(eq(schema.qrDestinations.qrId, qr.id), eq(schema.qrDestinations.isCurrent, true)),
     }),
@@ -31,12 +31,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
         eq(schema.qrScanEvents.qrId, qr.id),
         eq(schema.qrScanEvents.isBot, false),
       )),
+    listRules(db, qr.workspaceId, qr.id),
   ]);
 
-  return NextResponse.json({
-    ...buildCachePayload(qr, dest?.url ?? ""),
-    scanCount: scans?.count ?? 0,
-  });
+  return NextResponse.json(buildCachePayload(
+    { ...qr, scanCount: scans?.count ?? 0 }, dest?.url ?? "", rulesToCached(rules),
+  ));
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {

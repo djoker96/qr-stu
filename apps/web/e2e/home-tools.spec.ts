@@ -398,3 +398,93 @@ test("tools fit supported viewports, keep natural text spacing and pass axe", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator("[data-marketing-ribbon]")).toHaveAttribute("data-running", "false");
 });
+
+for (const smartLink of [false, true]) {
+  test(`${smartLink ? "Smart link" : "QR"} options apply to the draft without persisting a password`, async ({ page }) => {
+    if (smartLink) await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+    const tool = page.locator(smartLink ? '[data-testid="smartlink-tool"]' : '[data-public-editor]');
+    const url = tool.getByLabel("URL", { exact: true });
+    await url.fill("https://example.com/offer?lang=vi#form");
+    const button = (name: string) => tool.getByRole("button", { name, exact: true });
+    const dialog = page.locator("dialog[open]");
+    const save = () => dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+
+    await button("UTM").click();
+    await dialog.getByLabel(/utm_campaign/).fill("tết");
+    await dialog.getByLabel(/utm_source/).fill("poster");
+    await dialog.getByLabel(/\(ref\)/).fill("partner");
+    await save();
+    await expect(button("UTM")).toBeFocused();
+    const tagged = new URL(await url.inputValue());
+    expect(Object.fromEntries(tagged.searchParams)).toEqual({ lang: "vi", utm_campaign: "tết", utm_source: "poster", ref: "partner" });
+    expect(tagged.hash).toBe("#form");
+    await button("UTM").click();
+    await dialog.getByLabel(/utm_source/).fill("cancel-me");
+    await page.keyboard.press("Escape");
+    await expect(button("UTM")).toBeFocused();
+    await expect(url).toHaveValue(tagged.href);
+
+    await button("Hết hạn").click();
+    await dialog.getByLabel("Bắt đầu lúc").fill("2099-01-10T08:00");
+    await dialog.getByLabel("Hết hạn lúc").fill("2099-01-09T08:00");
+    await save();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByLabel("Hết hạn lúc").fill("2099-01-12T08:00");
+    await dialog.getByLabel("Số lượt quét tối đa").fill("50");
+    await dialog.getByLabel("URL dự phòng").fill("https://example.com/expired");
+    await save();
+    await button("Mật khẩu").click();
+    await dialog.getByLabel("Mật khẩu truy cập", { exact: true }).fill("example-only");
+    await dialog.getByRole("button", { name: "Đặt mật khẩu" }).click();
+    await button("Đích đến").click();
+    await dialog.getByRole("button", { name: "Thêm quy tắc" }).click();
+    await dialog.getByLabel("URL đích", { exact: true }).fill("https://example.com/mobile");
+    await dialog.getByRole("button", { name: "Mô phỏng lượt quét" }).click();
+    await expect(dialog.locator("output")).toContainText("https://example.com/mobile");
+    await save();
+    await button(smartLink ? "Tạo liên kết thông minh" : "Lưu và đăng nhập").click();
+    const raw = await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"));
+    expect(raw).not.toContain("example-only");
+    const state = JSON.parse(raw!).state;
+    expect(state.contents.url.url).toBe(tagged.href);
+    expect(state.advanced).toMatchObject({
+      passwordEnabled: true, password: "", expiryEnabled: true, scanLimit: 50, scanLimitEnabled: true,
+      startsAt: "2099-01-10T08:00", expiresAt: "2099-01-12T08:00", fallbackUrl: "https://example.com/expired",
+      rules: [{ conditions: { devices: ["mobile"] }, destination: "https://example.com/mobile" }],
+    });
+    await button("Mật khẩu").click();
+    await dialog.getByRole("button", { name: "Gỡ mật khẩu" }).click();
+    await expect(button(smartLink ? "Tạo liên kết thông minh" : "Lưu và đăng nhập")).toBeEnabled();
+  });
+}
+
+test("the sign-in prompt follows the latest saved tool and protected images never export a direct link", async ({ page }) => {
+  const qr = page.locator("[data-public-editor]");
+  await qr.getByLabel("URL", { exact: true }).fill("https://example.com/qr");
+  await qr.getByRole("button", { name: "Mật khẩu", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Mật khẩu truy cập").fill("test-example");
+  await dialog.getByRole("button", { name: "Đặt mật khẩu" }).click();
+  await qr.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
+  await qr.getByRole("button", { name: "Ảnh nền marble", exact: true }).click();
+  await expect(qr.getByRole("button", { name: "Tạo & tải mã QR" })).toHaveCount(0);
+  const save = qr.getByRole("button", { name: "Lưu và đăng nhập", exact: true });
+  await save.click();
+  await expect(qr.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+  const smartlink = page.getByTestId("smartlink-tool");
+  await smartlink.getByLabel("URL", { exact: true }).fill("https://example.com/link");
+  await smartlink.getByRole("button", { name: "Tạo liên kết thông minh", exact: true }).click();
+  await expect(smartlink.getByRole("link", { name: "Đăng nhập", exact: true })).toHaveAttribute("href", /resumeQr/);
+  await page.getByRole("tab", { name: "Mã QR", exact: true }).click();
+  await expect(save).toBeEnabled();
+  await expect(qr.getByText("Bản nháp đã được giữ lại")).toHaveCount(0);
+  await save.click();
+  await expect(qr.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:home-wizard:v1")!).state);
+  expect(draft.contents.url.url).toBe("https://example.com/qr");
+  expect(draft.pendingArtwork.background).toMatch(/^data:image/);
+  expect(draft.advanced.password).toBe("");
+  await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+  await expect(smartlink.getByRole("link", { name: "Đăng nhập", exact: true })).toHaveCount(0);
+});

@@ -1,4 +1,5 @@
-import type { QrDesign } from "@qr/qr-core";
+import { isRedirectUrl } from "@qr/qr-core/route-matching";
+import type { CachedRule, QrDesign } from "@qr/qr-core";
 import { DEFAULT_QR_DESIGN } from "@/lib/qr-renderer";
 
 export type QrContentType =
@@ -220,6 +221,8 @@ export interface WizardAdvanced {
   tags: string;
   passwordEnabled: boolean;
   password: string;
+  startsAt: string;
+  rules: CachedRule[];
   expiryEnabled: boolean;
   expiresAt: string;
   scanLimitEnabled: boolean;
@@ -253,6 +256,20 @@ const openingHours: OpeningHours[] = [
   to: "18:00",
   closed: Boolean(closed),
 }));
+
+export const DEFAULT_ADVANCED: WizardAdvanced = {
+  folderId: "",
+  tags: "",
+  passwordEnabled: false,
+  password: "",
+  startsAt: "",
+  rules: [],
+  expiryEnabled: false,
+  expiresAt: "",
+  scanLimitEnabled: false,
+  scanLimit: 1000,
+  fallbackUrl: "",
+};
 
 export function createInitialWizardState(): WizardState {
   return {
@@ -402,17 +419,7 @@ export function createInitialWizardState(): WizardState {
       },
     },
     design: { ...DEFAULT_QR_DESIGN },
-    advanced: {
-      folderId: "",
-      tags: "",
-      passwordEnabled: false,
-      password: "",
-      expiryEnabled: false,
-      expiresAt: "",
-      scanLimitEnabled: false,
-      scanLimit: 1000,
-      fallbackUrl: "",
-    },
+    advanced: { ...DEFAULT_ADVANCED, rules: [] },
   };
 }
 
@@ -521,8 +528,10 @@ export function validateWizardContent(
   options?: { allowPendingUploads?: boolean },
 ): string[] {
   const errors: string[] = [];
-  if (type === "url" && !isHttpUrl(contents.url.url))
+  if (type === "url" && !isRedirectUrl(contents.url.url.trim()))
     errors.push("Nhập URL website hợp lệ bắt đầu bằng http:// hoặc https://.");
+  if (type === "url" && contents.url.url.length > 2000)
+    errors.push("URL website không được vượt quá 2.000 ký tự.");
   if (type === "pdf") {
     if (!contents.pdf.file && !options?.allowPendingUploads)
       errors.push("Tải lên một tệp PDF.");

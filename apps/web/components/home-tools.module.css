@@ -52,8 +52,6 @@
 .destinationTypes button { flex: 0 0 16.6667%; font-size: 12px; }
 .tool[data-testid=smartlink-tool] .destinationTypes button { flex: 1 0 auto; font-size: 11px; }
 .destinationTypes button[aria-pressed=true] { color: var(--primary-contrast); border-color: #a052f5; }
-.destinationTools { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 20px 0 50px; }
-.destinationTools a { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 5px 12px; border: 1px solid #bbb; border-radius: 999px; background: linear-gradient(#aaa,#858585); box-shadow: inset 0 1px 2px #fffa; color: #fff; font-size: 12px; }
 .upload { position: relative; display: flex; min-height: 240px; align-items: center; justify-content: center; flex-direction: column; gap: 12px; overflow: hidden; border: 1px dashed var(--border); border-radius: 14px; background: var(--muted); color: var(--muted-foreground); text-align: center; cursor: pointer; }
 .upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .upload img { max-width: 100%; max-height: 260px; object-fit: contain; }
@@ -96,7 +94,7 @@
 .backgroundChoices img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width:1023px) {
   .tool { min-height: 720px; }
-  .fields, .barcodeTypes, .destinationTypes, .destinationTools { margin-inline: 0; }
+  .fields, .barcodeTypes, .destinationTypes { margin-inline: 0; }
   .preview { min-height: 0; }
   .previewLabel, .previewChoices, .quality, .exportFormat, .emptyNote { display: none; }
   .packageStage { height: 130px; margin: 12px 0 -5px; }

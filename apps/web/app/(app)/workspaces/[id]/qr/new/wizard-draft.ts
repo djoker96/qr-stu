@@ -1,3 +1,4 @@
+import { isRedirectUrl, isRule, MAX_REDIRECT_RULES } from "@qr/qr-core/route-matching";
 import { readQrBackground, type QrDesign } from "@qr/qr-core/design";
 import { isPendingArtwork, type PendingArtwork } from "@/lib/qr-artwork";
 import {
@@ -49,6 +50,14 @@ export function draftWizardState(value: Record<string, unknown>, allowedTypes: r
   const type = value.type;
   if (typeof type !== "string" || !TYPES.has(type as QrContentType) || (allowedTypes !== "all" && !allowedTypes.includes(type)) || typeof value.name !== "string" || !isRecord(value.contents) || !isRecord(value.contents[type])) return null;
 
+  // Do not let merge truncate a URL or substitute the sample URL for an invalid draft.
+  if (type === "url") {
+    const url = value.contents[type].url;
+    if (typeof url !== "string" || url.length > 2000 || !isRedirectUrl(url.trim())) return null;
+  }
+  const fallback = isRecord(value.advanced) ? value.advanced.fallbackUrl : undefined;
+  if (fallback && (!isRedirectUrl(fallback) || fallback.length > 2000)) return null;
+
   const state: WizardDraft = createInitialWizardState();
   if (value.pendingArtwork !== undefined) {
     if (!isPendingArtwork(value.pendingArtwork)) return null;
@@ -57,6 +66,9 @@ export function draftWizardState(value: Record<string, unknown>, allowedTypes: r
   state.type = type as QrContentType;
   state.name = value.name.slice(0, 120);
   state.contents = merge(state.contents, value.contents) as WizardContents;
+  const rules = isRecord(value.advanced) ? value.advanced.rules : undefined;
+  if (rules !== undefined && (!Array.isArray(rules) || rules.length > MAX_REDIRECT_RULES ||
+    !rules.every((rule) => isRule(rule) && rule.destination.length <= 2000))) return null;
   state.advanced = merge(state.advanced, value.advanced) as WizardState["advanced"];
   state.advanced.password = "";
   state.contents.wifi.password = "";

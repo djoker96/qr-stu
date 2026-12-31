@@ -6,13 +6,14 @@ type QrRow = typeof schema.qrCodes.$inferSelect;
 
 // Payload đẩy vào KV edge. SUPERSET của CachedQr (apps/redirect/src/cache.ts):
 // base field (qrId/destination/status/fallback) edge hiện dùng; field mở rộng
-// (expiresAt/scanLimit/passwordHash/passwordSalt) để 8F enforce expire/scan-limit/password.
+// (startsAt/expiresAt/scanLimit/passwordHash/passwordSalt) để 8F kiểm tra thời hạn, lượt quét và mật khẩu.
 export interface CachedQrPayload {
   qrId: string;
   workspaceId?: string;
   destination: string;
   status: "active" | "paused" | "expired" | "archived" | "draft" | "taken_down";
   fallback?: string;
+  startsAt?: string; // ISO
   expiresAt?: string; // ISO
   scanLimit?: number;
   scanCount?: number;
@@ -43,6 +44,7 @@ export function buildCachePayload(
     status: qr.status,
   };
   if (qr.fallbackUrl) payload.fallback = qr.fallbackUrl;
+  if (qr.startsAt) payload.startsAt = qr.startsAt.toISOString();
   if (qr.expiresAt) payload.expiresAt = qr.expiresAt.toISOString();
   if (qr.scanLimit != null) payload.scanLimit = qr.scanLimit;
   if (qr.scanCount != null) payload.scanCount = qr.scanCount;

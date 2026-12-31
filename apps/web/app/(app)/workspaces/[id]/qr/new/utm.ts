@@ -6,6 +6,8 @@ export const UTM_FIELDS = [
   ["utm_content", "Nội dung", "banner_a"],
 ] as const;
 
+export const TRACKING_FIELDS = [...UTM_FIELDS, ["ref", "Giới thiệu", "partner"]] as const;
+
 export function parseUtmUrl(value: string): URL | null {
   try {
     const url = new URL(value);
@@ -17,7 +19,7 @@ export function parseUtmUrl(value: string): URL | null {
 
 export function updateUtmParameter(
   value: string,
-  parameter: (typeof UTM_FIELDS)[number][0],
+  parameter: (typeof TRACKING_FIELDS)[number][0],
   content: string,
 ): string {
   const url = parseUtmUrl(value);

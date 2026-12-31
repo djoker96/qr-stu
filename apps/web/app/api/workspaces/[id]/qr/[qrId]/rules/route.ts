@@ -64,7 +64,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     priority?: number;
   };
 
-  if (!body.destination || typeof body.destination !== "string") {
+  if (!body?.destination || typeof body.destination !== "string") {
     return NextResponse.json({ error: "destination is required" }, { status: 400 });
   }
   if (!body.conditions || typeof body.conditions !== "object") {

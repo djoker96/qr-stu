@@ -514,6 +514,7 @@ export const qrCodes = pgTable(
     slug: text("slug").unique(), // short link cho dynamic QR
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     design: jsonb("design").$type<Record<string, unknown>>().notNull().default({}),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     scanLimit: integer("scan_limit"),
     passwordHash: text("password_hash"), // PBKDF2-SHA-256 v1; legacy hashes upgrade after successful verification
@@ -654,6 +655,8 @@ export interface RuleCondition {
   devices?: ("mobile" | "desktop")[];
   os?: string[];
   browsers?: string[];
+  languages?: string[];
+  time?: { start: string; end: string; timeZone: string };
 }
 
 export const qrRedirectRules = pgTable(
