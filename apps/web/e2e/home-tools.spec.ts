@@ -419,6 +419,8 @@ test("tools fit supported viewports, keep natural text spacing and pass axe", as
 
 for (const smartLink of [false, true]) {
   test(`${smartLink ? "Smart link" : "QR"} options apply to the draft without persisting a password`, async ({ page }) => {
+    // Each flow edits all four dialogs and reopens UTM and password before checking the draft.
+    test.setTimeout(90_000);
     if (smartLink) await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
     const tool = page.locator(smartLink ? '[data-testid="smartlink-tool"]' : '[data-public-editor]');
     const url = tool.getByLabel("URL", { exact: true });
