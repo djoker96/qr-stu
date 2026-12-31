@@ -363,6 +363,24 @@ test("smart-link preview uses entered content and hands a valid URL draft to sig
   expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toContain("https://example.com/campaign");
 });
 
+test("mobile guests can sign in from the fixed smart-link preview over the logo ribbon", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+  const tool = page.getByTestId("smartlink-tool");
+  await tool.getByLabel("URL", { exact: true }).fill("https://example.com/?utm_source=poster");
+  await tool.getByRole("button", { name: "Tạo liên kết thông minh" }).click();
+  const signIn = tool.getByRole("link", { name: "Đăng nhập", exact: true });
+  await signIn.evaluate((link) => {
+    const ribbon = document.querySelector('section[aria-label="Các loại QR"] > div')!;
+    const center = (element: Element) => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
+    window.scrollBy({ top: center(ribbon) - center(link), behavior: "instant" });
+  });
+  await signIn.click({ trial: true, timeout: 5000 });
+});
+
 test("image QR uses a local background and exports a PNG without an AI service", async ({ page }) => {
   await page.getByTestId("content-form-url").getByRole("textbox").fill("invalid-url");
   await page.getByRole("button", { name: /Mã QR hình ảnh/ }).click();

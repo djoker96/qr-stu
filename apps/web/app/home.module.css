@@ -759,6 +759,8 @@
 }
 
 @media (max-width: 1023px) {
+  /* Keep the fixed preview and its sign-in link above the animated logo ribbon. */
+  .heroStage { z-index: 2; }
   .creator :global(.public-qr-preview) {
     position: fixed;
     top: auto;
