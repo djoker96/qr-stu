@@ -10,6 +10,7 @@ export * from "./destination.ts";
 export * from "./bulk.ts";
 export * from "./campaign.ts";
 export * from "./folder.ts";
+export * from "./barcode.ts";
 export * from "./job.ts";
 export * from "./storage.ts";
 export * from "./file-access.ts";

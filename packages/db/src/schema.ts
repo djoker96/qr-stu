@@ -521,6 +521,26 @@ export const qrCodes = pgTable(
   ],
 );
 
+// ---------- Barcodes ----------
+// Mã tĩnh: không slug, không lượt quét, không tính vào hạn mức QR.
+export const barcodes = pgTable(
+  "barcodes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    format: text("format").notNull(),
+    value: text("value").notNull(),
+    addon: text("addon"), // mã phụ EAN 2/5 số hoặc mã giá ISBN
+    design: jsonb("design").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("barcode_ws_created_idx").on(t.workspaceId, t.createdAt)],
+);
+
 // dynamic QR đổi destination — bản ghi current + history
 export const qrDestinations = pgTable(
   "qr_destinations",
