@@ -504,6 +504,8 @@ for (const smartLink of [false, true]) {
 }
 
 test("the sign-in prompt follows the latest saved tool and protected images never export a direct link", async ({ page }) => {
+  // CI can spend 30 seconds on the two saved drafts and tab transitions.
+  test.setTimeout(60_000);
   const qr = page.locator("[data-public-editor]");
   await qr.getByLabel("URL", { exact: true }).fill("https://example.com/qr");
   await qr.getByRole("button", { name: "Mật khẩu", exact: true }).click();
