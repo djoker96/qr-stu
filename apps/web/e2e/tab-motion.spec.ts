@@ -203,17 +203,21 @@ test.describe("touch", () => {
     expect(await page.locator("html").evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(390);
 
     await tool(page, "Mã QR").tap();
-    await page.getByRole("button", { name: /Mã QR hình ảnh/ }).tap();
+    const imageTab = page.getByRole("button", { name: /Mã QR hình ảnh/ });
+    await imageTab.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await imageTab.tap();
     const editor = page.locator("[data-art-editor]");
     const art = editor.getByRole("tab", { name: "Mã QR nghệ thuật" });
+    await art.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await art.tap();
     await expect(art).toHaveAttribute("aria-selected", "true");
     await expect(editor.getByRole("group", { name: "Chủ đề" })).toBeVisible();
-    await page.waitForTimeout(500);
-    const [bar, tab] = [await box(editor.locator("[data-tab-indicator]")), await box(art)];
-    expect(bar.x).toBeCloseTo(tab.x, 0);
-    expect(bar.width).toBeCloseTo(tab.width, 0);
-    expect(tab.height).toBeGreaterThanOrEqual(44);
+    await expect(async () => {
+      const [bar, tab] = [await box(editor.locator("[data-tab-indicator]")), await box(art)];
+      expect(bar.x).toBeCloseTo(tab.x, 0);
+      expect(bar.width).toBeCloseTo(tab.width, 0);
+      expect(tab.height).toBeGreaterThanOrEqual(44);
+    }).toPass({ timeout: 5000 });
     expect(await page.locator("html").evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
