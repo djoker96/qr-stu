@@ -1541,6 +1541,10 @@
   .galleryTrack {
     animation: none;
   }
+  /* The global 0.01ms transition otherwise renders one frame at the minimized width. */
+  .creator :global([data-public-editor] .public-qr-preview) {
+    transition-property: none;
+  }
 }
 .creator :global(.public-qr-type) > img {
   width: 32px;

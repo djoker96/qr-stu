@@ -279,11 +279,23 @@ test("image QR exports a glass template and switches back to local background op
   const png = await readFile((await file.path())!);
   expect(png.readUInt32BE(16)).toBe(1200);
   expect(png.readUInt32BE(20)).toBe(1200);
-  await page.getByRole("button", { name: "Ảnh nền marble", exact: true }).click();
+  await page.getByRole("button", { name: "Ảnh nền Dải lụa xanh", exact: true }).click();
   await expect(page.locator("[data-qr-background]")).toHaveCount(0);
   await expect(slider).toHaveValue("22");
   await slider.fill("73");
-  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /0\.27.*background-marble/);
+  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /0\.27.*backgrounds\/lagoon\.webp/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const previewErrors: string[] = [];
+  page.on("pageerror", (error) => previewErrors.push(error.message));
+  await page.getByRole("button", { name: "Ẩn xem trước" }).click();
+  const whale = page.getByRole("button", { name: "Ảnh nền Cá voi", exact: true });
+  await whale.click();
+  await expect(whale).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Hiện xem trước" }).click();
+  await expect(page.locator('.public-image-qr [data-status="ready"] svg')).toBeVisible();
+  await expect(slider).toHaveValue("73");
+  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /0\.27.*backgrounds\/whale\.webp/);
+  expect(previewErrors).toEqual([]);
 });
 
 test("reference content shortcuts keep input and the type sheet filters and restores focus", async ({ page }) => {
@@ -381,11 +393,24 @@ test("mobile guests can sign in from the fixed smart-link preview over the logo 
   await signIn.click({ trial: true, timeout: 5000 });
 });
 
-test("image QR uses a local background and exports a PNG without an AI service", async ({ page }) => {
+test("image QR offers 24 local backgrounds and exports a PNG without an AI service", async ({ page }) => {
   await page.getByTestId("content-form-url").getByRole("textbox").fill("invalid-url");
   await page.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
-  await page.getByRole("button", { name: "Ảnh nền marble", exact: true }).click();
-  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /background-marble/);
+  const gallery = page.getByRole("group", { name: "Ảnh nền", exact: true });
+  const tiles = gallery.getByRole("button", { name: /^Ảnh nền / });
+  await expect(tiles).toHaveCount(24);
+  await gallery.scrollIntoViewIfNeeded();
+  const sources = await tiles.locator("img").evaluateAll((images: HTMLImageElement[]) =>
+    Promise.all(images.map(async (image) => {
+      await image.decode();
+      return decodeURIComponent(image.src);
+    })),
+  );
+  expect(new Set(sources).size).toBe(24);
+  for (const source of sources) expect(source).toContain("/marketing/home/backgrounds/");
+  await gallery.getByRole("button", { name: "Ảnh nền Hoa sen", exact: true }).click();
+  await expect(gallery.getByRole("button", { pressed: true })).toHaveAccessibleName("Ảnh nền Hoa sen");
+  await expect(page.locator(".public-image-qr")).toHaveCSS("background-image", /backgrounds\/lotus\.webp/);
   await page.getByRole("button", { name: "Tạo & tải mã QR", exact: true }).click();
   await expect(page.getByTestId("wizard-errors")).toContainText("URL website hợp lệ");
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/image-qr");
@@ -486,7 +511,7 @@ test("the sign-in prompt follows the latest saved tool and protected images neve
   await dialog.getByLabel("Mật khẩu truy cập").fill("test-example");
   await dialog.getByRole("button", { name: "Đặt mật khẩu" }).click();
   await qr.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
-  await qr.getByRole("button", { name: "Ảnh nền marble", exact: true }).click();
+  await qr.getByRole("button", { name: "Ảnh nền Trăng sao", exact: true }).click();
   await expect(qr.getByRole("button", { name: "Tạo & tải mã QR" })).toHaveCount(0);
   const save = qr.getByRole("button", { name: "Lưu và đăng nhập", exact: true });
   await save.click();
