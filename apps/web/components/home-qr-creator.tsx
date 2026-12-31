@@ -16,6 +16,14 @@ const SmartlinkTool = dynamic(() => import("./home-smartlink-tool"), { loading: 
 export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLabel }: { tier?: Tier; initialType?: "url" | "pdf" | "links"; inline?: boolean; guestTrialLabel?: string }) {
   const t = useTranslations("HomeTools");
   const [active, setActive] = useState(0);
+  // Both tools use the same draft slot. Only the latest one can offer a sign-in link.
+  const [savedTool, setSavedTool] = useState<"qr" | "link" | null>(null);
+  function promptFor(tool: "qr" | "link") {
+    return {
+      visible: savedTool === tool,
+      setVisible: (show: boolean) => setSavedTool((current) => show ? tool : current === tool ? null : current),
+    };
+  }
   const motion = useTabMotion();
   const [visited, setVisited] = useState([true, false, false]);
   const tools = [{ label: t("qr"), icon: QrCode }, { label: t("smartlink"), icon: Link2 }, { label: t("barcode"), icon: Barcode }];
@@ -31,7 +39,7 @@ export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLab
     activate(next);
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-tool-tab="${next}"]`)?.focus();
   }
-  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} guestTrialLabel={guestTrialLabel} />;
+  const wizard = <PublicQrWizard key={initialType ?? "all"} workspaceId="" tier={tier} publicMode signedIn={tier !== undefined} initialType={initialType} inlinePublic={inline} signInPrompt={promptFor("qr")} guestTrialLabel={guestTrialLabel} />;
   if (!inline) return <section id="tao-qr" aria-labelledby="home-qr-heading" className="overflow-hidden rounded-3xl border bg-card shadow-xl">{wizard}</section>;
   return (
     <div {...motion.root} className={styles.creator} data-active-tool={active} data-markdown-exclude>
@@ -44,7 +52,7 @@ export function HomeQrCreator({ initialType, inline = false, tier, guestTrialLab
       </div>
       <section id="tao-qr" aria-labelledby="home-qr-heading" className="public-qr-surface">
         <div role="tabpanel" id="home-tool-panel-0" aria-labelledby="home-tool-tab-0" hidden={active !== 0}>{wizard}</div>
-        <div role="tabpanel" id="home-tool-panel-1" aria-labelledby="home-tool-tab-1" hidden={active !== 1}>{visited[1] && <SmartlinkTool />}</div>
+        <div role="tabpanel" id="home-tool-panel-1" aria-labelledby="home-tool-tab-1" hidden={active !== 1}>{visited[1] && <SmartlinkTool signInPrompt={promptFor("link")} signedIn={tier !== undefined} />}</div>
         <div role="tabpanel" id="home-tool-panel-2" aria-labelledby="home-tool-tab-2" hidden={active !== 2}>{visited[2] && <BarcodeTool />}</div>
       </section>
     </div>

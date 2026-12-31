@@ -1,8 +1,9 @@
 // Edge redirect — hot path KV-only, scan fire-and-forget. NFR <500ms p95 (ADR 0002).
-import { getCachedQr, getDailySalt, putQr, type CacheEnv, type CachedRule } from "./cache.ts";
+import { evaluateRules } from "@qr/qr-core/route-matching";
+import { getCachedQr, getDailySalt, putQr, type CacheEnv } from "./cache.ts";
 import { isBot } from "./bot.ts";
 import { visitorHash, ymdUtc } from "./visitor.ts";
-import { expiredPage, passwordRedirectPage, type BrandParams } from "./status-page.ts";
+import { expiredPage, passwordPage, passwordRedirectPage, type BrandParams } from "./status-page.ts";
 import { parseUa } from "./ua.ts";
 import { lookupDomain } from "./domain.ts";
 import { isPublicContentPath } from "@qr/qr-core/public-routes";
@@ -104,12 +105,13 @@ export default {
     if (!qr) return new Response("QR không tồn tại", { status: 404 });
 
     // QR không active -> fallback URL nếu có, else trang brand 410 (KHÔNG link chính, PRD §12.1).
-    const expiredByTime = qr.expiresAt !== undefined
-      && Date.parse(qr.expiresAt) <= Date.now();
+    const now = Date.now();
+    const scheduled = qr.startsAt !== undefined && Date.parse(qr.startsAt) > now;
+    const expiredByTime = qr.expiresAt !== undefined && Date.parse(qr.expiresAt) <= now;
     const scanLimitReached = qr.scanLimit !== undefined
       && (qr.scanCount ?? 0) >= qr.scanLimit;
-    if (qr.status !== "active" || expiredByTime || scanLimitReached) {
-      if (qr.status !== "taken_down" && qr.fallback) return Response.redirect(qr.fallback, 302);
+    if (qr.status !== "active" || scheduled || expiredByTime || scanLimitReached) {
+      if (qr.status !== "taken_down" && !scheduled && qr.fallback) return Response.redirect(qr.fallback, 302);
 
       // Custom domain: lookup workspace branding for the status page
       const host = req.headers.get("host") ?? "";
@@ -124,13 +126,22 @@ export default {
           };
         }
       }
-      const reason = expiredByTime || scanLimitReached || qr.status === "active"
-        ? "expired"
-        : qr.status;
-      return expiredPage(reason, brand);
+      if (qr.status === "taken_down") return expiredPage("taken_down", brand);
+      if (scheduled) return expiredPage("scheduled", brand);
+      return expiredPage(qr.status === "active" || expiredByTime || scanLimitReached ? "expired" : qr.status, brand);
     }
 
-    const requiresPassword = qr.passwordHash && qr.passwordSalt && !isHostedDestination(qr.destination, qr.qrId);
+    const qrId = qr.qrId;
+    const ua = req.headers.get("user-agent") ?? "";
+    const country = req.headers.get("cf-ipcountry");
+    const language = parsePreferredLanguage(req.headers.get("accept-language"));
+    const destination = qr.rules?.length
+      ? evaluateRules(qr.rules, { country, language, now: new Date(now), ...parseUa(ua) }) ?? qr.destination
+      : qr.destination;
+
+    // Only our own hosted page checks its password at /p/:qrId.
+    const hosted = destination === `${url.origin}/p/${qrId}` || destination === `${env.ORIGIN_BASE_URL}/p/${qrId}`;
+    const requiresPassword = qr.passwordHash && qr.passwordSalt && !hosted;
     if (requiresPassword) {
       if (req.method !== "POST") return passwordPage();
       let attempt: Response;
@@ -175,25 +186,13 @@ export default {
     }
 
     const bot = isBot(req);
-    const ua = req.headers.get("user-agent") ?? "";
     const ip = req.headers.get("cf-connecting-ip") ?? "0.0.0.0";
-    const country = req.headers.get("cf-ipcountry");
     const region = typeof req.cf?.region === "string" ? req.cf.region : null;
     const city = typeof req.cf?.city === "string" ? req.cf.city : null;
-    const language = parsePreferredLanguage(req.headers.get("accept-language"));
-    const qrId = qr.qrId;
 
     if (!bot && qr.scanLimit !== undefined) {
       qr.scanCount = (qr.scanCount ?? 0) + 1;
       await putQr(cacheEnv, slug, qr);
-    }
-
-    // Geo/Device targeting: evaluate rules if present
-    let destination = qr.destination;
-    if (qr.rules && qr.rules.length > 0) {
-      const { device, os, browser } = parseUa(ua);
-      const matched = evaluateRules(qr.rules, { country, device, os, browser });
-      if (matched) destination = matched;
     }
 
     // Scan fire-and-forget: hash + enqueue trong waitUntil -> KHÔNG chặn redirect.
@@ -239,66 +238,3 @@ export default {
     if (!response.ok) throw new Error(`scan ingest failed: ${response.status}`);
   },
 };
-
-// ─── Rule evaluation (inline, no external deps) ───────────────
-
-interface EvalContext {
-  country: string | null;
-  device: string;
-  os: string | null;
-  browser: string | null;
-}
-
-function isHostedDestination(destination: string, qrId: string): boolean {
-  try {
-    return new URL(destination).pathname === `/p/${qrId}`;
-  } catch {
-    return false;
-  }
-}
-
-function evaluateRules(rules: CachedRule[], ctx: EvalContext): string | null {
-  for (const rule of rules) {
-    if (matchesCondition(rule.conditions, ctx)) {
-      return rule.destination;
-    }
-  }
-  return null;
-}
-
-function matchesCondition(
-  cond: CachedRule["conditions"],
-  ctx: EvalContext,
-): boolean {
-  if (cond.countries && cond.countries.length > 0) {
-    if (!ctx.country || !cond.countries.includes(ctx.country)) return false;
-  }
-  if (cond.devices && cond.devices.length > 0) {
-    if (!cond.devices.includes(ctx.device as "mobile" | "desktop")) return false;
-  }
-  if (cond.os && cond.os.length > 0) {
-    if (!ctx.os || !cond.os.includes(ctx.os)) return false;
-  }
-  if (cond.browsers && cond.browsers.length > 0) {
-    if (!ctx.browser || !cond.browsers.includes(ctx.browser)) return false;
-  }
-  return true;
-}
-
-function passwordPage(message = "Nhập mật khẩu để tiếp tục", status = 401, retryAfter?: string): Response {
-  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QR được bảo vệ</title></head><body><main><h1>QR được bảo vệ</h1>
-<p>${message}</p><form method="post"><input name="password" type="password" required autocomplete="current-password">
-<button type="submit">Tiếp tục</button></form></main></body></html>`;
-  return new Response(html, {
-    status,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-      "x-content-type-options": "nosniff",
-      ...(retryAfter ? { "retry-after": retryAfter } : {}),
-    },
-  });
-}

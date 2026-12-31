@@ -30,10 +30,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 
   try {
     const db = getDb();
-    const rule = await updateRule(db, id, ruleId, body);
+    const rule = await updateRule(db, id, ruleId, body, qrId);
     await refreshRulesInCache(db, id, qrId);
     return NextResponse.json({ rule });
   } catch (e) {
@@ -62,7 +63,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
   try {
     const db = getDb();
-    await deleteRule(db, id, ruleId);
+    await deleteRule(db, id, ruleId, qrId);
     await refreshRulesInCache(db, id, qrId);
     return NextResponse.json({ ok: true });
   } catch (e) {

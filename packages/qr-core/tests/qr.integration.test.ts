@@ -111,6 +111,39 @@ d("qr core create/get/list/update/duplicate (Task 6)", () => {
     expect(dest!.isCurrent).toBe(true);
   });
 
+  test("tạo các đích theo thứ tự trong cùng giao dịch và lần ghi KV đầu tiên", async () => {
+    const cache = new SpyCache();
+    const rules = [
+      { conditions: { countries: ["VN"] }, destination: "https://example.com/vn" },
+      { conditions: { languages: ["vi"] }, destination: "https://example.com/vi" },
+    ];
+    const input = { workspaceId: wsA, name: "Website", destination: "https://example.com", rules };
+    cache.put = async () => { throw new Error("cache offline"); };
+    await expect(createDynamic(db, cache, input)).rejects.toThrow("cache offline");
+    expect(await db.select().from(schema.qrCodes)).toHaveLength(0);
+    expect(await db.select().from(schema.qrRedirectRules)).toHaveLength(0);
+
+    const live = new SpyCache();
+    const qr = await createDynamic(db, live, input);
+    expect(live.puts).toHaveLength(1);
+    expect(live.puts[0]!.qr.rules).toEqual(rules);
+    const rows = await db.select().from(schema.qrRedirectRules).orderBy(schema.qrRedirectRules.priority);
+    expect(rows).toHaveLength(2);
+    rows.forEach((row, priority) => expect(row).toMatchObject({ ...rules[priority], qrId: qr.id, priority, isActive: true }));
+  });
+
+  test("không lưu trạng thái bảo vệ sai lệch nếu ghi KV thất bại khi sửa", async () => {
+    const cache = new SpyCache();
+    const qr = await createDynamic(db, cache, { workspaceId: wsA, name: "Offer", destination: "https://example.com" });
+    cache.put = async () => { throw new Error("cache offline"); };
+    await expect(updateQr(db, cache, wsA, qr.id, {
+      password: "test-only", startsAt: new Date("2099-01-01T00:00Z"),
+    })).rejects.toThrow("cache offline");
+    const saved = await getQr(db, wsA, qr.id);
+    expect(saved.passwordHash).toBeNull();
+    expect(saved.startsAt).toBeNull();
+  });
+
   // Hạn mức tính theo tài khoản: wsA (free) + wsB (pro) cùng một owner → cả hai hưởng pro.
   test("quota theo tài khoản: workspace free vẫn tạo được QR động vì tài khoản có gói pro", async () => {
     const cache = new SpyCache();

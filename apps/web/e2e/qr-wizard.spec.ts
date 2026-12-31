@@ -1038,3 +1038,60 @@ test.describe("wizard touch", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 });
+
+test("Smart Link restores protected routing options into a workspace and publishes the scan policy", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+  const tool = page.getByTestId("smartlink-tool");
+  const dialog = page.getByRole("dialog");
+  const save = () => dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+  await tool.getByLabel("URL", { exact: true }).fill("https://example.com/offer?utm_source=print#details");
+  await tool.getByRole("button", { name: "Hết hạn" }).click();
+  await dialog.getByLabel("Bắt đầu lúc").fill("2020-01-01T08:00");
+  await dialog.getByLabel("Hết hạn lúc").fill("2099-01-10T20:00");
+  await dialog.getByLabel("Số lượt quét tối đa").fill("2");
+  await dialog.getByLabel("URL dự phòng").fill("https://example.com/end");
+  await save();
+  await tool.getByRole("button", { name: "Đích đến" }).click();
+  await dialog.getByRole("button", { name: "Thêm quy tắc" }).click();
+  await dialog.getByLabel("URL đích").fill("https://example.com/mobile");
+  await dialog.getByLabel("Ngôn ngữ").fill("vi");
+  await save();
+  await tool.getByRole("button", { name: "Mật khẩu" }).click();
+  const password = "test-only-" + Date.now();
+  await dialog.getByLabel("Mật khẩu truy cập").fill(password);
+  await dialog.getByRole("button", { name: "Đặt mật khẩu" }).click();
+  await tool.getByRole("button", { name: "Tạo liên kết thông minh" }).click();
+  await expect(page).toHaveURL(/workspaces\?resumeQr=1/, { timeout: 15000 });
+  await page.getByRole("main").getByRole("link", { name: /QR Wizard E2E/ }).click();
+  await page.getByRole("button", { name: "Khôi phục", exact: true }).click({ timeout: 15000 });
+  const confirm = page.getByTestId("confirm-step");
+  await expect(confirm.getByLabel("Mật khẩu truy cập")).toHaveValue("");
+  await expect(confirm.getByLabel("URL đích", { exact: true })).toHaveValue("https://example.com/mobile");
+  const create = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true });
+  await create.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("mật khẩu");
+  await confirm.getByLabel("Mật khẩu truy cập").fill(password);
+  const pending = page.waitForResponse(res => res.request().method() === "POST" && res.url().endsWith(`/api/workspaces/${workspaceId}/qr`));
+  await create.click();
+  const response = await pending;
+  expect(response.ok()).toBeTruthy();
+  const { slug, qrData } = await response.json();
+  expect(new URL(qrData).pathname).toBe("/" + slug);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
+  const path = "/api/internal/qr/" + slug;
+  const headers = { "x-internal-secret": internalSecret };
+  const policy = await page.request.get(path, { headers });
+  expect(policy.ok()).toBeTruthy();
+  const { startsAt, expiresAt, destination, rules, scanLimit, fallback } = await policy.json();
+  const asUTC = (value: string) => page.evaluate(input => new Date(input).toISOString(), value);
+  expect({ startsAt, expiresAt, destination, rules, scanLimit, fallback }).toEqual({
+    startsAt: await asUTC("2020-01-01T08:00"), expiresAt: await asUTC("2099-01-10T20:00"),
+    destination: "https://example.com/offer?utm_source=print#details",
+    rules: [{ conditions: { devices: ["mobile"], languages: ["vi"] }, destination: "https://example.com/mobile" }],
+    scanLimit: 2, fallback: "https://example.com/end",
+  });
+  expect((await page.request.post(path, { headers, data: { password: "incorrect" } })).status()).toBe(401);
+  expect((await page.request.post(path, { headers, data: { password } })).ok()).toBe(true);
+});

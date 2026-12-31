@@ -5,6 +5,7 @@ import { isLocale, type Locale } from "@/i18n/config";
  * Keep user/workspace/campaign names out of this map: those are user data.
  */
 const EN: Record<string, string> = {
+  "URL website không được vượt quá 2.000 ký tự.": "The website URL must not exceed 2,000 characters.",
   "Sao chép liên kết": "Copy link",
   "Đã sao chép liên kết": "Link copied",
   "Không thể sao chép. Hãy chọn và sao chép liên kết.": "Could not copy. Select and copy the link manually.",

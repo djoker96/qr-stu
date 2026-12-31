@@ -33,6 +33,8 @@ mock.module("@qr/db", () => ({
 }));
 mock.module("@qr/qr-core", () => ({
   buildCachePayload: mock(() => ({})),
+  listRules: mock(async () => []),
+  rulesToCached: mock(() => []),
   hashQrPassword: mock(async () => ({ hash: NEW_HASH, salt: NEW_SALT })),
   isLegacyQrPasswordHash: (hash: string) => hash === LEGACY_HASH,
   refreshQrCache: mockRefreshQrCache,

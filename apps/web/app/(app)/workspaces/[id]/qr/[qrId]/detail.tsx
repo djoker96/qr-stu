@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./edit.module.css";
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { TrialBadge, useTrialFeature, useTrialDownload } from "@/components/ProTrial";
 import { Dialog } from "@base-ui/react/dialog";
@@ -26,6 +26,9 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { billingCountryOptions } from "@/lib/billing-country";
+import { TimeWindow } from "@/components/qr-destinations";
+import type { RuleCondition } from "@qr/qr-core/route-matching";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -54,7 +57,8 @@ import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
 import type { ReportPeriod } from "@/lib/report-export";
 import QrDetailAnalytics from "./qr-detail-analytics";
-import { ContentForm, replaceWorkspaceAsset } from "../new/content-forms";
+import { ContentForm, replaceWorkspaceAsset, UtmBuilder } from "../new/content-forms";
+import { localDateTime } from "../new/link-options";
 import { createPdfThumbnail } from "../new/pdf-thumbnail";
 import { buildContentPayload, hydrateMenuContents, validateWizardContent, type WizardContents } from "../new/wizard-model";
 
@@ -444,8 +448,14 @@ function EditQrForm({
   const [name, setName] = useState(qr.name);
   const [description, setDescription] = useState(qr.description ?? "");
   const [tags, setTags] = useState(qr.tags.join(", "));
-  const initialDate = qr.expiresAt ? new Date(qr.expiresAt).toISOString().slice(0, 10) : "";
-  const [expiresAt, setExpiresAt] = useState(initialDate);
+  const dynamic = qr.type === "dynamic";
+  const canSchedule = dynamic && qr.contentType === "url";
+  const initialStart = qr.startsAt ? localDateTime(qr.startsAt) : "";
+  const initialExpiry = qr.expiresAt ? localDateTime(qr.expiresAt) : "";
+  const [startsAt, setStartsAt] = useState(initialStart);
+  const [expiresAt, setExpiresAt] = useState(initialExpiry);
+  const [password, setPassword] = useState("");
+  const [removePassword, setRemovePassword] = useState(false);
   const [scanLimit, setScanLimit] = useState(qr.scanLimit ? String(qr.scanLimit) : "");
   const [fallbackUrl, setFallbackUrl] = useState(qr.fallbackUrl ?? "");
   const [error, setError] = useState("");
@@ -456,13 +466,19 @@ function EditQrForm({
     ...(name.trim() !== qr.name && { name: name.trim() }),
     ...(description.trim() !== (qr.description ?? "") && { description: description.trim() || null }),
     ...(JSON.stringify(parsedTags) !== JSON.stringify(qr.tags) && { tags: parsedTags }),
-    ...(expiresAt !== initialDate && { expiresAt: expiresAt || null }),
-    ...(scanLimit !== (qr.scanLimit == null ? "" : String(qr.scanLimit)) && { scanLimit: scanLimit ? Number(scanLimit) : null }),
-    ...(qr.type === "dynamic" && fallbackUrl.trim() !== (qr.fallbackUrl ?? "") && { fallbackUrl: fallbackUrl.trim() || null }),
+    ...(canSchedule && startsAt !== initialStart && { startsAt: startsAt ? new Date(startsAt) : null }),
+    ...(dynamic && expiresAt !== initialExpiry && { expiresAt: expiresAt ? new Date(expiresAt) : null }),
+    ...(dynamic && scanLimit !== String(qr.scanLimit ?? "") && { scanLimit: scanLimit ? Number(scanLimit) : null }),
+    ...(dynamic && fallbackUrl.trim() !== (qr.fallbackUrl ?? "") && { fallbackUrl: fallbackUrl.trim() || null }),
+    ...(dynamic && (removePassword || password) && { password: removePassword ? null : password }),
   };
 
   async function save() {
     if (!name.trim() || saving) return;
+    if (canSchedule && (patch.startsAt || patch.expiresAt) && startsAt && expiresAt && startsAt >= expiresAt) {
+      setError(locale === "vi" ? "Giờ hết hạn phải sau giờ bắt đầu." : "Expiration must be later than the start time.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -497,17 +513,34 @@ function EditQrForm({
         <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Tags")}
           <Input className="mt-1.5" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sale, landing-page" />
         </label>
-        <label className="text-[12.5px] font-medium">{tx("Ngày hết hạn")}
-          <Input className="mt-1.5" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
-        </label>
-        <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
-          <Input className="mt-1.5" type="number" min="1" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
-        </label>
-        {qr.type === "dynamic" && (
+        {dynamic && <>
+          {canSchedule && <label className="min-w-0 text-[12.5px] font-medium">{tx("Bắt đầu")}
+            <Input className="mt-1.5" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+          </label>}
+          <label className="min-w-0 text-[12.5px] font-medium">{tx("Ngày hết hạn")}
+            <Input className="mt-1.5" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+          </label>
+          <label className="text-[12.5px] font-medium">{tx("Giới hạn lượt quét")}
+            <Input className="mt-1.5" type="number" min="1" max="2147483647" value={scanLimit} onChange={(event) => setScanLimit(event.target.value)} placeholder={tx("Không giới hạn")} />
+          </label>
+          <div className="space-y-2 text-[12.5px] font-medium">
+            <label>{tx(qr.hasPassword ? "Mật khẩu mới" : "Mật khẩu truy cập")}
+              <Input className="mt-1.5" type="password" autoComplete="new-password" maxLength={200} pattern=".*\S.*"
+                value={password} disabled={removePassword} onChange={(event) => setPassword(event.target.value)}
+                placeholder={qr.hasPassword ? (locale === "vi" ? "Để trống để giữ nguyên" : "Leave blank to keep it") : undefined} />
+            </label>
+            {qr.hasPassword && <label className="flex items-center gap-2">
+              <input type="checkbox" checked={removePassword} onChange={(event) => {
+                setRemovePassword(event.target.checked);
+                setPassword("");
+              }} />
+              {locale === "vi" ? "Gỡ mật khẩu" : "Remove password"}
+            </label>}
+          </div>
           <label className="sm:col-span-2 text-[12.5px] font-medium">{tx("Fallback URL")}
             <Input className="mt-1.5" type="url" value={fallbackUrl} onChange={(event) => setFallbackUrl(event.target.value)} placeholder="https://example.com" />
           </label>
-        )}
+        </>}
       </div>
     </EditDialog>
   );
@@ -581,6 +614,9 @@ function DestinationEdit({
           placeholder="https://example.com"
         />
       </div>
+      {canWrite && <fieldset disabled={saving} className="mt-2.5 min-w-0">
+        <UtmBuilder value={val} onChange={edit} />
+      </fieldset>}
       {canWrite && (
         <div className="mt-2.5 flex gap-2">
           <Button size="sm" type="submit" disabled={!dirty || !val.trim() || saving} className="text-[12px]">
@@ -765,12 +801,7 @@ interface RuleItem {
   id: string;
   qrId: string;
   priority: number;
-  conditions: {
-    countries?: string[];
-    devices?: ("mobile" | "desktop")[];
-    os?: string[];
-    browsers?: string[];
-  };
+  conditions: RuleCondition;
   destination: string;
   isActive: boolean;
   createdAt: string;
@@ -785,11 +816,11 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const emptyCond = { countries: [], devices: [], os: [], browsers: [] };
+  const countries = useMemo(() => billingCountryOptions(locale), [locale]);
   const [form, setForm] = useState<{
-    conditions: RuleItem["conditions"];
+    conditions: RuleCondition;
     destination: string;
-  }>({ conditions: { ...emptyCond }, destination: "" });
+  }>({ conditions: {}, destination: "" });
 
   const [loadError, setLoadError] = useState(false);
 
@@ -805,7 +836,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
   }, [workspaceId, qrId]);
   useEffect(() => { fetchRules(); }, [fetchRules]);
 
-  function resetForm() { setForm({ conditions: { ...emptyCond }, destination: "" }); setError(null); }
+  function resetForm() { setForm({ conditions: {}, destination: "" }); setError(null); }
 
   async function handleCreate() {
     if (!form.destination) { setError(tx("Destination URL is required")); return; }
@@ -816,7 +847,6 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
         body: JSON.stringify({
           conditions: form.conditions,
           destination: form.destination,
-          priority: rules.length,
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? tx("Failed")); }
@@ -856,19 +886,11 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
   function startEdit(rule: RuleItem) {
     setEditingId(rule.id);
     setShowAdd(false);
-    setForm({
-      conditions: {
-        countries: rule.conditions.countries ?? [],
-        devices: rule.conditions.devices ?? [],
-        os: rule.conditions.os ?? [],
-        browsers: rule.conditions.browsers ?? [],
-      },
-      destination: rule.destination,
-    });
+    setForm({ conditions: rule.conditions, destination: rule.destination });
     setError(null);
   }
 
-  function toggleCond(field: keyof RuleItem["conditions"], value: string) {
+  function toggleCond(field: Exclude<keyof RuleCondition, "time">, value: string) {
     setForm((prev) => {
       const arr = prev.conditions[field] as string[] | undefined ?? [];
       const next = arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
@@ -882,6 +904,9 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
     if (rule.conditions.devices?.length) parts.push(`📱 ${rule.conditions.devices.join(", ")}`);
     if (rule.conditions.os?.length) parts.push(`💻 ${rule.conditions.os.join(", ")}`);
     if (rule.conditions.browsers?.length) parts.push(`🌐 ${rule.conditions.browsers.join(", ")}`);
+    if (rule.conditions.languages?.length) parts.push(`${tx("Ngôn ngữ")} · ${rule.conditions.languages.join(", ")}`);
+    const { time } = rule.conditions;
+    if (time) parts.push(`${time.start}–${time.end} (${time.timeZone})`);
     return parts.length ? parts.join(" | ") : `🔀 ${tx("All traffic")}`;
   }
 
@@ -905,7 +930,11 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
 
       {/* Add / Edit form */}
       {(showAdd || editingId) && (
-        <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+        <form className="rounded-lg border bg-muted/20 p-4 space-y-3" onSubmit={event => {
+          event.preventDefault();
+          if (editingId) void handleUpdate(editingId);
+          else void handleCreate();
+        }}>
           <div className="flex flex-wrap gap-2">
             {(["countries", "devices", "os", "browsers"] as const).map((field) => {
               const options = field === "countries"
@@ -921,7 +950,7 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                   <span className="text-xs font-medium text-muted-foreground uppercase mr-1">
                     {field === "countries" ? tx("Quốc gia") : field === "devices" ? tx("Thiết bị") : field === "os" ? "OS" : tx("Trình duyệt")}:
                   </span>
-                  {options.map((opt) => (
+                  {Array.from(new Set([...options, ...selected])).map((opt) => (
                     <button
                       key={opt}
                       type="button"
@@ -937,27 +966,49 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
                       {opt}
                     </button>
                   ))}
+                  {field === "countries" && (
+                    <select aria-label={tx("Chọn quốc gia")} value="" className="h-8 max-w-full rounded border bg-card px-2 text-xs"
+                      onChange={event => toggleCond("countries", event.target.value)}>
+                      <option value="" disabled>{tx("Chọn quốc gia")}</option>
+                      {countries.map(({ code, name }) => (
+                        <option key={code} value={code} disabled={selected.includes(code)}>{name} ({code})</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               );
             })}
           </div>
+          <label className="block text-xs font-medium">{tx("Ngôn ngữ")}
+            <Input type="text" className="mt-1.5" autoComplete="off" autoCapitalize="none"
+              placeholder="vi, en, fr" pattern="[a-z]{2,3}(,[a-z]{2,3})*"
+              title={locale === "vi" ? "Nhập mã ngôn ngữ cách nhau bằng dấu phẩy, ví dụ vi,en" : "Enter comma-separated language codes, e.g. vi,en"}
+              value={form.conditions.languages?.join(",") ?? ""}
+              onChange={event => {
+                const value = event.target.value.toLowerCase().replaceAll(" ", "");
+                setForm(prev => ({ ...prev, conditions: { ...prev.conditions, languages: value ? value.split(",") : [] } }));
+              }} />
+          </label>
+          <TimeWindow standalone time={form.conditions.time} vi={locale === "vi"}
+            onChange={time => setForm(prev => ({ ...prev, conditions: { ...prev.conditions, time } }))} />
           <Input
+            type="url" required
             aria-label={tx("Link đích")}
             placeholder={tx("Destination URL (https://...)")}
             value={form.destination}
             onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value }))}
             className="text-[13px]"
           />
-          {error && <p className="text-[12px] text-destructive-contrast">{error}</p>}
+          {error && <p role="alert" className="text-[12px] text-destructive-contrast">{error}</p>}
           <div className="flex gap-2">
-            <Button size="sm" onClick={editingId ? () => handleUpdate(editingId) : handleCreate}>
+            <Button size="sm" type="submit">
               {editingId ? tx("Cập nhật") : tx("Tạo rule")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => { setShowAdd(false); setEditingId(null); resetForm(); }}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setShowAdd(false); setEditingId(null); resetForm(); }}>
               {tx("Hủy")}
             </Button>
           </div>
-        </div>
+        </form>
       )}
 
       {/* Rules list */}
@@ -975,7 +1026,8 @@ function RulesManager({ workspaceId, qrId, canWrite }: { workspaceId: string; qr
           </span>
           <div className="text-[14px] font-semibold">{tx("Chưa có redirect rules")}</div>
           <p className="max-w-sm text-[12.5px] text-muted-foreground">
-            {tx("Tạo rule để chuyển hướng theo quốc gia, thiết bị, OS hoặc trình duyệt.")}
+            {locale === "vi" ? "Chuyển hướng theo quốc gia, thiết bị, hệ điều hành, trình duyệt, ngôn ngữ hoặc khung giờ."
+              : "Redirect by country, device, OS, browser, language, or time window."}
           </p>
         </div>
       ) : (
@@ -1231,7 +1283,8 @@ export default function QrDetailView({
                   [tx("Loại"), `${tx(isDynamic ? "Dynamic" : "Static")} · ${contentTypeLabel}`],
                   [tx("Trạng thái"), tx(STATUS_LABEL[qr.status] ?? qr.status)],
                   [tx("Tạo lúc"), fmtDate(qr.createdAt, locale)],
-                  [tx("Hết hạn"), qr.expiresAt ? fmtDate(qr.expiresAt, locale) : tx("Không")],
+                  ...(qr.startsAt ? [[tx("Bắt đầu"), fmtDatetime(qr.startsAt, locale)]] : []),
+                  [tx("Hết hạn"), qr.expiresAt ? fmtDatetime(qr.expiresAt, locale) : tx("Không")],
                   [tx("Giới hạn quét"), qr.scanLimit ? String(qr.scanLimit) : tx("Không")],
                   [tx("Mật khẩu"), qr.hasPassword ? tx("Có") : tx("Không")],
                 ] as [string, string][]).map(([k, v]) => (
@@ -1346,7 +1399,8 @@ export default function QrDetailView({
                       [tx("Người tạo"), String((qr.content as Record<string, unknown>)?.createdByName ?? "—"), "text"],
                       [tx("Tạo lúc"), fmtDatetime(qr.createdAt, locale), "mono"],
                       [tx("Cập nhật"), fmtDatetime(qr.updatedAt, locale), "mono"],
-                      [tx("Hết hạn"), qr.expiresAt ? fmtDate(qr.expiresAt, locale) : tx("Không"), "text"],
+                      ...(qr.startsAt ? [[tx("Bắt đầu"), fmtDatetime(qr.startsAt, locale), "text"]] : []),
+                      [tx("Hết hạn"), qr.expiresAt ? fmtDatetime(qr.expiresAt, locale) : tx("Không"), "text"],
                       [tx("Giới hạn quét"), qr.scanLimit ? String(qr.scanLimit) : tx("Không"), "text"],
                       [tx("Mật khẩu"), qr.hasPassword ? tx("Có") : tx("Không"), "text"],
                       [tx("Fallback"), qr.fallbackUrl ?? "—", "mono"],

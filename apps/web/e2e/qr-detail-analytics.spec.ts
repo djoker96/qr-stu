@@ -229,3 +229,76 @@ test("destination saves with Enter and Escape restores the latest saved URL", as
   await field.press("Escape");
   await expect(field).toHaveValue("https://example.com/saved");
 });
+
+test("editing a scheduled link keeps local time and only changes a password on request", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const edit = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+  const dialog = page.getByRole("dialog");
+  const start = dialog.getByLabel("Bắt đầu", { exact: true });
+  const expiry = dialog.getByLabel("Ngày hết hạn", { exact: true });
+  const password = dialog.locator('input[type="password"]');
+  async function save() {
+    const updated = page.waitForResponse(res => res.request().method() === "PATCH" && res.url().endsWith("/qr/" + qrId));
+    await dialog.getByRole("button", { name: "Lưu thay đổi" }).click();
+    const response = await updated;
+    expect(response.ok()).toBe(true);
+    await expect(dialog).toBeHidden();
+    return response.request().postDataJSON();
+  }
+  await edit.click();
+  await expect(start).toHaveAttribute("type", "datetime-local");
+  await start.fill("2098-03-21T15:15");
+  await expiry.fill("2098-03-22T09:45");
+  await password.fill("test-qr-protection");
+  const values = await save();
+  expect(values.startsAt).toBe(await page.evaluate(() => new Date("2098-03-21T15:15").toISOString()));
+  expect(values.expiresAt).toBe(await page.evaluate(() => new Date("2098-03-22T09:45").toISOString()));
+  await page.reload();
+  await edit.click();
+  await expect(start).toHaveValue("2098-03-21T15:15");
+  await expect(expiry).toHaveValue("2098-03-22T09:45");
+  await expect(password).toHaveValue("");
+  await expiry.fill("");
+  expect(await save()).toEqual({ expiresAt: null });
+  await page.reload();
+  await edit.click();
+  await dialog.getByRole("checkbox", { name: "Gỡ mật khẩu" }).check();
+  await start.fill("");
+  expect(await save()).toEqual({ startsAt: null, password: null });
+});
+
+test("updates UTM and a rule destination without losing multi-value conditions", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  await page.getByTestId("utm-builder").getByLabel(/utm_campaign/).fill("summer sale");
+  const updated = page.waitForResponse(res => res.request().method() === "PUT" && res.url().endsWith("/destination"));
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  expect((await updated).ok()).toBe(true);
+  const conditions = {
+    countries: ["VN", "AR"], languages: ["vi", "es"], devices: ["mobile", "desktop"],
+    time: { start: "21:00", end: "07:00", timeZone: "Asia/Ho_Chi_Minh" },
+  };
+  const rulesUrl = `/api/workspaces/${workspaceId}/qr/${qrId}/rules`;
+  const created = await page.request.post(rulesUrl, { data: { destination: "https://example.com/original", conditions } });
+  expect(created.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId("utm-builder").getByLabel(/utm_campaign/)).toHaveValue("summer sale");
+  await page.getByRole("tab", { name: "Redirect rules" }).click();
+  await expect(page.getByText(/21:00.*07:00.*Asia\/Ho_Chi_Minh/)).toBeVisible();
+  await page.getByRole("button", { name: "Chỉnh sửa rule" }).click();
+  await expect(page.getByRole("button", { name: "AR", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByPlaceholder(/Destination URL|URL đích/).fill("https://example.com/changed");
+  const saved = page.waitForResponse(res => res.request().method() === "PATCH" && res.url().includes(rulesUrl + "/"));
+  await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
+  const result = await saved;
+  expect(result.ok()).toBe(true);
+  expect((await result.json()).rule).toMatchObject({ conditions, destination: "https://example.com/changed" });
+  await expect(page.getByText("→ https://example.com/changed")).toBeVisible();
+  await page.getByRole("button", { name: "Chỉnh sửa rule" }).click();
+  await page.getByLabel("Chọn quốc gia", { exact: true }).selectOption("BR");
+  await page.getByLabel("Ngôn ngữ", { exact: true }).fill("vi, es, pt");
+  await page.getByLabel("Từ", { exact: true }).fill("20:00");
+  await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
+  await expect(page.getByText(/VN, AR, BR.*vi, es, pt.*20:00.*07:00/)).toBeVisible();
+});

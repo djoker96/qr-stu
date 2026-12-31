@@ -120,6 +120,81 @@ afterAll(async () => {
 });
 
 d("QR create HTTP API", () => {
+  const destination = "https://example.com/offer?utm_source=poster#summer";
+  const createUrl = (options: Record<string, unknown>) => POST(new Request("http://localhost/qr", {
+    method: "POST",
+    body: JSON.stringify({ name: "Campaign", contentType: "url", content: { url: destination }, ...options }),
+  }), { params: Promise.resolve({ id: workspaceId }) });
+
+  test("giữ cách mã hoá các loại nội dung không phải URL khi thêm tuỳ chọn truy cập", async () => {
+    for (const [contentType, content, encoded] of [
+      ["phone", { phone: "0123" }, "tel:0123"],
+      ["sms", { phone: "0123" }, "SMSTO:0123"],
+      ["email", { email: "hello@example.com" }, "mailto:hello@example.com"],
+    ] as const) {
+      const response = await createUrl({ contentType, content, scanLimit: 10 });
+      expect(response.status).toBe(200);
+      const created = await response.json();
+      const [stored] = await db.select().from(schema.qrDestinations).where(eq(schema.qrDestinations.qrId, created.id));
+      expect(stored?.url).toBe(encoded);
+    }
+  });
+
+  test("giữ UTM, hạn dùng, mật khẩu và các đích khi khôi phục cache", async () => {
+    const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+    const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+    const options = {
+      startsAt, expiresAt, scanLimit: 100, fallbackUrl: "https://example.com/expired",
+      rules: [
+        { conditions: { languages: ["vi"], time: { start: "22:00", end: "06:00", timeZone: "Asia/Ho_Chi_Minh" } }, destination: "https://example.com/night" },
+        { conditions: { devices: ["mobile"], os: ["iOS"], browsers: ["Safari"] }, destination: "https://example.com/ios" },
+      ],
+    };
+    const response = await createUrl({ ...options, password: "test-only" });
+    expect(response.status).toBe(200);
+    const created = await response.json();
+    expect(created.qrData).toBe(`https://go.example.test/${created.slug}`);
+    const warm = await GET_INTERNAL(new Request("http://localhost/qr", {
+      headers: { "x-internal-secret": "qr-create-secret" },
+    }), { params: Promise.resolve({ slug: created.slug }) });
+    const payload = await warm.json();
+    expect(payload).toMatchObject({ destination, startsAt, expiresAt, scanLimit: 100, fallback: options.fallbackUrl, rules: options.rules });
+    expect(payload.passwordHash).toBeTruthy();
+    const list = await GET(new Request("http://localhost/qr"), { params: Promise.resolve({ id: workspaceId }) });
+    const [item] = (await list.json()).items;
+    expect(item.hasPassword).toBe(true);
+    expect(item).not.toHaveProperty("passwordHash");
+    expect(item).not.toHaveProperty("passwordSalt");
+  });
+
+  test("từ chối thuộc tính động trên QR tĩnh và các tùy chọn không hợp lệ trước khi ghi", async () => {
+    const rule = { conditions: { countries: ["VN"] }, destination };
+    const time = { start: "09:00", end: "17:00", timeZone: "Asia/Ho_Chi_Minh" };
+    for (const options of [
+      { destination: "javascript:alert(1)" }, { password: "  " }, { password: "a".repeat(201) }, { password: 1 },
+      { scanLimit: 0 }, { scanLimit: 0.5 }, { scanLimit: 2_147_483_648 }, { scanLimit: "12" },
+      { expiresAt: 1 }, { expiresAt: "invalid" }, { expiresAt: "2099-02-31" }, { expiresAt: "2000-01-01" },
+      { startsAt: "2099-03-01T09:30" }, { startsAt: "invalid" }, { mode: "static", startsAt: "2099-01-01T12:00Z" },
+      { startsAt: "2099-01-01T12:00:00+07:00", expiresAt: "2099-01-01T05:00:00Z" },
+      { contentType: "phone", content: { phone: "0123" }, startsAt: "2099-01-01T12:00Z" },
+      { fallbackUrl: "data:text/plain,fallback" }, { rules: {} }, { rules: [null] }, { rules: Array(21).fill(rule) },
+      { rules: [{ ...rule, destination: "javascript:alert(1)" }] },
+      { rules: [{ ...rule, destination: "https://example.test\n/bad" }] },
+      { rules: [{ ...rule, destination: "https://user@example.test" }] },
+      ...[{}, { typo: [] }, { countries: ["Vietnam"] }, { devices: ["tablet"] }, { languages: ["vi-VN"] },
+        { os: ["DOS"] }, { browsers: ["Unknown"] }, { time: { ...time, start: "24:00" } },
+        { time: { ...time, start: time.end } }, { time: { ...time, timeZone: "Unknown/Invalid" } },
+      ].map(conditions => ({ rules: [{ ...rule, conditions }] })),
+      { mode: "static", password: "test-only" }, { mode: "static", rules: [rule] },
+      { mode: "static", scanLimit: 1 }, { mode: "static", expiresAt: "2099-01-01" },
+      { mode: "static", fallbackUrl: destination }, { contentType: "phone", content: { phone: "0123" }, rules: [rule] },
+    ]) {
+      expect((await createUrl(options)).status).toBe(400);
+    }
+    expect(await db.select().from(schema.qrCodes)).toHaveLength(0);
+    expect(await db.select().from(schema.qrRedirectRules)).toHaveLength(0);
+  });
+
   test("chặn giả mạo loại ảnh và liên kết SVG trước khi ghi tệp", async () => {
     const { POST: UPLOAD } = await import("../app/api/workspaces/[id]/files/route.ts");
     const { PATCH: REPLACE } = await import("../app/api/workspaces/[id]/files/[fileId]/route.ts");
