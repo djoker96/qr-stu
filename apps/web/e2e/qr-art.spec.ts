@@ -41,9 +41,8 @@ test("artwork and 3D themes retain their choices and only download a verified cu
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Mã QR nghệ thuật" })).toBeFocused();
   await expect(page.getByRole("group", { name: "Chủ đề" }).getByRole("button")).toHaveCount(14);
-  await expect(page.getByRole("group", { name: "Phong cách", exact: true }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("group", { name: "Phong cách", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cá Koi", exact: true }).click();
-  await page.getByRole("button", { name: "Anime", exact: true }).click();
   await expect(page.getByText("Mã QR đã được kiểm tra", { exact: true })).toBeVisible();
   expect(await readDownload(page)).toBe(target);
   await original.click();
@@ -87,7 +86,6 @@ test("a private local upload can be cropped and scanned on mobile", async ({ pag
   await file.setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg",
     buffer: await sharp("public/marketing/home/qr-art/trex.webp").resize(740, 435).jpeg().toBuffer() });
   await page.getByRole("slider", { name: "Thu phóng" }).fill("145");
-  await page.getByRole("button", { name: "Cyberpunk" }).click();
   await page.getByRole("slider", { name: "Mức độ hòa trộn" }).fill("82");
   expect(await readDownload(page)).toBe(target);
   for (const width of [320, 390, 768, 1024, 1440]) {

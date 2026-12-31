@@ -3,11 +3,11 @@
 import Image from "next/image";
 import { useId, useRef, type ReactNode } from "react";
 import {
-  Aperture, Box, Brush, Check, CheckCircle2, Cpu, Images, Loader2, Monitor, Move,
-  Paintbrush, Palette, ScanLine, Shapes, Sparkles, UploadCloud, Zap,
+  Check, CheckCircle2, Cpu, Images, Loader2, Monitor, Move,
+  Palette, ScanLine, Sparkles, UploadCloud,
 } from "lucide-react";
 import { useOptionalTranslations } from "@/lib/intl-client";
-import { ART_STYLES, ART_THEMES, themeUrl } from "@/lib/qr-art/shared";
+import { ART_THEMES, themeUrl } from "@/lib/qr-art/shared";
 import { MODELS, type Provider } from "@/lib/qr-art/models";
 import { appHref } from "@/lib/urls";
 import type { ArtEditor } from "./use-art-qr";
@@ -15,8 +15,6 @@ import { useTabMotion } from "./use-tab-motion";
 import { Button, buttonVariants } from "./ui/button";
 import home from "@/app/home.module.css";
 import styles from "./home-qr-art.module.css";
-
-const icons = { "3d": Box, anime: Paintbrush, cyberpunk: Zap, realistic: Aperture, oil: Brush, minimal: Shapes };
 
 export function HomeImageTabs({ art, selected, onSelect, children }: {
   art: ArtEditor; selected: boolean; onSelect: (selected: boolean) => void; children: ReactNode;
@@ -122,15 +120,6 @@ function ArtControls({ art }: { art: ArtEditor }) {
           </label>
         </div>
         <PhotoCrop art={art} />
-        <h4>{t("artStyle")}</h4>
-        <div role="group" aria-label={t("artStyle")} className={styles.styles}>
-          {ART_STYLES.map((style) => {
-            const Icon = icons[style];
-            return <button key={style} type="button" aria-pressed={art.style === style} onClick={() => art.setStyle(style)}>
-              <Icon size={16} aria-hidden="true" />{t(`art_${style}`)}
-            </button>;
-          })}
-        </div>
       </fieldset>
       <div className={home.backgroundOpacity}>
         <div><label htmlFor={slider}>{t("artBlend")}</label><span className="tabular-nums">{art.blend}%</span></div>
