@@ -106,6 +106,33 @@ describe("redirect hot path (Task 5)", () => {
     expect(sent[0]!.utmCampaign).toBe("sale");
   });
 
+  test("a pasted link with oversized or invalid UTM stays intact and does not poison the scan batch", async () => {
+    const destination = "https://example.com/?utm_source=poster&utm_medium=%00&utm_content=" + "a".repeat(513);
+    const { env, ctx, sent, flush } = setup({
+      campaign: { qrId: "q-campaign", destination, status: "active" },
+    });
+    const res = await handler.fetch(req("campaign"), env, ctx);
+    expect(res.headers.get("location")).toBe(destination);
+    await flush();
+    expect(sent[0]).toMatchObject({ utmSource: "poster", utmMedium: null, utmContent: null });
+  });
+
+  test("a limited link writes only the updated count on the first scan after a cache miss", async () => {
+    const { env, ctx, originCalls } = setup({}, {
+      once: { status: 200, body: { qrId: "q-once", destination: "https://example.com/", status: "active", scanLimit: 1 } },
+    });
+    const writes: number[] = [];
+    const put = env.QR_CACHE.put.bind(env.QR_CACHE);
+    env.QR_CACHE.put = async (key, value) => {
+      if (key === "once") writes.push(JSON.parse(String(value)).scanCount);
+      return put(key, value);
+    };
+    expect((await handler.fetch(req("once"), env, ctx)).status).toBe(302);
+    expect((await handler.fetch(req("once"), env, ctx)).status).toBe(410);
+    expect(writes).toEqual([1]);
+    expect(originCalls()).toBe(1);
+  });
+
   test("routes per scan using the preferred language and device even after a cache miss", async () => {
     const { env, ctx, originCalls } = setup({}, {
       campaign: {

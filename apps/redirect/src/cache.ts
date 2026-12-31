@@ -50,7 +50,11 @@ export async function getCachedQr(env: CacheEnv, slug: string): Promise<CachedQr
     }
   }
   const warmed = await warmFromOrigin(env, slug);
-  if (warmed) await putQr(env, slug, warmed);
+  // For a limited link the first successful scan publishes the incremented
+  // count. Avoid writing the same KV key twice in that request.
+  if (warmed && (warmed.scanLimit === undefined || (warmed.scanCount ?? 0) >= warmed.scanLimit)) {
+    await putQr(env, slug, warmed);
+  }
   return warmed;
 }
 

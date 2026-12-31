@@ -21,6 +21,7 @@ export interface ScanEnvelope {
 }
 
 const UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const;
+const MAX_UTM_LENGTH = 512;
 
 export function utmFromDestination(destination: string) {
   let url: URL | null = null;
@@ -32,7 +33,9 @@ export function utmFromDestination(destination: string) {
   return Object.fromEntries(
     UTM_KEYS.map((key) => {
       const value = url?.searchParams.get(`utm_${key}`)?.trim();
-      return [`utm${key[0]!.toUpperCase()}${key.slice(1)}`, value || null];
+      // Pasted URLs can exceed the builder's field limit or contain encoded NULs.
+      const safe = value && value.length <= MAX_UTM_LENGTH && !value.includes("\0");
+      return [`utm${key[0]!.toUpperCase()}${key.slice(1)}`, safe ? value : null];
     }),
   ) as Pick<ScanEvent, "utmSource" | "utmMedium" | "utmCampaign" | "utmTerm" | "utmContent">;
 }
@@ -75,9 +78,9 @@ export function isScanEnvelope(value: unknown): value is ScanEnvelope {
     && nullableString(event.region, 255)
     && nullableString(event.city, 255)
     && nullableString(event.language, 64)
-    && nullableString(event.utmSource, 512)
-    && nullableString(event.utmMedium, 512)
-    && nullableString(event.utmCampaign, 512)
-    && nullableString(event.utmTerm, 512)
-    && nullableString(event.utmContent, 512);
+    && nullableString(event.utmSource, MAX_UTM_LENGTH)
+    && nullableString(event.utmMedium, MAX_UTM_LENGTH)
+    && nullableString(event.utmCampaign, MAX_UTM_LENGTH)
+    && nullableString(event.utmTerm, MAX_UTM_LENGTH)
+    && nullableString(event.utmContent, MAX_UTM_LENGTH);
 }
