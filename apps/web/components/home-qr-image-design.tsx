@@ -5,7 +5,6 @@ import { Check, ImageIcon } from "lucide-react";
 import { useOptionalTranslations } from "@/lib/intl-client";
 import { BackgroundOpacity } from "./qr-background-picker";
 import picker from "@/app/home.module.css";
-import styles from "./home-tools.module.css";
 
 const IMAGE_BACKGROUNDS = [
   "lagoon", "silk", "prism", "honey", "dew", "pearls", "flutes", "opal",
@@ -23,9 +22,9 @@ export function HomeQrImageDesign({ image, onImage, opacity, onOpacity, disabled
   const t = useOptionalTranslations("App");
   const title = t("qrPresetBackground");
   return (
-    <fieldset disabled={disabled} aria-label={title} className={styles.imageDesign}>
-      <h4><ImageIcon size={18} aria-hidden="true" />{title}</h4>
-      <div className={`${picker.templateGrid} ${styles.backgroundChoices}`}>
+    <fieldset disabled={disabled} aria-label={title} className="mt-6 min-w-0">
+      <div className={picker.templateHeader}><h3><ImageIcon size={18} aria-hidden="true" />{title}</h3></div>
+      <div className={`${picker.templateGrid} ${picker.backgroundGrid} ${picker.photoGrid}`}>
         {IMAGE_BACKGROUNDS.map((id) => {
           const src = `/marketing/home/backgrounds/${id}.webp`;
           const name = t(`qrPreset_${id}`);

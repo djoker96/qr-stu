@@ -1,8 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import Image from "next/image";
-import { Check, Images, X } from "lucide-react";
+import { Check, Frame, X } from "lucide-react";
 import { QR_BACKGROUND_TEMPLATES, type QrDesign } from "@qr/qr-core/design";
 import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { qrBackgroundName, qrBackgroundUrl } from "@/lib/qr-backgrounds";
@@ -40,10 +40,11 @@ export function BackgroundOpacity({ value, onChange }: {
   );
 }
 
-export function QrBackgroundPicker({ design, onDesign, artwork, embedded = false }: {
+export function QrBackgroundPicker({ design, onDesign, artwork, children, embedded = false }: {
   design: QrDesign;
   artwork: DesignArtwork;
   onDesign: (patch: Partial<QrDesign>) => void;
+  children?: ReactNode;
   embedded?: boolean;
 }) {
   const locale = useOptionalLocale();
@@ -61,15 +62,15 @@ export function QrBackgroundPicker({ design, onDesign, artwork, embedded = false
   }
   return (
     <section data-design-section="backgrounds" className={embedded ? undefined : `${styles.templates} rounded-xl border bg-card`}>
-      {(!embedded || selected) && <div className={styles.templateHeader}>
-        {!embedded && <h3><Images size={17} aria-hidden="true" />{title}</h3>}
+      <div className={styles.templateHeader}>
+        <h3><Frame size={17} aria-hidden="true" />{title}</h3>
         <span aria-live="polite">{custom ? t("qrCustomBackground") : active && qrBackgroundName(active, locale)}</span>
         {selected && (
           <button type="button" disabled={artwork.busy} onClick={() => select()}>
             <X size={14} aria-hidden="true" />{t("qrBackgroundRemove")}
           </button>
         )}
-      </div>}
+      </div>
       <div className={`${styles.templateGrid} ${styles.backgroundGrid}`} role="group" aria-label={title}>
         {QR_BACKGROUND_TEMPLATES.map((id) => {
           const name = qrBackgroundName(id, locale);
@@ -89,9 +90,10 @@ export function QrBackgroundPicker({ design, onDesign, artwork, embedded = false
           );
         })}
       </div>
+      {selected && <BackgroundOpacity value={design.backgroundOpacity ?? 100} onChange={(backgroundOpacity) => onDesign({ backgroundOpacity })} />}
+      {children}
       <QrArtworkInput key={active ?? (custom ? "custom" : "empty")} kind="background" artwork={artwork}
         onChange={() => onDesign({ backgroundTemplate: undefined, backgroundFileId: undefined, backgroundOpacity: design.backgroundOpacity ?? 100 })} />
-      {selected && <BackgroundOpacity value={design.backgroundOpacity ?? 100} onChange={(backgroundOpacity) => onDesign({ backgroundOpacity })} />}
     </section>
   );
 }

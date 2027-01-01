@@ -34,7 +34,7 @@ async function readDownload(page: Page) {
 
 test("artwork and 3D themes retain their choices and only download a verified current URL", async ({ page }) => {
   await openImage(page);
-  const original = page.getByRole("tab", { name: "Mẫu nền 3D" });
+  const original = page.getByRole("tab", { name: "Nền mã QR" });
   await expect(original).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Nền Hổ phách" }).click();
   await original.focus();
@@ -69,7 +69,7 @@ test("artwork downloads stay independent from a private background in the other 
   await page.getByRole("tab", { name: "Mã QR nghệ thuật" }).click();
   expect(await readDownload(page)).toBe(target);
   expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
-  await page.getByRole("tab", { name: "Mẫu nền 3D" }).click();
+  await page.getByRole("tab", { name: "Nền mã QR" }).click();
   await expect(backgrounds.getByRole("slider")).toHaveValue("62");
   await expect(page.getByRole("button", { name: "Lưu và đăng nhập", exact: true })).toBeVisible();
 });
