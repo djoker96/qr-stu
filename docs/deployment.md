@@ -58,6 +58,12 @@ Manual checks with Illustrator 2026 and the Docker converter (Inkscape 1.2.2, Ca
 
 Run `bun test --isolate apps/web/lib/qr-export.test.ts 'apps/web/app/api/workspaces/[id]/qr/[qrId]/export/route.test.ts'` with the native tools installed, and `cd apps/web && bun run test:e2e e2e/qr-export.spec.ts e2e/qr-wizard.spec.ts` against the dedicated test database/server. Final print acceptance also requires opening the generated PDF/EPS in Illustrator and placing them in InDesign; browser and converter checks do not certify Adobe import behavior or physical printing.
 
+## Artwork QR codes
+
+Artwork made on the visitor's device needs no configuration. AI restyling stays unavailable until both `REDIS_URL` and `QR_ART_MASTER_KEY` (64 hex characters, `openssl rand -hex 32`) are set in `/opt/qrstu/.env` and an administrator adds a provider key at `https://manager.qr-stu.com/admin/ai`. Use the same master key on every web replica. It encrypts the stored provider keys, so after changing or losing it every provider key must be entered again.
+
+The release script applies migration `0018_qr_art`. The web container needs outgoing HTTPS to the enabled providers: `generativelanguage.googleapis.com`, `api.openai.com`, `api.minimax.io` and `api.grok.com`. A finished image stays in Redis for ten minutes; images and links are not written to PostgreSQL or to the logs. After adding a key, generate one image per provider: the automated tests use a mock and never call a paid API. [QR art gallery](qr-art-gallery.md) explains the encoder.
+
 ## 1. Accounts and DNS
 
 1. Create a private GitHub repository named `qr-stu`. Before the first push, inspect the complete staged set and run a secret scan over the Git history.

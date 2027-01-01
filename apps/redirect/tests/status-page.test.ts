@@ -1,5 +1,16 @@
 import { test, expect, describe } from "bun:test";
-import { expiredPage } from "../src/status-page.ts";
+import { expiredPage, passwordRedirectPage } from "../src/status-page.ts";
+
+test("password navigation allows only web URLs and escapes query parameters", async () => {
+  expect(passwordRedirectPage("javascript:alert(1)").status).toBe(400);
+  expect(passwordRedirectPage("invalid").status).toBe(400);
+  const res = passwordRedirectPage("https://example.com/a?x=1&y=2#section");
+  expect(res.headers.get("cache-control")).toBe("private, no-store");
+  expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  const html = await res.text();
+  expect(html).toContain('content="0;url=https://example.com/a?x=1&amp;y=2#section"');
+  expect(html).toContain('href="https://example.com/a?x=1&amp;y=2#section"');
+});
 
 describe("brand status page (Task 8)", () => {
   test("expired -> 410 HTML, copy hết hạn, có brand", async () => {

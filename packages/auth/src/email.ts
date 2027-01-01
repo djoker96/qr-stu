@@ -5,6 +5,7 @@ export interface EmailSender {
   sendPasswordReset(to: string, rawToken: string): Promise<void>;
   sendMagicLink(to: string, rawToken: string): Promise<void>;
   /** Optional so existing test/integration senders remain source-compatible. */
+  sendProTrial?(to: string, subject: string, text: string, key: string): Promise<void>;
   sendBillingReminder?(to: string, kind: string, dueAt: Date, billingUrl: string): Promise<void>;
 }
 
@@ -15,17 +16,22 @@ export class ResendEmailSender implements EmailSender {
     private readonly appUrl: string,
   ) {}
 
-  private async send(to: string, subject: string, text: string): Promise<void> {
+  private async send(to: string, subject: string, text: string, key?: string): Promise<void> {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(10_000),
       headers: {
+        ...(key ? { "Idempotency-Key": key } : {}),
         authorization: `Bearer ${this.apiKey}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({ from: this.from, to: [to], subject, text }),
     });
     if (!response.ok) throw new Error(`resend_failed_${response.status}`);
+  }
+
+  sendProTrial(to: string, subject: string, text: string, key: string) {
+    return this.send(to, subject, text, key);
   }
 
   sendVerification(to: string, rawToken: string) {
@@ -60,5 +66,6 @@ export class NoopEmailSender implements EmailSender {
   async sendWelcome(): Promise<void> {}
   async sendPasswordReset(): Promise<void> {}
   async sendMagicLink(): Promise<void> {}
+  async sendProTrial(): Promise<void> {}
   async sendBillingReminder(): Promise<void> {}
 }

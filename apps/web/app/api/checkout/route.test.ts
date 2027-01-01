@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
+const { lapsedForCheckout } = await import("@qr/billing-core");
+
 const operations: string[] = [];
 
 const mockPrepareCheckout = mock((...args: [unknown, unknown]) => {
@@ -113,6 +115,7 @@ mock.module("@qr/auth", () => ({
   rateLimitKey: (scope: string, id: string) => `rl:${scope}:${id}`,
 }));
 mock.module("@qr/billing-core", () => ({
+  lapsedForCheckout,
   lockCheckoutWorkspace: (db: MockDb) => db.execute(),
   prepareCheckout: mockPrepareCheckout,
   NotCheckoutableError: MockBillingError,
@@ -170,6 +173,15 @@ describe("POST /api/checkout plan tier validation", () => {
     mockPendingSession = undefined;
     mockGetCurrentUser.mockReset();
     mockGetCurrentUser.mockResolvedValue({ id: "user-1", email: "user@example.com", country: "VN" });
+  });
+
+  test("former paid owners can buy Pro at full price during a new trial", async () => {
+    mockSubscription = {
+      id: "old-sub", planTier: "premium", status: "expired", billingCycle: "yearly", currency: "USD",
+      paymentProvider: "paddle", providerSubscriptionId: "sub_old", currentPeriodEnd: new Date(0),
+    };
+    expect((await POST(request("pro"))).status).toBe(200);
+    expect(mockPrepareCheckout.mock.calls[0]?.[1]).toMatchObject({ planTier: "pro", creditApplied: 0, gateway: "sepay" });
   });
 
   test("accepts Premium checkout", async () => {

@@ -9,10 +9,10 @@ import { Check, Circle, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { getPasswordRules, isPasswordValid } from "@qr/auth/password-policy";
 import { AuthCaptcha } from "@/components/auth-captcha";
 import { AuthShell } from "@/components/auth-shell";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import { safeReturnTo } from "@/lib/auth/return-to";
 import { localizedPublicPath, type Locale } from "@/i18n/config.ts";
 
@@ -213,12 +213,11 @@ export default function RegisterPage() {
             <span className="text-[11.5px] text-muted-foreground">{t("or")}</span>
             <span className="h-px flex-1 bg-border" />
           </div>
-          <a
+          <GoogleSignInButton
             href={`/api/auth/oauth/google?next=${encodeURIComponent(next)}`}
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full")}
           >
             {t("googleRegister")}
-          </a>
+          </GoogleSignInButton>
 
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             {t("termsLead")} {" "}

@@ -1,0 +1,259 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.tools, .filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search, .chip, .switcher {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.search {
+  flex: 1;
+  max-width: 380px;
+  gap: 8px;
+  margin-right: auto;
+  padding-inline: 11px 4px;
+}
+
+.search input::-webkit-search-cancel-button { display: none; }
+
+.search:focus-within, .list :is(button, a):focus-visible {
+  outline: 2px solid var(--primary-contrast);
+  outline-offset: 2px;
+}
+
+.chip {
+  border-style: dashed;
+  max-width: min(100%, 16rem);
+}
+
+.sort { border-style: solid; }
+
+.trigger, .remove, .action, .switcher button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  font-weight: 500;
+  border-radius: calc(var(--radius) - 2px);
+  padding-inline: 10px;
+}
+
+.trigger { min-width: 0; flex: 1; }
+.remove { padding: 0; width: 32px; flex-shrink: 0; }
+
+.chip:has([aria-expanded=true]), .chip[data-active] {
+  color: var(--primary-contrast);
+  background: color-mix(in oklab, var(--primary) 9%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--primary) 42%, var(--border));
+}
+
+.chip[data-active] .trigger { padding-right: 0; }
+.remove:hover { background: color-mix(in oklab, var(--primary) 12%, transparent); }
+
+.popup {
+  animation: none;
+  overscroll-behavior: contain;
+}
+
+.switcher {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 2px;
+  background: var(--secondary);
+}
+
+.switcher::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc(50% - 2px);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  z-index: -1;
+}
+
+.switcher[data-view="grid"]::before { transform: translateX(100%); }
+.switcher button { min-height: 30px; }
+.switcher [aria-pressed=true] { color: var(--foreground); font-weight: 600; }
+
+.results { scroll-margin-top: 76px; }
+.results:focus-visible { outline: 2px solid var(--primary-contrast); outline-offset: 4px; }
+.results[aria-busy=true] { opacity: .65; }
+.name { width: 22%; }
+.last { width: 80px; }
+.summary { display: none; }
+.gridCard[data-selected] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.gridCard[data-selected] > a > div:first-child { background-color: color-mix(in oklab, var(--primary) 9%, var(--card)); }
+
+.checkbox {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius);
+}
+
+.checkbox span {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 1.5px solid var(--input);
+  border-radius: 5px;
+}
+.checkbox[aria-checked=false] svg { visibility: hidden; }
+.checkbox:not([aria-checked=false]) span {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Keep the selected row under the pointer. The dock has its own space after the last result. */
+.dock {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 15;
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+}
+.dock:empty { display: none; }
+
+.bulk {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  font-size: 13px;
+}
+
+.bulkRow, .actions, .selection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.selection { border-right: 1px solid var(--border); }
+.action { padding-inline: 8px; }
+.action svg { flex-shrink: 0; width: 15px; height: 15px; }
+.action:disabled { opacity: .45; cursor: not-allowed; }
+.action[aria-expanded=true] { background: var(--accent); }
+
+@media (hover: hover) {
+  .chip:hover, .checkbox:hover span { border-color: var(--primary); }
+  .action:enabled:hover { background: var(--accent); }
+  .gridCard:hover { border-color: var(--ring); box-shadow: var(--shadow-md); }
+}
+
+@container (width < 56rem) {
+  .table { table-layout: fixed; }
+  .name { width: auto; }
+  .detail { display: none; }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    margin-top: 4px;
+  }
+  .last { width: 54px; }
+  .actions .action:not(:only-child) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .action { width: 42px; min-height: 42px; }
+  .actions .action:only-child { width: auto; }
+  .action svg { width: 17px; height: 17px; }
+}
+
+@container (width < 38rem) {
+  .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .search { max-width: none; grid-column: 1/-1; margin: 0; }
+  .chip { max-width: 100%; }
+  .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .filters:has([data-active]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trigger { padding-inline: 6px; gap: 4px; font-size: 12px; }
+  .switcher button { padding-inline: 8px; }
+  .filters .chip:last-child[data-active] { grid-column: 1/-1; }
+  .filters .chip:nth-last-child(2):has(+ [data-active]) { grid-column: 1/-1; }
+  .dock { width: 100%; bottom: max(62px, env(safe-area-inset-bottom)); }
+  .bulkRow { justify-content: space-between; }
+  .selection { border-right: 0; }
+  .actions { order: 1; width: 100%; justify-content: space-between; border-top: 1px solid var(--border); }
+  .actions .action { flex: 1; width: auto; padding-inline: 0; }
+  .bulk form + .bulkRow { margin-top: 4px; }
+}
+
+@container (width < 24rem) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .search, .checkbox { min-height: 44px; }
+  .trigger, .remove { min-height: 42px; }
+  .switcher button { min-height: 38px; }
+  .popup :is([role=menuitem], [role=menuitemradio], button) { min-height: 44px; }
+}
+
+@keyframes enter {
+  from { opacity: .5; transform: translateY(5px); }
+}
+@keyframes check {
+  from { transform: scale(.72); }
+  65% { transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip, .gridCard, .checkbox span, .action {
+    transition: border-color 150ms, color 150ms, background-color 150ms, box-shadow 150ms;
+  }
+  .switcher::before { transition: transform 210ms var(--ease-settle); }
+  .popup { transition: opacity 130ms, transform 180ms var(--ease-settle); }
+  .popup:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(.97); }
+  .popup[data-ending-style] { transition-duration: 100ms; }
+  .chip[data-active] :is(.trigger span, .remove), .bulk, .bulk form, .results > :first-child {
+    animation: enter 180ms var(--ease-settle);
+  }
+  .checkbox:not([aria-checked=false]) span { animation: check 190ms ease-out; }
+  .results { transition: opacity 120ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list *, .list *::before, .popup, .popup * {
+    animation: none;
+    transition-property: none;
+  }
+}

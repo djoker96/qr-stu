@@ -57,6 +57,11 @@ test("marketing URLs expose SSR content and only published locale metadata", asy
       expect(html).toContain('hrefLang="vi"');
       expect(html.includes('hrefLang="en"'), route).toBe(locales.includes("en"));
       expect(html).toContain('hrefLang="x-default"');
+      const document = parse(html);
+      const cover = `/marketing/covers${pathname}.webp`;
+      const image = document.querySelector('main img[src*="covers"]')?.getAttribute("src") ?? "";
+      expect(decodeURIComponent(image), route).toContain(cover);
+      expect(document.querySelector('meta[property="og:image"]')?.getAttribute("content"), route).toBe(`https://qr-stu.com${cover}`);
       const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
       expect(title.match(/QR STUDIO/g), route).toHaveLength(1);
     }
@@ -187,6 +192,8 @@ test("illustrated guides expose matching schema, working images and localized li
       const graph = await page.locator('#marketing-structured-data').textContent();
       const article = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "Article");
       expect(article).toMatchObject({ headline: content.title, inLanguage: locale, datePublished: content.publishedAt, author: { name: "QR STUDIO" }, publisher: { name: "QR STUDIO" } });
+      expect(article.image).toBe(`https://qr-stu.com/marketing/covers${pathname}.webp`);
+      await expect(page.locator("main figure img")).toHaveAttribute("alt", content.imageAlt!);
       const breadcrumb = JSON.parse(graph!)["@graph"].find((entry: { "@type": string }) => entry["@type"] === "BreadcrumbList");
       expect(breadcrumb.itemListElement[1].item).toBe(`https://qr-stu.com${prefix}${pathname.startsWith("/blog/") ? "/blog" : "/guides"}`);
       expect((await request.get(content.image!)).status()).toBe(200);
@@ -219,7 +226,7 @@ test("blog hubs curate 29 articles and body links render localized crawlable anc
     await page.goto(`${prefix}/blog/qr-code-size-guide`);
     await expect(page.locator(`section p a[href="${prefix}/guides/print-qr-code"]`)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.getByRole("button", { name: prefix ? "Choose language" : "Chọn ngôn ngữ", exact: true }).click();
+    await page.locator("header").getByRole("button", { name: prefix ? "Choose language" : "Chọn ngôn ngữ", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /English/ })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -229,7 +236,7 @@ test("blog hubs curate 29 articles and body links render localized crawlable anc
 test("Vietnamese-only articles offer only their published language", async ({ page }) => {
   for (const slug of ["google-review-qr-code"]) {
     await page.goto(`/guides/${slug}`);
-    await page.getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
+    await page.locator("header").getByRole("button", { name: "Chọn ngôn ngữ", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /Tiếng Việt/ })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /English/ })).toHaveCount(0);
   }
@@ -241,7 +248,12 @@ test("pricing reads the published plans and supports keyboard billing selection"
   await expect(monthly).toContainText("Free");
   await expect(monthly).toContainText("149.000đ");
   await expect(monthly).toContainText("229.000đ");
-  await expect(monthly).not.toContainText(/Enterprise|trial/i);
+  await expect(monthly).not.toContainText(/Enterprise/i);
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await expect(monthly.getByRole("link", { name: "Dùng thử Pro 14 ngày" })).toHaveAttribute("href", /\/dashboard$/);
+  } else {
+    await expect(monthly).not.toContainText(/Dùng thử Pro|trial/i);
+  }
   await page.locator("#marketing-pricing-yearly").focus();
   await page.keyboard.press("Space");
   await expect(page.locator("#marketing-pricing-yearly-panel")).toBeVisible();
@@ -250,6 +262,9 @@ test("pricing reads the published plans and supports keyboard billing selection"
   await page.goto("/en/pricing");
   await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("$6");
   await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("$9");
+  if (process.env.PRO_TRIAL_ENABLED === "true") {
+    await expect(page.locator("#marketing-pricing-monthly-panel")).toContainText("Try Pro for 14 days");
+  }
 });
 
 test("structured data parses and matches the visible page types", async ({ page }) => {
@@ -316,6 +331,9 @@ test("marketing layout is accessible, theme-safe and fits supported viewports", 
 test("public menus support keyboard navigation on desktop and mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en");
+  // The menus arrive as plain HTML and ignore keys until the scripts run; the cookie notice only shows up after that.
+  const notice = page.getByRole("button", { name: "Decline", exact: true });
+  await expect(notice).toBeVisible();
   const header = page.locator("header").first();
   const products = header.getByRole("button", { name: "Features", exact: true });
   await products.focus();
@@ -335,6 +353,7 @@ test("public menus support keyboard navigation on desktop and mobile", async ({ 
 
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/en/privacy");
+  await expect(notice).toBeVisible();
   const mobileMenu = header.getByRole("button", { name: /open.*menu/i });
   await mobileMenu.press("Enter");
   const guides = header.getByRole("link", { name: "Guides", exact: true });

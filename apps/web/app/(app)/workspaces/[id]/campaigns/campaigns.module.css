@@ -1,0 +1,77 @@
+.list, .detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.detail { padding: 24px; overflow-wrap: anywhere; }
+.detail :is([role=tabpanel], [role=tablist]) { min-width: 0; }
+.detail [role=tabpanel] { overflow-x: clip; }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-radius: var(--radius);
+  width: fit-content;
+  max-width: 100%;
+  background: var(--secondary);
+  padding: 4px;
+}
+.filters button {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  padding: 6px 14px;
+  border-radius: calc(var(--radius) - 3px);
+}
+.filters button:hover { color: var(--foreground); }
+.filters [aria-pressed=true] {
+  color: var(--primary-contrast);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.results table { table-layout: fixed; }
+.results th:first-child { width: 36%; }
+.results td { padding-block: 14px; }
+.results tr:focus-within { background: var(--accent); }
+.dates { display: none; }
+.datesForm { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.datesForm label { display: grid; gap: 4px; min-width: 0; }
+.dialog {
+  margin: auto;
+  width: min(380px, 92vw);
+  color: var(--foreground);
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xl);
+}
+.dialog::backdrop { background: rgb(0 0 0 / .45); }
+@container (width < 46rem) {
+  .results :is(th,td):nth-child(n+3) { display: none; }
+  .results th:first-child { width: auto; }
+  .results th:nth-child(2) { width: 110px; }
+  .dates { display: block; font-size: 11px; color: var(--muted-foreground); white-space: normal; }
+}
+@container (width < 32rem) {
+  .filters { display: grid; grid-template-columns: repeat(2,1fr); width: 100%; }
+  .filters button { padding-inline: 4px; }
+  .datesForm label { flex: 1 1 42%; }
+  .datesForm input { min-width: 0; }
+}
+@media (width < 48rem) {
+  .detail { padding: 16px; }
+  .detail :is(button,input), .filters button { min-height: 44px; }
+  .detail input { font-size: 16px; }
+}
+@keyframes appear {
+  from { opacity: .4; transform: translateY(5px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart, .dialog[open], .datesForm, .results tbody { animation: appear 200ms var(--ease-settle); }
+  .filters button, .results, .chart { transition: color 160ms, background-color 160ms, opacity 160ms; }
+  .results[aria-busy=true], [aria-busy=true] .chart { opacity: .6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list *, .detail * { transition: none; animation: none; }
+}

@@ -13,6 +13,12 @@ import { ReportDocument } from "@/components/report-pdf";
 import { renderToStream, type DocumentProps } from "@react-pdf/renderer";
 import React, { type JSXElementConstructor, type ReactElement } from "react";
 
+function validQrIds(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.every(id =>
+    typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+  );
+}
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -36,18 +42,19 @@ export async function POST(
 
   try {
     const db = getDb();
-    const { format, period, from: customFrom, to: customTo } = (await request.json()) as {
+    const { format, period, qrIds, from: customFrom, to: customTo } = (await request.json()) as {
       format: "csv" | "excel" | "pdf";
       period: unknown;
+      qrIds?: unknown;
       from?: string;
       to?: string;
     };
-    if (!isReportPeriod(period) || !["csv", "excel", "pdf"].includes(format)) {
+    if ((qrIds !== undefined && !validQrIds(qrIds)) || !isReportPeriod(period) || !["csv", "excel", "pdf"].includes(format)) {
       return new Response("Invalid report options", { status: 400 });
     }
 
     const { from, to } = periodToDates(period, new Date(), customFrom, customTo);
-    const rows = await getExportRows(db, workspaceId, from, to);
+    const rows = await getExportRows(db, workspaceId, from, to, qrIds);
 
     const now = new Date().toISOString().slice(0, 10);
 

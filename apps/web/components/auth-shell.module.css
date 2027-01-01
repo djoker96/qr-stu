@@ -1,15 +1,21 @@
+/* Fit the original QR to the square inset in the glass frame at any panel width. */
+.scanPreview {
+  position: absolute;
+  left: 49.6%;
+  top: 48%;
+  width: 38%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  border-radius: 14%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .loginForm {
     animation: form-in 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .qrCard,
-  .chartCard {
+  .qrCard {
     animation: card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
-  .chartCard {
-    animation-delay: 380ms;
   }
 
   .scanPreview::after {
@@ -28,19 +34,6 @@
 
   .motionControl {
     display: inline-grid;
-  }
-
-  .chartBars > span {
-    transform-origin: bottom;
-    animation: bar-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 760ms backwards;
-  }
-
-  .chartBars > span:nth-child(n + 4) {
-    animation-delay: 830ms;
-  }
-
-  .chartBars > span:nth-child(n + 7) {
-    animation-delay: 900ms;
   }
 }
 
@@ -67,8 +60,4 @@
     opacity: 0;
     transform: translateY(50%);
   }
-}
-
-@keyframes bar-in {
-  from { transform: scaleY(0); }
 }

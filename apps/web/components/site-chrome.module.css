@@ -28,7 +28,14 @@
   padding-inline: 20px;
 }
 
+.headerInner > nav {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
 .brand {
+  grid-column: 1;
+  grid-row: 1;
   display: inline-flex;
   width: fit-content;
   min-height: 40px;
@@ -57,14 +64,6 @@
   border: 0;
   background: none;
   box-shadow: none;
-}
-
-.header nav button[data-popup-open] {
-  background: color-mix(in srgb, var(--background) 70%, transparent);
-}
-
-.header nav button[data-popup-open] > svg {
-  transform: rotate(180deg);
 }
 
 .account {
@@ -190,6 +189,11 @@
 }
 
 @media (max-width: 1279px) {
+  /* Keep the last mobile link above the floating cookie settings button. */
+  .header:has(.headerInner > button[aria-expanded="true"]) {
+    z-index: 51;
+  }
+
   .headerInner {
     grid-template-columns: 1fr auto auto auto;
     padding-inline: 16px;

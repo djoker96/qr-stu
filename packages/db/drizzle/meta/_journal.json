@@ -122,6 +122,27 @@
       "breakpoints": true
     },
     {
+      "idx": 17,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0017_pro_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0018_qr_art",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798675200000,
+      "tag": "0019_qr_starts_at",
+      "breakpoints": true
+    },
+    {
       "idx": 20,
       "version": "7",
       "when": 1798761600000,

@@ -5,8 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./design": "./src/design.ts",
     "./password-hash": "./src/password-hash.ts",
     "./scan-event": "./src/scan-event.ts",
+    "./route-matching": "./src/route-matching.ts",
     "./public-routes": "./src/public-routes.ts",
     "./hosted-page": "./src/hosted-page.ts",
     "./landing": "./src/landing.ts"

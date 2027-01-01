@@ -7,7 +7,7 @@ import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { gt } from "drizzle-orm";
 import { getLimits } from "../plans.ts";
-import { accountQrCount, ownerOfWorkspace } from "./account.ts";
+import { accountQrCount, accountScanCount, accountTier, ownerOfWorkspace } from "./account.ts";
 
 export interface QuotaAlert {
   workspaceId: string;
@@ -38,21 +38,14 @@ export async function checkQuotaAlerts(
   const alerts: QuotaAlert[] = [];
 
   for (const counter of counters) {
-    const sub = await db.query.subscriptions.findFirst({
-      where: (s: any, { eq }: any) => eq(s.workspaceId, counter.workspaceId),
-    });
-
-    if (!sub) continue;
-
-    const tier = sub.planTier ?? "free";
-    const limits = getLimits(tier);
-
-    // Hạn mức QR tính theo tài khoản chủ workspace, đếm QR đang sống.
     const ownerId = await ownerOfWorkspace(db, counter.workspaceId);
-    const qrCount = ownerId ? await accountQrCount(db, ownerId) : 0;
-
+    if (!ownerId) continue;
+    const [tier, qrCount, scanCount] = await Promise.all([
+      accountTier(db, ownerId), accountQrCount(db, ownerId), accountScanCount(db, ownerId, counter.period),
+    ]);
+    const limits = getLimits(tier);
     const scanRatio = limits.scanQuotaMonthly > 0
-      ? counter.scanCount / limits.scanQuotaMonthly
+      ? scanCount / limits.scanQuotaMonthly
       : 0;
     const qrRatio = limits.qrLimit > 0 ? qrCount / limits.qrLimit : 0;
 
@@ -65,7 +58,7 @@ export async function checkQuotaAlerts(
       }
       if (scanRatio >= threshold) {
         const pct = Math.round(threshold * 100);
-        warnings.push(`Scan usage at ${pct}% (${counter.scanCount}/${limits.scanQuotaMonthly})`);
+        warnings.push(`Scan usage at ${pct}% (${scanCount}/${limits.scanQuotaMonthly})`);
       }
     }
 
@@ -73,7 +66,7 @@ export async function checkQuotaAlerts(
       alerts.push({
         workspaceId: counter.workspaceId,
         tier,
-        usage: { qrCount, scanCount: counter.scanCount },
+        usage: { qrCount, scanCount },
         limits: { qrLimit: limits.qrLimit, scanQuotaMonthly: limits.scanQuotaMonthly },
         warnings,
       });

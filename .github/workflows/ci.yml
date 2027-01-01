@@ -97,6 +97,10 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:4000
       NODE_ENV: test
       QRSTU_AUTH_E2E: "1"
+      PRO_TRIAL_ENABLED: "true"
+      SEPAY_BANK_ACCOUNT: "0123456789"
+      SEPAY_BANK_CODE: VCB
+      SEPAY_WEBHOOK_SECRET: e2e-sepay-only
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: e2e-sitekey
       TURNSTILE_SECRET_KEY: e2e-turnstile-only
       QRSTU_TEST_MAIL_DIR: /tmp/qrstu-e2e-mail

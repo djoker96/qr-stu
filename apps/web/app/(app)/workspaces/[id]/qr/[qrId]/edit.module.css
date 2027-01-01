@@ -1,0 +1,18 @@
+@keyframes arrive {
+  from { opacity: .5; transform: scale(.98); }
+}
+@keyframes confirm {
+  from { opacity: .6; transform: translateY(5px) scale(.98); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor { animation: arrive 220ms var(--ease-settle); }
+  .feedback { animation: confirm 180ms var(--ease-settle); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor :is(button,input,textarea) { transition: none; translate: none; }
+}
+@media (width < 640px) {
+  .editor { top: auto; bottom: 0; width: 100%; translate: -50% 0; border-radius: var(--radius) var(--radius) 0 0; }
+  .editor button { min-height: 44px; }
+  .footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}

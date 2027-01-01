@@ -5,6 +5,18 @@ import { accountTier, accountUsage, periodOf, getLimits } from "@qr/billing-core
 type Db = ReturnType<typeof getDb>;
 
 // ── System Stats ──────────────────────────────────────────────
+export async function getTrialStats(db: Db, now = new Date()) {
+  const { users } = schema;
+  const [row] = await db.select({
+    started: count(),
+    active: sql<number>`count(*) filter (where ${users.proTrialConvertedAt} is null and ${users.proTrialEndsAt} > ${now.toISOString()})`.mapWith(Number),
+    converted: count(users.proTrialConvertedAt),
+  }).from(users).where(sql`${users.proTrialStartedAt} is not null and ${users.status} != 'deleted'`);
+  const { started, active, converted } = row!;
+  return { started, active, converted, expired: started - active - converted,
+    conversionRate: started ? Math.round(converted / started * 1000) / 10 : 0 };
+}
+
 export async function getSystemStats(db: Db) {
   const d30 = new Date(Date.now() - 30 * 86_400_000);
 

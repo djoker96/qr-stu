@@ -1,7 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
-import { getQr, QrNotFoundError } from "./qr.ts";
+import { assertQrCapacity, getQr, QrNotFoundError } from "./qr.ts";
 import { refreshQrCache, type CacheSync } from "./cache.ts";
 import { ContentValidationError, encodeContent, isHostedContentType } from "./content.ts";
 
@@ -75,6 +75,9 @@ export async function setStatus(
       .for("update");
     if (!qr) throw new QrNotFoundError(qrId);
     if (qr.status === "taken_down" && status !== "taken_down") throw new QrTakenDownError();
+    if (qr.status === "archived" && status !== "archived" && status !== "taken_down") {
+      await assertQrCapacity(tx, workspaceId);
+    }
     const archivedAt = status === "archived" ? new Date() : qr.archivedAt;
     await tx.update(schema.qrCodes)
       .set({ status, archivedAt, updatedAt: new Date() })

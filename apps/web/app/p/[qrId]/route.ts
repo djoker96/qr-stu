@@ -177,11 +177,12 @@ export async function POST(
     }
   }
 
-  const response = Response.redirect(requestUrl(req).href, 303);
-  response.headers.append(
-    "set-cookie",
-    `${qrAccessCookieName(qrId)}=${createQrAccessToken(qrId, passwordHash)}; Max-Age=300; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
-  );
-  response.headers.set("cache-control", "private, no-store");
-  return response;
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: requestUrl(req).href,
+      "set-cookie": `${qrAccessCookieName(qrId)}=${createQrAccessToken(qrId, passwordHash)}; Max-Age=300; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
+      "cache-control": "private, no-store",
+    },
+  });
 }

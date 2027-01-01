@@ -33,6 +33,8 @@ mock.module("@qr/db", () => ({
 }));
 mock.module("@qr/qr-core", () => ({
   buildCachePayload: mock(() => ({})),
+  listRules: mock(async () => []),
+  rulesToCached: mock(() => []),
   hashQrPassword: mock(async () => ({ hash: NEW_HASH, salt: NEW_SALT })),
   isLegacyQrPasswordHash: (hash: string) => hash === LEGACY_HASH,
   refreshQrCache: mockRefreshQrCache,
@@ -65,6 +67,17 @@ describe("POST /api/internal/qr/[slug] password migration", () => {
     expect((await POST(request(null, "secret"), { params: Promise.resolve({ slug: "slug-1" }) })).status).toBe(401);
     expect((await POST(request("internal-test-secret", "wrong"), { params: Promise.resolve({ slug: "slug-1" }) })).status).toBe(401);
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  test("verifies current passwords without rewriting the QR or its scan count in KV", async () => {
+    qr = { ...qr, passwordHash: NEW_HASH, passwordSalt: NEW_SALT };
+    const ctx = { params: Promise.resolve({ slug: "slug-1" }) };
+    expect((await POST(request("internal-test-secret", "wrong"), ctx)).status).toBe(401);
+    const response = await POST(request("internal-test-secret", "secret"), ctx);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ passwordHash: NEW_HASH, passwordSalt: NEW_SALT });
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockRefreshQrCache).not.toHaveBeenCalled();
   });
 
   test("upgrades a verified legacy hash and refreshes the edge cache", async () => {

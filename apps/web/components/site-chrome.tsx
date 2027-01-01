@@ -27,13 +27,15 @@ async function getSiteNavigation() {
   const typeLink = (key: string, logo: string, route?: string) => qrLink(app(`qrType${key[0]!.toUpperCase()}${key.slice(1)}Label`), route ? localizedPublicPath(locale, route) : `${homeHref}?type=${key}#tao-qr`, logo);
   const platformLink = (label: string, logo: string, route?: string) => qrLink(label, route ? localizedPublicPath(locale, route) : `${homeHref}?type=url#tao-qr`, logo);
   const categoryLabel = (vi: string, en: string) => locale === "vi" ? vi : en;
+  const galleryLink = typeLink("gallery", "gallery", locale === "vi" ? "/tao-ma-qr-hinh-anh" : "/guides/qr-code-image-gallery");
+  const reviewsLink = platformLink("Google Reviews", "google-reviews", locale === "vi" ? "/guides/google-review-qr-code" : undefined);
   const categories = [
-    { label: categoryLabel("Link và nội dung", "Links and content"), icon: "link", links: [typeLink("url", "link"), typeLink("pdf", "pdf"), typeLink("links", "linktree"), typeLink("gallery", "gallery", "/tao-ma-qr-hinh-anh"), typeLink("menu", "menu", "/qr-code-menu")] },
+    { label: categoryLabel("Link và nội dung", "Links and content"), icon: "link", links: [typeLink("url", "link"), typeLink("pdf", "pdf"), typeLink("links", "linktree"), galleryLink, typeLink("menu", "menu", "/qr-code-menu")] },
     { label: categoryLabel("Mạng xã hội", "Social media"), icon: "social", links: [platformLink("Facebook", "facebook", "/guides/facebook-page-qr-code"), platformLink("TikTok", "tiktok"), platformLink("Instagram", "instagram"), platformLink("YouTube", "youtube", "/guides/youtube-video-qr-code"), platformLink("Telegram", "telegram")] },
-    { label: categoryLabel("Bộ công cụ Google", "Google tools"), icon: "google", links: [platformLink("Google Reviews", "google-reviews", "/guides/google-review-qr-code"), platformLink("Google Maps", "google-maps", "/guides/google-maps-location-qr-code"), platformLink("Google Forms", "google-forms", "/guides/google-forms-qr-code")] },
+    { label: categoryLabel("Bộ công cụ Google", "Google tools"), icon: "google", links: [reviewsLink, platformLink("Google Maps", "google-maps", "/guides/google-maps-location-qr-code"), platformLink("Google Forms", "google-forms", "/guides/google-forms-qr-code")] },
     { label: categoryLabel("Danh thiếp và hồ sơ", "Business cards and profiles"), icon: "profile", links: [typeLink("bio", "vcard", "/guides/qr-code-business-card"), platformLink("LinkedIn", "linkedin")] },
     { label: categoryLabel("Thực đơn và nhà hàng", "Menus and restaurants"), icon: "menu", links: [typeLink("menu", "menu", "/qr-code-menu"), typeLink("wifi", "wifi", "/guides/wifi-qr-code")] },
-    { label: categoryLabel("Tài liệu và hình ảnh", "Documents and images"), icon: "files", links: [typeLink("pdf", "pdf"), typeLink("gallery", "gallery", "/tao-ma-qr-hinh-anh"), platformLink("Canva", "canva")] },
+    { label: categoryLabel("Tài liệu và hình ảnh", "Documents and images"), icon: "files", links: [typeLink("pdf", "pdf"), galleryLink, platformLink("Canva", "canva")] },
     { label: categoryLabel("Ứng dụng và âm nhạc", "Apps and music"), icon: "apps", links: [platformLink("App Store / Google Play", "app-store-play-store"), platformLink("Spotify", "spotify"), platformLink("YouTube", "youtube", "/guides/youtube-video-qr-code")] },
     { label: categoryLabel("Chiến dịch và phân tích", "Campaigns and analytics"), icon: "coupon", links: [publicLink("QR Analytics", "/qr-code-analytics"), publicLink(home("utmExampleGuide"), "/guides/qr-code-campaign-utm"), publicLink(t("navDynamicQr"), "/dynamic-qr-code")] },
     { label: categoryLabel("Mẫu và tùy chỉnh", "Templates and design"), icon: "templates", links: [{ label: home("designTitle"), href: `${homeHref}#thiet-ke-qr` }, publicLink(categoryLabel("Thêm logo vào mã QR", "Add a logo to your QR code"), "/guides/qr-code-with-logo")] },
@@ -106,8 +108,8 @@ export async function SiteHeader() {
       { label: vi ? "Nhóm và thương hiệu" : "Teams and branding", icon: "profile", links: [{ label: home("designTitle"), href: `${homeHref}#thiet-ke-qr` }, signIn, resources.links[0]!] },
     ],
     cards: [
-      { label: vi ? "Thiết kế mã QR tùy chỉnh" : "Custom QR code design", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/reference/custom-qr-code-nav.webp" },
-      { label: t("navDynamicQr"), href: products.links[0]!.href, image: "/marketing/reference/qr-code-art-nav.webp" },
+      { label: vi ? "Thiết kế mã QR tùy chỉnh" : "Custom QR code design", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/home/nav/design-tools.webp" },
+      { label: t("navDynamicQr"), href: products.links[0]!.href, image: "/marketing/home/nav/dynamic-link.webp" },
     ],
     aside: { label: "API", href: "/docs/api.md", body: vi ? "Khám phá tài liệu API của QR STUDIO" : "Explore QR STUDIO API documentation" },
     moreLink: { label: vi ? "Chọn loại mã QR" : "Choose a QR code type", href: `${homeHref}#loai-ma-qr` },
@@ -118,13 +120,13 @@ export async function SiteHeader() {
     links: [{ label: home("designTitle"), href: `${homeHref}#thiet-ke-qr` }, ...resources.links],
     presentation: "templates" as const,
     cards: [
-      { label: vi ? "Tất cả thiết kế mã QR" : "All QR code designs", href: `${homeHref}#ung-dung`, image: "/marketing/reference/all-design-custom-ai-generated-qr-codes.webp" },
-      { label: vi ? "Mã QR hình dạng tùy chỉnh" : "Custom QR code shapes", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/reference/custom-shape-qr-codes-colorful-designs.webp" },
-      { label: vi ? "Ý tưởng mã QR nghệ thuật" : "Artistic QR code inspiration", href: `${homeHref}#ung-dung`, image: "/marketing/reference/artistic-ai-qr-codes-owl-geisha-blocks.webp" },
+      { label: vi ? "Tất cả thiết kế mã QR" : "All QR code designs", href: `${homeHref}#ung-dung`, image: "/marketing/home/nav/collection.webp" },
+      { label: vi ? "Mã QR hình dạng tùy chỉnh" : "Custom QR code shapes", href: `${homeHref}#thiet-ke-qr`, image: "/marketing/home/nav/shapes.webp" },
+      { label: vi ? "Ý tưởng mã QR nghệ thuật" : "Artistic QR code inspiration", href: `${homeHref}#ung-dung`, image: "/marketing/home/nav/imagination.webp" },
     ],
     moreLink: { label: vi ? "Khám phá tất cả ví dụ" : "Explore all examples", href: `${homeHref}#ung-dung` },
   };
-  const controls = <div className={styles.headerControls}><ThemeToggle showCurrentAppearance /><Link href="/docs/api.md" aria-label="API"><Image src="/marketing/reference/github-mark.svg" alt="" width={18} height={18} /></Link></div>;
+  const controls = <div className={styles.headerControls}><ThemeToggle showCurrentAppearance /><LanguageSwitcher compact /></div>;
 
   return (
     <header className={styles.header}>
@@ -137,9 +139,8 @@ export async function SiteHeader() {
           openLabel={app("openMenu")}
           closeLabel={t("close")}
           groups={[creator, features, templates]}
-          links={[{ label: "API", href: "/docs/api.md" }, { label: "Affiliate", href: "mailto:contact@qr-stu.com?subject=Affiliate" }]}
+          links={[]}
           mobileLinks={[signIn]}
-          controls={<LanguageSwitcher compact />}
         />
         {controls}
         <Link

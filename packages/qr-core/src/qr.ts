@@ -12,7 +12,9 @@ import {
   type PlanLimits,
   type Tier,
 } from "@qr/billing-core";
-import { encodeContent, isHostedContentType, type ContentFields } from "./content.ts";
+import { ContentValidationError, encodeContent, isHostedContentType, type ContentFields } from "./content.ts";
+import type { CachedRule } from "./redirect-rule.ts";
+import { isRedirectUrl, isRule, MAX_REDIRECT_RULES } from "./rule-validation.ts";
 import { ensureUniqueSlug } from "./slug.ts";
 import { hashQrPassword } from "./password.ts";
 import { buildCachePayload, refreshQrCache, type CacheSync } from "./cache.ts";
@@ -56,15 +58,18 @@ interface AccountQrQuota {
   qrTotal: number;
 }
 
-async function accountQrQuota(db: Db, workspaceId: string): Promise<AccountQrQuota> {
+async function accountQrQuota(db: Db, workspaceId: string, lock = false): Promise<AccountQrQuota> {
   const ownerId = await ownerOfWorkspace(db, workspaceId);
   if (!ownerId) return { tier: "free", limits: getLimits("free"), qrTotal: 0 };
+  if (lock) await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`qr-quota:${ownerId}`}, 0))`);
   const tier = await accountTier(db, ownerId);
   return { tier, limits: getLimits(tier), qrTotal: await accountQrCount(db, ownerId) };
 }
 
 // Ném lỗi nếu tạo thêm QR sẽ vượt hạn mức — không phân biệt QR tĩnh/động.
-function assertQrQuota(q: AccountQrQuota): void {
+export async function assertQrCapacity(tx: Db, workspaceId: string, contentType?: string) {
+  const q = await accountQrQuota(tx, workspaceId, true);
+  assertContentType(q, contentType);
   if (!canCreateQr(q.qrTotal, q.limits)) {
     throw new QuotaExceededError(q.limits.qrLimit);
   }
@@ -100,26 +105,26 @@ export interface CreateStaticInput {
 
 // Static QR: encode nội dung cố định, status=draft, không slug.
 export async function createStatic(db: Db, input: CreateStaticInput): Promise<QrRow> {
-  const quota = await accountQrQuota(db, input.workspaceId);
-  assertContentType(quota, input.contentType);
-  assertQrQuota(quota);
-  encodeContent(input.contentType, input.content); // validate (throw nếu sai)
-  const [qr] = await db
-    .insert(schema.qrCodes)
-    .values({
-      workspaceId: input.workspaceId,
-      type: "static",
-      status: "draft",
-      name: input.name,
-      description: input.description ?? null,
-      contentType: input.contentType,
-      content: input.content,
-      tags: input.tags ?? [],
-      design: input.design ?? {},
-      folderId: input.folderId ?? null,
-    })
-    .returning();
-  return qr!;
+  return db.transaction(async (tx) => {
+    await assertQrCapacity(tx, input.workspaceId, input.contentType);
+    encodeContent(input.contentType, input.content);
+    const [qr] = await tx
+      .insert(schema.qrCodes)
+      .values({
+        workspaceId: input.workspaceId,
+        type: "static",
+        status: "draft",
+        name: input.name,
+        description: input.description ?? null,
+        contentType: input.contentType,
+        content: input.content,
+        tags: input.tags ?? [],
+        design: input.design ?? {},
+        folderId: input.folderId ?? null,
+      })
+      .returning();
+    return qr!;
+  });
 }
 
 export interface CreateDynamicInput {
@@ -133,10 +138,18 @@ export interface CreateDynamicInput {
   tags?: string[];
   design?: Record<string, unknown>;
   folderId?: string;
+  startsAt?: Date;
   expiresAt?: Date;
   scanLimit?: number;
   password?: string;
   fallbackUrl?: string;
+  rules?: CachedRule[];
+}
+
+function checkSchedule(startsAt?: Date | null, expiresAt?: Date | null) {
+  if (startsAt && expiresAt && startsAt >= expiresAt) {
+    throw new ContentValidationError("Thời điểm bắt đầu phải trước thời điểm hết hạn");
+  }
 }
 
 // Dynamic QR: quota gate → slug unique → insert qr + destination current → KV put (transaction).
@@ -145,11 +158,15 @@ export async function createDynamic(
   cache: CacheSync,
   input: CreateDynamicInput,
 ): Promise<QrRow> {
-  assertContentType(await accountQrQuota(db, input.workspaceId), input.contentType);
-
+  const isUrl = (input.contentType ?? "url") === "url";
+  if (isUrl && !isRedirectUrl(input.destination)) throw new ContentValidationError("URL đích không hợp lệ");
+  if (!isUrl && (input.startsAt || input.rules !== undefined)) throw new ContentValidationError("Tuỳ chọn chỉ áp dụng cho QR URL");
+  checkSchedule(input.startsAt, input.expiresAt);
+  if (input.rules !== undefined && (!Array.isArray(input.rules) || input.rules.length > MAX_REDIRECT_RULES || !input.rules.every(isRule))) {
+    throw new ContentValidationError("Quy tắc đích không hợp lệ");
+  }
   return db.transaction(async (tx) => {
-    // Đếm lại trong transaction để tránh race khi tạo song song.
-    assertQrQuota(await accountQrQuota(tx as unknown as Db, input.workspaceId));
+    await assertQrCapacity(tx, input.workspaceId, input.contentType);
     const slug = await ensureUniqueSlug(tx as unknown as Db);
     const pw = input.password ? await hashQrPassword(input.password) : null;
 
@@ -168,6 +185,7 @@ export async function createDynamic(
         tags: input.tags ?? [],
         design: input.design ?? {},
         folderId: input.folderId ?? null,
+        startsAt: input.startsAt ?? null,
         expiresAt: input.expiresAt ?? null,
         scanLimit: input.scanLimit ?? null,
         passwordHash: pw?.hash ?? null,
@@ -178,8 +196,13 @@ export async function createDynamic(
     await tx
       .insert(schema.qrDestinations)
       .values({ qrId: qr!.id, url: input.destination, isCurrent: true });
+    if (input.rules?.length) {
+      await tx.insert(schema.qrRedirectRules).values(
+        input.rules.map(({ conditions, destination }, priority) => ({ qrId: qr!.id, conditions, destination, priority })),
+      );
+    }
 
-    await cache.put(slug, buildCachePayload(qr!, input.destination));
+    await cache.put(slug, buildCachePayload(qr!, input.destination, input.rules));
     return qr!;
   });
 }
@@ -285,6 +308,7 @@ export interface UpdateQrInput {
   description?: string | null;
   design?: Record<string, unknown>;
   tags?: string[];
+  startsAt?: Date | null;
   expiresAt?: Date | null;
   scanLimit?: number | null;
   fallbackUrl?: string | null;
@@ -300,12 +324,12 @@ export async function updateQr(
   qrId: string,
   patch: UpdateQrInput,
 ): Promise<void> {
-  const qr = await getQr(db, workspaceId, qrId); // scope + tồn tại
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.name !== undefined) set.name = patch.name;
   if (patch.description !== undefined) set.description = patch.description;
   if (patch.design !== undefined) set.design = patch.design;
   if (patch.tags !== undefined) set.tags = patch.tags;
+  if (patch.startsAt !== undefined) set.startsAt = patch.startsAt;
   if (patch.expiresAt !== undefined) set.expiresAt = patch.expiresAt;
   if (patch.scanLimit !== undefined) set.scanLimit = patch.scanLimit;
   if (patch.fallbackUrl !== undefined) set.fallbackUrl = patch.fallbackUrl;
@@ -320,14 +344,28 @@ export async function updateQr(
       set.passwordSalt = pw.salt;
     }
   }
-  await db
-    .update(schema.qrCodes)
-    .set(set)
-    .where(and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId)));
-
-  if (qr.type === "dynamic" && qr.slug) {
-    await refreshQrCache(db, cache, workspaceId, qrId);
-  }
+  // Serialize partial schedule edits and publish protection changes before commit.
+  await db.transaction(async (tx) => {
+    const scope = and(eq(schema.qrCodes.id, qrId), eq(schema.qrCodes.workspaceId, workspaceId));
+    const [qr] = await tx.select().from(schema.qrCodes).where(scope).for("update");
+    if (!qr) throw new QrNotFoundError(qrId);
+    if (qr.type !== "dynamic" && (patch.password || patch.fallbackUrl || patch.startsAt)) {
+      throw new ContentValidationError("Tuỳ chọn chỉ áp dụng cho QR động");
+    }
+    if (patch.startsAt && qr.contentType !== "url") {
+      throw new ContentValidationError("Thời điểm bắt đầu chỉ áp dụng cho QR URL động");
+    }
+    if (patch.startsAt !== undefined || patch.expiresAt !== undefined) {
+      checkSchedule(
+        patch.startsAt === undefined ? qr.startsAt : patch.startsAt,
+        patch.expiresAt === undefined ? qr.expiresAt : patch.expiresAt,
+      );
+    }
+    await tx.update(schema.qrCodes).set(set).where(scope);
+    if (qr.type === "dynamic" && qr.slug) {
+      await refreshQrCache(tx as unknown as Db, cache, workspaceId, qrId);
+    }
+  });
 }
 
 // Clone cấu hình → QR mới draft (slug mới nếu dynamic). KHÔNG copy password/destination history.
@@ -340,22 +378,16 @@ export async function duplicateQr(
 ): Promise<QrRow> {
   const src = await getQr(db, workspaceId, qrId);
   if (src.type === "static") {
-    const [qr] = await db
-      .insert(schema.qrCodes)
-      .values({
-        workspaceId,
-        type: "static",
-        status: "draft",
-        name: `${src.name} (copy)`,
-        description: src.description,
-        contentType: src.contentType,
-        content: src.content,
-        tags: src.tags,
-        design: src.design,
-        folderId: src.folderId,
-      })
-      .returning();
-    return qr!;
+    return createStatic(db, {
+      workspaceId,
+      name: `${src.name} (copy)`,
+      description: src.description ?? undefined,
+      contentType: src.contentType ?? "url",
+      content: src.content,
+      tags: src.tags,
+      design: src.design,
+      folderId: src.folderId ?? undefined,
+    });
   }
   // dynamic → reuse createDynamic (slug mới, status active, KV put)
   const [current] = await db
@@ -388,6 +420,7 @@ export async function duplicateQr(
     tags: src.tags,
     design: src.design,
     folderId: src.folderId ?? undefined,
+    startsAt: src.startsAt ?? undefined,
     expiresAt: src.expiresAt ?? undefined,
     scanLimit: src.scanLimit ?? undefined,
     fallbackUrl: src.fallbackUrl ?? undefined,

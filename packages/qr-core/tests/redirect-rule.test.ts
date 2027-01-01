@@ -1,54 +1,28 @@
 import { describe, expect, test } from "bun:test";
 
-// Test evaluateRules as a pure function without DB dependency.
-// This mirrors the logic in redirect-rule.ts and apps/redirect/src/index.ts.
+import type { RuleCondition } from "@qr/db";
+import { evaluateRules } from "../src/redirect-rule.ts";
+import { isRule } from "../src/route-matching.ts";
 
-interface EvalCondition {
-  countries?: string[];
-  devices?: ("mobile" | "desktop")[];
-  os?: string[];
-  browsers?: string[];
-}
-
-interface EvalContext {
-  country?: string | null;
-  device?: string | null;
-  os?: string | null;
-  browser?: string | null;
-}
-
-function matchesCondition(cond: EvalCondition, ctx: EvalContext): boolean {
-  if (cond.countries && cond.countries.length > 0) {
-    if (!ctx.country || !cond.countries.includes(ctx.country)) return false;
-  }
-  if (cond.devices && cond.devices.length > 0) {
-    if (!ctx.device || !cond.devices.includes(ctx.device as "mobile" | "desktop")) return false;
-  }
-  if (cond.os && cond.os.length > 0) {
-    if (!ctx.os || !cond.os.includes(ctx.os)) return false;
-  }
-  if (cond.browsers && cond.browsers.length > 0) {
-    if (!ctx.browser || !cond.browsers.includes(ctx.browser)) return false;
-  }
-  return true;
-}
-
-// Helper to create typed arrays without repeating type annotations
-function rule(conditions: EvalCondition, destination: string) {
+function rule(conditions: RuleCondition, destination: string) {
   return { conditions, destination };
 }
 
-function evaluateRules(
-  rules: Array<{ conditions: EvalCondition; destination: string }>,
-  ctx: EvalContext,
-): string | null {
-  for (const rule of rules) {
-    if (matchesCondition(rule.conditions, ctx)) {
-      return rule.destination;
-    }
-  }
-  return null;
-}
+test("validates complete QR destination rules for creation and public drafts", () => {
+  const valid = rule({
+    languages: ["vi", "eng"], countries: ["VN"], devices: ["mobile"], os: ["Android"],
+    browsers: ["Chrome"], time: { start: "23:30", end: "03:00", timeZone: "Asia/Ho_Chi_Minh" },
+  }, "https://example.com/promo?utm_source=poster#menu");
+  expect(isRule(valid)).toBe(true);
+  expect(isRule({ ...valid, conditions: { devices: ["mobile"], time: undefined } })).toBe(true);
+  expect(isRule({ ...valid, conditions: { time: undefined } })).toBe(false);
+  for (const candidate of [
+    null, "bad", {}, { ...valid, conditions: [] }, { ...valid, priority: 3 },
+    { ...valid, conditions: { devices: [], languages: [] } }, { ...valid, conditions: { typo: ["VN"] } },
+    { ...valid, conditions: { time: null } }, { ...valid, conditions: { time: { start: "09:00", end: "17:00" } } },
+    { ...valid, destination: "data:text/plain,bad" }, { ...valid, destination: "//other.test" },
+  ]) expect(isRule(candidate)).toBe(false);
+});
 
 describe("evaluateRules", () => {
   test("no rules → null", () => {

@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@qr/db";
-import { accountUsage, formatMoney, getLimits, type Currency } from "@qr/billing-core";
+import { accountUsage, periodOf, formatMoney, getLimits, type Currency } from "@qr/billing-core";
 import { planForWorkspace } from "@/lib/plan-guard.ts";
 import {
   PLANS,
@@ -16,13 +16,13 @@ export type BillingPanelData = Omit<BillingPanelProps, "workspaceId" | "billingC
 
 export async function loadBillingPanelData(workspaceId: string, locale: string): Promise<BillingPanelData> {
   const db = getDb();
-  const now = new Date();
-  const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const period = periodOf();
 
   const [sub, recentSessions, invoiceRows] = await Promise.all([
     db
       .select({
         tier: schema.subscriptions.planTier,
+        pendingTier: schema.subscriptions.pendingTier,
         billingCycle: schema.subscriptions.billingCycle,
         status: schema.subscriptions.status,
         currency: schema.subscriptions.currency,
@@ -62,12 +62,12 @@ export async function loadBillingPanelData(workspaceId: string, locale: string):
       .limit(10),
   ]);
 
-  const { tier, ownerId } = await planForWorkspace(workspaceId);
+  const { tier, ownerId, trialActive } = await planForWorkspace(workspaceId);
   const limits = getLimits(tier);
   const usage = ownerId
     ? await accountUsage(db, ownerId, period)
     : { workspaces: 0, qrTotal: 0, campaigns: 0, scans: 0, seats: 1 };
-  const billingCycle = (sub[0]?.billingCycle ?? recentSessions[0]?.billingCycle ?? "monthly") as
+  const billingCycle = tier === "free" || trialActive ? "monthly" : (sub[0]?.billingCycle ?? recentSessions[0]?.billingCycle ?? "monthly") as
     | "monthly"
     | "yearly";
   const planPrices = Object.fromEntries(TIER_LIST.map((planTier) => {
@@ -96,13 +96,15 @@ export async function loadBillingPanelData(workspaceId: string, locale: string):
 
   return {
     tier,
+    trialActive,
+    pendingTier: sub[0]?.pendingTier,
     planName: PLANS[tier].name,
     billingCycle,
     currentPrice,
-    renewsAt: sub[0]?.currentPeriodEnd ?? null,
-    cancelAtPeriodEnd: sub[0]?.cancelAtPeriodEnd ?? false,
-    subStatus: sub[0]?.status ?? "active",
-    paymentProvider: sub[0]?.paymentProvider ?? null,
+    renewsAt: trialActive || tier === "free" ? null : sub[0]?.currentPeriodEnd ?? null,
+    cancelAtPeriodEnd: !trialActive && tier !== "free" && !!sub[0]?.cancelAtPeriodEnd,
+    subStatus: trialActive || tier === "free" ? "active" : sub[0]?.status ?? "active",
+    paymentProvider: trialActive || tier === "free" ? null : sub[0]?.paymentProvider ?? null,
     usage: {
       qrTotal: usage.qrTotal,
       qrLimit: limits.qrLimit,

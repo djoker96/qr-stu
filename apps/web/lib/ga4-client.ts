@@ -5,6 +5,7 @@ type FunnelEvent =
   | { name: "qr_tool_start"; params: { qr_type: string; surface: "marketing" | "dashboard" } }
   | { name: "sign_up"; params: { method: "email" | "google" | "sso" } }
   | { name: "qr_created"; params: { qr_type: string; plan_tier: string } }
+  | { name: "pro_trial_started" | "pro_trial_expired" | "pro_trial_converted"; params: Params }
   | { name: "begin_checkout" | "purchase"; params: Params };
 
 declare global {
@@ -54,7 +55,7 @@ export function trackFunnelEvent(event: FunnelEvent, once?: string): boolean {
   }
   if (key) {
     sent.add(key);
-    if (event.name === "purchase" || event.name === "begin_checkout") {
+    if (event.name === "purchase" || event.name === "begin_checkout" || event.name.startsWith("pro_trial_")) {
       try { localStorage.setItem(key, "1"); } catch { /* Keep the in-memory guard. */ }
     }
   }

@@ -54,7 +54,8 @@ let imageFileId: string;
 
 beforeEach(async () => {
   if (!HAS_DB) return;
-  await sql`TRUNCATE qr_destinations, qr_codes, folders, subscriptions, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
+  // The preceding request may still be writing its asynchronous audit event.
+  await sql`TRUNCATE audit_logs, qr_destinations, qr_codes, folders, subscriptions, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
 
   const [user] = await db
     .insert(schema.users)
@@ -119,6 +120,136 @@ afterAll(async () => {
 });
 
 d("QR create HTTP API", () => {
+  const destination = "https://example.com/offer?utm_source=poster#summer";
+  const createUrl = (options: Record<string, unknown>) => POST(new Request("http://localhost/qr", {
+    method: "POST",
+    body: JSON.stringify({ name: "Campaign", contentType: "url", content: { url: destination }, ...options }),
+  }), { params: Promise.resolve({ id: workspaceId }) });
+
+  test("giữ cách mã hoá các loại nội dung không phải URL khi thêm tuỳ chọn truy cập", async () => {
+    for (const [contentType, content, encoded] of [
+      ["phone", { phone: "0123" }, "tel:0123"],
+      ["sms", { phone: "0123" }, "SMSTO:0123"],
+      ["email", { email: "hello@example.com" }, "mailto:hello@example.com"],
+    ] as const) {
+      const response = await createUrl({ contentType, content, scanLimit: 10 });
+      expect(response.status).toBe(200);
+      const created = await response.json();
+      const [stored] = await db.select().from(schema.qrDestinations).where(eq(schema.qrDestinations.qrId, created.id));
+      expect(stored?.url).toBe(encoded);
+    }
+  });
+
+  test("giữ UTM, hạn dùng, mật khẩu và các đích khi khôi phục cache", async () => {
+    const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+    const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+    const options = {
+      startsAt, expiresAt, scanLimit: 100, fallbackUrl: "https://example.com/expired",
+      rules: [
+        { conditions: { languages: ["vi"], time: { start: "22:00", end: "06:00", timeZone: "Asia/Ho_Chi_Minh" } }, destination: "https://example.com/night" },
+        { conditions: { devices: ["mobile"], os: ["iOS"], browsers: ["Safari"] }, destination: "https://example.com/ios" },
+      ],
+    };
+    const response = await createUrl({ ...options, password: "test-only" });
+    expect(response.status).toBe(200);
+    const created = await response.json();
+    expect(created.qrData).toBe(`https://go.example.test/${created.slug}`);
+    const warm = await GET_INTERNAL(new Request("http://localhost/qr", {
+      headers: { "x-internal-secret": "qr-create-secret" },
+    }), { params: Promise.resolve({ slug: created.slug }) });
+    const payload = await warm.json();
+    expect(payload).toMatchObject({ destination, startsAt, expiresAt, scanLimit: 100, fallback: options.fallbackUrl, rules: options.rules });
+    expect(payload.passwordHash).toBeTruthy();
+    const list = await GET(new Request("http://localhost/qr"), { params: Promise.resolve({ id: workspaceId }) });
+    const [item] = (await list.json()).items;
+    expect(item.hasPassword).toBe(true);
+    expect(item).not.toHaveProperty("passwordHash");
+    expect(item).not.toHaveProperty("passwordSalt");
+  });
+
+  test("từ chối thuộc tính động trên QR tĩnh và các tùy chọn không hợp lệ trước khi ghi", async () => {
+    const rule = { conditions: { countries: ["VN"] }, destination };
+    const time = { start: "09:00", end: "17:00", timeZone: "Asia/Ho_Chi_Minh" };
+    for (const options of [
+      { destination: "javascript:alert(1)" }, { password: "  " }, { password: "a".repeat(201) }, { password: 1 },
+      { scanLimit: 0 }, { scanLimit: 0.5 }, { scanLimit: 2_147_483_648 }, { scanLimit: "12" },
+      { expiresAt: 1 }, { expiresAt: "invalid" }, { expiresAt: "2099-02-31" }, { expiresAt: "2000-01-01" },
+      { startsAt: "2099-03-01T09:30" }, { startsAt: "invalid" }, { mode: "static", startsAt: "2099-01-01T12:00Z" },
+      { startsAt: "2099-01-01T12:00:00+07:00", expiresAt: "2099-01-01T05:00:00Z" },
+      { contentType: "phone", content: { phone: "0123" }, startsAt: "2099-01-01T12:00Z" },
+      { fallbackUrl: "data:text/plain,fallback" }, { rules: {} }, { rules: [null] }, { rules: Array(21).fill(rule) },
+      { rules: [{ ...rule, destination: "javascript:alert(1)" }] },
+      { rules: [{ ...rule, destination: "https://example.test\n/bad" }] },
+      { rules: [{ ...rule, destination: "https://user@example.test" }] },
+      ...[{}, { typo: [] }, { countries: ["Vietnam"] }, { devices: ["tablet"] }, { languages: ["vi-VN"] },
+        { os: ["DOS"] }, { browsers: ["Unknown"] }, { time: { ...time, start: "24:00" } },
+        { time: { ...time, start: time.end } }, { time: { ...time, timeZone: "Unknown/Invalid" } },
+      ].map(conditions => ({ rules: [{ ...rule, conditions }] })),
+      { mode: "static", password: "test-only" }, { mode: "static", rules: [rule] },
+      { mode: "static", scanLimit: 1 }, { mode: "static", expiresAt: "2099-01-01" },
+      { mode: "static", fallbackUrl: destination }, { contentType: "phone", content: { phone: "0123" }, rules: [rule] },
+    ]) {
+      expect((await createUrl(options)).status).toBe(400);
+    }
+    expect(await db.select().from(schema.qrCodes)).toHaveLength(0);
+    expect(await db.select().from(schema.qrRedirectRules)).toHaveLength(0);
+  });
+
+  test("chặn giả mạo loại ảnh và liên kết SVG trước khi ghi tệp", async () => {
+    const { POST: UPLOAD } = await import("../app/api/workspaces/[id]/files/route.ts");
+    const { PATCH: REPLACE } = await import("../app/api/workspaces/[id]/files/[fileId]/route.ts");
+    for (const [type, data] of [
+      ["image/jpeg", "%PDF-1.4"],
+      ["image/webp", "<html>wrong</html>"],
+      ["image/png", "<not-a-png/>"],
+      ["image/svg+xml", '<svg><use href="remote.svg"/></svg>'],
+    ] as const) {
+      const form = new FormData();
+      form.append("file", new File([data], "image." + type.slice(6).split("+")[0], { type }));
+      const request = (method: string) => new Request("http://localhost/files", { method, body: form });
+      const params = Promise.resolve({ id: workspaceId, fileId: imageFileId });
+      expect((await UPLOAD(request("POST"), { params })).status).toBe(400);
+      expect((await REPLACE(request("PATCH"), { params })).status).toBe(400);
+    }
+  });
+
+  test("ảnh nền và logo phải là ảnh còn hạn trong workspace khi tạo, cập nhật và tạo hàng loạt", async () => {
+    const { PATCH } = await import("../app/api/workspaces/[id]/qr/[qrId]/route.ts");
+    const { POST: BULK } = await import("../app/api/workspaces/[id]/qr/bulk-create/route.ts");
+    const params = Promise.resolve({ id: workspaceId });
+    const design = { version: 1, foreground: "#111111", background: "#ffffff", backgroundOpacity: 0 };
+    const request = (patch: Record<string, unknown>, method = "POST") => new Request("http://localhost/qr", {
+      method,
+      body: JSON.stringify({
+        design: { ...design, ...patch },
+        ...(method === "POST" && {
+          name: "Ảnh riêng", contentType: "url", content: { url: "https://example.com" },
+          rows: [{ name: "QR", url: "https://example.com" }],
+        }),
+      }),
+    });
+    const created = await POST(request({ backgroundFileId: imageFileId }), { params });
+    expect(created.status).toBe(200);
+    const detail = { params: Promise.resolve({ id: workspaceId, qrId: (await created.json()).id }) };
+    const { GET: DETAIL } = await import("../app/api/workspaces/[id]/qr/[qrId]/route.ts");
+    const result = await DETAIL(new Request("http://localhost/qr"), detail);
+    expect((await result.json()).design).toEqual({ ...design, backgroundFileId: imageFileId });
+    await db.update(schema.files).set({ mimeType: "image/svg+xml" }).where(eq(schema.files.id, imageFileId));
+    expect((await POST(request({ backgroundFileId: imageFileId }), { params })).status).toBe(400);
+    expect((await PATCH(request({ logoFileId: imageFileId }, "PATCH"), detail)).status).toBe(200);
+    await db.update(schema.files).set({ mimeType: "image/jpeg", sizeBytes: 8 * 1024 * 1024 + 1 }).where(eq(schema.files.id, imageFileId));
+    expect((await POST(request({ backgroundFileId: imageFileId }), { params })).status).toBe(400);
+    expect((await POST(request({ logoFileId: imageFileId }), { params })).status).toBe(200);
+    await db.update(schema.files).set({ sizeBytes: 256, expiresAt: new Date(1) }).where(eq(schema.files.id, imageFileId));
+    for (const key of ["backgroundFileId", "logoFileId"]) {
+      for (const id of [fileId, imageFileId, crypto.randomUUID()]) {
+        expect((await POST(request({ [key]: id }), { params })).status).toBe(400);
+        expect((await PATCH(request({ [key]: id }, "PATCH"), detail)).status).toBe(400);
+        expect((await BULK(request({ [key]: id }), { params })).status).toBe(400);
+      }
+    }
+  });
+
   test("tài khoản chưa xác minh vẫn tạo được QR", async () => {
     await db
       .update(schema.users)

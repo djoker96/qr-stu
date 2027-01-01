@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth-guard";
 import { requireMembership, MembershipError } from "@/lib/workspace-guard";
 import {
   getGateway,
+  lapsedForCheckout,
   previewPlanChange,
   quoteCheckout,
   tierRank,
@@ -39,9 +40,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const db = getDb();
-    const storedSubscription = await db.query.subscriptions.findFirst({
+    const stored = await db.query.subscriptions.findFirst({
       where: eq(schema.subscriptions.workspaceId, workspaceId),
     });
+    const storedSubscription = stored && !lapsedForCheckout(stored, new Date()) ? stored : undefined;
     const subs = storedSubscription ?? {
       id: "",
       workspaceId,

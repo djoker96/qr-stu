@@ -39,7 +39,8 @@ let qrId: string;
 
 beforeEach(async () => {
   if (!HAS_DB) return;
-  await sql`TRUNCATE qr_destinations, qr_codes, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
+  // Take the audit lock first. A preceding PATCH may still be recording its event.
+  await sql`TRUNCATE audit_logs, qr_destinations, qr_codes, workspace_members, workspaces, user_sessions, users RESTART IDENTITY CASCADE`;
 
   const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "qr-api@x.vn" }).returning();
   const [workspace] = await db.insert(schema.workspaces).values({ name: "QR API", ownerId: user!.id }).returning();
@@ -73,6 +74,14 @@ afterAll(async () => {
 });
 
 d("QR destination HTTP API", () => {
+  test("không chấp nhận thông tin đăng nhập hoặc ký tự điều khiển khi đổi đích chính", async () => {
+    for (const url of ["https://user@example.com", "https://example.com/offer\n#banner"]) {
+      const request = new Request("http://localhost/destination", { method: "PUT", body: JSON.stringify({ url }) });
+      const response = await PUT(request, { params: Promise.resolve({ id: workspaceId, qrId }) });
+      expect(response.status).toBe(400);
+    }
+  });
+
   test("từ chối URL không dùng giao thức HTTP(S)", async () => {
     const request = new Request(`http://localhost/api/workspaces/${workspaceId}/qr/${qrId}/destination`, {
       method: "PUT",
@@ -90,6 +99,37 @@ d("QR destination HTTP API", () => {
 });
 
 d("QR item HTTP API", () => {
+  test("từ chối các tuỳ chọn chuyển hướng khi sửa QR tĩnh", async () => {
+    await db.update(schema.qrCodes).set({ type: "static", slug: null }).where(eq(schema.qrCodes.id, qrId));
+    const context = { params: Promise.resolve({ id: workspaceId, qrId }) };
+    for (const option of [{ password: "test-only" }, { startsAt: "2099-01-01T12:00Z" }, { fallbackUrl: "https://example.com" }]) {
+      const request = new Request("http://localhost/qr", { method: "PATCH", body: JSON.stringify(option) });
+      expect((await PATCH(request, context)).status).toBe(400);
+    }
+    expect((await POST_RULE(new Request("http://localhost/rules", {
+      method: "POST", body: JSON.stringify({ conditions: {}, destination: "https://example.com" }),
+    }), context)).status).toBe(400);
+    const legacy = new Request("http://localhost/qr", {
+      method: "PATCH", body: JSON.stringify({ expiresAt: "2099-01-01", scanLimit: 1 }),
+    });
+    expect((await PATCH(legacy, context)).status).toBe(200);
+  });
+
+  test("cập nhật từng mốc thời gian theo múi giờ, kiểm tra mốc còn lại và cho phép xoá", async () => {
+    const patch = async (body: unknown) => (await PATCH(new Request("http://localhost/qr", {
+      method: "PATCH", body: JSON.stringify(body),
+    }), { params: Promise.resolve({ id: workspaceId, qrId }) })).status;
+    expect(await patch({ startsAt: "2099-03-01T08:30:00+07:00", expiresAt: "2099-03-02T01:30:00Z" })).toBe(200);
+    const [saved] = await db.select().from(schema.qrCodes).where(eq(schema.qrCodes.id, qrId));
+    expect(saved?.startsAt?.toISOString()).toBe("2099-03-01T01:30:00.000Z");
+    expect(await patch({ startsAt: "2099-04-01T01:30:00Z" })).toBe(400);
+    expect(await patch({ expiresAt: "2099-03-01T01:30:00Z" })).toBe(400);
+    expect(await patch({ password: "  " })).toBe(400);
+    expect(await patch({ startsAt: null, expiresAt: null })).toBe(200);
+    const [cleared] = await db.select().from(schema.qrCodes).where(eq(schema.qrCodes.id, qrId));
+    expect(cleared).toMatchObject({ startsAt: null, expiresAt: null });
+  });
+
   test("trả 404 khi xoá QR không tồn tại trong workspace", async () => {
     const missingQrId = "00000000-0000-4000-8000-000000000000";
     const response = await DELETE(
@@ -162,6 +202,47 @@ d("QR item HTTP API", () => {
 });
 
 d("QR redirect rules HTTP API", () => {
+  test("thêm đích sau quy tắc cuối dù thứ tự bị gián đoạn khi xóa", async () => {
+    const rule = { conditions: { devices: ["mobile" as const] }, destination: "https://example.com/mobile" };
+    await db.insert(schema.qrRedirectRules).values({ ...rule, qrId, priority: 4 });
+    const response = await POST_RULE(new Request("http://localhost/rules", {
+      method: "POST", body: JSON.stringify({ ...rule, destination: "https://example.com/new" }),
+    }), { params: Promise.resolve({ id: workspaceId, qrId }) });
+    expect(response.status).toBe(201);
+    expect((await response.json()).rule.priority).toBe(5);
+  });
+
+  test("giới hạn số đích khi thêm sau khi tạo QR", async () => {
+    const rule = { conditions: {}, destination: "https://example.com/other" };
+    await db.insert(schema.qrRedirectRules).values(Array.from({ length: 20 }, (_, priority) => ({ ...rule, qrId, priority })));
+    const response = await POST_RULE(new Request("http://localhost/rules", {
+      method: "POST", body: JSON.stringify(rule),
+    }), { params: Promise.resolve({ id: workspaceId, qrId }) });
+    expect(response.status).toBe(400);
+    expect(await db.select().from(schema.qrRedirectRules)).toHaveLength(20);
+  });
+
+  test("chấp nhận quy tắc mặc định, kiểm tra dữ liệu khi thêm hoặc sửa đích", async () => {
+    const { PATCH: PATCH_RULE, DELETE: DELETE_RULE } = await import("../app/api/workspaces/[id]/qr/[qrId]/rules/[ruleId]/route.ts");
+    const params = Promise.resolve({ id: workspaceId, qrId });
+    const request = (method: string, body: unknown) => new Request("http://localhost/rules", { method, body: JSON.stringify(body) });
+    const rule = { conditions: {}, destination: "https://example.com/other" };
+    const response = await POST_RULE(request("POST", rule), { params });
+    expect(response.status).toBe(201);
+    const ruleId = (await response.json()).rule.id;
+    const context = { params: Promise.resolve({ id: workspaceId, qrId, ruleId }) };
+    for (const patch of [{ conditions: { languages: [3] } }, { destination: "file:///blocked" }, { priority: "bad" }]) {
+      expect((await POST_RULE(request("POST", { ...rule, ...patch }), { params })).status).toBe(400);
+      expect((await PATCH_RULE(request("PATCH", patch), context)).status).toBe(400);
+    }
+    const wrongQr = { params: Promise.resolve({ id: workspaceId, qrId: crypto.randomUUID(), ruleId }) };
+    expect((await PATCH_RULE(request("PATCH", { isActive: false }), wrongQr)).status).toBe(404);
+    expect((await DELETE_RULE(request("DELETE", {}), wrongQr)).status).toBe(404);
+    const rows = await db.select().from(schema.qrRedirectRules);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...rule, isActive: true });
+  });
+
   test("không cho workspace A tạo rule trên QR của workspace B", async () => {
     const [otherUser] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(), email: "other-qr-api@x.vn" }).returning();
     const [otherWorkspace] = await db.insert(schema.workspaces).values({

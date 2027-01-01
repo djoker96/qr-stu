@@ -1,8 +1,7 @@
 import { publicQrOrigin } from "@/lib/urls";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
-import { getDb, schema } from "@qr/db";
+import { getDb } from "@qr/db";
 import {
   collectContentFileIds,
   ContentValidationError,
@@ -10,34 +9,24 @@ import {
   createDynamic,
   encodeContent,
   getFolder,
-  validateQrDesign,
   isHostedContentType,
   validateHostedContent,
   listQr,
   toPublicQr,
   dispatchWebhookEvent,
+  type CachedRule,
 } from "@qr/qr-core";
+import { isRedirectUrl } from "@qr/qr-core/route-matching";
+import { parseQrAccess } from "@/lib/qr/access-options.ts";
 import { recordAudit } from "@qr/workspace";
 import { getCurrentUser } from "@/lib/auth-guard.ts";
 import { requireMembership } from "@/lib/workspace-guard.ts";
 import { getQrCache, qrErrorStatus } from "@/lib/qr/deps.ts";
+import { assertWorkspaceFiles, validateWorkspaceDesign } from "@/lib/qr/workspace-files.ts";
 
 export const runtime = "nodejs";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-
-async function assertWorkspaceFiles(workspaceId: string, fileIds: string[]): Promise<void> {
-  const uniqueIds = [...new Set(fileIds)];
-  if (uniqueIds.length === 0) return;
-  if (uniqueIds.some((fileId) => !UUID.test(fileId))) {
-    throw new ContentValidationError("fileId không hợp lệ");
-  }
-  const files = await getDb()
-    .select({ id: schema.files.id })
-    .from(schema.files)
-    .where(and(eq(schema.files.workspaceId, workspaceId), inArray(schema.files.id, uniqueIds)));
-  if (files.length !== uniqueIds.length) throw new ContentValidationError("file không thuộc workspace");
-}
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -76,15 +65,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     content?: Record<string, unknown>;
     destination?: string;
     tags?: string[];
-    expiresAt?: string;
-    scanLimit?: number;
-    password?: string;
-    fallbackUrl?: string;
+    rules?: CachedRule[];
     design?: Record<string, unknown>;
     folderId?: string;
   };
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const mode = body.mode ?? (body.contentType === "wifi" ? "static" : body.contentType ? "dynamic" : undefined);
-  if (!body.name || !mode) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  if (!body.name || (mode !== "dynamic" && mode !== "static")) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   try {
     await requireMembership(user.id, id, "qr:write");
     if (body.folderId) {
@@ -93,11 +80,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         throw new ContentValidationError("folder không thuộc workspace");
       }
     }
-    if (body.design) {
-      validateQrDesign(body.design);
-      await assertWorkspaceFiles(id, body.design.logoFileId ? [body.design.logoFileId] : []);
-    }
+    if (body.design) await validateWorkspaceDesign(id, body.design);
+    const access = parseQrAccess(body, "create");
     if (mode === "static") {
+      if (Object.keys(access).length || body.rules !== undefined) throw new ContentValidationError("Tuỳ chọn chỉ áp dụng cho QR động");
       if (!body.contentType || !body.content) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
       const qr = await createStatic(getDb(), {
         workspaceId: id,
@@ -118,6 +104,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     let qrId: string | undefined;
     let destination = body.destination;
+    if (destination !== undefined && !isRedirectUrl(destination)) throw new ContentValidationError("URL đích không hợp lệ");
     if (!destination && body.contentType && body.content) {
       if (isHostedContentType(body.contentType)) {
         validateHostedContent(body.contentType, body.content);
@@ -141,10 +128,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       tags: body.tags,
       design: body.design,
       folderId: body.folderId,
-      expiresAt: body.expiresAt ? new Date(body.expiresAt) : undefined,
-      scanLimit: body.scanLimit,
-      password: body.password,
-      fallbackUrl: body.fallbackUrl,
+      ...access,
+      rules: body.rules,
     });
     // Fire webhook + audit async
     dispatchWebhookEvent(getDb(), "qr.created", { qrId: qr.id, workspaceId: id, name: body.name, type: "dynamic", slug: qr.slug }).catch(() => {});

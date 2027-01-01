@@ -32,7 +32,7 @@ export class SeatLimitError extends Error {
 
 export type AcceptResult =
   | { status: "ok"; workspaceId: string; role: MemberRole }
-  | { status: "invalid" | "expired" | "consumed" | "email_mismatch" | "verification_required" };
+  | { status: "invalid" | "expired" | "consumed" | "email_mismatch" | "verification_required" | "seat_limit" };
 
 // teamSeats hiệu lực = gói của TÀI KHOẢN chủ workspace (mặc định free).
 // Ghế đã dùng cũng tính theo tài khoản: member + invite pending trên mọi workspace user đó sở hữu.
@@ -41,7 +41,7 @@ export async function seatUsage(
   workspaceId: string,
   now: Date = new Date(),
 ): Promise<{ used: number; limit: number; limits: PlanLimits }> {
-  const limits = getLimits(await workspaceAccountTier(db, workspaceId));
+  const limits = getLimits(await workspaceAccountTier(db, workspaceId, now));
   const ownerId = await ownerOfWorkspace(db, workspaceId);
   const used = ownerId ? await accountSeatCount(db, ownerId, now) : DEFAULT_SEATS;
   return { used, limit: limits.teamSeats, limits };
@@ -124,6 +124,9 @@ export async function acceptInvite(
   if (row!.email !== userEmail.trim().toLowerCase()) return { status: "email_mismatch" };
 
   return db.transaction(async (tx) => {
+    // Pending invitations already count toward the seat limit.
+    const { used, limit } = await seatUsage(tx, row!.workspaceId, now);
+    if (limit >= 0 && used > limit) return { status: "seat_limit" as const };
     const consumed = await tx
       .update(schema.workspaceInvites)
       .set({ consumedAt: now })

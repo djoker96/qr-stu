@@ -4,17 +4,31 @@ import { NextResponse } from "next/server";
 import { getDb } from "@qr/db";
 import {
   accountTier,
+  accountPlan,
   getLimits,
   hasFeature,
   minTierWithFeature,
   ownerOfWorkspace,
+  type AccountPlan,
   type PlanFeatures,
   type PlanLimits,
   type Tier,
 } from "@qr/billing-core";
+import type { TrialState } from "@/components/ProTrial";
+
+export function trialState({ trial, endsAt }: AccountPlan, isOwner: boolean, verified: boolean): TrialState | null {
+  if (trial === "active" || (isOwner && trial === "expired")) {
+    return { status: trial, endsAt: endsAt?.getTime() ?? null };
+  }
+  if (isOwner && trial === "eligible" && process.env.PRO_TRIAL_ENABLED === "true") {
+    return { status: verified ? "eligible" : "verify", endsAt: null };
+  }
+  return null;
+}
 
 export interface PlanContext {
   tier: Tier;
+  trialActive?: boolean;
   limits: PlanLimits;
   ownerId: string | null;
 }
@@ -27,8 +41,8 @@ export async function planForUser(userId: string): Promise<PlanContext> {
 export async function planForWorkspace(workspaceId: string): Promise<PlanContext> {
   const ownerId = await ownerOfWorkspace(getDb(), workspaceId);
   if (!ownerId) return { tier: "free", limits: getLimits("free"), ownerId: null };
-  const tier = await accountTier(getDb(), ownerId);
-  return { tier, limits: getLimits(tier), ownerId };
+  const { tier, trial } = await accountPlan(getDb(), ownerId);
+  return { tier, trialActive: trial === "active", limits: getLimits(tier), ownerId };
 }
 
 export function planRequiredResponse(feature: keyof PlanFeatures): NextResponse {

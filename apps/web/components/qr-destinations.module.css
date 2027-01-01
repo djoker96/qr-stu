@@ -1,0 +1,75 @@
+.editor {
+  --teal: #096a60;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+:global(.dark) .editor { --teal: #5de2c9; color-scheme: dark; }
+
+.defaultUrl, .result {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--teal);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--teal) 6%, transparent);
+}
+
+.defaultUrl strong, .result strong { color: var(--teal); }
+.card { border: 1px solid var(--border); background: var(--card); border-radius: 12px; }
+.header, .actions { display: flex; align-items: center; gap: 4px; }
+.header { padding: 4px; }
+.actions { flex-wrap: wrap; gap: 8px; }
+.editor button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.header .toggle { flex: 1; min-width: 0; justify-content: flex-start; white-space: nowrap; }
+.toggle span { overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--muted-foreground); }
+.toggle svg { flex-shrink: 0; }
+.toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
+.editor button:disabled { opacity: .35; cursor: default; }
+.editor button:enabled:hover { background: var(--muted); }
+.header button:last-child:hover { color: var(--destructive-contrast); }
+.actions button, .time { border: 1px solid var(--border); color: var(--teal); }
+.actions button { padding: 5px 12px; }
+.editor button:is([aria-pressed=true], [aria-expanded=true]:not(.toggle)) {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 8%, transparent);
+}
+
+.body, .grid { display: grid; gap: 10px; min-width: 0; }
+.body { padding: 12px; border-top: 1px solid var(--border); grid-template-columns: minmax(0, 1fr); }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(112px, 30%)), 1fr)); align-items: end; }
+.body label { display: grid; min-width: 0; gap: 4px; font-size: 12px; font-weight: 600; }
+.body label :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+.body label input[type=datetime-local] { padding-inline: 5px; font-size: 12px; }
+.body small { font-size: 12px; font-weight: 400; }
+.editor .time { min-height: 38px; }
+.zone, .warning { grid-column: 1 / -1; }
+.warning { color: var(--destructive-contrast); }
+.editor :is(input, select, button):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }

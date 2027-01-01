@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronsUpDown, Sparkles } from "lucide-react";
@@ -11,11 +11,13 @@ import { isNavItemActive, navGroups, type NavItem } from "@/lib/nav";
 import { INTL_LOCALES, type Locale } from "@/i18n/config.ts";
 import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { dashboardText } from "@/lib/dashboard-copy";
+import { TrialBadge, TrialInfo, TrialOffer, useTrialFeature } from "./ProTrial";
 import ThemeToggle from "./ThemeToggle.tsx";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 export interface PlanUsage {
   tier: string;
+  trialActive?: boolean;
   qrUsed: number;
   qrLimit: number;
   scansUsed: number;
@@ -50,9 +52,12 @@ function QuotaRow({ label, used, limit, locale }: { label: string; used: number;
 
 export default function AppSidebar(props: SidebarProps) {
   const t = useOptionalTranslations("App");
+  const trial = useOptionalTranslations("ProTrial");
   const localeCode = useOptionalLocale();
   const locale = INTL_LOCALES[localeCode as Locale];
   const path = usePathname();
+  const router = useRouter();
+  const feature = useTrialFeature();
   const wsIdFromPath = path.match(/\/workspaces\/([^/]+)/)?.[1] ?? null;
   const activeWs =
     (wsIdFromPath ? props.workspaces.find((w) => w.id === wsIdFromPath) : null) ??
@@ -68,6 +73,16 @@ export default function AppSidebar(props: SidebarProps) {
 
   const NavLink = ({ item }: { item: NavItem }) => {
     const active = isNavItemActive(path, item);
+    if (item.id === "bulk" && feature && !item.disabled) {
+      return (
+        <button type="button" onClick={() => feature.open(() => router.push(item.href))}
+          className="flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1 text-left text-[13.5px] font-medium text-muted-foreground hover:bg-foreground/4 hover:text-foreground">
+          <item.icon className="size-4 shrink-0" />
+          <span>{t(item.labelKey)}</span>
+          <TrialBadge className="ml-auto shrink-0 max-w-24 text-[10px]" />
+        </button>
+      );
+    }
     return (
       <Link
         href={item.href}
@@ -138,17 +153,20 @@ export default function AppSidebar(props: SidebarProps) {
           <Sparkles className="size-3.5" />
           <span>{t("currentPlan")}</span>
         </div>
-        <div className="my-1 text-[17px] font-semibold tracking-tight">{planName}</div>
+        <div className="my-1 text-[17px] font-semibold tracking-tight">{plan.trialActive ? trial("label") : planName}</div>
+        {plan.trialActive && <TrialInfo compact />}
         <QuotaRow label={t("navQr")} used={plan.qrUsed} limit={plan.qrLimit} locale={locale} />
         <div className="mt-2.5">
           <QuotaRow label={t("scans")} used={plan.scansUsed} limit={plan.scanLimit} locale={locale} />
         </div>
-        <Link
-          href={ws ? `/workspaces/${ws}/billing` : "/workspaces"}
-          className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
-        >
-          {t("upgrade")}
-        </Link>
+        <TrialOffer className="mt-3 w-full" fallback={
+          <Link
+            href={ws ? `/workspaces/${ws}/billing` : "/workspaces"}
+            className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
+          >
+            {plan.trialActive ? trial("buy") : t("upgrade")}
+          </Link>
+        } />
       </div>
     </aside>
   );

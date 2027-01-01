@@ -9,6 +9,7 @@ const links = [
   ["/", "Tổng quan"], ["/admin/users", "Tài khoản"], ["/admin/workspaces", "Workspace"],
   ["/admin/billing", "Đăng ký gói"], ["/admin/revenue", "Doanh thu"],
   ["/admin/alerts", "Cảnh báo"], ["/admin/coupons", "Coupon"],
+  ["/admin/ai", "Cấu hình AI"],
   ["/admin/moderation", "Kiểm duyệt"], ["/admin/sla", "Sự cố"], ["/admin/audit", "Nhật ký"],
 ] as const;
 

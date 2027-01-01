@@ -49,7 +49,7 @@ import {
   type WizardContents,
 } from "./wizard-model";
 import { createPdfThumbnail } from "./pdf-thumbnail";
-import { parseUtmUrl, updateUtmParameter, UTM_FIELDS } from "./utm";
+import { parseUtmUrl, updateUtmParameter, TRACKING_FIELDS } from "./utm";
 
 const textareaClass =
   "min-h-24 w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30";
@@ -1117,7 +1117,7 @@ function LandingEditor({
   );
 }
 
-function UtmBuilder({
+export function UtmBuilder({
   value,
   onChange,
 }: {
@@ -1126,10 +1126,9 @@ function UtmBuilder({
 }) {
   const locale = useOptionalLocale();
   const tx = (text: string) => dashboardText(locale, text);
-  const id = useId();
   const url = parseUtmUrl(value);
   const [open, setOpen] = useState(() =>
-    UTM_FIELDS.some(([key]) => url?.searchParams.has(key)),
+    TRACKING_FIELDS.some(([key]) => url?.searchParams.has(key)),
   );
 
   return (
@@ -1142,45 +1141,60 @@ function UtmBuilder({
       <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-ring">
         {tx("Trình tạo UTM")}
       </summary>
-      <div className="mt-4 grid min-w-0 gap-4">
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {url
-            ? tx("UTM tự cập nhật vào URL phía trên. Thu gọn không xóa thông số.")
-            : tx("Nhập URL HTTP/HTTPS hợp lệ phía trên để thêm UTM.")}
-        </p>
-        <fieldset
-          disabled={!url}
-          aria-describedby={`${id}-hint`}
-          className="grid min-w-0 gap-4 sm:grid-cols-2 disabled:opacity-60"
-        >
-          {UTM_FIELDS.map(([key, label, example]) => (
-            <div key={key} className="grid min-w-0 gap-2">
-              <Label htmlFor={`${id}-${key}`}>
-                {tx(label)} ({key})
-              </Label>
-              <Input
-                id={`${id}-${key}`}
-                name={key}
-                value={url?.searchParams.get(key) ?? ""}
-                placeholder={example}
-                onChange={(event) =>
-                  onChange(updateUtmParameter(value, key, event.target.value))
-                }
-              />
-            </div>
-          ))}
-        </fieldset>
-        <div className="grid min-w-0 gap-2">
-          <Label htmlFor={`${id}-result`}>{tx("URL kết quả")}</Label>
-          <textarea
-            id={`${id}-result`}
-            readOnly
-            value={url ? value : ""}
-            className={cn(textareaClass, "min-w-0 break-all")}
-          />
-        </div>
-      </div>
+      <UtmFields value={value} onChange={onChange} />
     </details>
+  );
+}
+
+export function UtmFields({ value, onChange, modal = false }: {
+  value: string;
+  onChange: (value: string) => void;
+  modal?: boolean;
+}) {
+  const locale = useOptionalLocale();
+  const tx = (text: string) => dashboardText(locale, text);
+  const id = useId();
+  const url = parseUtmUrl(value);
+  return (
+    <div className="mt-4 grid min-w-0 gap-4">
+      {!modal && <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {url
+          ? tx("UTM tự cập nhật vào URL phía trên. Thu gọn không xóa thông số.")
+          : tx("Nhập URL HTTP/HTTPS hợp lệ phía trên để thêm UTM.")}
+      </p>}
+      <fieldset
+        disabled={!url}
+        aria-describedby={modal ? undefined : `${id}-hint`}
+        className="grid min-w-0 gap-4 sm:grid-cols-2 disabled:opacity-60"
+      >
+        {TRACKING_FIELDS.map(([key, label, example]) => (
+          <div key={key} className="grid min-w-0 gap-2">
+            <Label htmlFor={`${id}-${key}`}>
+              {key === "ref" && locale !== "vi" ? "Referral" : tx(label)} ({key})
+            </Label>
+            <Input
+              id={`${id}-${key}`}
+              name={key}
+              maxLength={512}
+              value={url?.searchParams.get(key) ?? ""}
+              placeholder={example}
+              onChange={(event) =>
+                onChange(updateUtmParameter(value, key, event.target.value))
+              }
+            />
+          </div>
+        ))}
+      </fieldset>
+      <div className="grid min-w-0 gap-2">
+        <Label htmlFor={`${id}-result`}>{tx("URL kết quả")}</Label>
+        <textarea
+          id={`${id}-result`}
+          readOnly
+          value={url ? value : ""}
+          className={cn(textareaClass, "min-w-0 break-all")}
+        />
+      </div>
+    </div>
   );
 }
 

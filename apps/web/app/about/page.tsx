@@ -3,9 +3,9 @@ import Link from "next/link";
 import { getLocale } from "next-intl/server";
 import { ArrowRight, CircleCheck, Mail } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { MarketingCover, marketingCoverImage } from "@/components/marketing-cover";
 import { buttonVariants } from "@/components/ui/button";
 import { localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config";
-import { marketingUrl } from "@/lib/seo";
 import { ABOUT_COPY } from "@/lib/about-copy.ts";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   const copy = locale === "vi" ? ABOUT_COPY.vi : ABOUT_COPY.en;
   const canonical = localizedPath(locale, "/about");
+  const cover = marketingCoverImage("/about", copy.title);
   return {
     title: { absolute: copy.title },
     description: copy.description,
@@ -23,13 +24,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title: copy.title,
       description: copy.description,
       url: canonical,
-      images: [{ url: marketingUrl("/opengraph-image"), width: 1200, height: 630, alt: "QR STUDIO" }],
+      images: [cover],
     },
     twitter: {
       card: "summary_large_image",
       title: copy.title,
       description: copy.description,
-      images: [marketingUrl("/opengraph-image")],
+      images: [cover.url],
     },
   };
 }
@@ -44,10 +45,13 @@ export default async function AboutPage() {
       <SiteHeader />
       <main id="content">
         <article className="mx-auto max-w-5xl px-6 py-20 max-md:py-14">
-          <header className="max-w-3xl">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-contrast">{copy.eyebrow}</p>
-            <h1 className="mt-3 text-[46px] font-semibold leading-tight tracking-[-0.035em] max-md:text-[34px]">{copy.title}</h1>
-            <p className="measure mt-5 text-[17px] leading-relaxed text-muted-foreground">{copy.intro}</p>
+          <header className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-contrast">{copy.eyebrow}</p>
+              <h1 className="mt-3 text-[46px] font-semibold leading-tight tracking-[-0.035em] max-md:text-[34px]">{copy.title}</h1>
+              <p className="measure mt-5 text-[17px] leading-relaxed text-muted-foreground">{copy.intro}</p>
+            </div>
+            <MarketingCover pathname="/about" sizes="(min-width: 1024px) 472px, calc(100vw - 48px)" />
           </header>
 
           <div className="mt-14 grid gap-5 md:grid-cols-2">

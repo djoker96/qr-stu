@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronsLeftRight, Pause, Play } from "lucide-react";
+import { QR_BACKGROUND_TEMPLATES } from "@qr/qr-core/design";
+import { useOptionalLocale } from "@/lib/intl-client";
+import { QR_BACKGROUNDS, qrBackgroundName, qrBackgroundUrl } from "@/lib/qr-backgrounds";
 import styles from "@/app/home.module.css";
 
 export function HomeImageComparison({ beforeLabel, afterLabel, label }: { beforeLabel: string; afterLabel: string; label: string }) {
@@ -10,9 +13,9 @@ export function HomeImageComparison({ beforeLabel, afterLabel, label }: { before
 
   return (
     <div className={styles.imageComparison}>
-      <Image src="/marketing/reference/creative-qr-codes-dinosaur-monkey-instagram-wechat.webp" alt={afterLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
+      <Image src="/marketing/home/comparison/after.webp" alt={afterLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
       <div className={styles.beforeImage} style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
-        <Image src="/marketing/reference/black-and-white-qr-code-scam-hacker-phishing.webp" alt={beforeLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
+        <Image src="/marketing/home/comparison/before.webp" alt={beforeLabel} fill sizes="(min-width: 1200px) 1160px, 95vw" />
       </div>
       <div className={styles.comparisonHandle} style={{ left: `${position}%` }} aria-hidden="true"><ChevronsLeftRight /></div>
       <span className={styles.beforeLabel}>{beforeLabel}</span>
@@ -22,7 +25,12 @@ export function HomeImageComparison({ beforeLabel, afterLabel, label }: { before
   );
 }
 
-export function HomeGallery({ images, pauseLabel, playLabel }: { images: Array<{ src: string; alt: string }>; pauseLabel: string; playLabel: string }) {
+// The three vector codes point to https://qr-stu.com and stay sharp over the glass artwork.
+// Show the newest artwork first while keeping the picker order stable.
+const GALLERY_SAMPLES = [...QR_BACKGROUND_TEMPLATES, ...QR_BACKGROUND_TEMPLATES].reverse();
+
+export function HomeGallery({ exampleLabel, pauseLabel, playLabel }: { exampleLabel: string; pauseLabel: string; playLabel: string }) {
+  const locale = useOptionalLocale();
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const gallery = useRef<HTMLDivElement>(null);
@@ -37,9 +45,10 @@ export function HomeGallery({ images, pauseLabel, playLabel }: { images: Array<{
   return (
     <div ref={gallery} className={styles.gallery}>
       <div className={styles.galleryTrack} data-paused={paused || !visible || undefined}>
-        {[...images, ...images].map((image, index) => (
-          <div key={`${image.src}-${index}`} className={styles.galleryImage} aria-hidden={index >= images.length || undefined}>
-            <Image src={image.src} alt={index < images.length ? image.alt : ""} width={230} height={230} sizes="230px" />
+        {GALLERY_SAMPLES.map((id, index) => (
+          <div key={`${id}-${index}`} className={styles.galleryImage} aria-hidden={index >= QR_BACKGROUND_TEMPLATES.length || undefined}>
+            <Image src={qrBackgroundUrl(id)} alt={index < QR_BACKGROUND_TEMPLATES.length ? `${exampleLabel} ${qrBackgroundName(id, locale)}` : ""} width={230} height={230} sizes="230px" />
+            <Image src={`/marketing/home/gallery/${QR_BACKGROUNDS[id].code}.svg`} alt="" width={164} height={164} className={styles.galleryCode} />
           </div>
         ))}
       </div>

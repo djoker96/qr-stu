@@ -1,4 +1,6 @@
-import type { QrDesign } from "@qr/qr-core";
+import { isRedirectUrl, isRule, MAX_REDIRECT_RULES } from "@qr/qr-core/route-matching";
+import { readQrBackground, type QrDesign } from "@qr/qr-core/design";
+import { isPendingArtwork, type PendingArtwork } from "@/lib/qr-artwork";
 import {
   createInitialWizardState,
   validateWizardContent,
@@ -42,14 +44,31 @@ function merge(template: unknown, value: unknown, depth = 0): unknown {
   return Object.fromEntries(Object.entries(template).map(([key, fallback]) => [key, merge(fallback, value[key], depth + 1)]));
 }
 
-export function draftWizardState(value: Record<string, unknown>, allowedTypes: readonly string[] | "all" = "all"): WizardState | null {
+export type WizardDraft = WizardState & { pendingArtwork?: PendingArtwork };
+
+export function draftWizardState(value: Record<string, unknown>, allowedTypes: readonly string[] | "all" = "all"): WizardDraft | null {
   const type = value.type;
   if (typeof type !== "string" || !TYPES.has(type as QrContentType) || (allowedTypes !== "all" && !allowedTypes.includes(type)) || typeof value.name !== "string" || !isRecord(value.contents) || !isRecord(value.contents[type])) return null;
 
-  const state = createInitialWizardState();
+  // Do not let merge truncate a URL or substitute the sample URL for an invalid draft.
+  if (type === "url") {
+    const url = value.contents[type].url;
+    if (typeof url !== "string" || url.length > 2000 || !isRedirectUrl(url.trim())) return null;
+  }
+  const fallback = isRecord(value.advanced) ? value.advanced.fallbackUrl : undefined;
+  if (fallback && (!isRedirectUrl(fallback) || fallback.length > 2000)) return null;
+
+  const state: WizardDraft = createInitialWizardState();
+  if (value.pendingArtwork !== undefined) {
+    if (!isPendingArtwork(value.pendingArtwork)) return null;
+    state.pendingArtwork = value.pendingArtwork;
+  }
   state.type = type as QrContentType;
   state.name = value.name.slice(0, 120);
   state.contents = merge(state.contents, value.contents) as WizardContents;
+  const rules = isRecord(value.advanced) ? value.advanced.rules : undefined;
+  if (rules !== undefined && (!Array.isArray(rules) || rules.length > MAX_REDIRECT_RULES ||
+    !rules.every((rule) => isRule(rule) && rule.destination.length <= 2000))) return null;
   state.advanced = merge(state.advanced, value.advanced) as WizardState["advanced"];
   state.advanced.password = "";
   state.contents.wifi.password = "";
@@ -57,12 +76,18 @@ export function draftWizardState(value: Record<string, unknown>, allowedTypes: r
   state.contents.wifi.anonymousIdentity = "";
 
   if (isRecord(value.design)) {
-    state.design = merge(state.design, value.design) as QrDesign;
+    // Public drafts cannot authorize access to IDs in the destination workspace.
+    const { backgroundTemplate, backgroundOpacity } = value.design;
+    state.design = {
+      ...merge(state.design, value.design) as QrDesign,
+      ...readQrBackground({ backgroundTemplate, backgroundOpacity }, !!state.pendingArtwork?.background),
+    };
+    const size = state.design.logoSize;
+    if (size !== undefined && (size < 0.1 || size > 0.4)) state.design.logoSize = 0.22;
     if (isRecord(value.design.gradient)) {
       const gradient = merge({ type: "linear", color: "#0f766e", rotation: 45 }, value.design.gradient);
       if (isRecord(gradient)) state.design.gradient = gradient as QrDesign["gradient"];
     }
-    if (typeof value.design.logoFileId === "string") state.design.logoFileId = value.design.logoFileId.slice(0, 200);
   }
 
   try {

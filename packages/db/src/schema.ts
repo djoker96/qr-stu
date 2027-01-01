@@ -56,11 +56,21 @@ export const users = pgTable("users", {
   locale: text("locale"),
   status: userStatus("status").notNull().default("active"),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  proTrialStartedAt: timestamp("pro_trial_started_at", { withTimezone: true }),
+  proTrialEndsAt: timestamp("pro_trial_ends_at", { withTimezone: true }),
+  proTrialConvertedAt: timestamp("pro_trial_converted_at", { withTimezone: true }),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   isAdmin: boolean("is_admin").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const proTrialEvents = pgTable("pro_trial_events", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("pro_trial_event_uq").on(t.userId, t.kind)]);
 
 // ---------- Auth (8A) ----------
 export const userSessions = pgTable(
@@ -504,6 +514,7 @@ export const qrCodes = pgTable(
     slug: text("slug").unique(), // short link cho dynamic QR
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     design: jsonb("design").$type<Record<string, unknown>>().notNull().default({}),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     scanLimit: integer("scan_limit"),
     passwordHash: text("password_hash"), // PBKDF2-SHA-256 v1; legacy hashes upgrade after successful verification
@@ -664,6 +675,8 @@ export interface RuleCondition {
   devices?: ("mobile" | "desktop")[];
   os?: string[];
   browsers?: string[];
+  languages?: string[];
+  time?: { start: string; end: string; timeZone: string };
 }
 
 export const qrRedirectRules = pgTable(
@@ -825,3 +838,31 @@ export const abTestVariants = pgTable(
   },
   (t) => [index("ab_test_variant_test_idx").on(t.abTestId)],
 );
+
+// QR artwork. Keep URLs and source/result images out of the usage ledger.
+export const qrArtSettings = pgTable("qr_art_settings", {
+  id: integer("id").primaryKey().default(1),
+  defaultProvider: text("default_provider"),
+  enterpriseLimit: integer("enterprise_limit").notNull().default(50),
+});
+
+export const qrArtProviders = pgTable("qr_art_providers", {
+  id: text("id").primaryKey(),
+  credential: text("credential").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  dailyLimit: integer("daily_limit").notNull().default(100),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+});
+
+export const qrArtJobs = pgTable("qr_art_jobs", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  period: text("period").notNull(),
+  status: text("status").$type<"pending" | "success" | "failed">().notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => [
+  index("qr_art_user_period_idx").on(t.userId, t.period),
+  index("qr_art_provider_time_idx").on(t.provider, t.createdAt),
+]);

@@ -23,7 +23,6 @@ test.beforeAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
-    await sql`TRUNCATE workspace_members, workspaces, users RESTART IDENTITY CASCADE`;
     const [user] = await db.insert(schema.users).values({ emailVerifiedAt: new Date(),
       email: `qr-analytics-${Date.now()}@e2e.test`, locale: "vi", timezone: "Asia/Ho_Chi_Minh",
     }).returning();
@@ -36,7 +35,7 @@ test.beforeAll(async () => {
     await db.insert(schema.qrDestinations).values({ qrId: qr!.id, url: "https://example.com/event?utm_source=newsletter" });
     const now = Date.now();
     await db.insert(schema.qrScanEvents).values(Array.from({ length: 8 }, (_, index) => ({
-      messageId: `e2e-${index}`, qrId: qr!.id, visitorHash: `visitor-${index % 6}`, isBot: false,
+      messageId: `e2e-${qr!.id}-${index}`, qrId: qr!.id, visitorHash: `visitor-${index % 6}`, isBot: false,
       country: index < 6 ? "VN" : "US", region: index < 6 ? "Hồ Chí Minh" : "California",
       city: index < 6 ? "Thành phố Hồ Chí Minh" : "San Jose", language: index % 2 ? "vi" : "en-US",
       device: index % 2 ? "Mobile" : "Desktop", os: index % 2 ? "iOS" : "Windows",
@@ -61,6 +60,7 @@ test.afterAll(async () => {
   const sql = postgres(databaseUrl, { max: 1 });
   const db = drizzle(sql, { schema });
   try {
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.actorUserId, userId));
     await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
     await db.delete(schema.users).where(eq(schema.users.id, userId));
   }
@@ -172,4 +172,133 @@ test("both QR edit dialogs fit short mobile viewports, trap focus and restore it
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
   }
+});
+
+test("QR edit protects drafts and patches only changed fields", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const trigger = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Lưu thay đổi" });
+  await expect(save).toBeDisabled();
+  const name = dialog.locator("#edit-qr-name");
+  await name.fill("QR Hội nghị mới");
+  await name.press("Escape");
+  await expect(dialog.getByRole("button", { name: "Tiếp tục chỉnh sửa" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(name).toHaveValue("QR Hội nghị mới");
+  const patch = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith("/qr/" + qrId));
+  await save.click();
+  expect((await patch).postDataJSON()).toEqual({ name: "QR Hội nghị mới" });
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "QR Hội nghị mới" })).toBeVisible();
+});
+
+test.describe("QR edit touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 600 }, contextOptions: { reducedMotion: "reduce" } });
+  test("discard stays reachable and reopens clean", async ({ page }) => {
+    await authenticate(page.context());
+    await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+    const trigger = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+    await trigger.tap();
+    const dialog = page.getByRole("dialog");
+    const name = dialog.locator("#edit-qr-name");
+    const before = await name.inputValue();
+    await name.fill("Nháp");
+    const cancel = dialog.getByRole("button", { name: "Huỷ", exact: true });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await cancel.tap();
+    await dialog.getByRole("button", { name: "Bỏ thay đổi", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await trigger.tap();
+    await expect(name).toHaveValue(before);
+    expect(await dialog.evaluate(el => el.getAnimations().length)).toBe(0);
+  });
+});
+
+test("destination saves with Enter and Escape restores the latest saved URL", async ({ page }) => {
+  await authenticate(page.context());
+  await page.route("**/qr/*/destination", route => route.fulfill({ json: { ok: true } }));
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const field = page.getByPlaceholder("https://example.com", { exact: true });
+  await field.fill("https://example.com/saved");
+  await field.press("Enter");
+  await expect(page.getByText("Đã lưu thay đổi.", { exact: true })).toBeVisible();
+  await field.fill("https://example.com/next");
+  await field.press("Escape");
+  await expect(field).toHaveValue("https://example.com/saved");
+});
+
+test("editing a scheduled link keeps local time and only changes a password on request", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  const edit = page.getByRole("button", { name: "Chỉnh sửa", exact: true });
+  const dialog = page.getByRole("dialog");
+  const start = dialog.getByLabel("Bắt đầu", { exact: true });
+  const expiry = dialog.getByLabel("Ngày hết hạn", { exact: true });
+  const password = dialog.locator('input[type="password"]');
+  async function save() {
+    const updated = page.waitForResponse(res => res.request().method() === "PATCH" && res.url().endsWith("/qr/" + qrId));
+    await dialog.getByRole("button", { name: "Lưu thay đổi" }).click();
+    const response = await updated;
+    expect(response.ok()).toBe(true);
+    await expect(dialog).toBeHidden();
+    return response.request().postDataJSON();
+  }
+  await edit.click();
+  await expect(start).toHaveAttribute("type", "datetime-local");
+  await start.fill("2098-03-21T15:15");
+  await expiry.fill("2098-03-22T09:45");
+  await password.fill("test-qr-protection");
+  const values = await save();
+  expect(values.startsAt).toBe(await page.evaluate(() => new Date("2098-03-21T15:15").toISOString()));
+  expect(values.expiresAt).toBe(await page.evaluate(() => new Date("2098-03-22T09:45").toISOString()));
+  await page.reload();
+  await edit.click();
+  await expect(start).toHaveValue("2098-03-21T15:15");
+  await expect(expiry).toHaveValue("2098-03-22T09:45");
+  await expect(password).toHaveValue("");
+  await expiry.fill("");
+  expect(await save()).toEqual({ expiresAt: null });
+  await page.reload();
+  await edit.click();
+  await dialog.getByRole("checkbox", { name: "Gỡ mật khẩu" }).check();
+  await start.fill("");
+  expect(await save()).toEqual({ startsAt: null, password: null });
+});
+
+test("updates UTM and a rule destination without losing multi-value conditions", async ({ page }) => {
+  await authenticate(page.context());
+  await page.goto(`/workspaces/${workspaceId}/qr/${qrId}`);
+  await page.getByTestId("utm-builder").getByLabel(/utm_campaign/).fill("summer sale");
+  const updated = page.waitForResponse(res => res.request().method() === "PUT" && res.url().endsWith("/destination"));
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  expect((await updated).ok()).toBe(true);
+  const conditions = {
+    countries: ["VN", "AR"], languages: ["vi", "es"], devices: ["mobile", "desktop"],
+    time: { start: "21:00", end: "07:00", timeZone: "Asia/Ho_Chi_Minh" },
+  };
+  const rulesUrl = `/api/workspaces/${workspaceId}/qr/${qrId}/rules`;
+  const created = await page.request.post(rulesUrl, { data: { destination: "https://example.com/original", conditions } });
+  expect(created.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId("utm-builder").getByLabel(/utm_campaign/)).toHaveValue("summer sale");
+  await page.getByRole("tab", { name: "Redirect rules" }).click();
+  await expect(page.getByText(/21:00.*07:00.*Asia\/Ho_Chi_Minh/)).toBeVisible();
+  await page.getByRole("button", { name: "Chỉnh sửa rule" }).click();
+  await expect(page.getByRole("button", { name: "AR", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByPlaceholder(/Destination URL|URL đích/).fill("https://example.com/changed");
+  const saved = page.waitForResponse(res => res.request().method() === "PATCH" && res.url().includes(rulesUrl + "/"));
+  await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
+  const result = await saved;
+  expect(result.ok()).toBe(true);
+  expect((await result.json()).rule).toMatchObject({ conditions, destination: "https://example.com/changed" });
+  await expect(page.getByText("→ https://example.com/changed")).toBeVisible();
+  await page.getByRole("button", { name: "Chỉnh sửa rule" }).click();
+  await page.getByLabel("Chọn quốc gia", { exact: true }).selectOption("BR");
+  await page.getByLabel("Ngôn ngữ", { exact: true }).fill("vi, es, pt");
+  await page.getByLabel("Từ", { exact: true }).fill("20:00");
+  await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
+  await expect(page.getByText(/VN, AR, BR.*vi, es, pt.*20:00.*07:00/)).toBeVisible();
 });

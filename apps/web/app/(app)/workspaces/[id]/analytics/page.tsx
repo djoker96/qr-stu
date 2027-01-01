@@ -38,7 +38,8 @@ export default async function AnalyticsPage({
   const limits = getLimits(await workspaceAccountTier(getDb(), id));
   const advanced = limits.features.analytics_advanced;
 
-  const data = await getWorkspaceAnalytics(id, qrFilter);
+  const snapshot = new Date();
+  const data = await getWorkspaceAnalytics(id, qrFilter, snapshot);
   // Gói không có analytics nâng cao: không gửi dữ liệu địa lý / realtime xuống client.
   if (!advanced) {
     data.byCountry = [];
@@ -50,6 +51,7 @@ export default async function AnalyticsPage({
     <AnalyticsView
       workspaceId={id}
       data={data}
+      snapshot={snapshot.getTime()}
       activeQrIds={qrFilter ?? []}
       advancedAnalytics={advanced}
       canExportReport={limits.features.report_export}

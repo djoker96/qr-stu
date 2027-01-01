@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth-shell";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -279,12 +280,11 @@ export default function LoginPage() {
             <span className="text-[11.5px] text-muted-foreground">{t("or")}</span>
             <span className="h-px flex-1 bg-border" />
           </div>
-          <a
+          <GoogleSignInButton
             href={`/api/auth/oauth/google?next=${encodeURIComponent(next)}`}
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full")}
           >
             {t("googleSignIn")}
-          </a>
+          </GoogleSignInButton>
         </>
       )}
 

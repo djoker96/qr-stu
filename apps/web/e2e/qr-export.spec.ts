@@ -57,6 +57,8 @@ async function openHarness(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: bundle });
     } else if (pathname === "/fonts/NotoSans-Bold.ttf") {
       await route.fulfill({ contentType: "font/ttf", body: readFileSync(join(webRoot, "public", pathname)) });
+    } else if (pathname === "/marketing/home/gallery/aurora.webp") {
+      await route.fulfill({ contentType: "image/webp", body: readFileSync(join(webRoot, "public", pathname)) });
     } else if (pathname === "/logo-css.svg" || pathname === "/logo-inline.svg") {
       await route.fulfill({ contentType: "image/svg+xml", body: pathname === "/logo-css.svg" ? cssLogo : inlineLogo });
     } else if (pathname === "/logo-opacity.svg") {
@@ -300,6 +302,73 @@ test("PDF and EPS convert the same styled SVG, retaining logo, gradient, frame a
     expect(structure.gradients).toBeGreaterThan(0);
     expect(structure.ctaPaths).toBeGreaterThan(0);
   }
+});
+
+test("template opacity changes only the embedded background and flattens it for EPS", async ({ page }) => {
+  const design = { background: "transparent", backgroundTemplate: "aurora", backgroundOpacity: 37 };
+  const svg = (await download(page, { ...args, design })).bytes.toString();
+  expect(svg).toContain('data-qr-background="aurora"');
+  expect(svg).toMatch(/<image [^>]*opacity="0\.37"/);
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).not.toContain("/marketing/home/gallery/");
+  const hidden = (await download(page, { ...args, design: { ...design, backgroundOpacity: 0 } })).bytes.toString();
+  expect(hidden).not.toContain("<image");
+  expect(await canonicalSvg(page, svg.replace(/<image\b[^>]*\/>/, ""))).toBe(await canonicalSvg(page, hidden));
+  let epsSource = "";
+  await page.route(endpoint, async (route) => {
+    epsSource = route.request().postDataJSON().svg;
+    await route.fulfill({ contentType: "application/postscript", body: "%!PS-Adobe-3.0 EPSF-3.0" });
+  });
+  await download(page, { ...args, design, format: "eps" });
+  expect(epsSource).toMatch(/<image [^>]*opacity="1"/);
+  expect(epsSource).toContain("data:image/jpeg;base64,");
+});
+
+test("custom backgrounds keep transparent pixels in SVG and PNG and flatten them in EPS", async ({ page }) => {
+  const backgroundFileId = "cf5d1ab4-649e-4562-9664-6f1224d7652b";
+  const design = { background: "transparent", backgroundFileId, backgroundOpacity: 48 };
+  const source = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    canvas.getContext("2d")!.fillRect(0, 0, 32, 64);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  await page.route(`${origin}/api/files/${backgroundFileId}`, route =>
+    route.fulfill({ contentType: "image/png", body: Buffer.from(source, "base64") }));
+  const svg = (await download(page, { ...args, design })).bytes.toString();
+  expect(svg).toContain("data:image/png;base64,");
+  expect(svg).not.toContain("/api/files/");
+  const png = await download(page, { ...args, design, format: "png" });
+  const alpha = await page.evaluate(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    return [5, 507].map(x => ctx.getImageData(x, 5, 1, 1).data[3]);
+  }, "data:image/png;base64," + png.bytes.toString("base64"));
+  expect(alpha[0]).toBeCloseTo(122, -1);
+  expect(alpha[1]).toBe(0);
+  let eps = "";
+  await page.route(endpoint, async route => {
+    eps = route.request().postDataJSON().svg;
+    await route.fulfill({ contentType: "application/postscript", body: "%!PS-Adobe-3.0 EPSF-3.0" });
+  });
+  await download(page, { ...args, design, format: "eps" });
+  expect(eps).toContain("data:image/jpeg;base64,");
+  expect(eps).not.toContain('opacity="0.48"');
+});
+
+test("saved SVG logos served as private attachments keep their vectors even after long whitespace", async ({ page }) => {
+  const logoUrl = `${origin}/api/files/padded-logo`;
+  await page.route(logoUrl, route => route.fulfill({
+    contentType: "application/octet-stream",
+    body: " ".repeat(300) + inlineLogo,
+  }));
+  const svg = await download(page, { ...args, format: "svg", logoUrl });
+  expect(svg.bytes.toString()).toContain(logoPath);
 });
 
 test("logo CSS id colors survive namespacing and element selectors cannot recolor QR modules", async ({ page }) => {

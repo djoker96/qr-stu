@@ -179,12 +179,12 @@ test("tạo QR trên mobile trong dashboard và trên trang chủ", async ({ pag
     await expect(navigation.or(updatePreview)).toBeVisible();
 
     if (await navigation.isVisible()) {
-      await checkStepWizard("Lưu và đăng nhập");
+      await checkStepWizard("Tiếp tục");
       return;
     }
 
     const url = creator.getByRole("textbox", { name: "URL", exact: true });
-    const saveDraft = creator.getByRole("button", { name: "Lưu và đăng nhập", exact: true });
+    const saveDraft = creator.getByRole("button", { name: "Tiếp tục", exact: true });
 
     await expect(saveDraft).toBeDisabled();
     await url.fill("invalid-url");
@@ -292,6 +292,17 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
 
   const logoOptions = page.getByTestId("default-logo-options");
   await expect(logoOptions.getByRole("button")).toHaveCount(14);
+  const logo = page.locator('[data-design-section="logo"]');
+  await logo.locator('input[type="file"]').setInputFiles("public/social/instagram.svg");
+  await expect(logo.getByRole("slider")).toBeVisible();
+  // Keep the replacement request pending until the navigation is locked.
+  const replacement = page.waitForRequest(`**/api/workspaces/${workspaceId}/files`);
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/workspaces/${workspaceId}/files`, async (route) => {
+    await ready;
+    await route.continue();
+  }, { times: 1 });
   const uploadPromise = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -299,6 +310,12 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   );
   const facebook = logoOptions.getByRole("button", { name: "Facebook", exact: true });
   await facebook.click();
+  await replacement;
+  try {
+    await expect(page.getByTestId("wizard-navigation").getByRole("button", { name: "Tiếp tục", exact: true })).toBeDisabled();
+  } finally {
+    release();
+  }
   const uploadResponse = await uploadPromise;
   expect(uploadResponse.ok()).toBeTruthy();
   const uploaded = (await uploadResponse.json()) as { file: { id: string } };
@@ -322,6 +339,93 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   expect(createResponse.request().postDataJSON()).toMatchObject({
     design: { logoFileId: uploaded.file.id },
   });
+});
+
+test("tạo QR có ảnh riêng chỉ tải tệp khi xác nhận và không tải trùng khi thử lại", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWizard(page);
+  await next(page);
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/design");
+  await next(page);
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  const logo = page.locator('[data-design-section="logo"]');
+  const calls: string[] = [];
+  const endpoint = `/api/workspaces/${workspaceId}`;
+  await page.route(`**${endpoint}/files`, async (route) => {
+    calls.push(route.request().method());
+    if (calls.length === 2) await route.abort();
+    else await route.continue();
+  });
+  await backgrounds.locator('input[type="file"]').setInputFiles("public/marketing/home/gallery/koi.webp");
+  await backgrounds.getByRole("slider").fill("58");
+  await logo.locator('input[type="file"]').setInputFiles("public/social/facebook.svg");
+  await logo.getByRole("slider").fill("23");
+  await expect(page.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.58");
+  await expect(page.locator("[data-qr-renderer] svg svg")).toBeAttached();
+  await next(page);
+  await page.getByTestId("confirm-step").locator("input").first().fill("QR ảnh riêng");
+  expect(calls).toHaveLength(0);
+  const save = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true });
+  await save.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("Chưa tải được ảnh", { timeout: 15_000 });
+  expect(calls).toHaveLength(2);
+  await page.route(`**${endpoint}/qr`, route => route.fulfill({ status: 503, json: { error: "unavailable" } }), { times: 1 });
+  await save.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("Không thể tạo mã QR");
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(endpoint + "/qr"));
+  await save.click();
+  const created = await response;
+  expect(created.ok()).toBeTruthy();
+  expect(calls).toHaveLength(3);
+  const body = created.request().postDataJSON();
+  expect(body.design).toMatchObject({
+    backgroundFileId: expect.any(String), logoFileId: expect.any(String), backgroundOpacity: 58, logoSize: 0.23,
+  });
+  expect(body.design.backgroundTemplate).toBeUndefined();
+  expect(JSON.stringify(body)).not.toContain("data:image");
+  await page.getByTestId("qr-created-modal").getByRole("link", { name: "Mở trang chi tiết" }).click();
+  await expect(page).toHaveURL(new RegExp(`/qr/${(await created.json()).id}$`), { timeout: 15_000 });
+  await page.reload();
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Tải QR xuống" });
+  await expect(card.locator('[data-qr-background="custom"] image')).toHaveAttribute("opacity", "0.58");
+  await expect(card.locator("svg svg")).toBeAttached();
+  const event = page.waitForEvent("download");
+  await card.getByRole("button", { name: "SVG", exact: true }).click();
+  const svg = await readFile((await (await event).path())!, "utf8");
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).toContain('data-qr-background="custom"');
+  expect(svg).not.toContain("/api/files/");
+});
+
+test("lưu nền 3D và độ mờ trong workspace rồi tải SVG độc lập từ trang chi tiết", async ({ page }) => {
+  await openWizard(page);
+  await next(page);
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/koi");
+  await next(page);
+  const backgrounds = page.locator('[data-design-section="backgrounds"]');
+  await backgrounds.getByRole("button", { name: "Nền Cá Koi" }).click();
+  await backgrounds.getByRole("slider", { name: "Độ mờ nền" }).fill("62");
+  await expect(page.locator('[data-qr-background="koi"] image')).toHaveAttribute("opacity", "0.62");
+  await next(page);
+  await page.getByTestId("confirm-step").locator("input").first().fill("Koi E2E");
+  const response = page.waitForResponse((r) =>
+    r.request().method() === "POST" && r.url().endsWith(`/api/workspaces/${workspaceId}/qr`),
+  );
+  await page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true }).click();
+  const created = await response;
+  expect(created.ok()).toBeTruthy();
+  expect(created.request().postDataJSON().design).toMatchObject({ backgroundTemplate: "koi", backgroundOpacity: 62 });
+  await page.getByTestId("qr-created-modal").getByRole("link", { name: "Mở trang chi tiết" }).click();
+  await expect(page).toHaveURL(new RegExp(`/qr/${(await created.json()).id}$`));
+  await page.reload();
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Tải QR xuống" });
+  await expect(card.locator('[data-qr-background="koi"] image')).toHaveAttribute("opacity", "0.62");
+  const event = page.waitForEvent("download");
+  await card.getByRole("button", { name: "SVG", exact: true }).click();
+  const svg = await readFile((await (await event).path())!, "utf8");
+  expect(svg).toContain('data-qr-background="koi"');
+  expect(svg).toContain("data:image/jpeg;base64,");
+  expect(svg).not.toContain("/marketing/home/gallery/");
 });
 
 test("hiển thị khung, pattern và shape mắt trong trong preview SVG", async ({ page }) => {
@@ -887,4 +991,107 @@ test("preview Website thay dữ liệu mẫu theo thời gian thực", async ({
 
   await expect(frame.locator(".url")).toHaveText("https://xqr.vn/khuyen-mai");
   await expect(page.getByTestId("preview-sample-badge")).toHaveCount(0);
+});
+
+test("wizard keyboard moves focus and validates revisited content before jumping ahead", async ({ page }) => {
+  await openWizard(page);
+  const navigation = page.getByTestId("wizard-navigation");
+  const forward = navigation.getByRole("button", { name: "Tiếp tục" });
+  await forward.press("Enter");
+  const step = page.getByRole("region", { name: "Nội dung", exact: true });
+  await expect(step).toBeFocused();
+  const url = step.getByRole("textbox", { name: "URL", exact: true });
+  await url.fill("https://example.com/new");
+  await forward.press("Enter");
+  await expect(page.getByRole("region", { name: "Thiết kế", exact: true })).toBeFocused();
+  await navigation.getByRole("button", { name: "Quay lại" }).press("Enter");
+  await expect(url).toHaveValue("https://example.com/new");
+  await url.fill("");
+  await page.getByRole("button", { name: /Thiết kế.*Màu/ }).press("Enter");
+  await expect(url).toBeFocused();
+  await expect(url).toHaveAttribute("aria-invalid", "true");
+});
+
+test.describe("wizard touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 }, contextOptions: { reducedMotion: "reduce" } });
+  test("opens a reachable preview and returns to the same edit", async ({ page }) => {
+    await page.goto(`/workspaces/${workspaceId}/qr/new?type=url`);
+    const url = page.getByRole("textbox", { name: "URL", exact: true });
+    await url.fill("https://example.com/mobile");
+    const show = page.getByTestId("wizard-navigation").getByRole("button", { name: "Hiện xem trước" });
+    await expect(show).toBeInViewport();
+    const back = page.getByTestId("wizard-navigation").getByRole("button", { name: "Quay lại" });
+    const consent = page.getByRole("button", { name: "Tùy chọn phân tích" });
+    await expect(consent).toBeVisible();
+    const backBox = (await back.boundingBox())!;
+    const cookieBox = (await consent.boundingBox())!;
+    expect(cookieBox.y).toBeGreaterThanOrEqual(backBox.y + backBox.height);
+    await show.tap();
+    const dialog = page.getByRole("dialog", { name: "Xem trước trực tiếp" });
+    await expect(dialog).toBeInViewport();
+    await dialog.getByRole("tab", { name: "Sau khi quét" }).tap();
+    await expect(dialog.frameLocator("iframe").locator(".url")).toHaveText("https://example.com/mobile");
+    expect(await dialog.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.id))).toEqual([]);
+    await dialog.getByRole("button", { name: "Ẩn xem trước" }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(url).toHaveValue("https://example.com/mobile");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});
+
+test("Smart Link restores protected routing options into a workspace and publishes the scan policy", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Liên kết thông minh" }).click();
+  const tool = page.getByTestId("smartlink-tool");
+  const dialog = page.getByRole("dialog");
+  const save = () => dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+  await tool.getByLabel("URL", { exact: true }).fill("https://example.com/offer?utm_source=print#details");
+  await tool.getByRole("button", { name: "Hết hạn" }).click();
+  await dialog.getByLabel("Bắt đầu lúc").fill("2020-01-01T08:00");
+  await dialog.getByLabel("Hết hạn lúc").fill("2099-01-10T20:00");
+  await dialog.getByLabel("Số lượt quét tối đa").fill("2");
+  await dialog.getByLabel("URL dự phòng").fill("https://example.com/end");
+  await save();
+  await tool.getByRole("button", { name: "Đích đến" }).click();
+  await dialog.getByRole("button", { name: "Thêm quy tắc" }).click();
+  await dialog.getByLabel("URL đích").fill("https://example.com/mobile");
+  await dialog.getByLabel("Ngôn ngữ").fill("vi");
+  await save();
+  await tool.getByRole("button", { name: "Mật khẩu" }).click();
+  const password = "test-only-" + Date.now();
+  await dialog.getByLabel("Mật khẩu truy cập").fill(password);
+  await dialog.getByRole("button", { name: "Đặt mật khẩu" }).click();
+  await tool.getByRole("button", { name: "Tạo liên kết thông minh" }).click();
+  await expect(page).toHaveURL(/workspaces\?resumeQr=1/, { timeout: 15000 });
+  await page.getByRole("main").getByRole("link", { name: /QR Wizard E2E/ }).click();
+  await page.getByRole("button", { name: "Khôi phục", exact: true }).click({ timeout: 15000 });
+  const confirm = page.getByTestId("confirm-step");
+  await expect(confirm.getByLabel("Mật khẩu truy cập")).toHaveValue("");
+  await expect(confirm.getByLabel("URL đích", { exact: true })).toHaveValue("https://example.com/mobile");
+  const create = page.getByTestId("wizard-navigation").getByRole("button", { name: "Tạo mã QR", exact: true });
+  await create.click();
+  await expect(page.getByTestId("wizard-errors")).toContainText("mật khẩu");
+  await confirm.getByLabel("Mật khẩu truy cập").fill(password);
+  const pending = page.waitForResponse(res => res.request().method() === "POST" && res.url().endsWith(`/api/workspaces/${workspaceId}/qr`));
+  await create.click();
+  const response = await pending;
+  expect(response.ok()).toBeTruthy();
+  const { slug, qrData } = await response.json();
+  expect(new URL(qrData).pathname).toBe("/" + slug);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
+  const path = "/api/internal/qr/" + slug;
+  const headers = { "x-internal-secret": internalSecret };
+  const policy = await page.request.get(path, { headers });
+  expect(policy.ok()).toBeTruthy();
+  const { startsAt, expiresAt, destination, rules, scanLimit, fallback } = await policy.json();
+  const asUTC = (value: string) => page.evaluate(input => new Date(input).toISOString(), value);
+  expect({ startsAt, expiresAt, destination, rules, scanLimit, fallback }).toEqual({
+    startsAt: await asUTC("2020-01-01T08:00"), expiresAt: await asUTC("2099-01-10T20:00"),
+    destination: "https://example.com/offer?utm_source=print#details",
+    rules: [{ conditions: { devices: ["mobile"], languages: ["vi"] }, destination: "https://example.com/mobile" }],
+    scanLimit: 2, fallback: "https://example.com/end",
+  });
+  expect((await page.request.post(path, { headers, data: { password: "incorrect" } })).status()).toBe(401);
+  expect((await page.request.post(path, { headers, data: { password } })).ok()).toBe(true);
 });

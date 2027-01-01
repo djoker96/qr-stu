@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import styles from "./analytics.module.css";
+import { useChartCursor } from "./use-chart-cursor";
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   QrCode, TrendingUp, TrendingDown, Users, ScanLine, CalendarDays, Clock,
   Smartphone, Monitor, Globe, Download, RefreshCw, ChevronDown, ChevronUp, Lock,
 } from "lucide-react";
+import { TrialBadge, TrialFeatureButton, useTrialFeature } from "@/components/ProTrial";
 import { cn } from "@/lib/utils";
-import { niceTicks } from "@/components/AreaChart";
+import { niceTicks, xLabelIndices } from "@/components/AreaChart";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -23,8 +26,8 @@ function fmt(n: number) {
   return String(n);
 }
 
-function timeAgo(d: Date) {
-  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
+function timeAgo(d: Date, snapshot: number) {
+  const s = Math.max(0, Math.floor((snapshot - new Date(d).getTime()) / 1000));
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
@@ -116,7 +119,7 @@ function ChartTip({
   return (
     <div
       className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] whitespace-nowrap rounded-[var(--radius)] border border-border bg-popover px-2.5 py-1.5 text-[11.5px] shadow-md"
-      style={{ left, top }}
+      style={{ left: `clamp(88px, ${left}, calc(100% - 88px))`, top }}
     >
       {children}
     </div>
@@ -135,7 +138,20 @@ function GroupedBarChart({
 }) {
   const locale = useOptionalLocale();
   const tx = (value: string) => dashboardText(locale, value);
-  const [hover, setHover] = useState<number | null>(null);
+  const [W, setWidth] = useState(600);
+  const plot = useRef<HTMLDivElement>(null);
+  const PAD = { t: 10, r: 8, b: 24, l: 42 };
+  const { hover, index, props } = useChartCursor(data.length, PAD.l, PAD.r);
+  const empty = !data.length;
+  useEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    const resize = () => setWidth(Math.max(100, el.clientWidth));
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [empty]);
 
   if (data.length === 0) {
     return (
@@ -145,9 +161,7 @@ function GroupedBarChart({
     );
   }
 
-  const W = 760;
   const H = height;
-  const PAD = { t: 10, r: 8, b: 24, l: 42 };
   const IW = W - PAD.l - PAD.r;
   const IH = H - PAD.t - PAD.b;
 
@@ -156,17 +170,20 @@ function GroupedBarChart({
   const y = (v: number) => PAD.t + (1 - v / yMax) * IH;
 
   const groupW = IW / data.length;
-  const barW = Math.max(1.5, (groupW * 0.72) / 2);
+  const barW = Math.max(1, groupW * 0.36 - 0.5);
   const groupX = (i: number) => PAD.l + i * groupW;
   const centerX = (i: number) => groupX(i) + groupW / 2;
 
-  // ~8 nhãn X, luôn có cột cuối
-  const labelStep = Math.max(1, Math.ceil(data.length / 8));
-  const active = hover === null ? null : data[hover]!;
+  // Week ranges are almost twice as wide as day labels.
+  const labels = xLabelIndices(data.length, data[0]!.label.includes("–") ? IW * 0.65 : IW);
+  const point = data[index]!;
+  const active = hover === null ? null : point;
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height }} role="img" aria-label={tx("Biểu đồ cột lượt quét")}>
+    <div ref={plot} {...props} className={styles.plot}
+      aria-label={tx("Biểu đồ cột lượt quét")}
+      aria-valuetext={`${point.label}, ${tx("Tổng")} ${point.total}, ${tx("Duy nhất")} ${point.unique}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={height} aria-hidden="true">
         {ticks.map((t) => (
           <g key={t}>
             <line
@@ -180,37 +197,28 @@ function GroupedBarChart({
         ))}
 
         {data.map((d, i) => (
-          <g key={d.label} opacity={hover === null || hover === i ? 1 : 0.35}>
+          <g key={d.label} className={styles.bars} opacity={hover === null || hover === i ? 1 : 0.35}>
             <rect
-              x={groupX(i) + groupW / 2 - barW - 1} y={y(d.total)}
+              x={groupX(i) + groupW / 2 - barW - 0.5} y={y(d.total)}
               width={barW} height={PAD.t + IH - y(d.total)}
               fill={BAR_TOTAL} rx="1.5"
             />
             <rect
-              x={groupX(i) + groupW / 2 + 1} y={y(d.unique)}
+              x={groupX(i) + groupW / 2 + 0.5} y={y(d.unique)}
               width={barW} height={PAD.t + IH - y(d.unique)}
               fill={BAR_UNIQUE} rx="1.5"
             />
           </g>
         ))}
 
-        {/* vùng bắt hover: phủ trọn chiều cao từng nhóm cột */}
-        {data.map((d, i) => (
-          <rect
-            key={`hit-${d.label}`}
-            x={groupX(i)} y={PAD.t} width={groupW} height={IH}
-            fill="transparent"
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
-          />
-        ))}
-
+        {hover !== null && <line x1={centerX(hover)} x2={centerX(hover)} y1={PAD.t} y2={PAD.t + IH}
+          stroke="var(--foreground)" strokeDasharray="3 4" opacity={0.45} />}
         {data.map((d, i) =>
-          i % labelStep === 0 || i === data.length - 1 ? (
+          labels.includes(i) ? (
             <text
               key={`lb-${d.label}`}
               x={centerX(i)} y={H - 7}
-              textAnchor={i === data.length - 1 ? "end" : "middle"}
+              textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
               fontSize="10" fill="var(--muted-foreground)"
             >
               {d.label}
@@ -220,7 +228,7 @@ function GroupedBarChart({
       </svg>
 
       {active && (
-        <ChartTip left={`${(centerX(hover!) / W) * 100}%`} top={`${(y(Math.max(active.total, active.unique)) / H) * 100}%`}>
+        <ChartTip left={`${(centerX(hover!) / W) * 100}%`} top={`${Math.max(82, y(active.total))}px`}>
           <div className="mb-0.5 font-medium">{active.label}</div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-sm" style={{ background: BAR_TOTAL }} />
@@ -266,10 +274,10 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
     return slice;
   });
 
-  const active = hover === null ? null : slices[hover]!;
+  const active = hover === null ? null : slices[hover];
 
   return (
-    <div className="flex items-center gap-[22px]">
+    <div className="flex flex-wrap items-center gap-3">
       <div className="relative shrink-0">
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
           <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--secondary)" strokeWidth={R - r} />
@@ -283,12 +291,12 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
               stroke={s.color}
               strokeWidth={R - r}
               strokeDasharray={`${s.dash} ${s.gap}`}
-              strokeDashoffset={-s.offset + circ / 4}
+              strokeDashoffset={-s.offset}
               opacity={hover === null || hover === i ? 1 : 0.35}
               className="cursor-pointer"
               style={{ transform: "rotate(-90deg)", transformOrigin: `${cx}px ${cy}px` }}
-              onMouseEnter={() => setHover(i)}
-              onMouseLeave={() => setHover(null)}
+              onPointerEnter={() => setHover(i)}
+              onPointerLeave={e => { if (e.pointerType !== "touch") setHover(null); }}
             />
           ))}
           <text x={cx} y={cy + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">
@@ -303,20 +311,26 @@ function DonutChart({ data }: { data: { name: string; value: number }[] }) {
           </ChartTip>
         )}
       </div>
-      <div className="flex-1">
+      <div className="min-w-36 flex-1">
         {slices.map((s, i) => (
-          <div
+          <button
             key={s.name}
-            className="mb-[9px] flex cursor-default items-center gap-2 text-[12.5px]"
+            type="button"
+            aria-pressed={hover === i}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(null)}
+            onClick={() => setHover(i)}
+            onKeyDown={e => { if (e.key === "Escape") setHover(null); }}
+            className="flex min-h-8 w-full items-center gap-2 text-left text-[12.5px]"
             style={{ opacity: hover === null || hover === i ? 1 : 0.45 }}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
+            onPointerEnter={() => setHover(i)}
+            onPointerLeave={e => { if (e.pointerType !== "touch") setHover(null); }}
           >
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
             <span className="flex-1 truncate">{s.name}</span>
             <span className="font-mono text-[11.5px] text-muted-foreground">{fmt(s.value)}</span>
             <span className="w-[34px] text-right font-mono font-semibold">{Math.round(s.pct * 100)}%</span>
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -355,12 +369,16 @@ function OsRows({ data }: { data: { name: string; value: number }[] }) {
 /* ─── Hour of day chart ─── */
 function HourChart({ data }: { data: { hour: number; value: number }[] }) {
   const locale = useOptionalLocale();
-  const [hover, setHover] = useState<number | null>(null);
+  const { hover, index, props } = useChartCursor(data.length);
+  const point = data[index];
+  if (!point) return <p>{dashboardText(locale, "Không có dữ liệu")}</p>;
   const maxV = Math.max(...data.map((d) => d.value), 1);
   const active = hover === null ? null : data[hover]!;
   return (
     <>
-      <div className="relative flex h-[110px] items-end gap-[3px] px-[2px]">
+      <div {...props} className={cn(styles.plot, "flex h-[110px] items-end gap-[3px] px-[2px]")}
+        aria-label={dashboardText(locale, "Theo giờ trong ngày")}
+        aria-valuetext={`${String(point.hour).padStart(2, "0")}:00, ${point.value} ${dashboardText(locale, "Lượt quét")}`}>
         {data.map((d, i) => (
           <div
             key={d.hour}
@@ -369,14 +387,12 @@ function HourChart({ data }: { data: { hour: number; value: number }[] }) {
               hover === null || hover === i ? "opacity-100" : "opacity-35",
             )}
             style={{ height: `${Math.max(3, (d.value / maxV) * 100)}%`, minHeight: 3 }}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
           />
         ))}
         {active && (
           <ChartTip
             left={`${((hover! + 0.5) / data.length) * 100}%`}
-            top={`${100 - Math.max(3, (active.value / maxV) * 100)}%`}
+            top={`${Math.max(42, 100 - (active.value / maxV) * 100)}%`}
           >
             <span className="font-medium">{String(active.hour).padStart(2, "0")}:00</span>
             <span className="ml-1.5 font-mono font-semibold">{active.value.toLocaleString(locale)}</span>
@@ -448,7 +464,7 @@ const project = (lon: number, lat: number): [number, number] => [lon + 180, 90 -
 
 // Real [lon, lat] of the countries we surface.
 const GEO_LL: Record<string, [number, number]> = {
-  "Vietnam": [106, 16], "US": [-98, 39], "United States": [-98, 39],
+  "VN": [106, 16], "Vietnam": [106, 16], "US": [-98, 39], "United States": [-98, 39],
   "China": [104, 35], "Japan": [138, 36], "Korea": [127, 37],
   "Germany": [10, 51], "France": [2, 46], "UK": [-1, 52], "United Kingdom": [-1, 52],
   "India": [78, 22], "Brazil": [-51, -10], "Australia": [133, -25],
@@ -507,6 +523,12 @@ function MapBox({ data }: { data: { name: string; value: number }[] }) {
         {bubbles.map((b, i) => (
           <circle
             key={b.name}
+            tabIndex={0}
+            role="img"
+            aria-label={`${b.name}, ${b.value}`}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(null)}
+            onKeyDown={e => { if (e.key === "Escape") setHover(null); }}
             cx={b.x}
             cy={b.y}
             r={b.r}
@@ -515,8 +537,8 @@ function MapBox({ data }: { data: { name: string; value: number }[] }) {
               hover === null || hover === i ? "opacity-70" : "opacity-30",
             )}
             strokeWidth={0.8}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
+            onPointerEnter={() => setHover(i)}
+            onPointerLeave={e => { if (e.pointerType !== "touch") setHover(null); }}
           />
         ))}
       </svg>
@@ -565,16 +587,17 @@ function QrChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         "inline-flex h-8 items-center gap-[6px] whitespace-nowrap rounded-full border px-3 text-[12.5px] font-medium transition-colors",
         active
-          ? "border-foreground bg-secondary font-semibold text-foreground"
+          ? "border-foreground bg-secondary text-foreground"
           : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
       )}
     >
       <QrCode className="h-[13px] w-[13px]" />
-      {qr.name}
+      <span className="truncate">{qr.name}</span>
     </button>
   );
 }
@@ -593,13 +616,15 @@ function PlanLocked({
   if (!locked) return <>{children}</>;
   return (
     <div className="relative">
-      <div aria-hidden className="pointer-events-none select-none opacity-35 blur-[3px]">
+      <div inert aria-hidden className="pointer-events-none select-none opacity-35 blur-[3px]">
         {children}
       </div>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] bg-card/70 p-4 text-center">
         <Lock className="h-5 w-5 text-muted-foreground" />
         <p className="text-[13px] font-semibold">{title}</p>
-        <p className="text-[12px] text-muted-foreground">{dashboardText(locale, "Nâng lên gói Pro để mở tính năng này.")}</p>
+        <TrialFeatureButton fallback={
+          <p className="text-[12px] text-muted-foreground">{dashboardText(locale, "Nâng lên gói Pro để mở tính năng này.")}</p>
+        } />
       </div>
     </div>
   );
@@ -608,12 +633,14 @@ function PlanLocked({
 /* ─── Main ─── */
 export default function AnalyticsView({
   workspaceId,
+  snapshot,
   data,
   activeQrIds,
   advancedAnalytics = true,
   canExportReport = true,
 }: {
   workspaceId: string;
+  snapshot: number;
   data: AnalyticsData;
   activeQrIds: string[];
   /** Realtime + quốc gia/thành phố + bản đồ — chỉ có từ gói Pro. */
@@ -629,11 +656,14 @@ export default function AnalyticsView({
   const [gran, setGran] = useState<Gran>("day");
   const [geoTab, setGeoTab] = useState<"country" | "city">("country");
   const [showAllRecent, setShowAllRecent] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const recentToggle = useRef<HTMLButtonElement>(null);
+  const trial = useTrialFeature();
+  const [selected, setSelected] = useOptimistic(activeQrIds);
+  const [exporting, setExporting] = useState<"csv" | "excel" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
   async function exportReport(format: "csv" | "excel") {
-    setExporting(true);
+    setExporting(format);
     setExportError(null);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/reports/export`, {
@@ -657,17 +687,17 @@ export default function AnalyticsView({
     } catch {
       setExportError(tx("Không thể xuất báo cáo. Vui lòng thử lại."));
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
 
-  function toggleQr(id: string) {
-    const next = activeQrIds.includes(id)
-      ? activeQrIds.filter((x) => x !== id)
-      : [...activeQrIds, id];
-    const p = new URLSearchParams();
-    if (next.length) p.set("qr", next.join(","));
-    startTransition(() => router.push(`${pathname}?${p.toString()}`));
+  function filterQr(next: string[]) {
+    setExportError(null);
+    startTransition(() => {
+      setSelected(next);
+      const params = new URLSearchParams({ qr: next.join(",") });
+      router.push(next.length ? `${pathname}?${params}` : pathname, { scroll: false });
+    });
   }
 
   const chartData = (gran === "day" ? data.daily : gran === "week" ? data.weekly : data.monthly).map((point) =>
@@ -678,7 +708,7 @@ export default function AnalyticsView({
   const { stats } = data;
 
   return (
-    <div className="flex w-full max-w-[1200px] flex-col gap-5 p-6">
+    <div className={styles.view}>
       {/* header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -686,8 +716,9 @@ export default function AnalyticsView({
           <p className="text-sm text-muted-foreground">{tx("Thống kê lượt quét QR theo workspace.")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <span role="status" className="sr-only">{isPending ? tx("Đang tải...") : exporting ? tx("Đang xuất...") : ""}</span>
           {exportError && (
-            <span className="text-[12.5px] text-destructive">{exportError}</span>
+            <span role="alert" className="text-[12.5px] text-destructive">{exportError}</span>
           )}
           <button
             type="button"
@@ -698,39 +729,34 @@ export default function AnalyticsView({
             <RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} />
             {isPending ? tx("Đang tải...") : tx("Làm mới")}
           </button>
-          <button
-            type="button"
-            disabled={exporting || !canExportReport}
-            onClick={() => exportReport("csv")}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? tx("Xuất CSV") : tx("Nâng lên Pro để xuất báo cáo")}
-          >
-            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {exporting ? tx("Đang xuất...") : "CSV"}
-          </button>
-          <button
-            type="button"
-            disabled={exporting || !canExportReport}
-            onClick={() => exportReport("excel")}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
-            title={canExportReport ? tx("Xuất Excel") : tx("Nâng lên Pro để xuất báo cáo")}
-          >
-            {canExportReport ? <Download className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {exporting ? tx("Đang xuất...") : "Excel"}
-          </button>
+          {(["csv", "excel"] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              disabled={isPending || !!exporting || (!canExportReport && !trial)}
+              onClick={() => canExportReport ? exportReport(format) : trial?.open(() => void exportReport(format))}
+              className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius)] border border-input bg-card px-3 py-1 text-[13px] font-medium hover:bg-accent disabled:opacity-50"
+              title={canExportReport ? tx(format === "csv" ? "Xuất CSV" : "Xuất Excel") : trial?.label ?? tx("Nâng lên Pro để xuất báo cáo")}
+            >
+              {canExportReport || trial ? <Download className="size-3.5" /> : <Lock className="size-3.5" />}
+              {exporting === format ? tx("Đang xuất...") : format === "csv" ? "CSV" : "Excel"}
+              {!canExportReport && <TrialBadge />}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* QR filter chips */}
       {data.qrs.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={styles.chips} aria-busy={isPending}>
           <button
             type="button"
-            onClick={() => startTransition(() => router.push(pathname))}
+            aria-pressed={selected.length === 0}
+            onClick={() => filterQr([])}
             className={cn(
               "inline-flex h-8 items-center gap-[6px] rounded-full border px-3 text-[12.5px] font-medium transition-colors",
-              activeQrIds.length === 0
-                ? "border-foreground bg-secondary font-semibold text-foreground"
+              selected.length === 0
+                ? "border-foreground bg-secondary text-foreground"
                 : "border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground",
             )}
           >
@@ -740,15 +766,15 @@ export default function AnalyticsView({
             <QrChip
               key={qr.id}
               qr={qr}
-              active={activeQrIds.includes(qr.id)}
-              onClick={() => toggleQr(qr.id)}
+              active={selected.includes(qr.id)}
+              onClick={() => filterQr(selected.includes(qr.id) ? selected.filter(id => id !== qr.id) : [...selected, qr.id])}
             />
           ))}
         </div>
       )}
 
       {/* stat cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className={cn(styles.stats, "grid grid-cols-2 gap-4 sm:grid-cols-4")}>
         <StatCard
           icon={ScanLine}
           label={tx("Tổng lượt quét")}
@@ -759,7 +785,7 @@ export default function AnalyticsView({
           icon={Users}
           label={tx("Lượt quét duy nhất")}
           value={stats.uniqueScans}
-          foot="unique visitor hash"
+          foot={tx("toàn bộ thời gian")}
         />
         <StatCard
           icon={CalendarDays}
@@ -777,7 +803,7 @@ export default function AnalyticsView({
       </div>
 
       {/* main chart + realtime */}
-      <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
+      <div className={cn(styles.split, "grid gap-4 lg:grid-cols-[1.65fr_1fr]")}>
         <Card>
           <CardHeader className="flex-row items-start justify-between pb-2 pt-4">
             <div>
@@ -791,6 +817,7 @@ export default function AnalyticsView({
                 <button
                   key={g.key}
                   type="button"
+                  aria-pressed={gran === g.key}
                   onClick={() => setGran(g.key)}
                   className={cn(
                     "h-7 rounded-[calc(var(--radius)-2px)] px-3 text-[12px] font-medium transition-colors",
@@ -816,7 +843,7 @@ export default function AnalyticsView({
                 {tx("Duy nhất")}
               </span>
             </div>
-            <GroupedBarChart data={chartData} height={240} />
+            <GroupedBarChart key={gran} data={chartData} height={240} />
           </CardContent>
         </Card>
 
@@ -824,7 +851,7 @@ export default function AnalyticsView({
         <PlanLocked locked={!advancedAnalytics} title={tx("Realtime")}>
         <Card>
           <CardHeader className="pb-1 pt-4">
-            <div className="flex items-center gap-2 font-semibold">
+            <div className="flex w-full items-center gap-2 font-semibold">
               <LiveDot />
               {tx("Realtime")}
               <span className="ml-auto rounded-[6px] border border-success/40 bg-success/10 px-2 py-px text-[11px] font-semibold text-success">
@@ -842,10 +869,11 @@ export default function AnalyticsView({
               </p>
             ) : (
               <div>
-                {(showAllRecent ? data.recent : data.recent.slice(0, RECENT_COLLAPSED)).map((row) => (
+                {data.recent.map((row, index) => (
                   <div
                     key={row.id}
-                    className="flex items-center gap-[10px] border-b border-border py-[9px] text-[12.5px] last:border-none"
+                    hidden={!showAllRecent && index >= RECENT_COLLAPSED}
+                    className={cn(styles.recent, "flex items-center gap-[10px] border-b border-border py-[9px] text-[12.5px] last:border-none")}
                   >
                     <span className="min-w-[80px] font-semibold">
                       {row.country ?? "Unknown"}
@@ -854,14 +882,19 @@ export default function AnalyticsView({
                       {row.device ?? "—"} · {row.browser ?? "—"}
                     </span>
                     <span className="font-mono text-[11px] text-muted-foreground">
-                      {timeAgo(row.scannedAt)}
+                      {timeAgo(row.scannedAt, snapshot)}
                     </span>
                   </div>
                 ))}
                 {data.recent.length > RECENT_COLLAPSED && (
                   <button
                     type="button"
-                    onClick={() => setShowAllRecent((v) => !v)}
+                    ref={recentToggle}
+                    aria-expanded={showAllRecent}
+                    onClick={() => {
+                      setShowAllRecent(v => !v);
+                      if (showAllRecent) requestAnimationFrame(() => recentToggle.current?.scrollIntoView({ block: "nearest" }));
+                    }}
                     className="mt-2 flex w-full items-center justify-center gap-1 rounded-[var(--radius)] py-2 text-[12.5px] font-semibold text-primary hover:bg-accent"
                   >
                     {showAllRecent ? (
@@ -879,14 +912,14 @@ export default function AnalyticsView({
       </div>
 
       {/* device + os + hour */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={cn(styles.breakdowns, "grid gap-4 sm:grid-cols-3")}>
         <Card>
           <CardContent className="p-[18px]">
             <div className="mb-[14px] flex items-center gap-2 text-[13.5px] font-semibold">
               <Smartphone className="h-4 w-4 text-muted-foreground" />
               {tx("Thiết bị")}
             </div>
-            <DonutChart data={data.byDevice} />
+            <DonutChart key={activeQrIds.join(",")} data={data.byDevice} />
           </CardContent>
         </Card>
         <Card>
@@ -910,7 +943,7 @@ export default function AnalyticsView({
       </div>
 
       {/* geo */}
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
+      <div className={cn(styles.split, "grid gap-4 lg:grid-cols-[1fr_1.15fr]")}>
         <PlanLocked locked={!advancedAnalytics} title={tx("Quốc gia / Thành phố")}>
         <Card>
           <CardHeader className="flex-row items-center pb-2 pt-4">
@@ -920,6 +953,7 @@ export default function AnalyticsView({
                 <button
                   key={g}
                   type="button"
+                  aria-pressed={geoTab === g}
                   onClick={() => setGeoTab(g)}
                   className={cn(
                     "h-7 rounded-[calc(var(--radius)-2px)] px-3 text-[12px] font-medium transition-colors",
@@ -942,7 +976,7 @@ export default function AnalyticsView({
                   <TableHead>{tx("Tỉ lệ")}</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody key={geoTab}>
                 <GeoTable data={geoData} />
               </TableBody>
             </Table>
@@ -957,7 +991,7 @@ export default function AnalyticsView({
               <Globe className="h-4 w-4 text-muted-foreground" />
               {tx("Bản đồ lượt quét")}
             </div>
-            <MapBox data={data.byCountry} />
+            <MapBox key={activeQrIds.join(",")} data={data.byCountry} />
           </CardContent>
         </Card>
         </PlanLocked>

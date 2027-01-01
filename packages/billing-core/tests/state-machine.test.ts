@@ -4,10 +4,22 @@ import {
   transition,
   InvalidTransitionError,
   GRACE_PERIOD_DAYS,
+  grantsAccess,
 } from "../src/subscription/state-machine.ts";
 import { getLimits, isTier, priceFor, yearlyDiscountPercent } from "../src/plans.ts";
 
 describe("subscription state machine", () => {
+  test("only renewable SePay periods get manual grace, never external trials", () => {
+    const sub = { status: "active" as const, currentPeriodEnd: new Date(0), graceEndsAt: null,
+      paymentProvider: "sepay", cancelAtPeriodEnd: false };
+    const day = 86_400_000;
+    expect(grantsAccess(sub, new Date(3 * day - 1))).toBe(true);
+    expect(grantsAccess(sub, new Date(3 * day))).toBe(false);
+    expect(grantsAccess({ ...sub, cancelAtPeriodEnd: true }, new Date(0))).toBe(false);
+    expect(grantsAccess({ ...sub, status: "trialing" }, new Date(0))).toBe(false);
+    expect(grantsAccess({ ...sub, paymentProvider: "paddle" }, new Date(0))).toBe(false);
+  });
+
   test("allows valid transition active -> past_due", () => {
     expect(transition("active", "past_due")).toBe("past_due");
   });

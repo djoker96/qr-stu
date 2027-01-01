@@ -10,6 +10,17 @@ const usedCodes = new Set();
 const captchaHostname = new URL(process.env.PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://qr-stu.com").hostname;
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.startsWith("https://api.openai.com/")) {
+    const request = new Request(input, init);
+    if (request.headers.get("authorization") !== "Bearer qr-art-e2e-only") return new Response(null, { status: 401 });
+    if (url.startsWith("https://api.openai.com/v1/models/")) return Response.json({ id: new URL(url).pathname.split("/").pop(), object: "model" });
+    if (url !== "https://api.openai.com/v1/images/edits") throw new Error("Unknown test image endpoint");
+    const form = await request.formData();
+    const image = form.get("image[]");
+    if (!image || form.get("n") !== "1" || /https?:/.test(form.get("prompt"))) throw new Error("Unexpected image input");
+    const b64_json = Buffer.from(await image.arrayBuffer()).toString("base64");
+    return Response.json({ data: [{ b64_json }] });
+  }
   if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
     const body = new URLSearchParams(init.body);
     return Response.json({ success: body.get("secret") === "e2e-turnstile-only" && body.get("response") === "e2e-captcha", hostname: captchaHostname });

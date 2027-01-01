@@ -9,6 +9,7 @@ import { getLimits, hasFeature, workspaceAccountTier } from "@qr/billing-core";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { TrialFeatureButton } from "@/components/ProTrial";
 import QrListClient, { CreateFolderButton } from "./list-client";
 
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export default async function QrListPage({
   const role = await getMembership(getDb(), id, user.id);
   if (!role || !checkPermission(role, "qr:read")) redirect("/workspaces");
 
-  const canWrite = role === "owner" || role === "admin" || role === "editor";
+  const canWrite = checkPermission(role, "qr:write");
 
   const search = typeof sp.search === "string" ? sp.search : undefined;
   const type = (typeof sp.type === "string" ? sp.type : undefined) as
@@ -55,6 +56,17 @@ export default async function QrListPage({
     dateTo: scanTo && !Number.isNaN(scanTo.valueOf()) ? scanTo : undefined,
   });
 
+  // A bulk operation can remove the final row from the last page.
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  if (page > lastPage || page < 1) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(sp)) {
+      if (typeof value === "string") query.set(key, value);
+    }
+    query.set("page", String(Math.min(lastPage, Math.max(1, page))));
+    redirect(`/workspaces/${id}/qr?${query}`);
+  }
+
   const [campaignsResult, tags, folders, tier] = await Promise.all([
     listCampaigns(getDb(), id, { limit: 100 }),
     listTags(getDb(), id),
@@ -66,31 +78,31 @@ export default async function QrListPage({
   const canReadBilling = checkPermission(role, "billing:read");
 
   return (
-    <div className="flex w-full max-w-275 flex-col gap-5 p-6">
-      <div className="flex items-start justify-between">
+    <div className="flex w-full max-w-275 flex-col gap-5 p-6 max-sm:gap-4 max-sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[23px] font-semibold tracking-tight">{t("navQr")}</h1>
           <p className="text-sm text-muted-foreground">{t("qrManage")}</p>
         </div>
         {canWrite && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-md:[&>a]:h-10 max-md:[&>button]:h-10">
             <CreateFolderButton workspaceId={id} />
-            {canBulk || canReadBilling ? (
-              <Link
-                href={canBulk ? `/workspaces/${id}/qr/bulk` : `/workspaces/${id}/billing`}
-                title={canBulk ? undefined : t("upgradeToCreate")}
-                className={cn(
-                  buttonVariants({ size: "sm", variant: "outline" }),
-                  !canBulk && "opacity-60",
-                )}
-              >
-                {canBulk ? <Layers className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                {t("bulkCreate")}
+            {canBulk ? (
+              <Link href={`/workspaces/${id}/qr/bulk`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                <Layers className="size-4" /> {t("bulkCreate")}
               </Link>
+            ) : canReadBilling ? (
+              <TrialFeatureButton href={`/workspaces/${id}/qr/bulk`} fallback={
+                <Link href={`/workspaces/${id}/billing`} title={t("upgradeToCreate")}
+                  className={cn(buttonVariants({ size: "sm", variant: "outline" }), "opacity-60")}>
+                  <Lock className="size-4" /> {t("bulkCreate")}
+                </Link>
+              }>
+                <Layers className="size-4" /> {t("bulkCreate")}
+              </TrialFeatureButton>
             ) : (
               <Button variant="outline" size="sm" disabled>
-                <Lock className="h-4 w-4" />
-                {t("bulkCreate")}
+                <Lock className="size-4" /> {t("bulkCreate")}
               </Button>
             )}
             <Link href={`/workspaces/${id}/qr/new`} className={cn(buttonVariants({ size: "sm" }))}>
@@ -109,6 +121,7 @@ export default async function QrListPage({
         page={page}
         pageSize={pageSize}
         canWrite={canWrite}
+        canExport={checkPermission(role, "analytics:read") && hasFeature(getLimits(tier), "report_export")}
         currentSearch={search ?? ""}
         currentType={type ?? ""}
         currentStatus={status ?? ""}

@@ -5,6 +5,7 @@ import { and, count, eq, gt, inArray, isNull, ne, sum } from "drizzle-orm";
 import type { Db } from "@qr/db";
 import { schema } from "@qr/db";
 import { getLimits, tierRank, type PlanLimits, type Tier } from "../plans.ts";
+import { grantsAccess } from "../subscription/state-machine.ts";
 
 export interface AccountUsage {
   workspaces: number;
@@ -35,27 +36,62 @@ export async function accountWorkspaceIds(db: Db, userId: string): Promise<strin
   return rows.map((r) => r.id);
 }
 
-// Tier cao nhất trong các workspace user sở hữu (mặc định free).
-export async function accountTier(db: Db, userId: string): Promise<Tier> {
+export interface AccountPlan {
+  tier: Tier;
+  trial: "eligible" | "active" | "expired" | null;
+  endsAt: Date | null;
+  convertedAt?: Date | null;
+}
+
+export async function accountPlan(db: Db, userId: string, now = new Date()): Promise<AccountPlan> {
+  const { users, workspaces, subscriptions: sub } = schema;
   const rows = await db
-    .select({ tier: schema.subscriptions.planTier })
-    .from(schema.subscriptions)
-    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.subscriptions.workspaceId))
-    .where(eq(schema.workspaces.ownerId, userId));
+    .select({
+      startedAt: users.proTrialStartedAt, endsAt: users.proTrialEndsAt, convertedAt: users.proTrialConvertedAt,
+      tier: sub.planTier, status: sub.status, currentPeriodEnd: sub.currentPeriodEnd,
+      graceEndsAt: sub.graceEndsAt, paymentProvider: sub.paymentProvider, cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    })
+    .from(users)
+    .leftJoin(workspaces, eq(workspaces.ownerId, users.id))
+    .leftJoin(sub, eq(sub.workspaceId, workspaces.id))
+    .where(eq(users.id, userId));
 
   let best: Tier = "free";
   for (const r of rows) {
-    const t = (r.tier as Tier) ?? "free";
-    if (tierRank(t) > tierRank(best)) best = t;
+    if (r.tier && tierRank(r.tier) > tierRank(best) && grantsAccess(r, now)) best = r.tier;
   }
-  return best;
+  const user = rows[0];
+  if (best !== "free" || !user || user.convertedAt) return { tier: best, trial: null, endsAt: null, convertedAt: user?.convertedAt };
+  if (!user.startedAt) return { tier: "free", trial: "eligible", endsAt: null };
+  const active = user.startedAt <= now && user.endsAt && user.endsAt > now;
+  return { tier: active ? "pro" : "free", trial: active ? "active" : "expired", endsAt: user.endsAt };
+}
+
+export async function accountTier(db: Db, userId: string, now = new Date()): Promise<Tier> {
+  return (await accountPlan(db, userId, now)).tier;
+}
+
+export async function startProTrial(db: Db, userId: string, now = new Date()) {
+  return db.transaction(async (tx) => {
+    const { users } = schema;
+    const [user] = await tx.select({
+      verified: users.emailVerifiedAt, started: users.proTrialStartedAt, status: users.status,
+    }).from(users).where(eq(users.id, userId)).for("update");
+    if (!user || user.status !== "active" || !user.verified) return { status: "verification_required" } as const;
+    if (user.started) return { status: "already_used" } as const;
+    if (await accountTier(tx, userId, now) !== "free") return { status: "paid_plan" } as const;
+    const endsAt = new Date(+now + 14 * 86_400_000);
+    await tx.update(users).set({ proTrialStartedAt: now, proTrialEndsAt: endsAt }).where(eq(users.id, userId));
+    await tx.insert(schema.proTrialEvents).values({ userId, kind: "pro_trial_started", occurredAt: now });
+    return { status: "active", tier: "pro", endsAt } as const;
+  });
 }
 
 // Tier áp dụng cho một workspace = tier của tài khoản chủ sở hữu.
-export async function workspaceAccountTier(db: Db, workspaceId: string): Promise<Tier> {
+export async function workspaceAccountTier(db: Db, workspaceId: string, now = new Date()): Promise<Tier> {
   const ownerId = await ownerOfWorkspace(db, workspaceId);
   if (!ownerId) return "free";
-  return accountTier(db, ownerId);
+  return accountTier(db, ownerId, now);
 }
 
 export async function accountLimits(db: Db, userId: string): Promise<PlanLimits> {

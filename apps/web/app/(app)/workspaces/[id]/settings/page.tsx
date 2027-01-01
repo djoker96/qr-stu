@@ -6,6 +6,7 @@ import { listUserSessions } from "@qr/auth";
 import { requireUser } from "@/lib/auth-guard.ts";
 import { isLocale, type Locale } from "@/i18n/config.ts";
 import { getLocale, getTranslations } from "next-intl/server";
+import { TIMEZONE_OPTIONS, isSupportedTimezone } from "@/lib/timezones.ts";
 import SettingsPanel from "./settings-panel.tsx";
 import { loadBillingPanelData } from "@/lib/billing-panel-data";
 import { billingCountryOptions } from "@/lib/billing-country";
@@ -70,7 +71,8 @@ export default async function WorkspaceSettingsPage({
           current: s.current,
         }))}
         initialLocale={(isLocale(user.locale) ? user.locale : "vi") as Locale}
-        initialTimezone={user.timezone}
+        initialTimezone={user.timezone && isSupportedTimezone(user.timezone) ? user.timezone : "Asia/Ho_Chi_Minh"}
+        timezoneOptions={TIMEZONE_OPTIONS}
         initialTab={query.tab === "billing" && canReadBilling ? "billing" : "workspace"}
         billing={billingData ? {
           workspaceId: id,

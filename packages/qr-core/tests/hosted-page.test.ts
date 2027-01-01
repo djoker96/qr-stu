@@ -82,7 +82,7 @@ describe("renderHostedQrPage preview", () => {
     expect(html).toContain('class="pdf-preview"');
     expect(html).toContain('src="/asset/thumb-1"');
     expect(html).toContain('href="/asset/pdf-1"');
-    expect(html).toContain('src="/icon/show.svg"');
+    expect(html).toContain('src="/icon/Show.svg"');
     expect(html).toContain("--pdf-background:#ED714F");
     expect(html).toContain("--pdf-button:#123456");
     expect(html).toContain('role="status"');

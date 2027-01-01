@@ -413,7 +413,7 @@ function renderPdf(
     <section class="pdf-card" aria-label="${labels.pdfDocument}">
       <img class="pdf-thumbnail" src="${thumbnailSrc}" alt="${labels.previewImage} ${escapeHtml(title)}" loading="eager">
       <a class="pdf-open-button" data-pdf-open href="${assetUrl(qrId, content.fileId, resolveAssetUrl)}"${previewMode ? "" : ' rel="noopener noreferrer"'}>
-        <img class="pdf-open-icon" src="/icon/show.svg" alt="" aria-hidden="true">
+        <img class="pdf-open-icon" src="/icon/Show.svg" alt="" aria-hidden="true">
         <span>${escapeHtml(buttonLabel)}</span>
       </a>
       ${website}
