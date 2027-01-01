@@ -125,6 +125,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ## 7. Việc tiếp theo (ưu tiên)
 
+### Đã xong (2027-01-01)
+
+15. **Nền mã QR** (`629700d`) — Gộp Khung nền và Ảnh nền vào cùng tab trên trang chủ, tải ảnh riêng bên dưới.
+
 ### Đã xong (2026-12-27)
 
 14. **Chỉnh sửa mã QR** (`f0ce25f`) — Xác nhận trước khi bỏ thay đổi trong hộp thông tin QR và Menu, chỉ gửi trường quản lý đã sửa. Link đích hỗ trợ Enter và Escape. Chưa phát hành phần này.

@@ -1546,3 +1546,7 @@ TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tì
 - [Edits](https://github.com/21ar/open-ui/blob/main/guides/references/1138814873/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Edits/shots/1250-edits-discard-menu-interaction/video.mp4)) mở xác nhận gần nút đóng. [Strava](https://github.com/21ar/open-ui/blob/main/guides/references/1732845544/DESIGN.md) ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Strava/shots/1843-strava-save-activity-morph-path-animation/video.mp4)) báo thành công rồi trở về chi tiết.
 - Dùng chung hộp thoại QR và Menu, mở 220 ms, phản hồi 180 ms theo --ease-settle. Giữ thanh thao tác khi cuộn và xác nhận trước khi bỏ thay đổi. PATCH từng trường để tránh mất giờ hết hạn. Link đích lưu bằng Enter và khôi phục bằng Escape.
 - 4 ca Playwright Chrome dev đạt gồm focus, PATCH tên trên DB thử, chạm 360 × 600 giảm chuyển động và Link đích với PUT giả lập. Loại bỏ TRUNCATE khỏi bộ test, dọn dữ liệu theo người dùng thử. TypeScript và ESLint sạch. Chưa thử thiết bị thật hoặc production.
+
+## 2027-01-01 — Nền mã QR (629700d)
+
+Gộp 28 khung và 24 ảnh vào một thẻ, giữ tab nghệ thuật riêng. Cập nhật 8 ngôn ngữ. Bốn test Playwright đạt (QR nghệ thuật chạy lại sau khi biên dịch), TypeScript và ESLint đạt. Kiểm tra bố cục 390 và 1440 px.
