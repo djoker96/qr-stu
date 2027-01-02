@@ -10,7 +10,7 @@ import { marketingOrigin, marketingUrl } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { AccountQrCreator } from "@/components/account-qr-creator";
 import { MarketingRibbon } from "@/components/marketing-ribbon";
-import { HomeCapabilities, HomeGallery, HomeImageComparison } from "@/components/home-showcase";
+import { HomeCapabilities, HomeGallery, HomeImageComparison, HomeTypeGrid } from "@/components/home-showcase";
 import { PublicGuidesWebMcp } from "@/components/public-guides-webmcp";
 import { LOCALES, OG_LOCALES, localizedPath, localizedPublicPath, publicRouteAlternates, type Locale } from "@/i18n/config.ts";
 
@@ -99,16 +99,56 @@ const FEATURE_IMAGES = [
 const CARD_SIZES = "(min-width: 1200px) 376px, (min-width: 768px) calc((100vw - 74px) / 3), calc(100vw - 40px)";
 
 const PLATFORM_CARDS = [
-  { key: "facebook", label: "Facebook", guide: "/guides/facebook-page-qr-code" },
-  { key: "tiktok", label: "TikTok" },
-  { key: "instagram", label: "Instagram" },
-  { key: "youtube", label: "YouTube", guide: "/guides/youtube-video-qr-code" },
-  { key: "google-reviews", label: "Google Review", guide: "/guides/google-review-qr-code" },
-  { key: "google-maps", label: "Google Maps", guide: "/guides/google-maps-location-qr-code" },
-  { key: "telegram", label: "Telegram" },
-  { key: "canva", label: "Canva" },
-  { key: "spotify", label: "Spotify" },
-  { key: "google-forms", label: "Google Form", guide: "/guides/google-forms-qr-code" },
+  {
+    key: "facebook", label: "Facebook", guide: "/guides/facebook-page-qr-code",
+    vi: "Quét là mở Trang, nhóm hoặc bài viết Facebook của bạn. Hợp để in lên bảng hiệu, hóa đơn và tờ rơi.",
+    en: "Opens your Facebook Page, group or post. Works well on signs, receipts and flyers.",
+  },
+  {
+    key: "tiktok", label: "TikTok",
+    vi: "Đưa người xem thẳng tới kênh hoặc một video TikTok mà không cần tìm tên tài khoản.",
+    en: "Takes viewers straight to your TikTok profile or a single video, with no account search.",
+  },
+  {
+    key: "instagram", label: "Instagram",
+    vi: "Mở trang cá nhân hoặc bài đăng Instagram ngay từ bao bì, danh thiếp hay quầy trưng bày.",
+    en: "Opens your Instagram profile or a post from packaging, business cards or displays.",
+  },
+  {
+    key: "youtube", label: "YouTube", guide: "/guides/youtube-video-qr-code",
+    vi: "Dẫn tới video hướng dẫn, phần giới thiệu sản phẩm hoặc cả kênh YouTube của bạn.",
+    en: "Leads to a how-to video, a product introduction or your whole YouTube channel.",
+  },
+  {
+    key: "google-reviews", label: "Google Review", guide: "/guides/google-review-qr-code",
+    vi: "Khách quét tại quầy là tới ngay trang viết đánh giá cho doanh nghiệp của bạn trên Google.",
+    en: "Customers scan at the counter and land on the page to review your business on Google.",
+  },
+  {
+    key: "google-maps", label: "Google Maps", guide: "/guides/google-maps-location-qr-code",
+    vi: "Chỉ đường tới cửa hàng, văn phòng hoặc địa điểm sự kiện, không phải gõ địa chỉ.",
+    en: "Gives directions to a shop, office or event venue without typing an address.",
+  },
+  {
+    key: "telegram", label: "Telegram",
+    vi: "Mời người quét vào nhóm, kênh hoặc mở cuộc trò chuyện Telegram với bạn.",
+    en: "Invites people to a Telegram group or channel, or opens a chat with you.",
+  },
+  {
+    key: "canva", label: "Canva",
+    vi: "Chia sẻ bài thuyết trình, tờ rơi hoặc trang thiết kế Canva bằng đường dẫn công khai.",
+    en: "Shares a Canva presentation, flyer or design through its public link.",
+  },
+  {
+    key: "spotify", label: "Spotify",
+    vi: "Mở bài hát, album, podcast hoặc danh sách phát Spotify, tiện cho quán và sự kiện.",
+    en: "Opens a Spotify song, album, podcast or playlist. Handy for venues and events.",
+  },
+  {
+    key: "google-forms", label: "Google Form", guide: "/guides/google-forms-qr-code",
+    vi: "Thu đăng ký, khảo sát hoặc góp ý bằng Google Form chỉ với một lần quét.",
+    en: "Collects sign-ups, surveys or feedback in Google Forms with a single scan.",
+  },
 ] as const;
 
 const VI_TYPE_LINKS: Record<string, string> = {
@@ -133,9 +173,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const platformCards = PLATFORM_CARDS.map((platform) => ({
     key: platform.key,
     label: platform.label,
-    description: locale === "vi"
-      ? `Tạo mã QR từ liên kết ${platform.label} để chia sẻ nội dung của bạn. Thêm logo, tùy chỉnh màu sắc và quản lý đích đến trong QR STUDIO.`
-      : `Create a QR code for your ${platform.label} link to share your content. Add a logo, customize colors and manage the destination in QR STUDIO.`,
+    description: locale === "vi" ? platform.vi : platform.en,
     href: "guide" in platform ? localizedPublicPath(locale, platform.guide) : `${homeHref}?type=url#tao-qr`,
   }));
   const featureCards = t.raw("featureCards") as Array<{ title: string; body: string }>;
@@ -290,14 +328,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         <section id="loai-ma-qr" className={styles.section}>
           <SectionHeading title={t("typesTitle")} body={t("typesBody")} />
           {locale === "vi" && (
-            <ul className="my-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <ul className="my-4 flex flex-wrap gap-x-5 text-sm [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
               <li><Link className="underline underline-offset-4" href="/tao-ma-qr-mien-phi">Tạo mã QR miễn phí</Link></li>
               <li><Link className="underline underline-offset-4" href="/tao-ma-qr-tu-link">Tạo mã QR từ link</Link></li>
               <li><Link className="underline underline-offset-4" href="/tao-ma-qr-co-logo">Tạo mã QR có logo</Link></li>
               <li><Link className="underline underline-offset-4" href="/tao-ma-qr-theo-nen-tang">Tạo mã QR theo nền tảng</Link></li>
             </ul>
           )}
-          <div className={styles.typeGrid}>
+          <HomeTypeGrid showAllLabel={t("showAllTypes", { count: qrCards.length })}>
             {qrCards.map((type) => (
               <article key={type.key}>
                 <Image src={`/marketing/home/types/${type.key}.webp`} alt={`QR ${type.label}`} width={880} height={660} sizes={CARD_SIZES} />
@@ -306,7 +344,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                 </div>
               </article>
             ))}
-          </div>
+          </HomeTypeGrid>
         </section>
 
         <span id="loi-ich" />

@@ -1941,7 +1941,7 @@ export default function QrWizard({
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
   const lockedEntry = initialType && !canStart ? initialType : null;
-  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry) || (publicMode && inlinePublic));
+  const [previewOpen, setPreviewOpen] = useState(Boolean(lockedEntry));
   const [previewMode, setPreviewMode] = useState<PreviewMode>(lockedEntry ? "scan" : "qr");
   const [peek, setLockedPeek] = useState<QrContentType | null>(lockedEntry);
   const lockedPeek = peek && allowed !== "all" && !allowed.includes(peek) ? peek : null;
@@ -2515,7 +2515,7 @@ export default function QrWizard({
           </section>
         </div>
         <aside className="public-qr-preview" data-minimized={(!previewOpen && !artActive) || undefined} data-art-active={artActive || undefined}>
-          <button type="button" className="public-preview-toggle" onClick={() => setPreviewOpen(!previewOpen)} aria-label={previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}>
+          <button type="button" className="public-preview-toggle" onClick={() => setPreviewOpen(!previewOpen)} aria-expanded={previewOpen} aria-label={previewOpen ? t("wizardHidePreview") : t("wizardShowPreview")}>
             {previewOpen ? <X className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
           </button>
           <div className="public-preview-heading"><span>5</span><div><h3>{t("publicPreviewTitle")}</h3><p>{t("publicPreviewBody")}</p></div></div>

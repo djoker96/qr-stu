@@ -3,9 +3,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility site-container {
+  width: 100%;
+  max-width: var(--site-width);
+  margin-inline: auto;
+  padding-inline: var(--site-gutter);
+}
+
 /* ===== shadcn/ui tokens — QR-Stu green (zinc base) ===== */
 :root {
   --radius: 0.65rem;
+  /* Public pages share one frame: header, content and footer start on the same line. */
+  --site-width: 1240px;
+  --site-gutter: 20px;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
@@ -45,6 +55,7 @@
   --sidebar-ring: #15C654;
 }
 .dark {
+  color-scheme: dark;
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.18 0.006 285.885);

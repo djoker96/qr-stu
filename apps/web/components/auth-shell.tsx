@@ -11,7 +11,8 @@ import { useOptionalLocale, useOptionalTranslations } from "@/lib/intl-client";
 import { cn } from "@/lib/utils";
 import styles from "./auth-shell.module.css";
 
-function LoginVisual() {
+/** One panel for sign-in and registration, so moving between them keeps the same frame. */
+function AuthVisual() {
   const t = useOptionalTranslations("Auth");
   const home = useOptionalTranslations("Home");
   const app = useOptionalTranslations("App");
@@ -55,14 +56,14 @@ function LoginVisual() {
       ref={panelRef}
       data-testid="auth-visual"
       data-motion-paused={motionPaused || undefined}
-      aria-labelledby="login-visual-title"
+      aria-labelledby="auth-visual-title"
       className={cn("relative isolate hidden flex-col justify-between overflow-hidden rounded-3xl bg-[#0b2820] p-8 text-white lg:flex xl:p-12 2xl:p-16", styles.panel)}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_14%,#19543e,transparent_60%),radial-gradient(ellipse_at_5%_100%,#0e382a,transparent_64%)]" />
       <LoginBackdrop active={backdropInView && !motionPaused} />
 
       <div>
-        <h2 id="login-visual-title" className="max-w-[19ch] text-[clamp(2rem,3.2vw,3.5rem)] leading-[1.08] font-semibold tracking-tight text-balance">
+        <h2 id="auth-visual-title" className="max-w-[19ch] text-[clamp(2rem,3.2vw,3.5rem)] leading-[1.08] font-semibold tracking-tight text-balance">
           {t("heroTitle")}
         </h2>
         <p className="mt-4 max-w-[43ch] text-[15px] leading-relaxed text-[#bbd8cb] xl:text-base">{t("heroBody")}</p>
@@ -95,46 +96,24 @@ function LoginVisual() {
   );
 }
 
-export function AuthShell({ children, footer, login = false }: { children: React.ReactNode; footer: React.ReactNode; login?: boolean }) {
-  const t = useOptionalTranslations("Auth");
+export function AuthShell({ children, footer }: { children: React.ReactNode; footer: React.ReactNode }) {
   const locale = useOptionalLocale() as Locale;
   return (
-    <main id="content" className={cn("min-h-dvh bg-background p-3 lg:grid lg:gap-3", login ? "lg:grid-cols-[0.94fr_1.06fr] lg:p-4" : "lg:grid-cols-[3fr_2fr]")}>
-      {!login && <aside
-        data-testid="auth-visual"
-        className="relative hidden overflow-hidden rounded-xl border bg-secondary p-10 lg:flex lg:flex-col"
-      >
-        <Link href={localizedPath(locale, "/")} className="relative flex w-fit items-center gap-2.5">
-          <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto dark:hidden" priority />
-          <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto hidden dark:block" priority />
-        </Link>
-
-        <div className="relative mx-auto my-auto w-full max-w-xl py-6">
-          <Image src="/marketing/covers/auth/register.webp" alt="" width={1080} height={720} sizes="(min-width: 1280px) 576px, 48vw" className="mb-6 h-auto w-full" />
-          <p className="text-[13px] font-medium text-muted-foreground">{t("tagline")}</p>
-          <h2 className="mt-2 text-4xl font-semibold tracking-tight">{t("heroTitle")}</h2>
-          <p className="mt-4 max-w-sm text-[15px] leading-6 text-muted-foreground">
-            {t("heroBody")}
-          </p>
-        </div>
-
-        <p className="relative text-[12px] text-muted-foreground">© {new Date().getFullYear()} QR-Stu</p>
-      </aside>}
-
-      <section className="relative flex min-h-[calc(100dvh-1.5rem)] items-center justify-center px-3 py-8 sm:px-8 lg:min-h-0 lg:px-12">
+    <main id="content" className="min-h-dvh bg-background p-3 lg:grid lg:grid-cols-[0.94fr_1.06fr] lg:gap-3 lg:p-4">
+      <section className="relative flex min-h-[calc(100dvh-4rem)] items-center justify-center px-3 py-8 sm:px-8 lg:min-h-0 lg:px-12">
         <div className="absolute right-3 top-3 sm:right-8 sm:top-8 lg:right-12">
           <LanguageSwitcher compact />
         </div>
-        <div data-testid="auth-form" className={cn("w-full max-w-[460px]", login && styles.loginForm)}>
+        <div data-testid="auth-form" className={cn("w-full max-w-[460px]", styles.form)}>
           <Link href={localizedPath(locale, "/")} className="mb-12 flex w-fit items-center gap-2.5">
-            <Image src="/QR-STU-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto dark:hidden" priority />
-            <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR-Stu" width={132} height={28} className="h-6 w-auto hidden dark:block" priority />
+            <Image src="/QR-STU-LOGO.svg" alt="QR STUDIO" width={132} height={28} className="h-6 w-auto dark:hidden" priority />
+            <Image src="/QR-STU-WHITE-LOGO.svg" alt="QR STUDIO" width={132} height={28} className="h-6 w-auto hidden dark:block" priority />
           </Link>
           {children}
-          <div className="mt-10 text-center text-[13px] text-muted-foreground">{footer}</div>
+          <div className="mt-8 text-center text-[13px] text-muted-foreground [&_a]:inline-block [&_a]:py-2.5">{footer}</div>
         </div>
       </section>
-      {login && <LoginVisual />}
+      <AuthVisual />
     </main>
   );
 }

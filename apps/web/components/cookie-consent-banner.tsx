@@ -6,17 +6,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useOptionalTranslations } from "@/lib/intl-client";
 import styles from "./cookie-consent-banner.module.css";
 
-function CookieIcon({ bite = false }: { bite?: boolean }) {
+function CookieIcon() {
   const id = useId();
   return (
     <svg viewBox="0 0 44 44" aria-hidden="true">
       <defs><mask id={id}>
         <rect width="44" height="44" fill="#fff" />
-        {bite && <g className={styles.bite}>
+        <g className={styles.bite}>
           <circle cx="38" cy="7" r="9" fill="#000" />
           <circle cx="42" cy="17" r="6" fill="#000" />
           <circle cx="30" cy="2" r="6" fill="#000" />
-        </g>}
+        </g>
       </mask></defs>
       <g mask={`url(#${id})`}>
         <circle cx="22" cy="22" r="19" fill="#F2B866" stroke="#D97706" strokeWidth="2" />
@@ -41,7 +41,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
   const [expanded, setExpanded] = useState(false);
   const [analytics, setAnalytics] = useState(consent === "granted");
   const analyticsRef = useRef<HTMLButtonElement>(null);
-  const fabRef = useRef<HTMLButtonElement>(null);
+  const settingsRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const visible = consent === null || phase !== "closed";
   const saving = phase === "saving";
@@ -59,7 +59,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
     if (phase === "closed" && restoreFocus.current) {
       restoreFocus.current = false;
       // The user may already be editing the QR while the banner fades out.
-      if (document.activeElement === document.body) fabRef.current?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) settingsRef.current?.focus({ preventScroll: true });
     }
     if (phase !== "saving") return;
     const timer = window.setTimeout(() => {
@@ -84,13 +84,14 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
     setPhase("saving");
   }
 
-  if (!visible && consent === "granted") {
+  // Once a choice is saved the settings live in the page footer, never floating over content.
+  if (!visible) {
     return (
       <button
-        ref={fabRef}
+        ref={settingsRef}
         type="button"
         onClick={settings}
-        className="text-left text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex min-h-6 items-center text-left text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t("analyticsConsentSettings")}
       </button>
@@ -98,8 +99,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
   }
 
   return (
-    <div className={styles.u225} data-inline={inline || undefined} data-phase={saving ? "saving" : visible ? "open" : "closed"}>
-      {visible ? (
+    <div className={styles.u225} data-inline={inline || undefined} data-phase={saving ? "saving" : "open"}>
         <div
           id={`${id}-banner`}
           role="dialog"
@@ -111,7 +111,7 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
         >
           <div className={styles.top}>
             <span className={styles.cookie} aria-hidden="true">
-              <CookieIcon bite />
+              <CookieIcon />
               <i className={styles.crumb} /><i className={styles.crumb} /><i className={styles.crumb} />
             </span>
             <div className={styles.copy}>
@@ -145,11 +145,6 @@ export function CookieConsentBanner({ consent, onSave, privacyHref, inline = fal
             <button type="button" className={styles.accept} onClick={() => save("granted")}>{t("analyticsConsentAccept")}</button>
           </div>
         </div>
-      ) : (
-        <button ref={fabRef} type="button" className={styles.fab} aria-label={t("analyticsConsentSettings")} title={t("analyticsConsentSettings")} onClick={settings}>
-          <CookieIcon />
-        </button>
-      )}
       <span aria-live="polite" aria-atomic="true" className={styles.live}>{saving ? t("cookieChoicesSaved") : ""}</span>
     </div>
   );

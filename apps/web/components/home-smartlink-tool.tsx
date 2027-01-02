@@ -30,7 +30,7 @@ export default function HomeSmartlinkTool({ signedIn, signInPrompt }: {
   const [channel, setChannel] = useState(0);
   const [error, setError] = useState("");
   const { visible: auth, setVisible: setAuth } = signInPrompt;
-  const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(true);
   useEffect(() => () => { if (image) URL.revokeObjectURL(image); }, [image]);
   const channels = ["Twitter", "Facebook", "LinkedIn", "WhatsApp", "Telegram", "WeChat"];
 
@@ -103,7 +103,7 @@ export default function HomeSmartlinkTool({ signedIn, signInPrompt }: {
       </section>
     </div>
     <aside className={`public-qr-preview ${styles.preview}`} data-minimized={minimized || undefined}>
-      <button type="button" className="public-preview-toggle" aria-label={vi ? "Thu gọn bản xem trước" : "Toggle preview"} onClick={() => setMinimized(!minimized)}>{minimized ? <Eye /> : <X />}</button>
+      <button type="button" className="public-preview-toggle" aria-expanded={!minimized} aria-label={minimized ? (vi ? "Hiện xem trước" : "Show preview") : (vi ? "Ẩn xem trước" : "Hide preview")} onClick={() => setMinimized(!minimized)}>{minimized ? <Eye /> : <X />}</button>
       <p className={styles.previewLabel}><span>{channel === 0 ? "𝕏" : <Globe2 size={16} />}</span><span>{channels[channel]}</span></p>
       <div className={styles.phoneStage}><div className={styles.phone} data-channel={channel}>
         <div className={styles.phoneStatus}><span>12:42</span><span>▮▮▮ ▰</span></div><div className={styles.phoneNotch} />

@@ -1629,3 +1629,17 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Verification:** typecheck sạch, lint 0 lỗi, `bun run test` 1.178 pass / 0 fail / 3 skip, build production, `bun audit` sạch, 74 ca E2E đạt (mã vạch, phân quyền, công cụ trang chủ, chuyển tab, dashboard, trang công khai).
 - **Mẹo chạy E2E song song:** mỗi tiến trình Playwright cần `PWTEST_CACHE_DIR` riêng; dùng chung cache khi cache còn trống từng làm một tiến trình báo nhầm `does not provide an export named 'schema'`.
 - **Gộp `main` lần 2 (2027-01-02, sau PR #58 và #59):** chỉ xung đột ở `HANDOVER.md` và `log_quy_trinh.md`, giữ đủ cả hai; mục mã vạch trong HANDOVER đổi thành số 16 để nối tiếp dãy số của `main`. Chạy lại: 1.178 test pass, 0 fail; lint, typecheck, build, `bun audit` đạt; E2E 121/122 ca đạt. Ca còn lại (`qr-wizard.spec.ts:525`, xuất EPS) cần `inkscape`, máy local không có nên để CI kiểm tra.
+
+---
+
+## Sửa 20 lỗi giao diện trang công khai (2027-01-02)
+
+**Nhánh:** `claude/sua-ui-qr-stu`, tách từ `main` (`344fd9d`), làm trong worktree riêng nên không đụng vào thay đổi đang làm dở ở `codex/dashboard-qr-ui-fixes`.
+
+- **Trang chủ:** khung xem trước dưới 1024px đổi từ `position: fixed` sang `sticky` trong `.public-qr-editor`, nên luôn nằm trong công cụ và mặc định thu thành thanh một hàng (hình QR nhỏ, nút chính, nút mở to). Hình QR nhỏ được co bằng `transform: scale`, không giảm bề rộng: link dài cần đủ bề rộng mới vẽ được từng ô. Lỗi nhập liệu của Liên kết thông minh trước đây bị ẩn trên điện thoại, giờ đã hiện. Chữ tab dùng màu chữ chính. Nút chính dùng màu xanh của site qua `--action` vì `.creator` đổi `--primary` sang tím cho control bên trong. Điện thoại hiện 6/21 thẻ loại mã rồi mới "Xem tất cả" (HTML vẫn đủ 21 thẻ); 10 thẻ nền tảng có mô tả riêng.
+- **Header, chân trang:** thêm Bảng giá, "Tài khoản của tôi" đổi thành "Đăng nhập". Bỏ icon mạng xã hội trỏ nhầm sang bài hướng dẫn; có link thật thì điền vào `SOCIAL_PROFILES`. Viền focus của nút ngôn ngữ và sáng/tối bị `box-shadow: none` của header xoá, đã thêm outline.
+- **Cookie:** đã chọn xong (đồng ý hay từ chối) thì chỉ còn dòng chữ "Tùy chọn phân tích" ở chân trang, không còn nút nổi.
+- **Trang nội dung:** bảng tối đa 3 cột vừa màn 375px, bảng rộng hơn có dòng nhắc vuốt ngang. Hỏi đáp dùng chung `FaqList` có mũi tên. Nút ba gói thẳng hàng. Viết lại các câu có "slug", "file ID", "quota", "nguồn cấu hình". Ngày cập nhật ghi theo ngôn ngữ.
+- **Đăng nhập, đăng ký:** chung `AuthVisual` bên phải, bỏ prop `login`. Layout auth chiếm đúng một màn kể cả khi có dòng tùy chọn phân tích.
+- **Khác:** `.dark` có `color-scheme: dark`; 404 ưu tiên "Trang chủ"; `QR-Stu`/`QR-STU` trong giao diện và email đổi thành QR STUDIO. Giữ `QR-Stu` ở trang giới thiệu (giải thích tên gọi), `alternateName` và tài liệu cho agent.
+- **Verification:** typecheck, lint 0 lỗi, build production, `bun run test` 1.178 pass / 0 fail / 3 skip (Postgres và Redis tạm trong Docker). E2E trên bản production: các suite trang công khai đạt hết, thêm `e2e/public-layout.spec.ts` 7 ca; phần dashboard đạt trừ `qr-wizard.spec.ts:525` (xuất EPS cần `inkscape`, để CI kiểm tra). Đo lại ở 375px: 57 trang tiếng Việt không tràn ngang, không còn vùng bấm dưới 24px ở 8 trang đã soi; trang chủ từ 28.040px còn 20.520px.

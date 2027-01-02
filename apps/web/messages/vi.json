@@ -69,7 +69,7 @@
   },
   "Home": {
     "comparisonTitle": "Hai công cụ tạo mã QR trong một: mã QR tùy chỉnh và mã QR hình ảnh",
-    "comparisonBody": "QR-STU kết hợp hai chế độ tạo mã QR trong cùng một công cụ: mã QR tùy chỉnh để bạn thiết kế màu sắc, logo, kiểu chấm, mắt và khung; mã QR hình ảnh để chèn mã lên ảnh nền. Xem trước từng thay đổi và kiểm tra nội dung trước khi chia sẻ. Chọn ảnh có sẵn hoặc tải hình của bạn để tạo thiết kế phù hợp với thương hiệu. Mã QR động cho phép bạn cập nhật đích đến và theo dõi lượt quét sau khi in, còn mã QR tĩnh mã hóa đích đến trực tiếp vào mã. Giữ đủ vùng trống và độ tương phản, rồi quét thử trên điện thoại ở kích thước sử dụng thực tế. Đăng nhập để lưu và quản lý mã QR trong workspace của bạn.",
+    "comparisonBody": "QR STUDIO kết hợp hai chế độ tạo mã QR trong cùng một công cụ: mã QR tùy chỉnh để bạn thiết kế màu sắc, logo, kiểu chấm, mắt và khung; mã QR hình ảnh để chèn mã lên ảnh nền. Xem trước từng thay đổi và kiểm tra nội dung trước khi chia sẻ. Chọn ảnh có sẵn hoặc tải hình của bạn để tạo thiết kế phù hợp với thương hiệu. Mã QR động cho phép bạn cập nhật đích đến và theo dõi lượt quét sau khi in, còn mã QR tĩnh mã hóa đích đến trực tiếp vào mã. Giữ đủ vùng trống và độ tương phản, rồi quét thử trên điện thoại ở kích thước sử dụng thực tế. Đăng nhập để lưu và quản lý mã QR trong workspace của bạn.",
     "galleryTitle": "Khám phá ví dụ mã QR",
     "galleryBody": "Ví dụ mã QR dưới đây là các mẫu thiết kế tùy chỉnh và mã QR hình ảnh. Thêm logo, đổi nền, tùy chỉnh màu sắc hoặc chọn kiểu chấm, mắt và khung riêng. Chèn ảnh nền từ thư viện hoặc tải hình của bạn để tạo mã QR mang dấu ấn thương hiệu. Hãy xem các ví dụ, chọn phong cách bạn thích và bắt đầu tạo mã QR cá nhân hóa. Quét thử mã trên điện thoại để kiểm tra nội dung trước khi sử dụng trong thiết kế của bạn.",
     "galleryCta": "Khám phá thêm ví dụ mã QR",
@@ -124,11 +124,11 @@
     "introLanguageBody": "Dùng thuận tiện trên mọi màn hình.",
     "typesEyebrow": "Các loại QR",
     "typesTitle": "Tất cả loại mã QR được QR STUDIO hỗ trợ",
-    "typesBody": "Tạo mã QR cá nhân hóa cho từng nội dung bạn muốn chia sẻ. Dùng URL cho website, mạng xã hội hoặc biểu mẫu, chọn PDF cho tài liệu và các loại QR chuyên biệt cho menu, danh thiếp, WiFi, ứng dụng hoặc bộ sưu tập ảnh. Mỗi loại đều có biểu mẫu riêng và phần xem trước nội dung.",
+    "typesBody": "QR STUDIO có 11 loại nội dung: trang web, PDF, danh sách liên kết, danh thiếp, landing page, hình ảnh, thực đơn, ứng dụng, phiếu giảm giá, Wi‑Fi và mạng xã hội. Các thẻ còn lại, như Facebook, TikTok hay Google Maps, là nền tảng quen thuộc, bạn tạo được ngay bằng loại Trang web.",
     "openTool": "Mở công cụ tạo",
     "processEyebrow": "Quy trình sử dụng",
     "processTitle": "Cách Tạo Mã QR và Quét Mã QR Online: Công Cụ Miễn Phí",
-    "processBody": "Tạo mã QR có thể theo dõi trong ba bước với công cụ tạo mã QR online của QR-STU. Tùy chỉnh cho URL website, WiFi, tài liệu PDF, danh thiếp, Google Reviews hoặc mạng xã hội như Instagram, Facebook và WhatsApp. Thêm logo, màu sắc rồi tải file theo gói. Mã QR tĩnh mã hóa đích đến trực tiếp vào mã; mã QR động dùng liên kết có thể cập nhật sau khi in. Xem trước nội dung và quét thử thiết kế trên điện thoại trước khi chia sẻ hoặc in mã QR.",
+    "processBody": "Tạo mã QR có thể theo dõi trong ba bước với công cụ tạo mã QR online của QR STUDIO. Tùy chỉnh cho URL website, WiFi, tài liệu PDF, danh thiếp, Google Reviews hoặc mạng xã hội như Instagram, Facebook và WhatsApp. Thêm logo, màu sắc rồi tải file theo gói. Mã QR tĩnh mã hóa đích đến trực tiếp vào mã; mã QR động dùng liên kết có thể cập nhật sau khi in. Xem trước nội dung và quét thử thiết kế trên điện thoại trước khi chia sẻ hoặc in mã QR.",
     "compareEyebrow": "Hiểu trước khi chọn",
     "compareTitle": "Mã QR tĩnh và mã QR động khác nhau như thế nào?",
     "compareBody": "Loại nội dung quyết định cách mã hoạt động sau khi bạn phát hành.",
@@ -136,8 +136,8 @@
     "designTitle": "Thiết kế mã QR theo thương hiệu của bạn",
     "designBody": "Tùy chỉnh đủ để mã QR hòa vào thiết kế, nhưng vẫn giữ khả năng quét đáng tin cậy.",
     "featuresEyebrow": "Quản lý sau khi tạo",
-    "featuresTitle": "Vì sao chọn QR-STU để thiết kế mã QR, chia sẻ nội dung và quản lý chiến dịch",
-    "featuresBody": "QR-STU kết hợp thiết kế mã QR tùy chỉnh, QR ảnh nền, QR động và phân tích lượt quét trong cùng một workspace. Chọn từ 11 loại nội dung, thêm logo, màu sắc và khung để tạo mã QR theo thương hiệu. Bắt đầu với gói Free, rồi mở thêm tính năng khi nhu cầu tăng lên.",
+    "featuresTitle": "Vì sao chọn QR STUDIO để thiết kế mã QR, chia sẻ nội dung và quản lý chiến dịch",
+    "featuresBody": "QR STUDIO kết hợp thiết kế mã QR tùy chỉnh, QR ảnh nền, QR động và phân tích lượt quét trong cùng một workspace. Chọn từ 11 loại nội dung, thêm logo, màu sắc và khung để tạo mã QR theo thương hiệu. Bắt đầu với gói Free, rồi mở thêm tính năng khi nhu cầu tăng lên.",
     "pricingEyebrow": "Gói dịch vụ",
     "pricingTitle": "Bảng giá hiện tại",
     "pricingBody": "Bắt đầu với Free, sau đó nâng cấp khi cần thêm loại nội dung, định dạng hoặc hạn mức. Trả theo năm rẻ hơn {discount}%.",
@@ -252,7 +252,8 @@
       }
     ],
     "ctaStaticDynamic": "Mã QR tĩnh và động",
-    "ctaFormats": "PNG · JPG · SVG · PDF · EPS"
+    "ctaFormats": "PNG · JPG · SVG · PDF · EPS",
+    "showAllTypes": "Xem tất cả {count} loại"
   },
   "Auth": {
     "captchaUnavailable": "Không tải được bước xác minh bảo mật. Vui lòng thử lại sau.",
@@ -267,14 +268,14 @@
     "emailNotVerified": "Email chưa xác minh",
     "verificationSettingsTitle": "Xác minh email",
     "verificationSettingsDescription": "Xác minh email để nhận lời mời workspace, liên kết Google, bật 2FA và sử dụng quyền quản trị.",
-    "googleAccountExists": "Email này đã có tài khoản QR-Stu. Hãy đăng nhập bằng mật khẩu (hoặc đặt lại mật khẩu), xác minh email rồi vào Cài đặt để liên kết Google.",
+    "googleAccountExists": "Email này đã có tài khoản QR STUDIO. Hãy đăng nhập bằng mật khẩu (hoặc đặt lại mật khẩu), xác minh email rồi vào Cài đặt để liên kết Google.",
     "googleCancelled": "Bạn đã hủy đăng nhập Google.",
     "googleUnavailable": "Đăng nhập Google chưa sẵn sàng. Vui lòng thử lại sau.",
     "googleFailed": "Không đăng nhập được bằng Google. Vui lòng thử lại.",
     "loginFailed": "Không kết nối được. Vui lòng thử lại.",
     "linkGoogle": "Liên kết Google",
     "googleLinked": "Đã liên kết Google",
-    "googleEmailMismatch": "Tài khoản Google phải có cùng email với tài khoản QR-Stu này.",
+    "googleEmailMismatch": "Tài khoản Google phải có cùng email với tài khoản QR STUDIO này.",
     "googleLinkExpired": "Phiên liên kết đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại và thử lại.",
     "tagline": "QR động, quản lý đơn giản",
     "heroTitle": "Mọi mã QR, cùng một nơi.",
@@ -282,7 +283,7 @@
     "pauseAnimation": "Tạm dừng hiệu ứng",
     "resumeAnimation": "Tiếp tục hiệu ứng",
     "login": "Đăng nhập",
-    "loginPrompt": "Nhập email và mật khẩu để truy cập QR-Stu.",
+    "loginPrompt": "Nhập email và mật khẩu để truy cập QR STUDIO.",
     "passwordLabel": "Mật khẩu",
     "twoFactorCode": "Mã xác thực 2 lớp",
     "retryAfter": "Thử lại sau {time}",
@@ -365,9 +366,9 @@
   "Legal": {
     "label": "Pháp lý",
     "privacyTitle": "Chính sách bảo mật",
-    "privacyDescription": "QR-Stu thu thập dữ liệu gì khi một mã QR được quét, lưu bao lâu và bạn kiểm soát ra sao.",
+    "privacyDescription": "QR STUDIO thu thập dữ liệu gì khi một mã QR được quét, lưu bao lâu và bạn kiểm soát ra sao.",
     "termsTitle": "Điều khoản dịch vụ",
-    "termsDescription": "Điều kiện sử dụng QR-Stu: tài khoản, thanh toán, nội dung bị cấm và giới hạn trách nhiệm.",
+    "termsDescription": "Điều kiện sử dụng QR STUDIO: tài khoản, thanh toán, nội dung bị cấm và giới hạn trách nhiệm.",
     "updated": "Cập nhật lần cuối 12 tháng 6, 2026.",
     "privacyUpdated": "Cập nhật lần cuối 23 tháng 9, 2026.",
     "privacyScope": "Áp dụng cho qrstudio.vn và mọi mã QR được tạo qua dịch vụ.",
@@ -507,7 +508,7 @@
     "wizardDynamicPro1": "Đổi được đích đến sau khi in — ảnh mã giữ nguyên",
     "wizardDynamicPro2": "Thống kê từng lượt quét: thời gian, thiết bị, vị trí",
     "wizardDynamicPro3": "Có mật khẩu, ngày hết hạn, giới hạn quét, URL dự phòng",
-    "wizardDynamicCon1": "Cần internet và dịch vụ chuyển hướng của QR-Stu",
+    "wizardDynamicCon1": "Cần internet và dịch vụ chuyển hướng của QR STUDIO",
     "wizardStaticTitle": "QR tĩnh",
     "wizardStaticScope": "Chỉ Wi‑Fi",
     "wizardStaticPro1": "Dữ liệu nằm thẳng trong mã — chạy vĩnh viễn, không cần internet",
@@ -780,7 +781,7 @@
         },
         {
           "title": "Chính sách bảo mật rõ ràng",
-          "body": "Đọc cách QR-Stu xử lý dữ liệu tài khoản và dữ liệu quét.",
+          "body": "Đọc cách QR STUDIO xử lý dữ liệu tài khoản và dữ liệu quét.",
           "href": "privacy"
         },
         {
@@ -880,7 +881,7 @@
         },
         {
           "q": "Dữ liệu QR có được bảo mật không?",
-          "a": "QR-Stu có tùy chọn bảo vệ mã động bằng mật khẩu và giới hạn vận hành. Xem chi tiết trong chính sách bảo mật."
+          "a": "QR STUDIO có tùy chọn bảo vệ mã động bằng mật khẩu và giới hạn vận hành. Xem chi tiết trong chính sách bảo mật."
         }
       ],
       "comparison": {

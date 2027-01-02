@@ -12,7 +12,7 @@ export default function HomeBarcodeTool() {
   const vi = useLocale() === "vi";
   const [design, setDesign] = useState<BarcodeDesign>({ format: "code-128", value: "", foreground: "#222222", background: "#ffffff", margin: 8, showText: false });
   const [packaging, setPackaging] = useState(0);
-  const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(true);
   const [format, setFormat] = useState("png");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
@@ -102,7 +102,7 @@ export default function HomeBarcodeTool() {
       </section>
     </div>
     <aside className={`public-qr-preview ${styles.preview}`} data-minimized={minimized || undefined}>
-      <button type="button" className="public-preview-toggle" aria-label={vi ? "Thu gọn bản xem trước" : "Toggle preview"} onClick={() => setMinimized(!minimized)}>{minimized ? <Eye /> : <X />}</button>
+      <button type="button" className="public-preview-toggle" aria-expanded={!minimized} aria-label={minimized ? (vi ? "Hiện xem trước" : "Show preview") : (vi ? "Ẩn xem trước" : "Hide preview")} onClick={() => setMinimized(!minimized)}>{minimized ? <Eye /> : <X />}</button>
       <p className={styles.previewLabel}><Box size={15} />{scene.label}</p>
       <div className={styles.packageStage}>
         <div className={styles.package} data-shape={scene.id}>
