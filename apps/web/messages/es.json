@@ -991,6 +991,8 @@
     "artMoreQr": "QR más claro",
     "artMoreImage": "Imagen más clara",
     "artProcessing": "Procesamiento de la imagen",
+    "artProcessingNow": "Procesando…",
+    "artReady": "Listo",
     "artLocal": "En el dispositivo",
     "artAi": "Usar IA",
     "artPrivate": "La imagen permanece en tu dispositivo.",

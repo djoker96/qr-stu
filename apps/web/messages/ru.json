@@ -991,6 +991,8 @@
     "artMoreQr": "Чётче QR-код",
     "artMoreImage": "Чётче изображение",
     "artProcessing": "Обработка изображения",
+    "artProcessingNow": "Обработка…",
+    "artReady": "Готово",
     "artLocal": "На устройстве",
     "artAi": "С помощью ИИ",
     "artPrivate": "Изображение остаётся на вашем устройстве.",

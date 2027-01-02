@@ -991,6 +991,8 @@
     "artMoreQr": "Clearer QR",
     "artMoreImage": "Clearer image",
     "artProcessing": "Image processing",
+    "artProcessingNow": "Processing…",
+    "artReady": "Ready",
     "artLocal": "On device",
     "artAi": "Use AI",
     "artPrivate": "Your image stays on your device.",

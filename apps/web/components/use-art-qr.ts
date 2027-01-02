@@ -65,7 +65,9 @@ export function useArtQr(active: boolean, value: string) {
   const generated = ai && !busy && output?.signature === signature ? output : undefined;
   const exact = generated && generated.url === url && generated.blend === blend ? generated.png : undefined;
   const invalid = artUrlError(url);
-  const preview = useVerifiedPng(!active || invalid || exact || reading ? "" : ai ? generated?.base ?? "" : source,
+  // An invalid upload must not put the previous photo back into the download.
+  const uploadFailed = !ai && error === "image";
+  const preview = useVerifiedPng(!active || invalid || exact || reading || uploadFailed ? "" : ai ? generated?.base ?? "" : source,
     ai ? centered : position, url, ai ? null : style, blend);
   const png = active && !reading && !invalid ? exact ?? preview?.png : undefined;
 
@@ -175,7 +177,7 @@ export function useArtQr(active: boolean, value: string) {
     finally { submitting.current = false; setSending(false); }
   }
 
-  const status = reading ? "checking" : invalid ?? (png ? "verified" : ai && !generated
+  const status = uploadFailed ? "image" : reading ? "checking" : invalid ?? (png ? "verified" : ai && !generated
     ? busy ? "generating" : "waiting" : preview?.error ?? "checking");
   return {
     theme, photo, crop, style, blend, ai, access, provider, error, busy, status, png, source, position, reading,

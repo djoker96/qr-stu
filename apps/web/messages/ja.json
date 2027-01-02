@@ -991,6 +991,8 @@
     "artMoreQr": "QRを強調",
     "artMoreImage": "画像を強調",
     "artProcessing": "画像処理",
+    "artProcessingNow": "処理中…",
+    "artReady": "準備完了",
     "artLocal": "端末で処理",
     "artAi": "AIを使用",
     "artPrivate": "画像は端末内で処理されます。",
