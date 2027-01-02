@@ -1645,3 +1645,17 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Khác:** `.dark` có `color-scheme: dark`; 404 ưu tiên "Trang chủ"; `QR-Stu`/`QR-STU` trong giao diện và email đổi thành QR STUDIO. Giữ `QR-Stu` ở trang giới thiệu (giải thích tên gọi), `alternateName` và tài liệu cho agent.
 - **Verification:** typecheck, lint 0 lỗi, build production, `bun run test` 1.178 pass / 0 fail / 3 skip (Postgres và Redis tạm trong Docker). E2E trên bản production: các suite trang công khai đạt hết, thêm `e2e/public-layout.spec.ts` 8 ca; phần dashboard đạt trừ `qr-wizard.spec.ts:525` (xuất EPS cần `inkscape`, để CI kiểm tra). Đo lại ở 375px: 57 trang tiếng Việt không tràn ngang, không còn vùng bấm dưới 24px ở 8 trang đã soi; trang chủ từ 28.040px còn 20.520px.
 - **CI lần đầu (PR #61):** 229 ca E2E đạt, 1 ca lỗi ở `qr-list.spec.ts:88`. Bảng danh sách trượt vào 5px trong 180ms khi mở trang, test đo vị trí lúc bảng còn đang trượt. Test giờ chờ hiệu ứng xong mới đo, vẫn giữ mức lệch cho phép 0,5px; đã dựng lại lỗi bằng cách kéo dài hiệu ứng lên 3 giây.
+
+---
+
+## Logo gợi ý ở bước thiết kế mã QR (2027-01-02)
+
+**Commit:** `588a574` trên nhánh `codex/qr-logo-presets`, tách từ `main` (`344fd9d`).
+
+- **Yêu cầu:** thêm logo mẫu vào thẻ Logo, QR STUDIO đứng đầu, sau đó là các mạng xã hội.
+- **Thay đổi:** dashboard đã có lưới logo nhưng ẩn ở trang chủ vì phải tải file vào workspace. Giờ dùng chung một lưới cho cả hai nơi, đặt trên ô tải lên. Khách ở trang chủ: logo nằm trong bản nháp trên máy (`prepareQrImage`), đăng nhập xong mới tải lên như logo riêng. Danh sách ở `lib/logo-presets.ts`, xếp theo độ phổ biến ở Việt Nam thay vì theo bảng chữ cái. Nhãn `App.qrSuggestedLogos` có đủ 8 ngôn ngữ.
+- **Lưu ý:** tên logo hiện hay ẩn theo bề rộng của thẻ (`@container`), không theo màn hình: ở 1024px cột thiết kế trong dashboard chỉ còn khoảng 250px. Nền tối lót trắng dưới logo vì TikTok màu đen bị chìm.
+- **Verification:** 566 test web pass, lint và typecheck sạch, build production. E2E trang chủ và wizard đạt. Cả 15 logo đọc ngược lại đúng nội dung ở 600px và 180px. Không tràn chữ ở 7 khổ từ 320 đến 1440px.
+- **Chưa chạy được ở local:** ca xuất EPS (`qr-wizard.spec.ts`) cần `inkscape`, để CI kiểm tra.
+- **Zalo thay WeChat (`8280caf`):** user gửi file SVG và chốt đặt ngay sau QR STUDIO. Giữ `wechat.svg` vì liên kết trong Trang Bio vẫn dùng. Mã QR có logo Zalo đọc ngược đúng ở 600px và 180px.
+- **Gộp `main` sau PR #61:** chỉ xung đột ở hai file ghi chú, giữ đủ cả hai.

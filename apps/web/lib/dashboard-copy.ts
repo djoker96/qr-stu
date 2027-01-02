@@ -891,7 +891,6 @@ const EN_EXTRA: Record<string, string> = {
   "Nhận PNG, JPG, WebP và SVG. Logo SVG được giữ nguyên vector khi tải file SVG. Logo lưu trong storage, design chỉ giữ fileId.": "Accept PNG, JPG, WebP, and SVG. SVG logos remain vector in SVG downloads. Logos are stored separately; the design stores only the file ID.",
   "Logo sẽ được tải sau khi bạn đăng nhập và chọn workspace. Các màu, pattern và khung CTA vẫn được xem trước ngay bây giờ.": "The logo will upload after you sign in and choose a workspace. Colors, patterns, and the CTA frame can still be previewed now.",
   "Tải logo QR": "Upload QR logo",
-  "Logo mặc định": "Default logos",
   "Trình tạo UTM": "UTM builder",
   "Nguồn": "Source",
   "Phương tiện": "Medium",
