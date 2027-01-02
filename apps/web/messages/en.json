@@ -124,7 +124,7 @@
     "introLanguageBody": "Works comfortably on every screen.",
     "typesEyebrow": "QR types",
     "typesTitle": "Create a QR code for any content",
-    "typesBody": "Choose the right content type for the experience your audience should get. Every card uses the creator above.",
+    "typesBody": "QR STUDIO has 11 content types. The other cards, such as Facebook, TikTok or Google Maps, are popular platforms you can link to with the Website type. Every card uses the creator above.",
     "openTool": "Open creator",
     "processEyebrow": "How it works",
     "processTitle": "How to create a QR code for free",
@@ -252,7 +252,8 @@
       }
     ],
     "ctaStaticDynamic": "Static and dynamic QR codes",
-    "ctaFormats": "PNG · JPG · SVG · PDF · EPS"
+    "ctaFormats": "PNG · JPG · SVG · PDF · EPS",
+    "showAllTypes": "Show all {count}"
   },
   "Auth": {
     "captchaUnavailable": "Security verification could not load. Please try again later.",
@@ -262,19 +263,19 @@
     "emailRateLimited": "Please wait {seconds} seconds before requesting another email.",
     "emailSendFailed": "Email could not be sent. Please retry or use Resend verification email.",
     "verificationRequired": "Verify your email before using this feature.",
-    "emailVerificationBanner": "Your email is not verified. You can keep using QR-Stu and verify it later.",
+    "emailVerificationBanner": "Your email is not verified. You can keep using QR STUDIO and verify it later.",
     "verifyEmail": "Verify email",
     "emailNotVerified": "Email not verified",
     "verificationSettingsTitle": "Verify your email",
     "verificationSettingsDescription": "Verify your email to accept workspace invitations, link Google, enable 2FA and use administrator access.",
-    "googleAccountExists": "This email already has a QR-Stu account. Sign in with your password (or reset it), verify your email, then link Google in Settings.",
+    "googleAccountExists": "This email already has a QR STUDIO account. Sign in with your password (or reset it), verify your email, then link Google in Settings.",
     "googleCancelled": "Google sign-in was cancelled.",
     "googleUnavailable": "Google sign-in is not ready. Please try again later.",
     "googleFailed": "Google sign-in failed. Please try again.",
     "loginFailed": "Could not connect. Please try again.",
     "linkGoogle": "Link Google",
     "googleLinked": "Google linked",
-    "googleEmailMismatch": "Your Google account must use the same email as this QR-Stu account.",
+    "googleEmailMismatch": "Your Google account must use the same email as this QR STUDIO account.",
     "googleLinkExpired": "The linking session expired or is invalid. Sign in again and retry.",
     "tagline": "Dynamic QR, simply managed",
     "heroTitle": "Every QR code, in one place.",
@@ -282,7 +283,7 @@
     "pauseAnimation": "Pause animations",
     "resumeAnimation": "Resume animations",
     "login": "Sign in",
-    "loginPrompt": "Enter your email and password to access QR-Stu.",
+    "loginPrompt": "Enter your email and password to access QR STUDIO.",
     "passwordLabel": "Password",
     "twoFactorCode": "Two-factor code",
     "retryAfter": "Try again in {time}",
@@ -365,9 +366,9 @@
   "Legal": {
     "label": "Legal",
     "privacyTitle": "Privacy policy",
-    "privacyDescription": "What QR-Stu collects when a QR code is scanned, how long it is stored and how you stay in control.",
+    "privacyDescription": "What QR STUDIO collects when a QR code is scanned, how long it is stored and how you stay in control.",
     "termsTitle": "Terms of service",
-    "termsDescription": "QR-Stu terms covering accounts, billing, prohibited content and liability limits.",
+    "termsDescription": "QR STUDIO terms covering accounts, billing, prohibited content and liability limits.",
     "updated": "Last updated June 12, 2026.",
     "privacyUpdated": "Last updated September 23, 2026.",
     "privacyScope": "Applies to qrstudio.vn and every QR code created through the service.",
@@ -507,7 +508,7 @@
     "wizardDynamicPro1": "Change the destination after printing while the image stays the same",
     "wizardDynamicPro2": "Track each scan by time, device and location",
     "wizardDynamicPro3": "Add passwords, expiry dates, scan limits and fallback URLs",
-    "wizardDynamicCon1": "Requires internet and the QR-Stu redirect service",
+    "wizardDynamicCon1": "Requires internet and the QR STUDIO redirect service",
     "wizardStaticTitle": "Static QR",
     "wizardStaticScope": "Wi‑Fi only",
     "wizardStaticPro1": "Data lives in the code and works without internet",
@@ -776,11 +777,11 @@
         },
         {
           "title": "No added watermark",
-          "body": "Exports follow your design without a QR-Stu watermark."
+          "body": "Exports follow your design without a QR STUDIO watermark."
         },
         {
           "title": "Clear privacy policy",
-          "body": "See how QR-Stu handles account and scan data.",
+          "body": "See how QR STUDIO handles account and scan data.",
           "href": "privacy"
         },
         {
@@ -880,7 +881,7 @@
         },
         {
           "q": "Is QR data secure?",
-          "a": "QR-Stu offers password protection and operating limits for dynamic codes. See the privacy policy for processing details."
+          "a": "QR STUDIO offers password protection and operating limits for dynamic codes. See the privacy policy for processing details."
         }
       ],
       "comparison": {

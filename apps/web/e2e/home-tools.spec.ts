@@ -223,6 +223,7 @@ test("the mobile preview reopens with the artwork selected while it was minimize
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/mobile");
   const preview = page.locator(".public-qr-preview");
+  await preview.getByRole("button", { name: "Hiện xem trước" }).click();
   await preview.getByRole("button", { name: "Ẩn xem trước" }).click();
   const reopen = preview.getByRole("button", { name: "Hiện xem trước" });
   await expect(reopen).toBeVisible();
@@ -335,6 +336,7 @@ test("image QR exports a glass template and switches back to local background op
   await page.emulateMedia({ reducedMotion: "reduce" });
   const previewErrors: string[] = [];
   page.on("pageerror", (error) => previewErrors.push(error.message));
+  await page.getByRole("button", { name: "Hiện xem trước" }).click();
   await page.getByRole("button", { name: "Ẩn xem trước" }).click();
   const whale = page.getByRole("button", { name: "Ảnh nền Cá voi", exact: true });
   await whale.click();
@@ -481,7 +483,7 @@ test("tools fit supported viewports, keep natural text spacing and pass axe", as
       expect(await page.locator("html").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(width);
       if (width < 1024) {
         const preview = page.locator('[role="tabpanel"]:not([hidden]) .public-qr-preview').first();
-        expect(await preview.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(180);
+        expect(await preview.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(90);
       }
     }
     const spaced = await page.locator("#tao-qr").evaluate((root) => [...root.querySelectorAll("*")].filter((element) => element.getClientRects().length && !["normal", "0px"].includes(getComputedStyle(element).letterSpacing)).length);

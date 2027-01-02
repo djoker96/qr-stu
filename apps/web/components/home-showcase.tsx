@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { ChevronsLeftRight, Pause, Play } from "lucide-react";
 import { QR_BACKGROUND_TEMPLATES } from "@qr/qr-core/design";
@@ -56,6 +56,31 @@ export function HomeGallery({ exampleLabel, pauseLabel, playLabel }: { exampleLa
         {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
       </button>
     </div>
+  );
+}
+
+/** Every card stays in the HTML. Phones collapse the list with CSS until the reader asks for the rest. */
+export function HomeTypeGrid({ children, showAllLabel }: { children: ReactNode; showAllLabel: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <div ref={grid} className={styles.typeGrid} data-collapsed={!expanded || undefined}>{children}</div>
+      {!expanded && (
+        <button
+          type="button"
+          className={styles.showAll}
+          onClick={() => {
+            const next = grid.current?.children[6]?.querySelector<HTMLElement>("a");
+            setExpanded(true);
+            // The button disappears, so hand focus to the first card it revealed.
+            requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+          }}
+        >
+          {showAllLabel}
+        </button>
+      )}
+    </>
   );
 }
 

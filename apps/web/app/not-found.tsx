@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, LayoutGrid, QrCode } from "lucide-react";
+import { House, QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { localizedPath, type Locale } from "@/i18n/config.ts";
@@ -29,16 +29,16 @@ export default async function NotFound() {
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-          <Link href="/dashboard" className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
-            <LayoutGrid className="size-4" />
-            {t("overview")}
+          {/* Most people land here from an old link or an expired QR code, not from the app. */}
+          <Link href={localizedPath(locale, "/")} className={cn(buttonVariants({ size: "lg" }), "h-11 px-4")}>
+            <House className="size-4" />
+            {t("home")}
           </Link>
           <Link
-            href={localizedPath(locale, "/")}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
-            <ArrowLeft className="size-3.5" />
-            {t("home")}
+            {t("overview")}
           </Link>
         </div>
       </div>

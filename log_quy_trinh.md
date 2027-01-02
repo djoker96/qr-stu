@@ -1632,6 +1632,22 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 
 ---
 
+## Sửa 20 lỗi giao diện trang công khai (2027-01-02)
+
+**Nhánh:** `claude/sua-ui-qr-stu`, tách từ `main` (`344fd9d`), làm trong worktree riêng nên không đụng vào thay đổi đang làm dở ở `codex/dashboard-qr-ui-fixes`.
+
+- **Trang chủ:** khung xem trước dưới 1024px đổi từ `position: fixed` sang `sticky` trong `.public-qr-editor`, nên luôn nằm trong công cụ và mặc định thu thành thanh một hàng (hình QR nhỏ, nút chính, nút mở to). Hình QR nhỏ được co bằng `transform: scale`, không giảm bề rộng: link dài cần đủ bề rộng mới vẽ được từng ô. Lỗi nhập liệu của Liên kết thông minh trước đây bị ẩn trên điện thoại, giờ đã hiện. Chữ tab dùng màu chữ chính. Nút chính dùng màu xanh của site qua `--action` vì `.creator` đổi `--primary` sang tím cho control bên trong. Điện thoại hiện 6/21 thẻ loại mã rồi mới "Xem tất cả" (HTML vẫn đủ 21 thẻ); 10 thẻ nền tảng có mô tả riêng.
+- **Header, chân trang:** thêm Bảng giá, "Tài khoản của tôi" đổi thành "Đăng nhập". Bỏ icon mạng xã hội trỏ nhầm sang bài hướng dẫn; có link thật thì điền vào `SOCIAL_PROFILES`. Viền focus của nút ngôn ngữ và sáng/tối bị `box-shadow: none` của header xoá, đã thêm outline.
+- **Cookie:** đã chọn xong (đồng ý hay từ chối) thì chỉ còn dòng chữ "Tùy chọn phân tích" ở chân trang, không còn nút nổi.
+- **Trang nội dung:** bảng tối đa 3 cột vừa màn 375px, bảng rộng hơn có dòng nhắc vuốt ngang. Hỏi đáp dùng chung `FaqList` có mũi tên. Nút ba gói thẳng hàng. Viết lại các câu có "slug", "file ID", "quota", "nguồn cấu hình". Ngày cập nhật ghi theo ngôn ngữ.
+- **Đăng nhập, đăng ký:** chung `AuthVisual` bên phải, bỏ prop `login`. Layout auth chiếm đúng một màn kể cả khi có dòng tùy chọn phân tích.
+- **Nhãn loại nội dung:** chữ tăng lên 12px làm nhãn chồng nhau ở bề rộng 1024–1090px, nên từ 1024 đến 1119px nhãn được xuống hai dòng; có test đo khoảng cách ở 7 bề rộng.
+- **Khác:** `.dark` có `color-scheme: dark`; 404 ưu tiên "Trang chủ"; `QR-Stu`/`QR-STU` trong giao diện và email đổi thành QR STUDIO. Giữ `QR-Stu` ở trang giới thiệu (giải thích tên gọi), `alternateName` và tài liệu cho agent.
+- **Verification:** typecheck, lint 0 lỗi, build production, `bun run test` 1.178 pass / 0 fail / 3 skip (Postgres và Redis tạm trong Docker). E2E trên bản production: các suite trang công khai đạt hết, thêm `e2e/public-layout.spec.ts` 8 ca; phần dashboard đạt trừ `qr-wizard.spec.ts:525` (xuất EPS cần `inkscape`, để CI kiểm tra). Đo lại ở 375px: 57 trang tiếng Việt không tràn ngang, không còn vùng bấm dưới 24px ở 8 trang đã soi; trang chủ từ 28.040px còn 20.520px.
+- **CI lần đầu (PR #61):** 229 ca E2E đạt, 1 ca lỗi ở `qr-list.spec.ts:88`. Bảng danh sách trượt vào 5px trong 180ms khi mở trang, test đo vị trí lúc bảng còn đang trượt. Test giờ chờ hiệu ứng xong mới đo, vẫn giữ mức lệch cho phép 0,5px; đã dựng lại lỗi bằng cách kéo dài hiệu ứng lên 3 giây.
+
+---
+
 ## Logo gợi ý ở bước thiết kế mã QR (2027-01-02)
 
 **Commit:** `588a574` trên nhánh `codex/qr-logo-presets`, tách từ `main` (`344fd9d`).
@@ -1642,3 +1658,4 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Verification:** 566 test web pass, lint và typecheck sạch, build production. E2E trang chủ và wizard đạt. Cả 15 logo đọc ngược lại đúng nội dung ở 600px và 180px. Không tràn chữ ở 7 khổ từ 320 đến 1440px.
 - **Chưa chạy được ở local:** ca xuất EPS (`qr-wizard.spec.ts`) cần `inkscape`, để CI kiểm tra.
 - **Zalo thay WeChat (`8280caf`):** user gửi file SVG và chốt đặt ngay sau QR STUDIO. Giữ `wechat.svg` vì liên kết trong Trang Bio vẫn dùng. Mã QR có logo Zalo đọc ngược đúng ở 600px và 180px.
+- **Gộp `main` sau PR #61:** chỉ xung đột ở hai file ghi chú, giữ đủ cả hai.

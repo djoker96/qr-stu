@@ -1,6 +1,6 @@
 # HANDOVER — QR-stu.com (QR Code SaaS)
 
-> Tài liệu bàn giao. Cập nhật: 2026-12-26. Đọc file này trước khi code tiếp.
+> Tài liệu bàn giao. Cập nhật: 2027-01-02. Đọc file này trước khi code tiếp.
 
 ---
 
@@ -127,7 +127,9 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2027-01-02)
 
-17. **Logo gợi ý** (`588a574`, `8280caf`) — 15 logo mẫu trong thẻ Logo ở trang chủ và wizard dashboard, QR STUDIO đứng đầu, Zalo thứ hai. Danh sách ở `apps/web/lib/logo-presets.ts`: thêm logo mới thì bỏ file SVG vào `public/social/` và thêm tên vào đó.
+18. **Logo gợi ý** (`588a574`, `8280caf`) — 15 logo mẫu trong thẻ Logo ở trang chủ và wizard dashboard, QR STUDIO đứng đầu, Zalo thứ hai. Danh sách ở `apps/web/lib/logo-presets.ts`: thêm logo mới thì bỏ file SVG vào `public/social/` và thêm tên vào đó.
+
+17. **Sửa 20 lỗi giao diện trang công khai** (nhánh `claude/sua-ui-qr-stu`, tách từ `main` `344fd9d`, chưa phát hành) — Xem trước trên điện thoại là thanh dính dưới đáy công cụ, không che ô nhập. Nút cookie nổi bỏ hẳn, tùy chọn nằm ở chân trang. Header, nội dung, chân trang chung một khung (`--site-width`, `--site-gutter`, lớp `site-container`). Đăng nhập và đăng ký dùng chung một khung. Tên hiển thị thống nhất là QR STUDIO. **Còn chờ:** link mạng xã hội thật để điền vào `SOCIAL_PROFILES` trong `components/site-chrome.tsx` (đang để trống nên chân trang không hiện icon); xác nhận dải logo Canon, Samsung, Viettel… trên trang chủ có phải khách hàng thật không.
 
 ### Đã xong (2027-01-01)
 

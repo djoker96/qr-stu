@@ -44,25 +44,25 @@ export default async function AboutPage() {
     <>
       <SiteHeader />
       <main id="content">
-        <article className="mx-auto max-w-5xl px-6 py-20 max-md:py-14">
+        <article className="site-container py-20 max-md:py-14">
           <header className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
             <div>
               <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-contrast">{copy.eyebrow}</p>
               <h1 className="mt-3 text-[46px] font-semibold leading-tight tracking-[-0.035em] max-md:text-[34px]">{copy.title}</h1>
               <p className="measure mt-5 text-[17px] leading-relaxed text-muted-foreground">{copy.intro}</p>
             </div>
-            <MarketingCover pathname="/about" sizes="(min-width: 1024px) 472px, calc(100vw - 48px)" />
+            <MarketingCover pathname="/about" sizes="(min-width: 1024px) 584px, calc(100vw - 40px)" />
           </header>
 
           <div className="mt-14 grid gap-5 md:grid-cols-2">
             <section className="rounded-2xl border bg-card p-7">
               <h2 className="text-[22px] font-semibold tracking-tight">{copy.productTitle}</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">{copy.productBody}</p>
-              <Link href={localizedPublicPath(locale, "/pricing")} className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">{copy.pricing}</Link>
-              <ul className="mt-5 space-y-3 text-sm">
+              <Link href={localizedPublicPath(locale, "/pricing")} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{copy.pricing}</Link>
+              <ul className="mt-1 text-sm">
                 {copy.guides.map((guide) => (
                   <li key={guide.href}>
-                    <Link href={localizedPublicPath(locale, guide.href)} className="underline underline-offset-4">{guide.label}</Link>
+                    <Link href={localizedPublicPath(locale, guide.href)} className="inline-flex min-h-11 items-center underline underline-offset-4">{guide.label}</Link>
                   </li>
                 ))}
               </ul>
@@ -71,7 +71,7 @@ export default async function AboutPage() {
             <section className="rounded-2xl border bg-card p-7">
               <h2 className="text-[22px] font-semibold tracking-tight">{copy.operationTitle}</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">{copy.operationBody}</p>
-              <a href="mailto:contact@qr-stu.com" className="mt-5 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4">
+              <a href="mailto:contact@qr-stu.com" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4">
                 <Mail className="size-4" aria-hidden="true" />
                 contact@qr-stu.com
               </a>
@@ -93,10 +93,10 @@ export default async function AboutPage() {
           <section className="mt-5 rounded-2xl border bg-card p-7">
             <h2 className="text-[22px] font-semibold tracking-tight">{copy.policiesTitle}</h2>
             <p className="measure mt-3 text-[15px] leading-relaxed text-muted-foreground">{copy.policiesBody}</p>
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
-              <a href="mailto:contact@qr-stu.com" className="underline underline-offset-4">{copy.email}</a>
-              <Link href={localizedPublicPath(locale, "/privacy")} className="underline underline-offset-4">{copy.privacy}</Link>
-              <Link href={localizedPublicPath(locale, "/terms")} className="underline underline-offset-4">{copy.terms}</Link>
+            <div className="mt-3 flex flex-wrap gap-x-6 text-sm font-medium">
+              <a href="mailto:contact@qr-stu.com" className="inline-flex min-h-11 items-center underline underline-offset-4">{copy.email}</a>
+              <Link href={localizedPublicPath(locale, "/privacy")} className="inline-flex min-h-11 items-center underline underline-offset-4">{copy.privacy}</Link>
+              <Link href={localizedPublicPath(locale, "/terms")} className="inline-flex min-h-11 items-center underline underline-offset-4">{copy.terms}</Link>
             </div>
           </section>
 

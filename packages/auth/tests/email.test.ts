@@ -27,7 +27,7 @@ describe("ResendEmailSender", () => {
       to: ["user@example.com"],
       from: "QR-Stu <no-reply@example.com>",
     });
-    expect((body as { subject: string }).subject).toBe("Xác minh email QR-Stu");
+    expect((body as { subject: string }).subject).toBe("Xác minh email QR STUDIO");
     expect((body as { text: string }).text).toContain("token%2F1");
   });
 });

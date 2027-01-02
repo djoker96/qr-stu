@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-guard";
 import { ManagerLogout } from "./manager-logout";
 
-export const metadata = { robots: { index: false, follow: false }, title: "QR-Stu Manager" };
+export const metadata = { robots: { index: false, follow: false }, title: "QR STUDIO Manager" };
 export const dynamic = "force-dynamic";
 
 const links = [
@@ -18,7 +18,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
   const managerConfigured = Boolean(process.env.PUBLIC_MANAGER_URL);
   return <div className="min-h-dvh md:grid md:grid-cols-[230px_1fr]">
     <aside className="border-b border-border bg-card p-5 md:border-b-0 md:border-r">
-      <div className="mb-5 text-lg font-semibold">QR-Stu Manager</div>
+      <div className="mb-5 text-lg font-semibold">QR STUDIO Manager</div>
       <nav aria-label="Quản trị" className="flex flex-wrap gap-1 md:flex-col">
         {links.map(([href, label]) => <Link key={href} href={href === "/" && !managerConfigured ? "/admin" : href}
           className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground">{label}</Link>)}

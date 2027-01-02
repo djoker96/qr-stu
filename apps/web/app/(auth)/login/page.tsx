@@ -155,7 +155,6 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      login
       footer={
         <>
           {t("noAccount")} {" "}
@@ -225,7 +224,7 @@ export default function LoginPage() {
               <span aria-hidden="true" />
               <Link
                 href="/reset"
-                className="text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="-my-2.5 inline-block py-2.5 text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 {t("forgotPassword")}
               </Link>
@@ -314,7 +313,7 @@ export default function LoginPage() {
               type="button"
               onClick={findSso}
               disabled={ssoChecking}
-              className="font-medium text-primary-contrast hover:underline disabled:opacity-60"
+              className="py-2.5 font-medium text-primary-contrast hover:underline disabled:opacity-60"
             >
               {ssoChecking ? t("ssoLoading") : t("ssoSignIn")}
             </button>

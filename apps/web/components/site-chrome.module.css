@@ -22,10 +22,10 @@
   grid-template-columns: 320px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
-  max-width: 1240px;
+  max-width: var(--site-width);
   height: 100%;
   margin: auto;
-  padding-inline: 20px;
+  padding-inline: var(--site-gutter);
 }
 
 .headerInner > nav {
@@ -66,6 +66,13 @@
   box-shadow: none;
 }
 
+/* The reset above also removes the button's own focus ring. */
+.headerControls > button:focus-visible,
+.footerLanguage > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .account {
   grid-column: 4;
   grid-row: 1;
@@ -94,9 +101,9 @@
   display: flex;
   min-height: 480px;
   flex-direction: column;
-  max-width: 1320px;
+  max-width: var(--site-width);
   margin: auto;
-  padding: 40px 28px 24px;
+  padding: 40px var(--site-gutter) 24px;
 }
 
 .footerGrid {
@@ -118,15 +125,14 @@
 
 .socials {
   display: flex;
-  gap: 23px;
-  margin-top: 28px;
+  margin: 18px 0 0 -14px;
   align-items: center;
 }
 
 .socials a {
   display: grid;
-  min-width: 16px;
-  min-height: 24px;
+  width: 44px;
+  height: 44px;
   place-items: center;
 }
 
@@ -159,9 +165,23 @@
   margin-bottom: 16px;
   color: #e0e0e3;
   font-family: var(--font-geist-mono), monospace;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 20px;
   text-transform: uppercase;
+}
+
+.languageLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 24px 0 0 -8px;
+}
+
+.languageLinks a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 8px;
 }
 
 .footerNav a {
@@ -189,14 +209,13 @@
 }
 
 @media (max-width: 1279px) {
-  /* Keep the last mobile link above the floating cookie settings button. */
+  /* Keep the open menu above the first-visit cookie banner. */
   .header:has(.headerInner > button[aria-expanded="true"]) {
     z-index: 51;
   }
 
   .headerInner {
     grid-template-columns: 1fr auto auto auto;
-    padding-inline: 16px;
   }
 
   .brand .desktopLogo {
@@ -236,8 +255,9 @@
 }
 
 @media (max-width: 767px) {
-  .footerInner {
-    padding-inline: 20px;
+  .footerNav a {
+    min-height: 44px;
+    padding-block: 11px;
   }
 
   .footerBottom {
@@ -246,10 +266,6 @@
 }
 
 @media (max-width: 639px) {
-  .footerNav {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .headerInner {
     grid-template-columns: 1fr auto auto;
   }

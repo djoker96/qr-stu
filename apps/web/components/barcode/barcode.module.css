@@ -111,8 +111,6 @@
 .landing { --home-ink: var(--foreground); }
 
 @media (max-width: 1023px) {
-  /* Chừa chỗ cho nút cookie nổi ở góc trái, như trang chủ. */
-  :global(body):has(:global(footer [data-phase=closed])) .landing :global(.public-qr-preview) { padding-left: 68px; }
   .inset { margin-inline: 0; }
   .field :is(input[type=text], input[type=date], textarea, select) { font-size: 16px; }
 }
