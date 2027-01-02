@@ -2412,9 +2412,12 @@ export default function QrWizard({
               active={state.type === "url" ? publicDestination : state.type}
               shortcuts={[
                 ...PUBLIC_URL_DESTINATIONS.slice(0, 2),
-                { id: "pdf", label: qrTypeCopy(t, "pdf", "Label"), logo: "pdf" },
-                { id: "bio", label: qrTypeCopy(t, "bio", "Label"), logo: "vcard" },
-                { id: "landing", label: qrTypeCopy(t, "landing", "Label"), logo: "link" },
+                ...(["pdf", "bio", "landing"] as const).map((id) => ({
+                  id,
+                  label: qrTypeCopy(t, id, "Label"),
+                  logo: id === "bio" ? "vcard" : id === "landing" ? "link" : id,
+                  trialLabel: allowed !== "all" && !allowed.includes(id) ? trial?.label ?? guestTrialLabel : undefined,
+                })),
               ]}
               choices={[...PUBLIC_URL_DESTINATIONS.slice(2), ...QR_TYPES.map(({ id }) => ({
                 id,
