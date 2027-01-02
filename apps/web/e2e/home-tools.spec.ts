@@ -131,6 +131,53 @@ test("guest artwork previews locally and travels in the draft in both design mod
   expect(uploads).toEqual([]);
 });
 
+test("guests pick a suggested logo, keep it across tabs and carry it into sign-in", async ({ page }) => {
+  const uploads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/files(?:\?|$)/.test(request.url())) uploads.push(request.url());
+  });
+  await page.getByTestId("content-form-url").getByRole("textbox").fill("https://example.com/logo");
+  const tab = page.getByRole("button", { name: "Logo", exact: true });
+  await tab.click();
+  const logo = page.locator('[data-design-section="logo"]');
+  const presets = logo.getByRole("group", { name: "Logo gợi ý" });
+  await expect(presets.getByRole("button")).toHaveCount(15);
+  await expect(presets.getByRole("button").first()).toHaveAccessibleName("QR STUDIO");
+
+  const ours = presets.getByRole("button", { name: "QR STUDIO", exact: true });
+  await ours.focus();
+  await page.keyboard.press("Enter");
+  await expect(ours).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#preview-panel-qr svg svg")).toBeAttached();
+
+  const facebook = presets.getByRole("button", { name: "Facebook", exact: true });
+  await facebook.click();
+  await expect(facebook).toHaveAttribute("aria-pressed", "true");
+  await expect(ours).toHaveAttribute("aria-pressed", "false");
+
+  // The choice belongs to the code, not to the panel that is currently open.
+  await page.locator(".public-qr-style-grid button").last().click();
+  await page.locator(".public-qr-style-grid button").first().click();
+  await tab.click();
+  await expect(facebook).toHaveAttribute("aria-pressed", "true");
+
+  // A personal logo replaces the suggestion, and removing it leaves nothing selected.
+  await logo.locator('input[type="file"]').setInputFiles("public/social/instagram.svg");
+  await expect(facebook).toHaveAttribute("aria-pressed", "false");
+  await logo.getByRole("button", { name: "Bỏ logo" }).click();
+  await expect(logo.getByRole("slider")).toHaveCount(0);
+  await expect(page.locator("#preview-panel-qr svg svg")).toHaveCount(0);
+
+  await ours.click();
+  await page.getByRole("button", { name: "Lưu và đăng nhập", exact: true }).click();
+  await expect(page.getByText("Bản nháp đã được giữ lại")).toBeVisible();
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:home-wizard:v1")!));
+  expect(draft.state.pendingArtwork.logo).toMatch(/^data:image\/svg\+xml;base64,/);
+  expect(draft.state.design.logoFileId).toBeUndefined();
+  expect(uploads).toEqual([]);
+  expect((await new AxeBuilder({ page }).include('[data-design-section="logo"]').analyze()).violations).toEqual([]);
+});
+
 test("personal image bytes stay out of preview URLs and discarded URLs are released", async ({ page }) => {
   test.setTimeout(60_000);
   const background = page.locator('[data-design-section="backgrounds"]');

@@ -27,7 +27,8 @@ import { CLASSIC_QR_STYLE, HomeQrTemplates } from "@/components/home-qr-template
 import { HomeQrImageDesign } from "@/components/home-qr-image-design";
 import { QrArtworkInput } from "@/components/qr-artwork-input";
 import { useDesignArtwork, type DesignArtwork } from "./use-design-artwork";
-import { optimizeQrImage } from "@/lib/prepare-qr-image";
+import { LOGO_PRESETS } from "@/lib/logo-presets";
+import { optimizeQrImage, prepareQrImage } from "@/lib/prepare-qr-image";
 import { ArtPreview, ArtReadiness, HomeImageTabs } from "@/components/home-qr-art";
 import { useArtQr } from "@/components/use-art-qr";
 import { saveArt } from "@/lib/qr-art/client";
@@ -103,7 +104,6 @@ import QrDestinations from "@/components/qr-destinations";
 import { suggestQrName } from "./wizard-name";
 import {
   buildContentPayload,
-  BIO_SOCIAL_PLATFORMS,
   createInitialWizardState,
   DEFAULT_ADVANCED,
   getPreviewQrData,
@@ -706,22 +706,25 @@ export function DesignStep({
   const [defaultLogoError, setDefaultLogoError] = useState("");
   const [designPanel, setDesignPanel] = useState(0);
 
-  async function selectDefaultLogo(platform: string) {
-    const filename = `${platform.toLowerCase()}.svg`;
+  async function selectDefaultLogo({ file: name, src }: (typeof LOGO_PRESETS)[number]) {
     artwork.setBusy(true);
-    setDefaultLogoLoading(platform);
+    setDefaultLogoLoading(name);
     setDefaultLogoError("");
     try {
-      const response = await fetch(`/social/${filename}`);
+      const response = await fetch(src);
       if (!response.ok) throw new Error("default_logo_not_found");
-      const blob = await response.blob();
-      const asset = await uploadWorkspaceAsset(
-        workspaceId,
-        new File([blob], filename, { type: blob.type || "image/svg+xml" }),
-      );
-      artwork.setImage("logo");
-      onLogo(asset);
-      onDesign({ logoFileId: asset.id });
+      const file = new File([await response.blob()], name, { type: "image/svg+xml" });
+      if (publicMode) {
+        // Guests have no workspace to upload to: keep the logo in the draft, like a personal one.
+        artwork.setImage("logo", await prepareQrImage(file, "logo", artwork.images.background));
+        onLogo({ id: "", name, url: src, mimeType: file.type, sizeBytes: file.size });
+        onDesign({ logoFileId: undefined });
+      } else {
+        const asset = await uploadWorkspaceAsset(workspaceId, file);
+        artwork.setImage("logo");
+        onLogo(asset);
+        onDesign({ logoFileId: asset.id });
+      }
     } catch {
       setDefaultLogoError(tx("Không thể tải tệp lên. Vui lòng thử lại."));
     } finally {
@@ -965,7 +968,45 @@ export function DesignStep({
 
       <section data-design-section="logo" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
         <h3 className="text-sm font-semibold">{tx("Logo")}</h3>
-        <div className={cn("grid gap-5", !publicMode && "xl:grid-cols-[2fr_3fr]")}>
+        <div className="grid gap-4">
+          <div className="@container grid content-start gap-2">
+            <Label id={`${id}-logo-presets`}>{t("qrSuggestedLogos")}</Label>
+            <div role="group" aria-labelledby={`${id}-logo-presets`} data-testid="default-logo-options" className="grid grid-cols-5 gap-2">
+              {LOGO_PRESETS.map((preset) => {
+                const selected = designLogo?.name === preset.file;
+                return (
+                  <button
+                    key={preset.file}
+                    type="button"
+                    title={preset.name}
+                    aria-label={preset.name}
+                    aria-pressed={selected}
+                    aria-busy={defaultLogoLoading === preset.file}
+                    disabled={artwork.busy}
+                    onClick={() => void selectDefaultLogo(preset)}
+                    className={cn(
+                      "grid min-h-12 min-w-0 place-items-center gap-1 rounded-lg border bg-background px-1 py-2 text-center text-[11px] font-medium transition active:scale-[0.98] @md:min-h-20",
+                      selected
+                        ? "border-primary bg-primary/7 ring-2 ring-primary/15"
+                        : "hover:border-primary/40 hover:bg-foreground/8",
+                    )}
+                  >
+                    {defaultLogoLoading === preset.file ? (
+                      <Loader2 className="size-8 animate-spin text-primary" />
+                    ) : (
+                      <Image src={preset.src} alt="" width={32} height={32} unoptimized className="size-8 object-contain dark:rounded-lg dark:bg-white dark:p-0.5" />
+                    )}
+                    <span className="hidden @md:block">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {defaultLogoError && (
+              <p role="alert" className="text-xs text-destructive">
+                {defaultLogoError}
+              </p>
+            )}
+          </div>
           <QrArtworkInput kind="logo" artwork={artwork} savedUrl={designLogo?.url} disabled={!!defaultLogoLoading}
             onChange={() => {
               setDefaultLogoError("");
@@ -973,53 +1014,6 @@ export function DesignStep({
               onDesign({ logoFileId: undefined });
             }}
           />
-          {!publicMode && (
-            <div className="grid content-start gap-2" data-testid="default-logo-options">
-              <Label>{tx("Logo mặc định")}</Label>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {BIO_SOCIAL_PLATFORMS.map((platform) => {
-                  const filename = `${platform.toLowerCase()}.svg`;
-                  const loading = defaultLogoLoading === platform;
-                  return (
-                    <button
-                      key={platform}
-                      type="button"
-                      aria-label={platform}
-                      aria-pressed={designLogo?.name === filename}
-                      aria-busy={loading}
-                      disabled={defaultLogoLoading !== null || artwork.busy}
-                      onClick={() => void selectDefaultLogo(platform)}
-                      className={cn(
-                        "grid min-h-20 place-items-center gap-1 rounded-lg border p-2 text-center text-[10px] font-medium transition active:scale-[0.98]",
-                        designLogo?.name === filename
-                          ? "border-primary bg-primary/7 ring-2 ring-primary/15"
-                          : "hover:border-primary/40 hover:bg-foreground/8",
-                      )}
-                    >
-                      {loading ? (
-                        <Loader2 className="size-6 animate-spin text-primary" />
-                      ) : (
-                        <Image
-                          src={`/social/${filename}`}
-                          alt=""
-                          width={32}
-                          height={32}
-                          unoptimized
-                          className="size-8 object-contain"
-                        />
-                      )}
-                      <span>{platform}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {defaultLogoError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {defaultLogoError}
-                </p>
-              )}
-            </div>
-          )}
         </div>
         {(designLogo || artwork.images.logo) && (
           <div className="grid gap-2">

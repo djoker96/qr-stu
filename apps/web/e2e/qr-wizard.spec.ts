@@ -291,7 +291,8 @@ test("chọn logo social mặc định để lưu cùng QR workspace", async ({ 
   await next(page);
 
   const logoOptions = page.getByTestId("default-logo-options");
-  await expect(logoOptions.getByRole("button")).toHaveCount(14);
+  await expect(logoOptions.getByRole("button")).toHaveCount(15);
+  await expect(logoOptions.getByRole("button").first()).toHaveAccessibleName("QR STUDIO");
   const logo = page.locator('[data-design-section="logo"]');
   await logo.locator('input[type="file"]').setInputFiles("public/social/instagram.svg");
   await expect(logo.getByRole("slider")).toBeVisible();
