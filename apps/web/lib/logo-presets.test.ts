@@ -6,9 +6,10 @@ import { checkSvgUpload } from "./svg-upload";
 
 const root = join(import.meta.dir, "../public");
 
-test("our own logo leads, followed by every social logo we ship", () => {
+test("our own logo leads, then Zalo and the other social logos we ship", () => {
   expect(LOGO_PRESETS[0]).toMatchObject({ name: "QR STUDIO", src: "/QR-STU-FAVICON.svg" });
-  const shipped = readdirSync(join(root, "social")).filter((name) => name.endsWith(".svg")).sort();
+  expect(LOGO_PRESETS[1]).toMatchObject({ name: "Zalo", src: "/social/zalo.svg" });
+  const shipped = readdirSync(join(root, "social")).filter((name) => name.endsWith(".svg") && name !== "wechat.svg").sort(); // WeChat is only a bio link
   expect(LOGO_PRESETS.slice(1).map(({ file }) => file).sort()).toEqual(shipped);
   expect(new Set(LOGO_PRESETS.map(({ file }) => file)).size).toBe(LOGO_PRESETS.length);
 });

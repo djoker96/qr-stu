@@ -143,6 +143,7 @@ test("guests pick a suggested logo, keep it across tabs and carry it into sign-i
   const presets = logo.getByRole("group", { name: "Logo gợi ý" });
   await expect(presets.getByRole("button")).toHaveCount(15);
   await expect(presets.getByRole("button").first()).toHaveAccessibleName("QR STUDIO");
+  await expect(presets.getByRole("button").nth(1)).toHaveAccessibleName("Zalo");
 
   const ours = presets.getByRole("button", { name: "QR STUDIO", exact: true });
   await ours.focus();
