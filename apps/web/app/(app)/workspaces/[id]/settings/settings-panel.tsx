@@ -920,7 +920,7 @@ interface NotifToggle {
 }
 
 const NOTIF_ITEMS: NotifToggle[] = [
-  { id: "news", label: "Tin tức & cập nhật", description: "Tính năng mới và thông báo từ QR-Stu.", defaultOn: true },
+  { id: "news", label: "Tin tức & cập nhật", description: "Tính năng mới và thông báo từ QR STUDIO.", defaultOn: true },
   { id: "alerts", label: "Cảnh báo quan trọng", description: "Sự cố bảo mật, hết hạn và lỗi hệ thống.", defaultOn: true },
   { id: "billing", label: "Thanh toán & gói", description: "Hoá đơn, gia hạn và thay đổi gói.", defaultOn: true },
   { id: "marketing", label: "Email marketing", description: "Khuyến mãi, mẹo dùng và nội dung từ chúng tôi.", defaultOn: false },

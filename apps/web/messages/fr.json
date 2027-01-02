@@ -113,7 +113,7 @@
     "formats": "PNG/JPEG avec Free, SVG/PDF/EPS avec Pro",
     "introEyebrow": "Créateur de QR",
     "introTitle": "Un créateur de QR en ligne simple",
-    "introBody": "Commencez avec le type de contenu souhaité, prévisualisez-le dans le navigateur et enregistrez le code dans votre espace après connexion. QR-Stu réunit le design et la destination.",
+    "introBody": "Commencez avec le type de contenu souhaité, prévisualisez-le dans le navigateur et enregistrez le code dans votre espace après connexion. QR STUDIO réunit le design et la destination.",
     "introContentCount": "11 types de contenu",
     "introContentBody": "Des URL et PDF aux menus, apps et réseaux sociaux.",
     "introStepsCount": "3 étapes simples",
@@ -124,7 +124,7 @@
     "introLanguageBody": "Confortable sur tous les écrans.",
     "typesEyebrow": "Types de QR",
     "typesTitle": "Créez un QR pour tout type de contenu",
-    "typesBody": "Choisissez le bon type de contenu pour offrir la meilleure expérience. Toutes les cartes utilisent le créateur ci-dessus.",
+    "typesBody": "QR STUDIO propose 11 types de contenu. Les autres cartes, comme Facebook, TikTok ou Google Maps, sont des plateformes courantes à relier avec le type Site web. Toutes les cartes utilisent le créateur ci-dessus.",
     "openTool": "Ouvrir le créateur",
     "processEyebrow": "Mode d’emploi",
     "processTitle": "Comment créer un QR gratuitement",
@@ -252,7 +252,8 @@
       }
     ],
     "ctaStaticDynamic": "Static and dynamic QR codes",
-    "ctaFormats": "PNG · JPG · SVG · PDF · EPS"
+    "ctaFormats": "PNG · JPG · SVG · PDF · EPS",
+    "showAllTypes": "Tout afficher ({count})"
   },
   "Auth": {
     "captchaUnavailable": "La vérification de sécurité ne se charge pas. Réessayez plus tard.",
@@ -262,19 +263,19 @@
     "emailRateLimited": "Patientez {seconds} secondes avant de demander un autre courriel.",
     "emailSendFailed": "Envoi impossible. Réessayez ou demandez un nouveau courriel de vérification.",
     "verificationRequired": "Vérifiez votre adresse e-mail avant d’utiliser cette fonctionnalité.",
-    "emailVerificationBanner": "Votre adresse e-mail n’est pas vérifiée. Vous pouvez continuer à utiliser QR-Stu et la vérifier plus tard.",
+    "emailVerificationBanner": "Votre adresse e-mail n’est pas vérifiée. Vous pouvez continuer à utiliser QR STUDIO et la vérifier plus tard.",
     "verifyEmail": "Vérifier l’e-mail",
     "emailNotVerified": "E-mail non vérifié",
     "verificationSettingsTitle": "Vérifier votre e-mail",
     "verificationSettingsDescription": "Vérifiez votre e-mail pour accepter les invitations, associer Google, activer la 2FA et utiliser l’accès administrateur.",
-    "googleAccountExists": "Cette adresse possède déjà un compte QR-Stu. Connectez-vous avec votre mot de passe (ou réinitialisez-le), vérifiez votre adresse, puis associez Google dans les paramètres.",
+    "googleAccountExists": "Cette adresse possède déjà un compte QR STUDIO. Connectez-vous avec votre mot de passe (ou réinitialisez-le), vérifiez votre adresse, puis associez Google dans les paramètres.",
     "googleCancelled": "Connexion Google annulée.",
     "googleUnavailable": "La connexion Google est indisponible. Réessayez plus tard.",
     "googleFailed": "Échec de la connexion Google. Réessayez.",
     "loginFailed": "Connexion impossible. Réessayez.",
     "linkGoogle": "Associer Google",
     "googleLinked": "Google associé",
-    "googleEmailMismatch": "Votre compte Google doit utiliser la même adresse que ce compte QR-Stu.",
+    "googleEmailMismatch": "Votre compte Google doit utiliser la même adresse que ce compte QR STUDIO.",
     "googleLinkExpired": "La session d’association a expiré ou est invalide. Reconnectez-vous et réessayez.",
     "tagline": "QR dynamiques, gestion simple",
     "heroTitle": "Tous vos QR, au même endroit.",
@@ -282,7 +283,7 @@
     "pauseAnimation": "Mettre les animations en pause",
     "resumeAnimation": "Reprendre les animations",
     "login": "Se connecter",
-    "loginPrompt": "Saisissez votre e-mail et votre mot de passe pour accéder à QR-Stu.",
+    "loginPrompt": "Saisissez votre e-mail et votre mot de passe pour accéder à QR STUDIO.",
     "passwordLabel": "Mot de passe",
     "twoFactorCode": "Code à deux facteurs",
     "retryAfter": "Réessayez dans {time}",
@@ -365,9 +366,9 @@
   "Legal": {
     "label": "Mentions légales",
     "privacyTitle": "Politique de confidentialité",
-    "privacyDescription": "Ce que QR-Stu collecte lors d’un scan, la durée de conservation et vos moyens de contrôle.",
+    "privacyDescription": "Ce que QR STUDIO collecte lors d’un scan, la durée de conservation et vos moyens de contrôle.",
     "termsTitle": "Conditions d’utilisation",
-    "termsDescription": "Conditions QR-Stu relatives aux comptes, au paiement, aux contenus interdits et à la responsabilité.",
+    "termsDescription": "Conditions QR STUDIO relatives aux comptes, au paiement, aux contenus interdits et à la responsabilité.",
     "updated": "Dernière mise à jour : 12 juin 2026.",
     "privacyUpdated": "Dernière mise à jour : 23 septembre 2026.",
     "privacyScope": "S’applique à qrstudio.vn et à tous les QR créés avec le service.",
@@ -507,7 +508,7 @@
     "wizardDynamicPro1": "Modifiez la destination après impression sans changer l’image",
     "wizardDynamicPro2": "Suivez chaque scan par heure, appareil et lieu",
     "wizardDynamicPro3": "Ajoutez mots de passe, expiration, limites et URL de secours",
-    "wizardDynamicCon1": "Nécessite Internet et le service de redirection QR-Stu",
+    "wizardDynamicCon1": "Nécessite Internet et le service de redirection QR STUDIO",
     "wizardStaticTitle": "QR statique",
     "wizardStaticScope": "Wi‑Fi uniquement",
     "wizardStaticPro1": "Les données sont dans le code et fonctionnent sans Internet",
@@ -776,7 +777,7 @@
         },
         {
           "title": "Aucun filigrane ajouté",
-          "body": "Les exports suivent votre design sans filigrane QR-Stu."
+          "body": "Les exports suivent votre design sans filigrane QR STUDIO."
         },
         {
           "title": "Politique de confidentialité claire",
@@ -880,7 +881,7 @@
         },
         {
           "q": "Les données sont-elles sécurisées ?",
-          "a": "QR-Stu propose mots de passe et limites pour les codes dynamiques. Consultez la politique de confidentialité."
+          "a": "QR STUDIO propose mots de passe et limites pour les codes dynamiques. Consultez la politique de confidentialité."
         }
       ],
       "comparison": {

@@ -112,7 +112,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "pricing", task: "T17", eyebrow: "Bảng giá",
       title: "Chọn gói QR STUDIO theo số mã và lượt quét",
       description: "So sánh gói Free, Pro và Premium của QR STUDIO theo giá, số mã QR, lượt quét, workspace, định dạng xuất và kỳ phân tích.",
-      lead: "Giá và hạn mức bên dưới được đọc từ cùng nguồn cấu hình đang dùng để kiểm tra quota trong sản phẩm. Bạn có thể bắt đầu với Free và đổi gói khi nhu cầu tăng.",
+      lead: "Giá và hạn mức dưới đây là mức đang áp dụng cho tài khoản của bạn. Bắt đầu với Free, rồi đổi gói khi cần thêm mã hoặc lượt quét.",
       primaryCta: { label: "Tạo tài khoản", href: "/register" },
       secondaryCta: { label: "Xem cách QR động hoạt động", href: "/dynamic-qr-code" },
       monthly: "Theo tháng", yearly: "Theo năm", perMonth: "/tháng", billedYearly: "Thanh toán theo năm", popular: "Phổ biến", choose: "Chọn",
@@ -134,7 +134,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       kind: "pricing", task: "T17", eyebrow: "Pricing",
       title: "Choose a QR STUDIO plan for your codes and scans",
       description: "Compare QR STUDIO Free, Pro and Premium pricing, QR limits, scan quotas, workspaces, export formats and analytics periods.",
-      lead: "The prices and limits below come from the same plan configuration used by the product to enforce quotas. Start with Free and change plans as your needs grow.",
+      lead: "The prices and limits below are the ones that apply to your account today. Start with Free and change plans when you need more codes or scans.",
       primaryCta: { label: "Create an account", href: "/register" },
       secondaryCta: { label: "See how dynamic QR works", href: "/dynamic-qr-code" },
       monthly: "Monthly", yearly: "Yearly", perMonth: "/month", billedYearly: "Billed yearly", popular: "Popular", choose: "Choose",
@@ -209,12 +209,12 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     vi: {
       kind: "landing", task: "T19", eyebrow: "QR PDF", title: "Tạo mã QR cho file PDF", creatorType: "pdf",
       description: "Tạo QR cho PDF, mở tài liệu trên mobile và thay file PDF trong QR STUDIO mà vẫn giữ nguyên mã đã phát hành.",
-      lead: "QR PDF của QR STUDIO mở một trang tài liệu được lưu trong workspace. Bạn có thể thay file PDF gắn với cùng bản ghi, vì vậy mã QR đã in tiếp tục mở tài liệu mới.",
+      lead: "Khách quét mã là mở được tài liệu PDF của bạn. Khi tài liệu thay đổi, bạn chỉ cần tải file mới lên, mã QR đã in vẫn dùng được.",
       primaryCta: { label: "Mở biểu mẫu PDF", href: "/pdf-qr-code#tao-qr" }, secondaryCta: { label: "Tải PDF mẫu", href: "/downloads/qr-stu-sample-document.pdf" },
       image: "/marketing/pdf-replacement-demo.png", imageAlt: "Màn hình QR STUDIO thay file PDF cho một mã QR hiện có", imageCaption: "Dữ liệu demo: thay tài liệu A bằng B trong cùng mã QR PDF.",
       highlights: [
-        { title: "Giữ nguyên mã", body: "File được thay trên cùng file ID nên trang QR tiếp tục dùng liên kết hiện tại." },
-        { title: "Giới hạn 10 MB", body: "API tải tệp của workspace từ chối file lớn hơn 10 MB." },
+        { title: "Giữ nguyên mã", body: "Tải file mới lên là xong. Mã QR tiếp tục dùng liên kết hiện tại." },
+        { title: "Giới hạn 10 MB", body: "Mỗi file PDF tải lên tối đa 10 MB." },
         { title: "Quyền theo workspace", body: "Chỉ thành viên có quyền ghi QR trong workspace mới có thể thay tài liệu." },
       ],
       sections: [
@@ -233,12 +233,12 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     en: {
       kind: "landing", task: "T19", eyebrow: "PDF QR", title: "Share a PDF by QR and replace the document when needed",
       description: "Create a PDF QR code, open the document on mobile and replace its file in QR STUDIO while keeping the published code.",
-      lead: "A QR STUDIO PDF code opens a document page stored in your workspace. Replace the PDF on the same file record and the printed QR continues to open the new document.",
+      lead: "One scan opens your PDF. When the document changes, upload the new file and the printed QR code keeps working.",
       primaryCta: { label: "Create a PDF QR", href: "/#tao-qr" }, secondaryCta: { label: "Download sample PDF", href: "/downloads/qr-stu-sample-document.pdf" },
       image: "/marketing/pdf-replacement-demo.png", imageAlt: "QR STUDIO screen replacing the PDF attached to an existing QR code", imageCaption: "Demo data: document A is replaced by B while the PDF QR stays the same.",
       highlights: [
-        { title: "Keep the same code", body: "The file is replaced on the same file ID, so the QR page keeps its current link." },
-        { title: "10 MB limit", body: "The workspace upload API rejects files larger than 10 MB." },
+        { title: "Keep the same code", body: "Upload the new file and you are done. The QR code keeps its current link." },
+        { title: "10 MB limit", body: "Each uploaded PDF can be up to 10 MB." },
         { title: "Workspace permissions", body: "Only a member with QR write permission in the workspace can replace the document." },
       ],
       sections: [
@@ -248,7 +248,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Access considerations", bullets: ["Do not use customer documents in public examples.", "If the PDF has access restrictions, verify it in a signed-out browser or another device.", "Replacing a PDF is not a substitute for your organization's document review and version-control process."] },
       ],
       faq: [
-        { question: "Do I need to reprint the QR after replacing the PDF?", answer: "No, when you use Replace PDF on the existing PDF QR. Its file ID and QR link remain unchanged." },
+        { question: "Do I need to reprint the QR after replacing the PDF?", answer: "No, as long as you use Replace PDF on the existing PDF QR. The code and its link stay the same." },
         { question: "What is the PDF size limit?", answer: "Workspace uploads are limited to 10 MB." },
         { question: "Does the scanner need an account?", answer: "A public PDF page can open without an account unless the asset or QR code has an access restriction configured." },
       ],
@@ -263,7 +263,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       primaryCta: { label: "Tạo thực đơn trong workspace Pro", href: "/workspaces?createQr=menu" }, secondaryCta: { label: "Dùng thực đơn PDF với gói Free", href: "/pdf-qr-code" },
       image: "/marketing/menu-editor-demo.png", imageAlt: "Trình sửa QR Menu của QR STUDIO với dữ liệu nhà hàng demo", imageCaption: "Dữ liệu demo của một quán giả định; không phải menu hoặc đánh giá khách hàng thật.",
       highlights: [
-        { title: "Sửa trực tiếp", body: "Cập nhật nhóm món và món ăn trong trang chi tiết mà vẫn giữ slug QR hiện tại." },
+        { title: "Sửa trực tiếp", body: "Đổi món, giá và mô tả bất cứ lúc nào. Mã QR đã in vẫn dùng được, không phải in lại." },
         { title: "Menu PDF vẫn có sẵn", body: "Free hỗ trợ PDF; QR Menu có cấu trúc thuộc nhóm loại nội dung của Pro và Premium." },
         { title: "Phạm vi rõ ràng", body: "Trang hiển thị thông tin thực đơn, không xử lý đơn hàng, đặt bàn hoặc thanh toán." },
       ],
@@ -274,9 +274,9 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       faq: [
         { question: "QR Menu có nhận đơn hàng không?", answer: "Không. QR Menu hiện cung cấp trang nội dung thực đơn; không xử lý đặt món hoặc thanh toán." },
         { question: "Quán nhỏ nên dùng PDF hay QR Menu?", answer: "Dùng PDF nếu bạn đã có tài liệu hoàn chỉnh và ít sửa từng món. Chọn QR Menu nếu cần cập nhật từng nhóm món và giá thường xuyên." },
-        { question: "Sửa menu có đổi mã QR không?", answer: "Không. Nội dung hosted được cập nhật trong cùng bản ghi QR, giữ nguyên slug và hình QR." },
+        { question: "Sửa menu có đổi mã QR không?", answer: "Không. Hình QR và đường dẫn giữ nguyên, khách quét mã đã in sẽ thấy thực đơn mới." },
       ],
-      related: [{ label: "QR PDF", href: "/pdf-qr-code" }, { label: "Pricing", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
+      related: [{ label: "QR PDF", href: "/pdf-qr-code" }, { label: "Bảng giá", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
     },
     en: {
       kind: "landing", task: "T21", eyebrow: "QR Menu", title: "Update your menu without replacing the QR code on the table",
@@ -285,7 +285,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       primaryCta: { label: "Create a QR Menu", href: "/#tao-qr" }, secondaryCta: { label: "Compare plans", href: "/pricing" },
       image: "/marketing/menu-editor-demo.png", imageAlt: "QR STUDIO QR Menu editor filled with demo restaurant data", imageCaption: "Demo data for a fictional restaurant; this is not a customer menu or review.",
       highlights: [
-        { title: "Edit directly", body: "Update sections and items from the detail page while keeping the current QR slug." },
+        { title: "Edit directly", body: "Change dishes, prices and descriptions any time. Printed QR codes keep working, with no reprint." },
         { title: "PDF remains an option", body: "Free supports PDFs; the structured QR Menu content type is included with Pro and Premium." },
         { title: "Clear scope", body: "The page displays menu information and does not process orders, bookings or payments." },
       ],
@@ -296,7 +296,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       faq: [
         { question: "Can QR Menu take orders?", answer: "No. QR Menu currently provides a hosted menu page and does not process orders or payments." },
         { question: "Should a small venue use PDF or QR Menu?", answer: "Use PDF when you already have a finished document and rarely edit individual dishes. Use QR Menu when sections and prices change often." },
-        { question: "Does editing the menu change the QR code?", answer: "No. Hosted content is updated on the same QR record, preserving its slug and image." },
+        { question: "Does editing the menu change the QR code?", answer: "No. The QR image and its link stay the same, so guests who scan a printed code see the new menu." },
       ],
       related: [{ label: "PDF QR", href: "/pdf-qr-code" }, { label: "Pricing", href: "/pricing" }, { label: "Dynamic QR", href: "/dynamic-qr-code" }],
     },
@@ -323,7 +323,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { question: "Gói Free xem được bao lâu?", answer: "Free hỗ trợ kỳ 7 ngày gần nhất. Pro và Premium mở mọi kỳ báo cáo hiện có." },
         { question: "QR tĩnh có analytics không?", answer: "Không theo cơ chế chuyển hướng của QR STUDIO, vì dữ liệu QR tĩnh được đọc trực tiếp từ hình mã." },
       ],
-      related: [{ label: "Khảo sát Google Forms", href: "/guides/google-forms-qr-code" }, { label: "Mời đánh giá Google", href: "/guides/google-review-qr-code" }, { label: "Cách đọc báo cáo scan", href: "/guides/qr-code-scan-tracking" }, { label: "Pricing", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
+      related: [{ label: "Khảo sát Google Forms", href: "/guides/google-forms-qr-code" }, { label: "Mời đánh giá Google", href: "/guides/google-review-qr-code" }, { label: "Cách đọc báo cáo scan", href: "/guides/qr-code-scan-tracking" }, { label: "Bảng giá", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
     },
     en: {
       kind: "landing", task: "T22", eyebrow: "QR Analytics", title: "Read scans by time, device and location",
@@ -369,7 +369,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     vi: {
       kind: "guides", task: "T20", eyebrow: "Hướng dẫn QR STUDIO", title: "Tạo, cập nhật và đo lường mã QR",
       description: "Hướng dẫn QR STUDIO cho marketer và doanh nghiệp nhỏ: tạo QR, thêm logo, gắn UTM, chia sẻ nội dung và quản lý mã đã phát hành.",
-      lead: "Bắt đầu từ mục tiêu của bạn. Mỗi hướng dẫn phân biệt kiến thức QR nói chung với hành vi đã được kiểm tra trong QR STUDIO.",
+      lead: "Chọn việc bạn đang cần làm. Mỗi bài chỉ rõ từng bước trong QR STUDIO và những điều nên biết trước khi in hoặc chia sẻ mã.",
       primaryCta: { label: "Tạo mã QR", href: "/#tao-qr" }, secondaryCta: { label: "Đọc Blog QR STUDIO", href: "/blog" },
       groups: [
         { title: "Chọn cách tạo", description: "Hiểu điểm khác nhau trước khi phát hành.", links: [{ label: "QR tĩnh và QR động khác nhau thế nào?", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Tạo nhiều QR từ CSV", href: "/guides/bulk-qr-code-csv" }] },
@@ -386,7 +386,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     en: {
       kind: "guides", task: "T20", eyebrow: "QR STUDIO Guides", title: "Create, update and measure QR codes",
       description: "QR STUDIO guides for marketers and small businesses: create codes, add logos and UTMs, share customer content and manage published QR links.",
-      lead: "Start with your goal. Each guide separates general QR knowledge from behavior verified in QR STUDIO.",
+      lead: "Pick the job you need done. Each guide shows the steps in QR STUDIO and what to know before you print or share a code.",
       primaryCta: { label: "Create a QR code", href: "/#tao-qr" }, secondaryCta: { label: "Read the QR STUDIO Blog", href: "/blog" },
       groups: [
         { title: "Choose how to create", description: "Understand the tradeoffs before publishing.", links: [{ label: "Static vs dynamic QR codes", href: "/guides/static-vs-dynamic-qr-code" }, { label: "Create QR codes from CSV", href: "/guides/bulk-qr-code-csv" }] },
@@ -437,7 +437,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       description: "Các bước đổi URL đích của QR động trong QR STUDIO, giữ nguyên hình QR và kiểm tra đích mới trên mobile.",
       lead: "Chỉ QR động có đường dẫn trung gian mới đổi được URL sau khi in. Trong QR STUDIO, hãy sửa trường đích đến của QR URL hiện có thay vì tạo một mã mới.",
       primaryCta: { label: "Tạo QR có thể chỉnh sửa", href: "/dynamic-qr-code" }, secondaryCta: { label: "So sánh tĩnh và động", href: "/guides/static-vs-dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "4 phút đọc",
-      image: "/marketing/dynamic-qr-demo.png", imageAlt: "URL cũ và URL mới trên cùng mã QR demo trong QR STUDIO", imageCaption: "Bằng chứng từ dữ liệu demo local: cùng QR và slug, URL đích đã thay đổi.",
+      image: "/marketing/dynamic-qr-demo.png", imageAlt: "URL cũ và URL mới trên cùng mã QR demo trong QR STUDIO", imageCaption: "Ví dụ minh họa: cùng một mã QR, đích đến đã đổi sang URL mới.",
       sections: [
         { title: "Thực hiện", steps: ["Đăng nhập và mở workspace chứa mã.", "Mở trang chi tiết QR URL động và tìm phần Đích đến.", "Nhập URL HTTP/HTTPS mới, lưu và chờ xác nhận.", "Quét lại đúng hình QR cũ trên mobile và xác nhận host, đường dẫn và nội dung mới."] },
         { title: "Đổi link Drive, Form hoặc chi nhánh", paragraphs: ["Sao chép link mở tài liệu, link người trả lời của form hoặc link địa điểm mới vào chính mã Trang web hiện có. Giữ lại các tham số cần thiết, kiểm tra tên file, quyền điền form hoặc địa chỉ chi nhánh sau khi lưu. Việc sửa URL không tự đổi quyền trong Google Drive hoặc Forms."] },
@@ -451,7 +451,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
       description: "Change a dynamic QR destination in QR STUDIO, keep the same QR image and verify the new target on mobile.",
       lead: "Only a dynamic QR with an intermediate link can change its URL after printing. In QR STUDIO, edit the destination of the existing URL QR instead of creating a new code.",
       primaryCta: { label: "Create an editable QR", href: "/dynamic-qr-code" }, secondaryCta: { label: "Compare static and dynamic", href: "/guides/static-vs-dynamic-qr-code" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "4 min read",
-      image: "/marketing/dynamic-qr-demo.png", imageAlt: "Old and new URLs on the same demo QR code in QR STUDIO", imageCaption: "Evidence from local demo data: the QR and slug stay the same while the destination changes.",
+      image: "/marketing/dynamic-qr-demo.png", imageAlt: "Old and new URLs on the same demo QR code in QR STUDIO", imageCaption: "Sample data: the same QR code, now pointing to a new destination.",
       sections: [
         { title: "Steps", steps: ["Sign in and open the workspace that owns the code.", "Open the dynamic URL QR detail page and find Destination.", "Enter a new HTTP/HTTPS URL, save and wait for confirmation.", "Scan the original QR image on mobile and verify the new host, path and content."] },
         { title: "Switch to a new Drive file or form", paragraphs: ["Paste the new document sharing link or form respondent link into the existing Website QR. Preserve meaningful parameters and verify the file name and viewer or respondent access after saving. Changing the URL does not change permissions in Drive or Forms."] },
@@ -465,11 +465,11 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     vi: {
       kind: "guide", task: "T25", eyebrow: "Hướng dẫn QR PDF", title: "Cập nhật PDF nhưng giữ nguyên mã QR",
       description: "Thay tài liệu PDF trong QR STUDIO bằng file an toàn, giữ nguyên QR và kiểm tra tài liệu mới ở phiên chưa đăng nhập.",
-      lead: "Mở mã PDF hiện có và dùng Thay PDF. QR STUDIO cập nhật nội dung trên cùng file ID, vì vậy slug và hình QR vẫn giữ nguyên.",
+      lead: "Mở mã PDF hiện có và dùng Thay PDF. Mã QR và đường dẫn giữ nguyên, người quét sẽ thấy tài liệu mới.",
       primaryCta: { label: "Tạo QR cho PDF", href: "/pdf-qr-code" }, secondaryCta: { label: "Tải PDF mẫu", href: "/downloads/qr-stu-sample-document.pdf" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "4 phút đọc",
       image: "/marketing/pdf-replacement-demo.png", imageAlt: "Bằng chứng trước và sau khi thay PDF trong QR STUDIO", imageCaption: "Hai PDF mẫu QR STUDIO A/B; không chứa dữ liệu khách hàng.",
       sections: [
-        { title: "Thay tài liệu", steps: ["Chuẩn bị PDF mới không quá 10 MB và không chứa dữ liệu nhạy cảm ngoài ý muốn.", "Mở trang chi tiết QR PDF, chọn Thay PDF và chọn file mới.", "Lưu; hệ thống giữ nguyên file ID rồi làm mới thumbnail nếu có.", "Mở link công khai trong cửa sổ riêng tư hoặc thiết bị khác và kiểm tra tên, nội dung, quyền truy cập."] },
+        { title: "Thay tài liệu", steps: ["Chuẩn bị PDF mới không quá 10 MB và không chứa dữ liệu nhạy cảm ngoài ý muốn.", "Mở trang chi tiết QR PDF, chọn Thay PDF và chọn file mới.", "Lưu lại. Mã QR giữ nguyên, ảnh thu nhỏ của tài liệu tự cập nhật nếu có.", "Mở link công khai trong cửa sổ riêng tư hoặc thiết bị khác và kiểm tra tên, nội dung, quyền truy cập."] },
         { title: "Nếu PDF đang nằm trên Google Drive", paragraphs: ["Bài này áp dụng cho PDF tải lên QR STUDIO. Nếu mã của bạn là Trang web trỏ tới Drive, hãy cập nhật tài liệu ở Drive hoặc sửa URL đích của mã đó. Kiểm tra quyền bằng người xem thực tế; không tìm nút Thay PDF trên một mã URL."] },
         { title: "Lỗi thường gặp", bullets: ["File vượt 10 MB sẽ bị từ chối.", "Người không có quyền ghi QR trong workspace không thể thay file.", "Nếu chỉ sửa bản PDF trên máy nhưng chưa tải lên, QR vẫn mở bản cũ.", "Bộ nhớ đệm trình duyệt có thể cần tải lại khi kiểm tra ngay sau khi thay."] },
       ],
@@ -479,11 +479,11 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
     en: {
       kind: "guide", task: "T25", eyebrow: "PDF QR guide", title: "Update a PDF while keeping the same QR code",
       description: "Replace a PDF in QR STUDIO with a safe file, preserve the QR code and verify the new document in a signed-out session.",
-      lead: "Open the existing PDF QR and use Replace PDF. QR STUDIO updates the content on the same file ID, preserving the slug and QR image.",
+      lead: "Open the existing PDF QR and use Replace PDF. The QR code and its link stay the same, and people who scan it see the new document.",
       primaryCta: { label: "Create a PDF QR", href: "/pdf-qr-code" }, secondaryCta: { label: "Download sample PDF", href: "/downloads/qr-stu-sample-document.pdf" }, publishedAt: "2026-09-25", updatedAt: "2026-11-10", readingTime: "4 min read",
       image: "/marketing/pdf-replacement-demo.png", imageAlt: "Evidence before and after replacing a PDF in QR STUDIO", imageCaption: "Two QR STUDIO sample PDFs, A and B, with no customer data.",
       sections: [
-        { title: "Replace the document", steps: ["Prepare a new PDF no larger than 10 MB and check it for unintended sensitive data.", "Open the PDF QR detail page, choose Replace PDF and select the new file.", "Save; the system preserves the file ID and refreshes an existing thumbnail when possible.", "Open the public link in a private window or another device and verify its name, content and access."] },
+        { title: "Replace the document", steps: ["Prepare a new PDF no larger than 10 MB and check it for unintended sensitive data.", "Open the PDF QR detail page, choose Replace PDF and select the new file.", "Save. The QR code stays the same and the document thumbnail refreshes if there is one.", "Open the public link in a private window or another device and verify its name, content and access."] },
         { title: "If the PDF is stored in Google Drive", paragraphs: ["This guide covers PDFs uploaded to QR STUDIO. For a Website code pointing to Drive, update the file in Drive or edit that QR destination. Test access as the intended viewer; a URL QR does not use the Replace PDF control."] },
         { title: "Common problems", bullets: ["Files over 10 MB are rejected.", "A user without QR write permission in the workspace cannot replace the file.", "Editing a local PDF without uploading it leaves the QR on the previous version.", "Your browser cache may need a reload when checking immediately after replacement."] },
       ],
@@ -503,7 +503,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Tài liệu bị khóa quyền khác với QR hết hạn", paragraphs: ["Nếu đường dẫn QR vẫn chuyển tới Drive nhưng Drive yêu cầu quyền, hãy kiểm tra quyền của tài liệu. Nếu Form dừng nhận câu trả lời, kiểm tra cài đặt nhận phản hồi trong Forms. Nếu gặp màn hình mật khẩu QR, thử thông tin truy cập do người quản lý cấp. Các trường hợp này cần xử lý ở đúng lớp thay vì tạo QR mới ngay."] },
         { title: "Khi gói thay đổi", paragraphs: ["Quota giới hạn việc tạo và sử dụng tính năng theo cấu hình hiện tại. Không suy diễn rằng mọi mã cũ bị xóa khi một quota thay đổi; hãy kiểm tra trạng thái mã, trang Billing và chính sách hiện hành của tài khoản."] },
       ],
-      related: [{ label: "QR có mật khẩu", href: "/guides/password-protected-qr-code" }, { label: "Quyền truy cập Drive", href: "/guides/google-drive-qr-code" }, { label: "Đăng ký sự kiện bằng QR", href: "/guides/qr-code-event-registration" }, { label: "Pricing", href: "/pricing" }, { label: "QR tĩnh và QR động", href: "/guides/static-vs-dynamic-qr-code" }],
+      related: [{ label: "QR có mật khẩu", href: "/guides/password-protected-qr-code" }, { label: "Quyền truy cập Drive", href: "/guides/google-drive-qr-code" }, { label: "Đăng ký sự kiện bằng QR", href: "/guides/qr-code-event-registration" }, { label: "Bảng giá", href: "/pricing" }, { label: "QR tĩnh và QR động", href: "/guides/static-vs-dynamic-qr-code" }],
       sources: [{ label: "DENSO Wave: QR Code structure", href: DENSO_CODE }],
     },
     en: {
@@ -534,7 +534,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Đối chiếu một khảo sát tại quầy", paragraphs: ["Đặt tên riêng cho QR ở từng vị trí, chọn cùng khoảng thời gian rồi đọc lượt quét từng mã. Trong Google Forms, đếm phản hồi đã gửi ở kỳ tương ứng và loại phản hồi demo khi báo cáo. Không chia phản hồi chung cho từng QR nếu biểu mẫu chưa có cách phân biệt nguồn; báo cáo quét không tự biết câu trả lời nào đến từ mã nào."] },
         { title: "Giới hạn đo lường", bullets: ["Một thiết bị có thể tạo nhiều scan; nhiều người có thể dùng chung thiết bị.", "Vị trí được suy ra gần đúng và có thể sai do mạng hoặc VPN.", "Bot đã nhận diện được lọc, nhưng không có bộ lọc nào bảo đảm hoàn hảo.", "Free chỉ truy cập kỳ 7 ngày; Pro/Premium mở mọi kỳ và breakdown nâng cao."] },
       ],
-      related: [{ label: "QR khảo sát Google Forms", href: "/guides/google-forms-qr-code" }, { label: "QR Zalo OA tại quầy", href: "/guides/zalo-oa-qr-code" }, { label: "Gắn UTM cho chiến dịch", href: "/guides/qr-code-campaign-utm" }, { label: "QR Analytics", href: "/qr-code-analytics" }, { label: "Pricing", href: "/pricing" }],
+      related: [{ label: "QR khảo sát Google Forms", href: "/guides/google-forms-qr-code" }, { label: "QR Zalo OA tại quầy", href: "/guides/zalo-oa-qr-code" }, { label: "Gắn UTM cho chiến dịch", href: "/guides/qr-code-campaign-utm" }, { label: "QR Analytics", href: "/qr-code-analytics" }, { label: "Bảng giá", href: "/pricing" }],
       sources: [{ label: "DENSO Wave: QR Code basics", href: DENSO_CODE }],
     },
     en: {
@@ -566,7 +566,7 @@ export const MARKETING_CONTENT: Readonly<Record<string, LocalizedPage>> = {
         { title: "Chuẩn bị danh sách bằng Google Sheets", paragraphs: ["Tạo hai cột tên và URL, mỗi hàng là một vị trí hoặc chi nhánh. Khi tải CSV, bỏ hàng tiêu đề và giữ tên không có dấu phẩy để phù hợp trình nhập hiện tại. Mỗi URL Drive hoặc địa điểm cần được thử độc lập trước khi nhập nhiều mã; file CSV hợp lệ chưa xác nhận đích đến có đúng quyền hay đúng chi nhánh."] },
         { title: "Lỗi thường gặp", bullets: ["Gói Free không mở tính năng bulk create.", "Số mã mới có thể vượt quota tài khoản dù file không quá 200 dòng.", "Dòng trống được bỏ qua; URL thiếu scheme được chuẩn hóa thành HTTPS khi hợp lệ.", "Dấu phẩy đầu tiên tách tên và URL, vì vậy tên chứa dấu phẩy không phù hợp với parser hiện tại."] },
       ],
-      related: [{ label: "Kiểm tra địa điểm Maps", href: "/guides/google-maps-location-qr-code" }, { label: "Quy ước UTM cho nhiều vị trí", href: "/guides/qr-code-campaign-utm" }, { label: "Pricing", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
+      related: [{ label: "Kiểm tra địa điểm Maps", href: "/guides/google-maps-location-qr-code" }, { label: "Quy ước UTM cho nhiều vị trí", href: "/guides/qr-code-campaign-utm" }, { label: "Bảng giá", href: "/pricing" }, { label: "QR động", href: "/dynamic-qr-code" }],
       sources: [{ label: "DENSO Wave: generating QR codes", href: DENSO_GENERATE }],
     },
     en: {

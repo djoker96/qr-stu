@@ -100,11 +100,8 @@ test("auth pages preserve login actions and respond at each supported breakpoint
         await expect(visual).toBeVisible();
         const visualX = await visual.evaluate((element) => element.getBoundingClientRect().left);
         const formX = await page.getByTestId("auth-form").evaluate((element) => element.getBoundingClientRect().left);
-        if (route === "/login") {
-          expect(visualX).toBeGreaterThan(formX);
-        } else {
-          expect(visualX).toBeLessThan(formX);
-        }
+        // Both pages keep the panel on the same side, so switching between them does not flip the layout.
+        expect(visualX).toBeGreaterThan(formX);
       } else {
         await expect(visual).toBeHidden();
       }

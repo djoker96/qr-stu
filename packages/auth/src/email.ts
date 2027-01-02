@@ -35,26 +35,26 @@ export class ResendEmailSender implements EmailSender {
   }
 
   sendVerification(to: string, rawToken: string) {
-    return this.send(to, "Xác minh email QR-Stu", `Xác minh tài khoản: ${this.appUrl}/verify?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Xác minh email QR STUDIO", `Xác minh tài khoản: ${this.appUrl}/verify?token=${encodeURIComponent(rawToken)}`);
   }
 
   sendWelcome(to: string) {
-    return this.send(to, "Chào mừng đến QR-Stu", "Tài khoản QR-Stu của bạn đã sẵn sàng.");
+    return this.send(to, "Chào mừng đến QR STUDIO", "Tài khoản QR STUDIO của bạn đã sẵn sàng.");
   }
 
   sendPasswordReset(to: string, rawToken: string) {
-    return this.send(to, "Đặt lại mật khẩu QR-Stu", `Đặt lại mật khẩu: ${this.appUrl}/reset?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Đặt lại mật khẩu QR STUDIO", `Đặt lại mật khẩu: ${this.appUrl}/reset?token=${encodeURIComponent(rawToken)}`);
   }
 
   sendMagicLink(to: string, rawToken: string) {
-    return this.send(to, "Đăng nhập QR-Stu", `Đăng nhập một lần: ${this.appUrl}/login?token=${encodeURIComponent(rawToken)}`);
+    return this.send(to, "Đăng nhập QR STUDIO", `Đăng nhập một lần: ${this.appUrl}/login?token=${encodeURIComponent(rawToken)}`);
   }
 
   sendBillingReminder(to: string, kind: string, dueAt: Date, billingUrl: string) {
     const label = kind === "grace" ? "Gói đã đến hạn và đang trong thời gian ân hạn" : `Gói sẽ gia hạn sau ${kind.replace("d", " ngày")}`;
     return this.send(
       to,
-      "Nhắc gia hạn gói QR-Stu",
+      "Nhắc gia hạn gói QR STUDIO",
       `${label}. Hạn thanh toán: ${dueAt.toISOString()}. Thanh toán tại: ${billingUrl}`,
     );
   }

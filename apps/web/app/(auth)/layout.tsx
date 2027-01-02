@@ -37,8 +37,8 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: OG_LOCALES[locale],
-      siteName: "QR-Stu",
-      title: `${title} | QR-Stu`,
+      siteName: "QR STUDIO",
+      title: `${title} | QR STUDIO`,
       description,
       url: canonical,
     },
@@ -48,5 +48,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const locale = (await getLocale()) as Locale;
-  return <>{children}<div className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref(localizedPath(locale === "vi" ? "vi" : "en", "/privacy"))} /></div></>;
+  return <div className="flex min-h-dvh flex-col [&>main]:min-h-0 [&>main]:flex-1">{children}<div className="px-4 py-2"><GoogleAnalyticsConsent nonce={nonce} privacyHref={siteHref(localizedPath(locale === "vi" ? "vi" : "en", "/privacy"))} /></div></div>;
 }

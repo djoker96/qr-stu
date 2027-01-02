@@ -10,6 +10,9 @@ import { MarketingNavigation } from "@/components/marketing-navigation";
 import ThemeToggle from "@/components/ThemeToggle";
 import styles from "./site-chrome.module.css";
 
+/** Real brand profiles only. An icon here promises the visitor our own page, never a guide. */
+const SOCIAL_PROFILES: ReadonlyArray<{ name: string; icon: "facebook" | "youtube" | "instagram" | "linkedin" | "tiktok" | "github"; href: string }> = [];
+
 async function getSiteNavigation() {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("Common");
@@ -93,7 +96,7 @@ function SiteLogo() {
 }
 
 export async function SiteHeader() {
-  const { t, home, homeHref, signIn, products, resources, creator } = await getSiteNavigation();
+  const { t, home, homeHref, signIn, pricing, products, resources, creator } = await getSiteNavigation();
   const app = await getTranslations("App");
   const vi = await getLocale() === "vi";
   const features = {
@@ -139,7 +142,7 @@ export async function SiteHeader() {
           openLabel={app("openMenu")}
           closeLabel={t("close")}
           groups={[creator, features, templates]}
-          links={[]}
+          links={[pricing]}
           mobileLinks={[signIn]}
         />
         {controls}
@@ -147,7 +150,7 @@ export async function SiteHeader() {
           href={signIn.href}
           className={styles.account}
         >
-          {t("myAccount")}
+          {signIn.label}
         </Link>
       </div>
     </header>
@@ -192,16 +195,9 @@ export async function SiteFooter() {
           <div className={styles.footerBrand}>
             <Image src="/QR-STU-WHITE-LOGO.svg" width={120} height={25} alt="QR STUDIO" className="h-5 w-auto" />
             <p>{t("siteSummary")}</p>
-            <div className={styles.socials}>
-              {[
-                ["facebook", "/guides/facebook-page-qr-code"],
-                ["youtube", "/guides/youtube-video-qr-code"],
-                ["instagram", "/?type=url#tao-qr"],
-                ["linkedin", "/guides/qr-code-business-card"],
-                ["tiktok", "/?type=url#tao-qr"],
-              ].map(([name, href]) => <Link key={name} href={localizedPublicPath(locale, href!)} aria-label={`QR ${name}`}><Image src={`/marketing/reference/footer-${name}.svg`} alt="" width={16} height={16} /></Link>)}
-              <Link href="/docs/api.md" aria-label="API"><Image src="/marketing/reference/footer-github.svg" alt="" width={16} height={16} /></Link>
-            </div>
+            {SOCIAL_PROFILES.length > 0 && <div className={styles.socials}>
+              {SOCIAL_PROFILES.map(({ name, icon, href }) => <a key={icon} href={href} target="_blank" rel="me noopener noreferrer" aria-label={`QR STUDIO ${name}`}><Image src={`/marketing/reference/footer-${icon}.svg`} alt="" width={16} height={16} /></a>)}
+            </div>}
             <div className={styles.footerLanguage}><LanguageSwitcher /></div>
           </div>
           <nav aria-label={t("footerNavigation")} className={styles.footerNav}>
@@ -218,7 +214,7 @@ export async function SiteFooter() {
           </nav>
         </div>
         {route?.published && route.surface === "marketing" && route.locales.length > 1 && (
-          <nav aria-label={t("chooseLanguage")} className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <nav aria-label={t("chooseLanguage")} className={`${styles.languageLinks} text-sm`}>
             {route.locales.map((language) => (
               <Link
                 key={language}
@@ -227,7 +223,7 @@ export async function SiteFooter() {
                 hrefLang={language}
                 lang={language}
                 aria-current={language === locale ? "page" : undefined}
-                className="text-white underline underline-offset-4 focus-visible:outline focus-visible:outline-offset-4"
+                className="text-white underline underline-offset-4 focus-visible:outline focus-visible:outline-offset-2"
               >
                 {LOCALE_LABELS[language]}
               </Link>
