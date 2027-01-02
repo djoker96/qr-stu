@@ -90,6 +90,10 @@ test("selection stays anchored across layouts, exports the chosen QR and resets 
   const tea = main.getByRole("checkbox", { name: "Menu trà" });
   const all = main.getByRole("checkbox", { name: "Chọn tất cả trên trang" }).first();
   const row = main.getByRole("row", { name: /Menu trà/ });
+  // The list slides in on load, so measure the row only once it has come to rest.
+  await row.evaluate((element) => Promise.allSettled(element.ownerDocument.getAnimations()
+    .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+    .map((animation) => animation.finished)));
   const y = (await row.boundingBox())!.y;
   await tea.press("Space");
   await expect(all).toHaveAttribute("aria-checked", "mixed");
