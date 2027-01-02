@@ -96,6 +96,7 @@ function ArtControls({ art }: { art: ArtEditor }) {
   const t = useOptionalTranslations("App");
   const slider = useId();
   const hasModels = Boolean(art.access?.providers.length);
+  const processing = art.status === "checking";
   return (
     <div className={styles.editor}>
       <fieldset disabled={art.busy || art.reading}>
@@ -135,7 +136,15 @@ function ArtControls({ art }: { art: ArtEditor }) {
           <Sparkles size={16} aria-hidden="true" />{t("artAi")}
         </button>
       </div>
-      {art.ai ? <AiControls art={art} /> : <p className={styles.hint}>{t("artPrivate")} {art.access && !hasModels && t("artOffline")}</p>}
+      {art.ai ? <AiControls art={art} /> : <div className={styles.local}>
+        {!art.error && <div className={styles.localStatus} data-ready={Boolean(art.png)}>
+          {processing ? <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+            : art.png ? <CheckCircle2 size={16} aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
+          {processing ? t("artProcessingNow") : art.png ? t("artReady") : t(`art_${art.status}`)}
+        </div>}
+        <p className={styles.hint}>{t("artPrivate")} {art.access && !hasModels && t("artOffline")}</p>
+        {processing && <div className={styles.progress} role="progressbar" aria-label={t("artLocal")} />}
+      </div>}
       {art.error && <p role="alert" className="mt-2 text-sm text-destructive">{t(`art_${art.error}`)}</p>}
     </div>
   );
@@ -172,7 +181,7 @@ export function ArtPreview({ art }: { art: ArtEditor }) {
   const t = useOptionalTranslations("App");
   const { x, y, zoom } = art.position;
   const position = `${x}% ${y}%`;
-  return <div className={styles.preview} style={{ padding: 0 }} data-art-preview>
+  return <div className={styles.preview} style={{ padding: 0 }} data-art-preview aria-busy={art.status === "checking" || art.busy}>
     {art.png ? <Image alt={t("artTitle")} unoptimized src={art.png} width={1200} height={1200} />
       : <div className={styles.unverified}>
         <Image unoptimized alt="" src={art.source} fill style={{
@@ -187,7 +196,7 @@ export function ArtReadiness({ art }: { art: ArtEditor }) {
   const Icon = art.png ? CheckCircle2 : ["checking", "generating"].includes(art.status) ? Loader2 : ScanLine;
   return <div className={styles.readiness}>
     <div role="status" data-verified={Boolean(art.png)}>
-      <Icon size={16} className={Icon === Loader2 ? "animate-spin" : ""} aria-hidden="true" />
+      <Icon size={16} className={Icon === Loader2 ? "motion-safe:animate-spin" : ""} aria-hidden="true" />
       <span>{t(`art_${art.status}`)}</span>
     </div>
     <small>PNG · 1200 × 1200 px</small>
