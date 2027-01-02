@@ -127,7 +127,7 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2027-01-02)
 
-17. **Logo gợi ý** (`588a574`) — 15 logo mẫu trong thẻ Logo ở trang chủ và wizard dashboard, QR STUDIO đứng đầu. Danh sách ở `apps/web/lib/logo-presets.ts`: thêm logo mới thì bỏ file SVG vào `public/social/` và thêm tên vào đó. **Còn thiếu Zalo** vì dự án chưa có file logo.
+17. **Logo gợi ý** (`588a574`, `8280caf`) — 15 logo mẫu trong thẻ Logo ở trang chủ và wizard dashboard, QR STUDIO đứng đầu, Zalo thứ hai. Danh sách ở `apps/web/lib/logo-presets.ts`: thêm logo mới thì bỏ file SVG vào `public/social/` và thêm tên vào đó.
 
 ### Đã xong (2027-01-01)
 

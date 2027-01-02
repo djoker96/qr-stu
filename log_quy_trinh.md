@@ -1641,4 +1641,4 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Lưu ý:** tên logo hiện hay ẩn theo bề rộng của thẻ (`@container`), không theo màn hình: ở 1024px cột thiết kế trong dashboard chỉ còn khoảng 250px. Nền tối lót trắng dưới logo vì TikTok màu đen bị chìm.
 - **Verification:** 566 test web pass, lint và typecheck sạch, build production. E2E trang chủ và wizard đạt. Cả 15 logo đọc ngược lại đúng nội dung ở 600px và 180px. Không tràn chữ ở 7 khổ từ 320 đến 1440px.
 - **Chưa chạy được ở local:** ca xuất EPS (`qr-wizard.spec.ts`) cần `inkscape`, để CI kiểm tra.
-- **Nợ:** chưa có logo Zalo.
+- **Zalo thay WeChat (`8280caf`):** user gửi file SVG và chốt đặt ngay sau QR STUDIO. Giữ `wechat.svg` vì liên kết trong Trang Bio vẫn dùng. Mã QR có logo Zalo đọc ngược đúng ở 600px và 180px.
