@@ -1,0 +1,130 @@
+/* Các khối form mã vạch dùng chung. Chỉ dùng biến màu của theme để chạy được cả trên trang chủ lẫn dashboard. */
+.fields { display: grid; gap: 16px; min-width: 0; }
+/* Biểu tượng lịch và danh sách chọn của trình duyệt phải theo nền tối. */
+:global(.dark) .fields { color-scheme: dark; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label, .fieldHead label { font-size: 13px; line-height: 18px; font-weight: 600; }
+.fieldHead { display: flex; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; }
+
+.field :is(input[type=text], input[type=date], textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--field-radius, 12px);
+  background: var(--field-background, var(--muted));
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 22px;
+}
+.field textarea { min-height: 84px; resize: vertical; }
+.field :is(input, textarea, select):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.field :is(input, textarea)[aria-invalid=true] { border-color: var(--destructive); }
+.field ::placeholder { color: var(--muted-foreground); }
+.counter { justify-self: end; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.use { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 28px; color: var(--muted-foreground); font-size: 13px; line-height: 18px; }
+.use button, .fix, .addRow, .copy, .reset {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.addRow { justify-self: start; min-height: 34px; padding-inline: 12px; }
+.iconButton { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: var(--muted-foreground); }
+:is(.use button, .fix, .addRow, .copy, .reset, .iconButton):hover { background: color-mix(in srgb, var(--foreground) 6%, var(--card)); color: var(--foreground); }
+:is(.use button, .fix, .addRow, .copy, .reset, .iconButton):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.issue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
+.issue p { overflow-wrap: anywhere; }
+.issue[data-blocking] p { color: var(--destructive-contrast); }
+.fix code { max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-geist-mono); font-weight: 500; }
+.hint { color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
+.hint[data-warn] { color: var(--destructive-contrast); }
+
+/* Một lựa chọn trong nhóm: radio gốc vẫn nhận bàn phím, chỉ ẩn hình. */
+.segments, .choices { position: relative; display: flex; min-width: 0; }
+.segments { gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 13px; background: var(--muted); }
+.segments label { flex: 1 1 auto; }
+.segments label, .choices label { position: relative; display: grid; min-width: 0; cursor: pointer; }
+:is(.segments, .choices) input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+:is(.segments, .choices) span { display: grid; place-items: center; text-align: center; font-size: 12px; font-weight: 600; line-height: 16px; }
+.segments span { min-height: 34px; padding: 4px 8px; border-radius: 10px; color: var(--muted-foreground); }
+.segments input:checked + span { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px #0002; }
+.choices { flex-wrap: wrap; justify-content: center; gap: 5px; }
+.choices span { min-height: 30px; padding: 3px 11px; border: 1px solid var(--border); border-radius: 99px; background: var(--card); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.formats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.formats span { padding-inline: 2px; }
+.exportRow .choices span { padding-inline: 10px; }
+.export .copy { justify-content: center; width: 34px; padding: 0; }
+.choices label:hover span { color: var(--foreground); }
+.choices input:checked + span { border-color: var(--foreground); background: var(--foreground); color: var(--card); }
+:is(.segments, .choices) input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.row:has(> select) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+.date { display: grid; gap: 6px; }
+.date label { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12px; font-weight: 500; }
+.date input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--foreground); }
+
+.meter { margin: 6px 0 16px; }
+.meter p { margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.meter[data-level=high] p { color: #08734d; }
+:global(.dark) .meter[data-level=high] p { color: #6adcae; }
+.meter[data-level=low] p, .meter[data-level=unreadable] p { color: var(--destructive-contrast); }
+.meter[data-level=medium] p { color: var(--foreground); }
+.meter i { transition: left .25s ease; }
+.meter ul { display: grid; gap: 4px; margin-top: 10px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
+
+.export { display: grid; gap: 8px; margin-bottom: 12px; }
+.exportRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.exportError { color: var(--destructive-contrast); font-size: 12px; line-height: 18px; text-align: center; }
+
+.draft { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 30px; margin: -4px 0 6px; color: var(--muted-foreground); font-size: 12px; }
+.draft span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Trong dashboard, ô nhập theo dáng Input của ứng dụng. */
+.workspace { --field-radius: var(--radius-lg); --field-background: var(--background); }
+.types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.types label { position: relative; min-width: 0; cursor: pointer; }
+.types input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.types span { display: flex; height: 100%; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border: 1px solid var(--border); border-radius: 12px; color: var(--foreground); font-size: 12px; font-weight: 600; line-height: 16px; text-align: center; }
+.types small { margin-top: -3px; font-size: 11px; font-weight: 500; line-height: 14px; color: var(--muted-foreground); text-wrap: balance; }
+.types label:hover span { border-color: color-mix(in srgb, var(--foreground) 30%, var(--border)); color: var(--foreground); }
+.types input:checked + span { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); color: var(--foreground); }
+.types input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+.canvas { display: grid; min-height: 190px; place-items: center; padding: 16px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.canvas img { width: 100%; height: 160px; object-fit: contain; }
+
+/* Thụt vào thẳng hàng với tiêu đề bước có đánh số của trang công khai. */
+.inset { margin: 16px 20px 0 50px; }
+
+.landing { --home-ink: var(--foreground); }
+
+@media (max-width: 1023px) {
+  /* Chừa chỗ cho nút cookie nổi ở góc trái, như trang chủ. */
+  :global(body):has(:global(footer [data-phase=closed])) .landing :global(.public-qr-preview) { padding-left: 68px; }
+  .inset { margin-inline: 0; }
+  .field :is(input[type=text], input[type=date], textarea, select) { font-size: 16px; }
+}
+@media (max-width: 600px) {
+  .types { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row:has(> select) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .use button, .fix, .copy, .reset, .choices span { min-height: 36px; }
+  .iconButton { width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meter i { transition: none; }
+}

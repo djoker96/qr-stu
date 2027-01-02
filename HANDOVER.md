@@ -127,6 +127,8 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2027-01-01)
 
+16. **Công cụ mã vạch đầy đủ** (`644c2f0`: lõi + API + dashboard; phần trang chủ và `/tao-ma-vach` **còn chưa commit**, đi cùng đợt làm lại giao diện trang chủ) — trang chủ, thư viện mã vạch trong dashboard (`/workspaces/[id]/barcodes`) và trang `/tao-ma-vach`. Form riêng cho 10 loại, gợi ý số kiểm tra, GS1-128 có cấu trúc, thanh đo giải mã thật, 6 định dạng. Miễn phí, không trừ hạn mức QR, trần 1.000 mã/workspace. **Trước khi deploy phải chạy `bun run db:migrate`** (migration `0020_barcodes`). Chi tiết + nợ: `log_quy_trinh.md` entry cùng ngày.
+
 15. **Nền mã QR** (`629700d`) — Gộp Khung nền và Ảnh nền vào cùng tab trên trang chủ, tải ảnh riêng bên dưới.
 
 ### Đã xong (2026-12-27)
@@ -259,6 +261,11 @@ Auth(✅) → Workspace/RBAC(✅) → QR core(✅) → Redirect edge(✅ logic) 
 ---
 
 ## 10. Lưu ý gotcha
+- **Phải dùng bun 1.4.4** (đúng `packageManager`). Bun cũ như 1.3.x không đọc được `bun.lock` version 3: chạy `bun add`/`bun install` sẽ phân giải lại hàng trăm gói. Máy chưa nâng cấp thì gọi `bunx bun@1.4.4 install`.
+- **Mã vạch:** quy tắc dữ liệu chỉ sửa ở `apps/web/lib/barcode-data.ts` (form và API dùng chung). Đừng truyền `height` hay `textxalign: "center"` cho mọi loại trong `lib/barcode.ts`: Data Matrix sẽ méo, số EAN/UPC/ISBN bị vạch cắt ngang. Đừng phóng ảnh theo tỉ lệ lẻ (`rasterScale` phải ra số nguyên). `@zxing/library` không đọc được UPC-E nên có `lib/barcode-upce.ts`.
+- **Migration mới phải viết tay** và tự thêm mục vào `_journal.json`: snapshot drizzle dừng ở 0009 nên `db:generate` sẽ sinh diff sai. `drizzle-kit migrate` chỉ chạy bản có `when` **lớn hơn** bản đã chạy gần nhất, bản cũ hơn bị bỏ qua mà không báo.
+- **Migration mã vạch mang số 0020** vì `main` đã có `0018_qr_art` và `0019_qr_starts_at`. Database local `qr_saas_pro_trial_local` đã chạy 0020 khi chưa có 0019, nên sau khi gộp `main` phải chạy tay trên database đó: `ALTER TABLE "qr_codes" ADD COLUMN "starts_at" timestamp with time zone;`
+- **`bun run db:migrate` mặc định nhắm vào `qr_saas`**, còn `next dev` đọc `DATABASE_URL` trong `apps/web/.env.development.local`. Truyền `DATABASE_URL` rõ ràng khi hai nơi khác nhau.
 - `@qr/db` dùng **lazy `getDb()`** (không throw lúc import) — gọi `getDb()` trong route, đừng import eager client.
 - Integration test tự skip nếu Postgres không reachable (`describe.skip`).
 - Tiền **luôn integer** (đồng) — không float.

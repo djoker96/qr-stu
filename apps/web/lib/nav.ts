@@ -1,4 +1,5 @@
 import {
+  Barcode,
   QrCode,
   LayoutGrid,
   Flag,
@@ -33,6 +34,7 @@ export function navGroups(ws: string | null, isAdmin: boolean): { title: string;
       items: [
         { id: "overview", href: "/dashboard", label: "Tổng quan", labelKey: "navOverview", icon: LayoutGrid },
         { id: "qr", ...wsLink("/qr"), label: "Mã QR", labelKey: "navQr", icon: QrCode },
+        { id: "barcodes", ...wsLink("/barcodes"), label: "Mã vạch", labelKey: "navBarcodes", icon: Barcode },
         { id: "campaigns", ...wsLink("/campaigns"), label: "Chiến dịch", labelKey: "navCampaigns", icon: Flag },
         { id: "bulk", ...wsLink("/qr/bulk"), label: "Tạo hàng loạt", labelKey: "navBulk", icon: Layers },
         { id: "analytics", ...wsLink("/analytics"), label: "Phân tích", labelKey: "navAnalytics", icon: BarChart3 },

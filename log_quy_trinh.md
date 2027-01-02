@@ -1550,3 +1550,82 @@ TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tì
 ## 2027-01-01 — Nền mã QR (629700d)
 
 Gộp 28 khung và 24 ảnh vào một thẻ, giữ tab nghệ thuật riêng. Cập nhật 8 ngôn ngữ. Bốn test Playwright đạt (QR nghệ thuật chạy lại sau khi biên dịch), TypeScript và ESLint đạt. Kiểm tra bố cục 390 và 1440 px.
+
+---
+
+## Công cụ mã vạch đầy đủ cho trang chủ, dashboard và trang /tao-ma-vach (2027-01-01)
+
+**Commit:** `644c2f0` gồm phần lõi, database, API, dashboard, bản dịch và test.
+
+**Chưa commit:** công cụ mới ở trang chủ và trang `/tao-ma-vach`. Hai phần này dựng trên đợt làm lại giao diện trang chủ chưa commit của user (`home-tool-preview.tsx`, `home-tool-icons.tsx`, `home-content-types.tsx`, `home-tools.module.css`), nên phải đi cùng đợt đó.
+
+### Vấn đề
+Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô nhập, lỗi chung chung, thanh đo khả năng quét chỉ là hình trang trí. Dashboard chưa có gì. Khi khảo sát còn lộ ra lỗi thật ở bản cũ:
+- **Data Matrix bị bóp méo**: ép `height: 14` cho mọi loại (500 ký tự ra 432×119 thay vì 432×432).
+- **Code 128 nhận chữ có dấu** rồi xuất mã sai nội dung, không cảnh báo.
+- **Số dưới EAN/UPC/ISBN bị vạch bảo vệ cắt ngang** do ép `textxalign: center`.
+- **PNG/PDF nhòe mép vạch** vì phóng theo tỉ lệ lẻ (286 → 1200px).
+
+### Quyết định
+- User chốt: lưu thành thư viện theo workspace; miễn phí, **không trừ hạn mức QR**, đủ 6 định dạng; trần kỹ thuật 1.000 mã/workspace; thêm trang `/tao-ma-vach`.
+- Quy tắc dữ liệu nằm ở `lib/barcode-data.ts` (thuần, không import bwip-js), form và API dùng chung. Server luôn kiểm tra lại và dựng thử mã (`lib/barcode-request.ts`).
+- Thanh đo **giải mã lại đúng ảnh vừa vẽ** bằng `@zxing/library` rồi mới xét tương phản và lề. Tương phản tính cả theo kênh đỏ vì máy quét ở quầy dùng ánh sáng đỏ (vạch đỏ gần như vô hình). Không chọn bản WASM: CSP production không có `wasm-unsafe-eval`.
+- `@zxing/library` 0.23.0 **không đọc được UPC-E** (lỗi của thư viện), nên có bộ đọc nhỏ `lib/barcode-upce.ts`.
+- "Không quét được" chỉ cảnh báo, vẫn cho tải ("Vẫn tải xuống"), vì bộ giải mã có thể báo sai.
+- Nút cỡ ảnh ghi **bề rộng thật** của file, vì ảnh luôn là bội số nguyên của module.
+- Logic chung ở `components/barcode/`; trang chủ (`home-barcode-tool.tsx`) và dashboard (`barcodes/barcode-form.tsx`) chỉ là lớp vỏ.
+
+### Thay đổi chính
+- DB: bảng `barcodes`, migration `0020_barcodes` **viết tay** (snapshot drizzle dừng ở 0009, `db:generate` sẽ sinh diff sai). CRUD: `packages/qr-core/src/barcode.ts`.
+- API: `GET/POST /api/workspaces/[id]/barcodes`, `GET/PATCH/DELETE .../[barcodeId]`. Quyền `qr:read` / `qr:write`.
+- Dashboard: mục "Mã vạch" trong `lib/nav.ts`; trang danh sách, tạo (`?from=` để nhân bản), sửa.
+- Marketing: `lib/vi-barcode-landing.ts`, `creatorTool: "barcode"`; chỉ có tiếng Việt như các trang `/tao-ma-qr-*`.
+- i18n: namespace `Barcode` (157 khóa) và `App.navBarcodes` cho cả 8 ngôn ngữ.
+- Dependency: thêm `@zxing/library` 0.23.0 (Apache-2.0).
+
+### Verification
+- ✅ `bun run test`: 1.112 pass, 0 fail, 3 skip (Postgres tạm). Lint 0 lỗi, typecheck sạch, `next build` thành công.
+- ✅ Test mới: quy tắc dữ liệu, tạo rồi đọc ngược cả 10 loại, bản nháp, API (chéo workspace, 5 vai trò, trần khi nhiều yêu cầu cùng lúc).
+- ✅ Playwright trên **bản production** (CSP thật): `barcode-library`, `home-tools`, `marketing-content` đều qua, gồm axe và khổ 390px.
+- ✅ Tải PNG thật từ dashboard và đọc ngược đúng dữ liệu; mỗi hàng vạch chỉ có hai mức đen/trắng.
+- ⚠️ Chưa quét bằng máy quét cầm tay hoặc bản in thật.
+- ⚠️ Bản dịch fr/es/de/ja/ko/ru do agent dịch, chưa có người bản ngữ soát.
+
+### Nợ / chưa làm
+- Quét mã online, tạo hàng loạt từ CSV, chuyển mã từ trang chủ vào thư viện sau khi đăng nhập.
+- PDF/EPS vẫn là ảnh bitmap nét cao, chưa phải vector. Cần vector thì dùng SVG.
+- Nút xóa dùng `confirm()` như các màn khác (đợi `alert-dialog` chung).
+
+---
+
+## Bảng chọn màu và thanh lề của công cụ mã vạch theo mẫu (2027-01-01)
+
+**Commit:** `644c2f0` (phần dashboard; phần trang chủ đi cùng đợt làm lại giao diện trang chủ).
+
+- **Vấn đề:** màu dùng bảng chọn mặc định của trình duyệt; thanh lề mất vạch chia vì `.creator .public-qr-block input` trên trang chủ tô nền đè lên.
+- **Thay đổi:** `components/barcode/barcode-color-field.tsx` (Popover của Base UI: vòng tông màu, ô đậm nhạt, mã hex, ống hút màu, màu vừa dùng, 24 màu có sẵn) và thanh lề mới trong `barcode-appearance.tsx`. Dùng chung cho trang chủ, `/tao-ma-vach`, dashboard. Style nằm ở `barcode-color.module.css`; đã bỏ `.colors`, `.marginControl` không còn dùng trong `home-tools.module.css`.
+- **Lưu ý:** HSV giữ riêng trong state vì đen/trắng/xám không mang tông màu. Vạch chia là phần tử thật và tính theo tâm nút kéo 32px: đổi bề rộng nút thì sửa cả CSS lẫn `THUMB_WIDTH`. `globals.css` có style chung cho `input[type=range]`, thanh này phải ghi đè viền rãnh và `margin-top`, `transform` của nút. Ống hút màu chỉ hiện trên trình duyệt hỗ trợ `EyeDropper` (Chrome, Edge).
+- **Verification:** lint, typecheck sạch; build production; e2e `barcode-library` 3/3 và `home-tools` 10/10 trên bản production, gồm axe, 390px, chế độ tối và bàn phím.
+
+---
+
+## Ghi chú công dụng dưới từng loại mã vạch (2027-01-01)
+
+**Commit:** `644c2f0` (phần dashboard; phần trang chủ đi cùng đợt làm lại giao diện trang chủ).
+
+- Mỗi loại mã có một dòng công dụng ngắn (khóa `Barcode.note.*`, 10 loại × 8 ngôn ngữ) ở lưới chọn loại của trang chủ, `/tao-ma-vach`, bảng "Xem thêm" trên điện thoại và form dashboard. Dòng mô tả dài hơn (`Barcode.use.*`) vẫn nằm ở bước 2.
+- Ô tìm trong bảng "Xem thêm" khớp cả công dụng: gõ "sach" ra ISBN.
+- Tên nút cho trình đọc màn hình (và test) vẫn chỉ là tên loại mã, công dụng nằm ở `aria-describedby`.
+- **Verification:** lint, typecheck sạch; build production; e2e `barcode-library` 3/3, `home-tools` 10/10; form dashboard không tràn chữ ở 8 ngôn ngữ × 2 khổ màn hình.
+
+---
+
+## Gộp `main` vào nhánh mã vạch để mở PR (2027-01-01)
+
+**Nhánh:** `codex/barcode-library` (tách từ `e25ed1d`), không đụng vào thay đổi đang làm dở ở `codex/dashboard-qr-ui-fixes`.
+
+- **Xung đột:** `HANDOVER.md`, `log_quy_trinh.md` và `packages/db/drizzle/meta/_journal.json`. Cả ba đều là hai bên cùng thêm, nên giữ đủ nội dung của cả hai. `_journal.json` xếp 0017, 0018, 0019 của `main` rồi tới `0020_barcodes`.
+- **Migration:** chạy được trên database trống (21 bản) và khi nâng cấp từ trạng thái `main` (đang ở 0019).
+- **Verification:** typecheck sạch, lint 0 lỗi, `bun run test` 1.178 pass / 0 fail / 3 skip, build production, `bun audit` sạch, 74 ca E2E đạt (mã vạch, phân quyền, công cụ trang chủ, chuyển tab, dashboard, trang công khai).
+- **Mẹo chạy E2E song song:** mỗi tiến trình Playwright cần `PWTEST_CACHE_DIR` riêng; dùng chung cache khi cache còn trống từng làm một tiến trình báo nhầm `does not provide an export named 'schema'`.
+- **Gộp `main` lần 2 (2027-01-02, sau PR #58 và #59):** chỉ xung đột ở `HANDOVER.md` và `log_quy_trinh.md`, giữ đủ cả hai; mục mã vạch trong HANDOVER đổi thành số 16 để nối tiếp dãy số của `main`. Chạy lại: 1.178 test pass, 0 fail; lint, typecheck, build, `bun audit` đạt; E2E 121/122 ca đạt. Ca còn lại (`qr-wizard.spec.ts:525`, xuất EPS) cần `inkscape`, máy local không có nên để CI kiểm tra.

@@ -13,6 +13,21 @@ describe("homepage barcode generation", () => {
       expect(svg).toContain("<path");
     });
   }
+  test("keeps Data Matrix modules square", () => {
+    for (const value of ["QR-1", "a".repeat(500)]) {
+      const [, , width, height] = createBarcodeSvg({ ...base, format: "data-matrix", value }).match(/viewBox="([^"]+)"/)![1]!.split(" ").map(Number);
+      expect(width).toBe(height);
+    }
+  });
+  test("draws ISBN-10, unhyphenated ISBN-13 and add-ons", () => {
+    const width = (design: Partial<BarcodeDesign>) => Number(createBarcodeSvg({ ...base, ...design }).match(/viewBox="0 0 (\d+)/)![1]);
+    expect(width({ format: "isbn", value: "0306406152" })).toBeGreaterThan(0);
+    expect(width({ format: "isbn", value: "9780306406157", addon: "52250" })).toBeGreaterThan(width({ format: "isbn", value: "9780306406157" }));
+    expect(width({ format: "ean-13", value: "4006381333931", addon: "05" })).toBeGreaterThan(width({ format: "ean-13", value: "4006381333931" }));
+  });
+  test("refuses accented text instead of encoding different characters", () => {
+    expect(() => createBarcodeSvg({ ...base, value: "Mã vạch" })).toThrow();
+  });
   test("rejects wrong EAN check digits instead of keeping an old preview", () => {
     expect(() => createBarcodeSvg({ ...base, format: "ean-13", value: "4006381333932" })).toThrow();
   });

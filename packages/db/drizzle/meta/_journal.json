@@ -141,6 +141,13 @@
       "when": 1798675200000,
       "tag": "0019_qr_starts_at",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0020_barcodes",
+      "breakpoints": true
     }
   ]
 }
