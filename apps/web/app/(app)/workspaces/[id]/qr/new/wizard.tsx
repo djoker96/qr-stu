@@ -2379,6 +2379,22 @@ export default function QrWizard({
       } catch { setErrors([t("publicImageExportError")]); }
       finally { setSubmitting(false); }
     }
+    const showImageTabs = state.type === "url" && !managedUrl;
+    const backgrounds = (
+      <QrBackgroundPicker artwork={artwork} design={state.design} onDesign={updateDesign} embedded={showImageTabs}>
+        <HomeQrImageDesign
+          image={publicBackgroundImage}
+          disabled={artwork.busy}
+          onImage={(image) => {
+            artwork.setImage("background");
+            updateDesign({ backgroundTemplate: undefined, backgroundFileId: undefined, backgroundOpacity: undefined });
+            setPublicBackgroundImage(image);
+          }}
+          opacity={imageOpacity}
+          onOpacity={(value) => { setImageOpacity(value); setAuthRequired(false); }}
+        />
+      </QrBackgroundPicker>
+    );
     return (
       <div ref={wizardRef} data-public-editor className="public-qr-editor">
         <h2 id="home-qr-heading" className="sr-only">{t("wizardTitle")}</h2>
@@ -2454,27 +2470,16 @@ export default function QrWizard({
             {publicStyle === "custom" ? <DesignStep workspaceId="" artwork={artwork} publicMode design={state.design} designLogo={designLogo} compact
               onDesign={updateDesign} onLogo={setDesignLogo} /> : (
               <div className="grid min-w-0 gap-4 lg:ms-[50px] lg:me-5">
-                {state.type === "url" && !managedUrl ? (
+                {showImageTabs ? (
                   <HomeImageTabs art={art} selected={artSelected} onSelect={(selected) => {
                     setArtSelected(selected);
                     setPreviewMode("qr");
                     setErrors([]);
                     setAuthRequired(false);
                   }}>
-                    <QrBackgroundPicker artwork={artwork} design={state.design} onDesign={updateDesign} embedded />
+                    {backgrounds}
                   </HomeImageTabs>
-                ) : <QrBackgroundPicker artwork={artwork} design={state.design} onDesign={updateDesign} />}
-                {!artActive && <HomeQrImageDesign
-                  image={publicBackgroundImage}
-                  disabled={artwork.busy}
-                  onImage={(image) => {
-                    artwork.setImage("background");
-                    updateDesign({ backgroundTemplate: undefined, backgroundFileId: undefined, backgroundOpacity: undefined });
-                    setPublicBackgroundImage(image);
-                  }}
-                  opacity={imageOpacity}
-                  onOpacity={(value) => { setImageOpacity(value); setAuthRequired(false); }}
-                />}
+                ) : backgrounds}
               </div>
             )}
           </section>

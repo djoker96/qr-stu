@@ -1547,6 +1547,10 @@ TypeScript đạt. ESLint 0 lỗi, 1 cảnh báo có sẵn với img QR. 2/2 tì
 - Dùng chung hộp thoại QR và Menu, mở 220 ms, phản hồi 180 ms theo --ease-settle. Giữ thanh thao tác khi cuộn và xác nhận trước khi bỏ thay đổi. PATCH từng trường để tránh mất giờ hết hạn. Link đích lưu bằng Enter và khôi phục bằng Escape.
 - 4 ca Playwright Chrome dev đạt gồm focus, PATCH tên trên DB thử, chạm 360 × 600 giảm chuyển động và Link đích với PUT giả lập. Loại bỏ TRUNCATE khỏi bộ test, dọn dữ liệu theo người dùng thử. TypeScript và ESLint sạch. Chưa thử thiết bị thật hoặc production.
 
+## 2027-01-01 — Nền mã QR (629700d)
+
+Gộp 28 khung và 24 ảnh vào một thẻ, giữ tab nghệ thuật riêng. Cập nhật 8 ngôn ngữ. Bốn test Playwright đạt (QR nghệ thuật chạy lại sau khi biên dịch), TypeScript và ESLint đạt. Kiểm tra bố cục 390 và 1440 px.
+
 ---
 
 ## Công cụ mã vạch đầy đủ cho trang chủ, dashboard và trang /tao-ma-vach (2027-01-01)
@@ -1624,3 +1628,4 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Migration:** chạy được trên database trống (21 bản) và khi nâng cấp từ trạng thái `main` (đang ở 0019).
 - **Verification:** typecheck sạch, lint 0 lỗi, `bun run test` 1.178 pass / 0 fail / 3 skip, build production, `bun audit` sạch, 74 ca E2E đạt (mã vạch, phân quyền, công cụ trang chủ, chuyển tab, dashboard, trang công khai).
 - **Mẹo chạy E2E song song:** mỗi tiến trình Playwright cần `PWTEST_CACHE_DIR` riêng; dùng chung cache khi cache còn trống từng làm một tiến trình báo nhầm `does not provide an export named 'schema'`.
+- **Gộp `main` lần 2 (2027-01-02, sau PR #58 và #59):** chỉ xung đột ở `HANDOVER.md` và `log_quy_trinh.md`, giữ đủ cả hai; mục mã vạch trong HANDOVER đổi thành số 16 để nối tiếp dãy số của `main`. Chạy lại: 1.178 test pass, 0 fail; lint, typecheck, build, `bun audit` đạt; E2E 121/122 ca đạt. Ca còn lại (`qr-wizard.spec.ts:525`, xuất EPS) cần `inkscape`, máy local không có nên để CI kiểm tra.

@@ -127,7 +127,9 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ### Đã xong (2027-01-01)
 
-1. **Công cụ mã vạch đầy đủ** (`644c2f0`: lõi + API + dashboard; phần trang chủ và `/tao-ma-vach` **còn chưa commit**, đi cùng đợt làm lại giao diện trang chủ) — trang chủ, thư viện mã vạch trong dashboard (`/workspaces/[id]/barcodes`) và trang `/tao-ma-vach`. Form riêng cho 10 loại, gợi ý số kiểm tra, GS1-128 có cấu trúc, thanh đo giải mã thật, 6 định dạng. Miễn phí, không trừ hạn mức QR, trần 1.000 mã/workspace. **Trước khi deploy phải chạy `bun run db:migrate`** (migration `0020_barcodes`). Chi tiết + nợ: `log_quy_trinh.md` entry cùng ngày.
+16. **Công cụ mã vạch đầy đủ** (`644c2f0`: lõi + API + dashboard; phần trang chủ và `/tao-ma-vach` **còn chưa commit**, đi cùng đợt làm lại giao diện trang chủ) — trang chủ, thư viện mã vạch trong dashboard (`/workspaces/[id]/barcodes`) và trang `/tao-ma-vach`. Form riêng cho 10 loại, gợi ý số kiểm tra, GS1-128 có cấu trúc, thanh đo giải mã thật, 6 định dạng. Miễn phí, không trừ hạn mức QR, trần 1.000 mã/workspace. **Trước khi deploy phải chạy `bun run db:migrate`** (migration `0020_barcodes`). Chi tiết + nợ: `log_quy_trinh.md` entry cùng ngày.
+
+15. **Nền mã QR** (`629700d`) — Gộp Khung nền và Ảnh nền vào cùng tab trên trang chủ, tải ảnh riêng bên dưới.
 
 ### Đã xong (2026-12-27)
 

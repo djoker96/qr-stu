@@ -396,7 +396,9 @@ test("mobile guests can sign in from the fixed smart-link preview over the logo 
 test("image QR offers 24 local backgrounds and exports a PNG without an AI service", async ({ page }) => {
   await page.getByTestId("content-form-url").getByRole("textbox").fill("invalid-url");
   await page.getByRole("button", { name: /Mã QR hình ảnh/ }).click();
-  const gallery = page.getByRole("group", { name: "Ảnh nền", exact: true });
+  const panel = page.getByRole("tabpanel", { name: "Nền mã QR", exact: true });
+  await expect(panel.getByRole("group", { name: "Khung nền", exact: true })).toBeVisible();
+  const gallery = panel.getByRole("group", { name: "Ảnh nền", exact: true });
   const tiles = gallery.getByRole("button", { name: /^Ảnh nền / });
   await expect(tiles).toHaveCount(24);
   await gallery.scrollIntoViewIfNeeded();

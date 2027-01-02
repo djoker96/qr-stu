@@ -34,7 +34,7 @@ async function readDownload(page: Page) {
 
 test("artwork and 3D themes retain their choices and only download a verified current URL", async ({ page }) => {
   await openImage(page);
-  const original = page.getByRole("tab", { name: "Mẫu nền 3D" });
+  const original = page.getByRole("tab", { name: "Nền mã QR" });
   await expect(original).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Nền Hổ phách" }).click();
   await original.focus();
@@ -57,8 +57,43 @@ test("artwork and 3D themes retain their choices and only download a verified cu
   const input = page.getByTestId("content-form-url").getByRole("textbox");
   await input.fill("invalid");
   await expect(page.getByRole("button", { name: "Tạo & tải mã QR" })).toBeDisabled();
+  await expect(page.locator("[data-art-editor]")).toContainText("Nhập đường dẫn hợp lệ ở bước 1");
+  await expect(page.getByRole("progressbar", { name: "Xử lý trên máy" })).toHaveCount(0);
   await input.fill(target + "2");
   expect(await readDownload(page)).toBe(target + "2");
+});
+
+test("local progress follows the current artwork and never starts AI generation", async ({ page }) => {
+  const posts: string[] = [];
+  await page.route("**/api/qr-art**", (route) => {
+    if (route.request().method() === "POST") posts.push(route.request().url());
+    return route.fulfill({ json: { providers: ["openai"], quota: null } });
+  });
+  // Hold the source, not a timer, so a fast worker cannot finish before the assertion.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/qr-art/monkey.webp", async (route) => { await held; await route.continue(); });
+  await openImage(page);
+  const editor = page.locator("[data-art-editor]");
+  const progress = editor.getByRole("progressbar", { name: "Xử lý trên máy" });
+  const download = page.getByRole("button", { name: "Tạo & tải mã QR" });
+  await editor.getByRole("tab", { name: "Mã QR nghệ thuật" }).click();
+  try {
+    await expect(progress).toBeVisible();
+    await expect(editor).toContainText("Đang xử lý");
+    await expect(download).toBeDisabled();
+    await editor.getByRole("button", { name: "Dùng AI" }).click();
+    await expect(progress).toHaveCount(0);
+    await expect(editor.getByRole("link", { name: "Đăng nhập để dùng AI" })).toBeVisible();
+    await editor.getByRole("button", { name: "Xử lý trên máy" }).click();
+    await expect(progress).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(download).toBeEnabled();
+  await expect(editor).toContainText("Sẵn sàng");
+  await expect(progress).toHaveCount(0);
+  expect(posts).toEqual([]);
 });
 
 test("artwork downloads stay independent from a private background in the other tab", async ({ page }) => {
@@ -69,7 +104,7 @@ test("artwork downloads stay independent from a private background in the other 
   await page.getByRole("tab", { name: "Mã QR nghệ thuật" }).click();
   expect(await readDownload(page)).toBe(target);
   expect(await page.evaluate(() => localStorage.getItem("qrstudio:home-wizard:v1"))).toBeNull();
-  await page.getByRole("tab", { name: "Mẫu nền 3D" }).click();
+  await page.getByRole("tab", { name: "Nền mã QR" }).click();
   await expect(backgrounds.getByRole("slider")).toHaveValue("62");
   await expect(page.getByRole("button", { name: "Lưu và đăng nhập", exact: true })).toBeVisible();
 });
@@ -83,6 +118,8 @@ test("a private local upload can be cropped and scanned on mobile", async ({ pag
   const file = page.locator('input[type="file"][accept="image/jpeg,image/png,image/webp"]');
   await file.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("bad") });
   await expect(page.locator("[data-art-editor] [role=alert]")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Xử lý trên máy" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tạo & tải mã QR" })).toBeDisabled();
   await file.setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg",
     buffer: await sharp("public/marketing/home/qr-art/trex.webp").resize(740, 435).jpeg().toBuffer() });
   await page.getByRole("slider", { name: "Thu phóng" }).fill("145");
