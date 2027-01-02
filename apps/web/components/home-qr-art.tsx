@@ -23,7 +23,7 @@ export function HomeImageTabs({ art, selected, onSelect, children }: {
   const t = useOptionalTranslations("App");
   const motion = useTabMotion();
   const select = (index: number) => { motion.moveTo(index); onSelect(index === 1); };
-  const tabs = [{ title: t("qrBackgroundTitle"), Icon: Images }, { title: t("artTitle"), Icon: Palette }];
+  const tabs = [{ title: t("qrBackgroundTab"), Icon: Images }, { title: t("artTitle"), Icon: Palette }];
   return (
     <section {...motion.root} className={`${home.templates} rounded-xl border bg-card`} data-art-editor>
       <div className={styles.tabs} role="tablist" aria-label={t("publicStyleImage")}>

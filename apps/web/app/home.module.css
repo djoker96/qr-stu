@@ -1750,7 +1750,14 @@
 .backgroundGrid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .backgroundGrid > button { border-radius: 12px; }
 .backgroundGrid img { width: 100%; height: auto; border-radius: inherit; }
-.templates[data-design-section="backgrounds"] .templateHeader { min-height: 36px; }
+[data-design-section="backgrounds"] > .templateHeader { min-height: 36px; margin-inline: 0; }
+.photoGrid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+@container (width < 420px) {
+  .backgroundGrid.photoGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container (width < 304px) {
+  .backgroundGrid.photoGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .backgroundOpacity { margin-top: 18px; font-size: .875rem; font-weight: 500; }
 .backgroundOpacity > div { display: flex; justify-content: space-between; }
 .backgroundOpacity input { display: block; background: transparent; }
