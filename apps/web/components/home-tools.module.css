@@ -51,6 +51,10 @@
 .destinationTypes { display: flex; overflow-x: auto; margin: 0 20px 20px 50px; }
 .destinationTypes button { flex: 0 0 16.6667%; font-size: 12px; }
 .tool[data-testid=smartlink-tool] .destinationTypes button { flex: 1 0 auto; font-size: 12px; }
+/* The form column is narrowest right after the preview moves beside it, so labels take two lines there. */
+@media (min-width:1024px) and (max-width:1119px) {
+  .destinationTypes button { justify-content: flex-start; padding-inline: 2px; line-height: 16px; white-space: normal; }
+}
 .destinationTypes button[aria-pressed=true] { color: var(--primary-contrast); border-color: #a052f5; }
 .upload { position: relative; display: flex; min-height: 240px; align-items: center; justify-content: center; flex-direction: column; gap: 12px; overflow: hidden; border: 1px dashed var(--border); border-radius: 14px; background: var(--muted); color: var(--muted-foreground); text-align: center; cursor: pointer; }
 .upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

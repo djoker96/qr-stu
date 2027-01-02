@@ -25,6 +25,22 @@ test("the phone preview dock never covers the link field and stays inside the to
   }
 });
 
+test("content type labels never run into each other", async ({ page }) => {
+  await page.goto("/");
+  const buttons = page.locator("[data-public-editor]").getByRole("group", { name: "Nội dung liên kết" }).getByRole("button");
+  for (const width of [320, 375, 768, 1024, 1060, 1120, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => buttons.evaluateAll((items) => {
+      const text = items.map((item) => {
+        const range = document.createRange();
+        range.selectNodeContents(item.querySelector("span:last-of-type") ?? item);
+        return range.getBoundingClientRect();
+      });
+      return Math.min(...text.slice(1).map((box, index) => box.left - text[index]!.right));
+    }), `${width}px`).toBeGreaterThanOrEqual(4);
+  }
+});
+
 test("phones show six QR types until the visitor asks for the rest", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -93,5 +109,5 @@ test("the header offers pricing and sign-in, and a dead link leads home first", 
 
   const response = await page.goto("/khong-co-trang-nay");
   expect(response!.status()).toBe(404);
-  await expect(page.locator("main a").first()).toHaveText("Trang chủ");
+  await expect(page.locator("main a").first()).toHaveAttribute("href", /^\/(en)?$/);
 });
