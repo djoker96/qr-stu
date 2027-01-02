@@ -1629,3 +1629,16 @@ Trang chủ đã có tab "Mã vạch" nhưng mọi loại dùng chung một ô n
 - **Verification:** typecheck sạch, lint 0 lỗi, `bun run test` 1.178 pass / 0 fail / 3 skip, build production, `bun audit` sạch, 74 ca E2E đạt (mã vạch, phân quyền, công cụ trang chủ, chuyển tab, dashboard, trang công khai).
 - **Mẹo chạy E2E song song:** mỗi tiến trình Playwright cần `PWTEST_CACHE_DIR` riêng; dùng chung cache khi cache còn trống từng làm một tiến trình báo nhầm `does not provide an export named 'schema'`.
 - **Gộp `main` lần 2 (2027-01-02, sau PR #58 và #59):** chỉ xung đột ở `HANDOVER.md` và `log_quy_trinh.md`, giữ đủ cả hai; mục mã vạch trong HANDOVER đổi thành số 16 để nối tiếp dãy số của `main`. Chạy lại: 1.178 test pass, 0 fail; lint, typecheck, build, `bun audit` đạt; E2E 121/122 ca đạt. Ca còn lại (`qr-wizard.spec.ts:525`, xuất EPS) cần `inkscape`, máy local không có nên để CI kiểm tra.
+
+---
+
+## Logo gợi ý ở bước thiết kế mã QR (2027-01-02)
+
+**Commit:** `588a574` trên nhánh `codex/qr-logo-presets`, tách từ `main` (`344fd9d`).
+
+- **Yêu cầu:** thêm logo mẫu vào thẻ Logo, QR STUDIO đứng đầu, sau đó là các mạng xã hội.
+- **Thay đổi:** dashboard đã có lưới logo nhưng ẩn ở trang chủ vì phải tải file vào workspace. Giờ dùng chung một lưới cho cả hai nơi, đặt trên ô tải lên. Khách ở trang chủ: logo nằm trong bản nháp trên máy (`prepareQrImage`), đăng nhập xong mới tải lên như logo riêng. Danh sách ở `lib/logo-presets.ts`, xếp theo độ phổ biến ở Việt Nam thay vì theo bảng chữ cái. Nhãn `App.qrSuggestedLogos` có đủ 8 ngôn ngữ.
+- **Lưu ý:** tên logo hiện hay ẩn theo bề rộng của thẻ (`@container`), không theo màn hình: ở 1024px cột thiết kế trong dashboard chỉ còn khoảng 250px. Nền tối lót trắng dưới logo vì TikTok màu đen bị chìm.
+- **Verification:** 566 test web pass, lint và typecheck sạch, build production. E2E trang chủ và wizard đạt. Cả 15 logo đọc ngược lại đúng nội dung ở 600px và 180px. Không tràn chữ ở 7 khổ từ 320 đến 1440px.
+- **Chưa chạy được ở local:** ca xuất EPS (`qr-wizard.spec.ts`) cần `inkscape`, để CI kiểm tra.
+- **Nợ:** chưa có logo Zalo.

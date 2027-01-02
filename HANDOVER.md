@@ -125,6 +125,10 @@ Monorepo typecheck: ✅ 8/8 packages sạch. Web build: ✅ pass.
 
 ## 7. Việc tiếp theo (ưu tiên)
 
+### Đã xong (2027-01-02)
+
+17. **Logo gợi ý** (`588a574`) — 15 logo mẫu trong thẻ Logo ở trang chủ và wizard dashboard, QR STUDIO đứng đầu. Danh sách ở `apps/web/lib/logo-presets.ts`: thêm logo mới thì bỏ file SVG vào `public/social/` và thêm tên vào đó. **Còn thiếu Zalo** vì dự án chưa có file logo.
+
 ### Đã xong (2027-01-01)
 
 16. **Công cụ mã vạch đầy đủ** (`644c2f0`: lõi + API + dashboard; phần trang chủ và `/tao-ma-vach` **còn chưa commit**, đi cùng đợt làm lại giao diện trang chủ) — trang chủ, thư viện mã vạch trong dashboard (`/workspaces/[id]/barcodes`) và trang `/tao-ma-vach`. Form riêng cho 10 loại, gợi ý số kiểm tra, GS1-128 có cấu trúc, thanh đo giải mã thật, 6 định dạng. Miễn phí, không trừ hạn mức QR, trần 1.000 mã/workspace. **Trước khi deploy phải chạy `bun run db:migrate`** (migration `0020_barcodes`). Chi tiết + nợ: `log_quy_trinh.md` entry cùng ngày.
