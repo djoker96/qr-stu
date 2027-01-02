@@ -24,7 +24,7 @@ export function HomeContentTypes({ active, choices, shortcuts = PUBLIC_URL_DESTI
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const extras = choices.filter(({ id }) => !shortcuts.some((choice) => choice.id === id));
-  const all: PublicContentChoice[] = [...shortcuts.map(({ id, label, name, logo }) => ({ id, label: name ?? label, logo })), ...extras];
+  const all: PublicContentChoice[] = [...shortcuts.map(({ id, label, name, logo, trialLabel }) => ({ id, label: name ?? label, logo, trialLabel })), ...extras];
   const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replaceAll("đ", "d");
   const filtered = all.filter(({ label }) => normalized(label).includes(normalized(query)));
   function select(id: string) { dialog.current?.close(); onSelect(id); }

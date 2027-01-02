@@ -2410,12 +2410,21 @@ export default function QrWizard({
             <h3 className="public-qr-heading"><span>1</span>{t("publicContentHeading", { type: state.type === "url" ? PUBLIC_URL_DESTINATIONS.find(({ id }) => id === publicDestination)?.name ?? qrTypeCopy(t, state.type, "Label") : qrTypeCopy(t, state.type, "Label") })}</h3>
             <HomeContentTypes
               active={state.type === "url" ? publicDestination : state.type}
-              choices={QR_TYPES.map(({ id }) => ({
+              shortcuts={[
+                ...PUBLIC_URL_DESTINATIONS.slice(0, 2),
+                ...(["pdf", "bio", "landing"] as const).map((id) => ({
+                  id,
+                  label: qrTypeCopy(t, id, "Label"),
+                  logo: id === "bio" ? "vcard" : id === "landing" ? "link" : id,
+                  trialLabel: allowed !== "all" && !allowed.includes(id) ? trial?.label ?? guestTrialLabel : undefined,
+                })),
+              ]}
+              choices={[...PUBLIC_URL_DESTINATIONS.slice(2), ...QR_TYPES.map(({ id }) => ({
                 id,
                 label: qrTypeCopy(t, id, "Label"),
                 logo: ({ url: "link", links: "linktree", bio: "vcard", landing: "link", app: "app-store-play-store", social: "instagram" } as Record<string, string>)[id] ?? id,
                 trialLabel: allowed !== "all" && !allowed.includes(id) ? trial?.label ?? guestTrialLabel : undefined,
-              }))}
+              }))]}
               onSelect={(id) => {
                 if (PUBLIC_URL_DESTINATIONS.some((item) => item.id === id)) {
                   setPublicDestination(id);
